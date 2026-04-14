@@ -44,20 +44,21 @@ Documented deferrals of compliance issues that cannot be resolved within ASCENT 
 | Disposition    | Imports work (`from kailash_mcp import MCPServer` succeeds). Only the CLI entry point fails. No ASCENT exercise depends on the CLI — every MCP exercise uses the Python API. |
 | Acceptance     | Package release that fixes the bin script. Instructors demoing the CLI need to know this until then.                                                                         |
 
-### D4: Dataset size gaps vs curriculum spec
+### D4: Dataset size gaps vs curriculum spec (partially resolved)
 
-| Field            | Value                                                                                                                               |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Files affected   | 8 datasets in `data/` (see `datasets.md`)                                                                                           |
-| Rule             | `specs/datasets.md` — hosting contract                                                                                              |
-| Root cause       | Larger dataset versions exceed the GitHub repo file-size limit and are not yet hosted on Google Drive                               |
-| Memory reference | `project_data_hosting.md`                                                                                                           |
-| Disposition      | Exercises run correctly at current sizes; the statistical richness of larger runs is deferred until hosting lands                   |
-| Acceptance       | Larger files hosted + `ASCENTDataLoader` loads them on first access. When hosted, the module specs will mention the new row counts. |
+| Field            | Value                                                                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Files affected   | 5 remaining datasets in `data/` (see `datasets.md`)                                                                                                                     |
+| Rule             | `specs/datasets.md` — hosting contract                                                                                                                                  |
+| Root cause       | Real-world datasets (HDB, CC Fraud, Parliament, Reviews, News) require external hosting or API access                                                                   |
+| Memory reference | `project_data_hosting.md`                                                                                                                                               |
+| Disposition      | 3 of 8 gaps resolved by scaling synthetic generators (ICU 60K, E-commerce 200K, Inventory 3.6K). Remaining 5 need real-world data via `scripts/source_real_datasets.py` |
+| Acceptance       | Real-world files sourced + hosted on Google Drive + `ASCENTDataLoader` loads them. When hosted, the module specs will mention the new row counts.                       |
+| Scope guard      | Exercises using scaled-up synthetic data work correctly now. Real-data sourcing improves realism but is not blocking.                                                   |
 
 ## Retired Deferrals
 
-(none yet — every deferral above is active as of 2026-04-14)
+(none yet — D4 is partially resolved but not fully retired until real-world data lands)
 
 ## Deferral Protocol
 

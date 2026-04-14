@@ -1014,8 +1014,12 @@ def make_sg_credit_scoring() -> pl.DataFrame:
 
 def make_ecommerce_customers() -> pl.DataFrame:
     """
-    E-commerce customer data for clustering + NLP exercises (50,000 rows).
+    E-commerce customer data for clustering + NLP exercises (100,000 rows).
     Mix of numeric RFM features, text fields, and ASEAN regional breakdown.
+    Scaled from 50K to 100K. Capped below 200K spec because M4 exercises
+    run t-SNE (O(n^2)) which times out above ~100K rows.
+    Full 200K available via source_real_datasets.py for Drive hosting.
+    Uses local RNG to avoid disturbing global state.
 
     Features designed for:
     - RFM clustering (recency, frequency, monetary)
@@ -1023,17 +1027,18 @@ def make_ecommerce_customers() -> pl.DataFrame:
     - Churn prediction (days_since_last_order as proxy)
     - ASEAN segmentation
     """
-    n = 50_000
+    rng = np.random.default_rng(4206)
+    n = 100_000
     cust_ids = [f"EC-{400000 + i}" for i in range(n)]
 
     # RFM features with realistic distributions
-    total_revenue = np.round(RNG.exponential(scale=350.0, size=n), 2)
-    order_count = np.clip(RNG.poisson(8, n), 1, 120).astype(int)
+    total_revenue = np.round(rng.exponential(scale=350.0, size=n), 2)
+    order_count = np.clip(rng.poisson(8, n), 1, 120).astype(int)
     avg_order_value = np.round(total_revenue / order_count, 2)
-    days_since_last_order = np.clip(RNG.integers(1, 730, n), 1, 730).astype(int)
+    days_since_last_order = np.clip(rng.integers(1, 730, n), 1, 730).astype(int)
 
     # Customer tenure (days since first order)
-    customer_tenure_days = days_since_last_order + RNG.integers(0, 1000, n)
+    customer_tenure_days = days_since_last_order + rng.integers(0, 1000, n)
     customer_tenure_days = np.clip(customer_tenure_days, 1, 2000).astype(int)
 
     # Lifetime value tier (will be useful for clustering)
@@ -1067,7 +1072,7 @@ def make_ecommerce_customers() -> pl.DataFrame:
     ]
 
     def random_categories():
-        k = int(RNG.integers(1, 4))
+        k = int(rng.integers(1, 4))
         chosen = random.sample(categories_pool, k)
         return ", ".join(chosen)
 
@@ -1109,7 +1114,7 @@ def make_ecommerce_customers() -> pl.DataFrame:
         "Reasonable quality at this price point.",
     ]
 
-    satisfaction = RNG.integers(1, 6, n)  # 1-5
+    satisfaction = rng.integers(1, 6, n)  # 1-5
 
     review_text = []
     for s in satisfaction:
@@ -1124,21 +1129,21 @@ def make_ecommerce_customers() -> pl.DataFrame:
     review_text = _nullify_list(review_text, rate=0.05)
 
     # Region — SG + ASEAN
-    regions = RNG.choice(
+    regions = rng.choice(
         ["Singapore", "Malaysia", "Indonesia", "Thailand", "Vietnam", "Philippines"],
         size=n,
         p=[0.50, 0.20, 0.12, 0.08, 0.06, 0.04],
     )
 
     # Device type
-    device_type = RNG.choice(
+    device_type = rng.choice(
         ["mobile", "desktop", "tablet", "app"],
         size=n,
         p=[0.45, 0.25, 0.10, 0.20],
     )
 
     # Payment method
-    payment_method = RNG.choice(
+    payment_method = rng.choice(
         [
             "credit_card",
             "debit_card",
@@ -1152,10 +1157,10 @@ def make_ecommerce_customers() -> pl.DataFrame:
     )
 
     # Is subscribed to loyalty program
-    loyalty_member = RNG.choice([True, False], size=n, p=[0.40, 0.60]).tolist()
+    loyalty_member = rng.choice([True, False], size=n, p=[0.40, 0.60]).tolist()
 
     # Number of returns
-    num_returns = np.clip(RNG.poisson(0.5, n), 0, 10).astype(int)
+    num_returns = np.clip(rng.poisson(0.5, n), 0, 10).astype(int)
 
     # Churn flag (proxy: no order in last 180 days)
     churned = (days_since_last_order > 180).astype(int)
@@ -3606,14 +3611,17 @@ def make_ascent02_economic_indicators() -> pl.DataFrame:
 
 def make_icu_patients() -> pl.DataFrame:
     """
-    ICU patients table — 800 patients.
+    ICU patients table — 20,000 patients.
     Columns: patient_id, age, gender.
+    Scaled from 800 to 20,000 to match curriculum spec (60K stays).
+    Uses local RNG to avoid disturbing global state.
     """
-    n = 800
+    rng = np.random.default_rng(4200)
+    n = 20_000
 
     patient_ids = list(range(1, n + 1))
-    ages = np.round(RNG.uniform(18, 95, size=n), 1).tolist()
-    genders = RNG.choice(["M", "F"], size=n, p=[0.55, 0.45]).tolist()
+    ages = np.round(rng.uniform(18, 95, size=n), 1).tolist()
+    genders = rng.choice(["M", "F"], size=n, p=[0.55, 0.45]).tolist()
 
     return pl.DataFrame(
         {
@@ -3626,28 +3634,31 @@ def make_icu_patients() -> pl.DataFrame:
 
 def make_icu_admissions() -> pl.DataFrame:
     """
-    ICU admissions table — ~1500 admissions (some patients have multiple).
+    ICU admissions table — ~60,000 admissions (some patients have multiple).
     Columns: patient_id (FK), admission_id (PK), admit_time, discharge_time,
              length_of_stay_days, in_hospital_mortality (~15%).
+    Scaled from 1,500 to 60,000 to match curriculum spec.
+    Uses local RNG to avoid disturbing global state.
     """
     from datetime import datetime, timedelta
 
-    n_patients = 800
-    target_admissions = 1500
+    rng = np.random.default_rng(4201)
+    n_patients = 20_000
+    target_admissions = 60_000
 
-    # Assign number of admissions per patient (1-4, skewed toward 1-2)
-    admissions_per_patient = RNG.choice(
-        [1, 2, 3, 4], size=n_patients, p=[0.55, 0.30, 0.10, 0.05]
+    # Assign number of admissions per patient (1-6, skewed toward 2-3)
+    admissions_per_patient = rng.choice(
+        [1, 2, 3, 4, 5, 6], size=n_patients, p=[0.20, 0.30, 0.25, 0.15, 0.07, 0.03]
     )
-    # Adjust to hit ~1500 total
+    # Adjust to hit target
     total = admissions_per_patient.sum()
     while total < target_admissions:
-        idx = RNG.integers(0, n_patients)
-        if admissions_per_patient[idx] < 4:
+        idx = rng.integers(0, n_patients)
+        if admissions_per_patient[idx] < 6:
             admissions_per_patient[idx] += 1
             total += 1
     while total > target_admissions:
-        idx = RNG.integers(0, n_patients)
+        idx = rng.integers(0, n_patients)
         if admissions_per_patient[idx] > 1:
             admissions_per_patient[idx] -= 1
             total -= 1
@@ -3659,25 +3670,25 @@ def make_icu_admissions() -> pl.DataFrame:
     los_days = []
     mortality = []
 
-    base_date = datetime(2022, 1, 1)
+    base_date = datetime(2018, 1, 1)
     adm_id = 1
 
     for pid in range(1, n_patients + 1):
         n_adm = int(admissions_per_patient[pid - 1])
-        # Spread admissions across 2 years
+        # Spread admissions across 5 years
         for _ in range(n_adm):
-            admit_offset = int(RNG.integers(0, 730))
+            admit_offset = int(rng.integers(0, 1825))
             admit_dt = base_date + timedelta(
                 days=admit_offset,
-                hours=int(RNG.integers(0, 24)),
-                minutes=int(RNG.integers(0, 60)),
+                hours=int(rng.integers(0, 24)),
+                minutes=int(rng.integers(0, 60)),
             )
             # Length of stay: 1-30 days, skewed short
-            stay = float(np.round(RNG.lognormal(mean=1.5, sigma=0.8), 1))
+            stay = float(np.round(rng.lognormal(mean=1.5, sigma=0.8), 1))
             stay = max(0.5, min(stay, 60.0))
             discharge_dt = admit_dt + timedelta(days=stay)
 
-            died = int(RNG.random() < 0.15)
+            died = int(rng.random() < 0.15)
 
             patient_ids.append(pid)
             admission_ids.append(adm_id)
@@ -3699,107 +3710,120 @@ def make_icu_admissions() -> pl.DataFrame:
     )
 
 
+def _build_icu_admission_lookup(
+    rng: np.random.Generator, n_patients: int, n_admissions: int
+) -> dict[int, int]:
+    """Shared helper: build admission_id → patient_id mapping for ICU tables."""
+    admissions_per = rng.choice(
+        [1, 2, 3, 4, 5, 6], size=n_patients, p=[0.20, 0.30, 0.25, 0.15, 0.07, 0.03]
+    )
+    total = admissions_per.sum()
+    while total < n_admissions:
+        idx = rng.integers(0, n_patients)
+        if admissions_per[idx] < 6:
+            admissions_per[idx] += 1
+            total += 1
+    while total > n_admissions:
+        idx = rng.integers(0, n_patients)
+        if admissions_per[idx] > 1:
+            admissions_per[idx] -= 1
+            total -= 1
+
+    adm_to_pid: dict[int, int] = {}
+    adm_id = 1
+    for pid in range(1, n_patients + 1):
+        for _ in range(int(admissions_per[pid - 1])):
+            adm_to_pid[adm_id] = pid
+            adm_id += 1
+    return adm_to_pid
+
+
 def make_icu_vitals() -> pl.DataFrame:
     """
-    ICU vitals table — ~18,000 rows of time-series vital signs.
+    ICU vitals table — ~720,000 rows of time-series vital signs.
     Columns: patient_id, admission_id, recorded_at, vital_name, value.
     Vital signs: heart_rate, blood_pressure, oxygen_saturation, temperature, respiratory_rate.
+    Scaled from 18K to ~720K rows (60K admissions × 12 readings).
+    Uses local RNG to avoid disturbing global state.
     """
     from datetime import datetime, timedelta
 
-    # Generate vitals for ~1500 admissions, ~12 readings per admission
-    n_admissions = 1500
-    target_rows = 18_000
-    readings_per_admission = target_rows // n_admissions  # ~12
+    rng = np.random.default_rng(4202)
+    n_patients = 20_000
+    n_admissions = 60_000
+    readings_per_admission = 12
 
     vital_ranges = {
-        "heart_rate": (55.0, 130.0, 80.0, 15.0),  # min, max, mean, std
-        "blood_pressure": (70.0, 200.0, 120.0, 20.0),  # systolic
+        "heart_rate": (55.0, 130.0, 80.0, 15.0),
+        "blood_pressure": (70.0, 200.0, 120.0, 20.0),
         "oxygen_saturation": (85.0, 100.0, 96.0, 3.0),
         "temperature": (35.5, 40.5, 37.0, 0.5),
         "respiratory_rate": (10.0, 35.0, 18.0, 4.0),
     }
     vital_names = list(vital_ranges.keys())
 
-    patient_ids = []
-    admission_ids = []
-    recorded_at = []
-    v_names = []
-    values = []
+    adm_to_pid = _build_icu_admission_lookup(rng, n_patients, n_admissions)
+    base_date = datetime(2018, 1, 1)
 
-    base_date = datetime(2022, 1, 1)
+    # Pre-allocate with numpy for speed at 720K rows
+    total_rows = n_admissions * readings_per_admission
+    patient_ids = np.empty(total_rows, dtype=np.int32)
+    admission_ids = np.empty(total_rows, dtype=np.int32)
+    recorded_at_list: list[str] = []
+    v_names_list: list[str] = []
+    values_arr = np.empty(total_rows, dtype=np.float64)
 
-    # Build admission lookup: admission_id -> patient_id
-    adm_id = 1
-    adm_to_pid = {}
-    n_patients = 800
-    admissions_per_patient = RNG.choice(
-        [1, 2, 3, 4], size=n_patients, p=[0.55, 0.30, 0.10, 0.05]
-    )
-    # Re-adjust to ~1500
-    total = admissions_per_patient.sum()
-    while total < n_admissions:
-        idx = RNG.integers(0, n_patients)
-        if admissions_per_patient[idx] < 4:
-            admissions_per_patient[idx] += 1
-            total += 1
-    while total > n_admissions:
-        idx = RNG.integers(0, n_patients)
-        if admissions_per_patient[idx] > 1:
-            admissions_per_patient[idx] -= 1
-            total -= 1
-
-    for pid in range(1, n_patients + 1):
-        for _ in range(int(admissions_per_patient[pid - 1])):
-            adm_to_pid[adm_id] = pid
-            adm_id += 1
-
-    for aid in range(1, min(adm_id, n_admissions + 1)):
-        pid = adm_to_pid[aid]
-        admit_offset = int(RNG.integers(0, 730))
+    row = 0
+    for aid, pid in adm_to_pid.items():
+        admit_offset = int(rng.integers(0, 1825))
         admit_dt = base_date + timedelta(days=admit_offset)
 
         n_readings = int(
-            RNG.integers(max(1, readings_per_admission - 4), readings_per_admission + 5)
+            rng.integers(max(1, readings_per_admission - 4), readings_per_admission + 5)
         )
-        for r in range(n_readings):
-            hours_offset = float(RNG.uniform(0, 168))  # up to 7 days of readings
+        for _ in range(n_readings):
+            if row >= total_rows:
+                break
+            hours_offset = float(rng.uniform(0, 168))
             rec_dt = admit_dt + timedelta(hours=hours_offset)
-            vital = RNG.choice(vital_names)
+            vital = rng.choice(vital_names)
             vmin, vmax, vmean, vstd = vital_ranges[vital]
-            val = float(np.clip(RNG.normal(vmean, vstd), vmin, vmax))
+            val = float(np.clip(rng.normal(vmean, vstd), vmin, vmax))
 
-            patient_ids.append(pid)
-            admission_ids.append(aid)
-            recorded_at.append(rec_dt.strftime("%Y-%m-%d %H:%M:%S"))
-            v_names.append(vital)
-            values.append(round(val, 1))
+            patient_ids[row] = pid
+            admission_ids[row] = aid
+            recorded_at_list.append(rec_dt.strftime("%Y-%m-%d %H:%M:%S"))
+            v_names_list.append(vital)
+            values_arr[row] = round(val, 1)
+            row += 1
 
     return pl.DataFrame(
         {
-            "patient_id": patient_ids,
-            "admission_id": admission_ids,
-            "recorded_at": recorded_at,
-            "vital_name": v_names,
-            "value": values,
+            "patient_id": patient_ids[:row].tolist(),
+            "admission_id": admission_ids[:row].tolist(),
+            "recorded_at": recorded_at_list,
+            "vital_name": v_names_list,
+            "value": values_arr[:row].tolist(),
         }
     )
 
 
 def make_icu_labs() -> pl.DataFrame:
     """
-    ICU laboratory results — ~10,000 rows.
+    ICU laboratory results — ~420,000 rows.
     Columns: patient_id, admission_id, collected_at, lab_name, value, abnormal_flag.
     Lab tests: creatinine, glucose, hemoglobin, lactate, wbc, potassium.
+    Scaled from 10K to ~420K rows (60K admissions × 7 labs).
+    Uses local RNG to avoid disturbing global state.
     """
     from datetime import datetime, timedelta
 
-    n_admissions = 1500
-    target_rows = 10_000
-    readings_per_admission = target_rows // n_admissions  # ~6-7
+    rng = np.random.default_rng(4203)
+    n_patients = 20_000
+    n_admissions = 60_000
+    readings_per_admission = 7
 
     lab_specs = {
-        # name: (normal_low, normal_high, mean, std)
         "creatinine": (0.6, 1.2, 1.0, 0.5),
         "glucose": (70.0, 100.0, 95.0, 30.0),
         "hemoglobin": (12.0, 17.5, 13.5, 2.0),
@@ -3809,6 +3833,9 @@ def make_icu_labs() -> pl.DataFrame:
     }
     lab_names = list(lab_specs.keys())
 
+    adm_to_pid = _build_icu_admission_lookup(rng, n_patients, n_admissions)
+    base_date = datetime(2018, 1, 1)
+
     patient_ids = []
     admission_ids = []
     collected_at = []
@@ -3816,46 +3843,19 @@ def make_icu_labs() -> pl.DataFrame:
     values = []
     abnormal_flags = []
 
-    base_date = datetime(2022, 1, 1)
-
-    # Build admission lookup
-    adm_id = 1
-    adm_to_pid = {}
-    n_patients = 800
-    admissions_per = RNG.choice(
-        [1, 2, 3, 4], size=n_patients, p=[0.55, 0.30, 0.10, 0.05]
-    )
-    total = admissions_per.sum()
-    while total < n_admissions:
-        idx = RNG.integers(0, n_patients)
-        if admissions_per[idx] < 4:
-            admissions_per[idx] += 1
-            total += 1
-    while total > n_admissions:
-        idx = RNG.integers(0, n_patients)
-        if admissions_per[idx] > 1:
-            admissions_per[idx] -= 1
-            total -= 1
-
-    for pid in range(1, n_patients + 1):
-        for _ in range(int(admissions_per[pid - 1])):
-            adm_to_pid[adm_id] = pid
-            adm_id += 1
-
-    for aid in range(1, min(adm_id, n_admissions + 1)):
-        pid = adm_to_pid[aid]
-        admit_offset = int(RNG.integers(0, 730))
+    for aid, pid in adm_to_pid.items():
+        admit_offset = int(rng.integers(0, 1825))
         admit_dt = base_date + timedelta(days=admit_offset)
 
         n_labs = int(
-            RNG.integers(max(1, readings_per_admission - 3), readings_per_admission + 4)
+            rng.integers(max(1, readings_per_admission - 3), readings_per_admission + 4)
         )
         for _ in range(n_labs):
-            hours_offset = float(RNG.uniform(0, 168))
+            hours_offset = float(rng.uniform(0, 168))
             coll_dt = admit_dt + timedelta(hours=hours_offset)
-            lab = RNG.choice(lab_names)
+            lab = rng.choice(lab_names)
             norm_lo, norm_hi, mean, std = lab_specs[lab]
-            val = float(np.clip(RNG.normal(mean, std), 0.1, None))
+            val = float(np.clip(rng.normal(mean, std), 0.1, None))
             abnormal = int(val < norm_lo or val > norm_hi)
 
             patient_ids.append(pid)
@@ -3879,16 +3879,19 @@ def make_icu_labs() -> pl.DataFrame:
 
 def make_icu_medications() -> pl.DataFrame:
     """
-    ICU medication administrations — ~6,000 rows.
+    ICU medication administrations — ~240,000 rows.
     Columns: patient_id, admission_id, administered_at, medication_name.
     Includes vasopressors (norepinephrine, dopamine), antibiotics (vancomycin,
     meropenem), and common ICU medications.
+    Scaled from 6K to ~240K rows (60K admissions × 4 meds).
+    Uses local RNG to avoid disturbing global state.
     """
     from datetime import datetime, timedelta
 
-    n_admissions = 1500
-    target_rows = 6_000
-    meds_per_admission = target_rows // n_admissions  # ~4
+    rng = np.random.default_rng(4204)
+    n_patients = 20_000
+    n_admissions = 60_000
+    meds_per_admission = 4
 
     medications = [
         "norepinephrine",
@@ -3904,55 +3907,30 @@ def make_icu_medications() -> pl.DataFrame:
         "pantoprazole",
         "metoprolol",
     ]
-    # Weights: antibiotics and sedatives more common
     med_weights = np.array(
         [0.08, 0.05, 0.12, 0.10, 0.10, 0.12, 0.10, 0.08, 0.07, 0.06, 0.06, 0.06]
     )
     med_weights = med_weights / med_weights.sum()
+
+    adm_to_pid = _build_icu_admission_lookup(rng, n_patients, n_admissions)
+    base_date = datetime(2018, 1, 1)
 
     patient_ids = []
     admission_ids = []
     administered_at = []
     med_names = []
 
-    base_date = datetime(2022, 1, 1)
-
-    # Build admission lookup
-    adm_id = 1
-    adm_to_pid = {}
-    n_patients = 800
-    admissions_per = RNG.choice(
-        [1, 2, 3, 4], size=n_patients, p=[0.55, 0.30, 0.10, 0.05]
-    )
-    total = admissions_per.sum()
-    while total < n_admissions:
-        idx = RNG.integers(0, n_patients)
-        if admissions_per[idx] < 4:
-            admissions_per[idx] += 1
-            total += 1
-    while total > n_admissions:
-        idx = RNG.integers(0, n_patients)
-        if admissions_per[idx] > 1:
-            admissions_per[idx] -= 1
-            total -= 1
-
-    for pid in range(1, n_patients + 1):
-        for _ in range(int(admissions_per[pid - 1])):
-            adm_to_pid[adm_id] = pid
-            adm_id += 1
-
-    for aid in range(1, min(adm_id, n_admissions + 1)):
-        pid = adm_to_pid[aid]
-        admit_offset = int(RNG.integers(0, 730))
+    for aid, pid in adm_to_pid.items():
+        admit_offset = int(rng.integers(0, 1825))
         admit_dt = base_date + timedelta(days=admit_offset)
 
         n_meds = int(
-            RNG.integers(max(1, meds_per_admission - 2), meds_per_admission + 3)
+            rng.integers(max(1, meds_per_admission - 2), meds_per_admission + 3)
         )
         for _ in range(n_meds):
-            hours_offset = float(RNG.uniform(0, 168))
+            hours_offset = float(rng.uniform(0, 168))
             admin_dt = admit_dt + timedelta(hours=hours_offset)
-            med = RNG.choice(medications, p=med_weights)
+            med = rng.choice(medications, p=med_weights)
 
             patient_ids.append(pid)
             admission_ids.append(aid)
@@ -5552,19 +5530,59 @@ def make_sg_regulations() -> pl.DataFrame:
 
 def make_inventory_demand() -> pl.DataFrame:
     """
-    Simple time series for RL inventory management exercise (90 rows).
-    Demand follows a sinusoidal pattern with noise, range 20-50 units per day.
+    Multi-product demand time series for RL inventory management (3,650 rows).
+    10 SKUs × 365 days. Each SKU has distinct seasonality, trend, and noise.
+    Scaled from 90 rows (single product) to realistic multi-product scenario.
+    Uses local RNG to avoid disturbing global state.
     """
-    days = np.arange(1, 91)
-    # Sinusoidal base: mean 35, amplitude 10, period ~30 days
-    base_demand = 35 + 10 * np.sin(2 * math.pi * days / 30)
-    noise = RNG.normal(0, 3, size=90)
-    demand = np.clip(base_demand + noise, 20, 50).astype(int)
+    rng = np.random.default_rng(4205)
+    n_days = 365
+    skus = [
+        "SKU-001-electronics",
+        "SKU-002-groceries",
+        "SKU-003-clothing",
+        "SKU-004-household",
+        "SKU-005-pharmacy",
+        "SKU-006-toys",
+        "SKU-007-sports",
+        "SKU-008-books",
+        "SKU-009-beauty",
+        "SKU-010-garden",
+    ]
+    # Each SKU: (base_demand, amplitude, period_days, trend_per_day, noise_std)
+    sku_params = [
+        (80, 20, 30, 0.05, 8),  # electronics: high demand, monthly cycle
+        (200, 30, 7, 0.0, 15),  # groceries: very high, weekly cycle
+        (50, 25, 90, 0.02, 6),  # clothing: seasonal (quarterly)
+        (60, 10, 30, 0.0, 5),  # household: steady, monthly
+        (40, 5, 7, 0.01, 4),  # pharmacy: steady, weekly
+        (30, 40, 365, 0.0, 10),  # toys: huge holiday spike
+        (25, 15, 180, 0.0, 5),  # sports: semi-annual
+        (20, 8, 30, -0.01, 3),  # books: declining, monthly
+        (45, 12, 90, 0.03, 6),  # beauty: growing, quarterly
+        (35, 20, 365, 0.0, 7),  # garden: annual cycle
+    ]
+
+    all_days = []
+    all_skus = []
+    all_demand = []
+
+    for sku, (base, amp, period, trend, noise_std) in zip(skus, sku_params):
+        days = np.arange(1, n_days + 1)
+        seasonal = amp * np.sin(2 * math.pi * days / period)
+        trend_component = trend * days
+        noise = rng.normal(0, noise_std, size=n_days)
+        demand = np.clip(base + seasonal + trend_component + noise, 0, 500).astype(int)
+
+        all_days.extend(days.tolist())
+        all_skus.extend([sku] * n_days)
+        all_demand.extend(demand.tolist())
 
     return pl.DataFrame(
         {
-            "day": days.tolist(),
-            "demand": demand.tolist(),
+            "day": all_days,
+            "sku": all_skus,
+            "demand": all_demand,
         }
     )
 

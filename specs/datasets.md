@@ -42,9 +42,33 @@ Authoritative inventory of every dataset ASCENT exercises depend on — with sou
 - **Medium datasets** (10-200 MB): hosted on the Terrene Foundation Google Drive, downloaded via `gdown` on first access. The `ASCENTDataLoader` caches locally after first download.
 - **Large datasets** (>200 MB): hosted on the Terrene Foundation Google Drive, with `ASCENTDataLoader` supporting partial downloads and column-selective reads.
 
-## Known Size Gaps
+## Dataset Size Status (updated 2026-04-14)
 
-Some datasets documented in the curriculum v5 brief are currently undersized in the repo vs the specified target. Per memory note `project_data_hosting.md`: 8 datasets are 5-100× smaller than curriculum spec. This is a KNOWN GAP with the disposition **hosting infrastructure upgrade in progress**. The affected exercises run correctly at the current sizes; the curriculum gains statistical richness once the larger files land.
+### Resolved — scaled up in generate_datasets.py
+
+| Dataset              | Before           | After                             | Spec Target | Status                        |
+| -------------------- | ---------------- | --------------------------------- | ----------- | ----------------------------- |
+| Healthcare ICU       | 1,500 admissions | 60,000 admissions                 | 60K stays   | Met                           |
+| E-commerce Customers | 50,000           | 100,000 (capped; t-SNE is O(n^2)) | 200K        | Partial — full 200K via Drive |
+| Inventory Demand     | 90 rows          | 3,650 rows (10 SKUs × 365 days)   | Real-world  | Met                           |
+
+### Pending — real-world data sourcing via `scripts/source_real_datasets.py`
+
+| Dataset                | Current (synthetic) | Spec Target  | Real Source                                         | Blocker                                           |
+| ---------------------- | ------------------- | ------------ | --------------------------------------------------- | ------------------------------------------------- |
+| HDB Resale             | 150K (synthetic)    | 1M+ (real)   | data.gov.sg collections/189                         | API rate limits; manual CSV download works        |
+| Credit Card Fraud      | 50K (synthetic)     | 284K (real)  | Kaggle mlg-ulb/creditcardfraud                      | Needs Kaggle API credentials                      |
+| SG Parliament Speeches | 500 (synthetic)     | 100K+ (real) | parleh-mate/singapore-parliament-speeches on GitHub | Direct download, needs schema alignment           |
+| Product Reviews        | 2K (synthetic)      | 200K (real)  | McAuley-Lab/Amazon-Reviews-2023 on HuggingFace      | Needs `datasets` library, streaming download      |
+| SG News Corpus         | 5K (synthetic)      | 50K (real)   | CommonCrawl News filtered to .sg domains            | No ready-made dataset; extraction pipeline needed |
+
+### Sourcing workflow
+
+1. Run `scripts/source_real_datasets.py --dataset <name>` for each dataset
+2. Real data writes to `data/.real_staging/` for review
+3. Files <10 MB replace synthetic in `data/ascentNN/` (committed to git)
+4. Files >10 MB upload to Google Drive folder (ID: `16c3RkGmiwMWbjD7cJKbJx-JRZlgmQdws`)
+5. `ASCENTDataLoader` handles both paths transparently
 
 ## Licensing
 

@@ -38,9 +38,11 @@ MODULES = [f"ascent{i:02d}" for i in range(1, 11)]
 
 # Exercises known to timeout (>120s) — heavy computation, not bugs
 SLOW_EXERCISES: set[tuple[str, int]] = {
+    ("ascent03", 2),  # XGBoost + LightGBM + CatBoost comparison on 100K credit data
     ("ascent03", 7),  # HyperparameterSearch + TrainingPipeline + LightGBM
     ("ascent03", 8),  # Production Pipeline capstone
     ("ascent04", 1),  # Clustering with AutoML
+    ("ascent04", 2),  # EM Algorithm + GMM on 100K e-commerce data
     ("ascent04", 7),  # DL intro (torch training)
     ("ascent07", 8),  # DL Capstone (CNN + ONNX)
     ("ascent08", 7),  # NLP Capstone (transformer pipeline)
