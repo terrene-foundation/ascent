@@ -8,7 +8,7 @@ ASCENT is powered by the Kailash Python SDK. This spec captures which Kailash pa
 | -------------------- | ---------------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
 | `kailash` (Core SDK) | `>=2.8.5`              | M2-M9               | `WorkflowBuilder`, `LocalRuntime`, `PythonCodeNode`, `Node`, `@register_node`, `ConnectionManager` |
 | `kailash-ml`         | `>=0.9.0`              | M1-M10              | 13 engines + 6 ML agents + `RLTrainer` + `OnnxBridge` + `interop`                                  |
-| `kailash-dataflow`   | `>=2.0.6`              | M3                  | `@db.model`, `field()`, `db.express` CRUD                                                          |
+| `kailash-dataflow`   | `>=2.0.7`              | M3                  | `@db.model`, `field()`, `db.express` CRUD                                                          |
 | `kailash-nexus`      | `>=2.0.1`              | M4, M5, M6, M9, M10 | `Nexus`, auth (RBAC/JWT), middleware, plugins                                                      |
 | `kailash-kaizen`     | `>=2.7.3`              | M5, M6, M9, M10     | `Signature`, `InputField`, `OutputField`, `BaseAgent`, `Delegate`, `ReActAgent`, `Pipeline`        |
 | `kaizen-agents`      | `>=0.9.2`              | M5, M6, M9, M10     | 6+ specialised agents, coordination patterns, ML agents                                            |

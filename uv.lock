@@ -411,7 +411,7 @@ requires-dist = [
     { name = "jupyter", marker = "extra == 'notebooks'", specifier = ">=1.0" },
     { name = "kailash", specifier = ">=2.8.5" },
     { name = "kailash-align", specifier = ">=0.3.1" },
-    { name = "kailash-dataflow", specifier = ">=2.0.6" },
+    { name = "kailash-dataflow", specifier = ">=2.0.7" },
     { name = "kailash-kaizen", specifier = ">=2.7.3" },
     { name = "kailash-mcp", specifier = ">=0.2.3" },
     { name = "kailash-ml", specifier = ">=0.9.0" },
@@ -2640,7 +2640,7 @@ wheels = [
 
 [[package]]
 name = "kailash-dataflow"
-version = "2.0.6"
+version = "2.0.7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiomysql" },
@@ -2666,7 +2666,7 @@ dependencies = [
     { name = "uvicorn", extra = ["standard"] },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3b/72/0cfd4bc3f8e10bd69ce685eb5e793c62241a08b1c97784e881b26d76e40e/kailash_dataflow-2.0.6-py3-none-any.whl", hash = "sha256:4bfb5995625005082d6115ec650f48aec35bd47e50bc7d5dcdbd9cf87259b473", size = 1187682, upload-time = "2026-04-12T14:24:24.552Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/47/99aa83849c8cfa9608f054d037db7ad60d7485d4c8edb09cb6ee9766cb53/kailash_dataflow-2.0.7-py3-none-any.whl", hash = "sha256:824f2e59c28a5d75adb9412f4e7ac8d8e17f7a049f275179d32eff758ecab401", size = 1187962, upload-time = "2026-04-13T03:48:07.288Z" },
 ]
 
 [[package]]
