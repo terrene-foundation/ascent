@@ -352,7 +352,7 @@ async def _run_continuous_compliance():
     try:
         monitor = DriftMonitor(conn, psi_threshold=0.2)
         ref_df = pl.DataFrame(reference_data, schema=feature_names)
-        await monitor.set_reference(
+        await monitor.set_reference_data(
             model_name="compliance_monitor",
             reference_data=ref_df,
             feature_columns=feature_names,

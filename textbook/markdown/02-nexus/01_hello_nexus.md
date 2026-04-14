@@ -25,6 +25,16 @@ Nexus is analogous to web frameworks like FastAPI, but with a key difference: in
 
 This means you write the workflow once and it becomes available to web clients, terminal users, and AI agents at the same time.
 
+```mermaid
+flowchart LR
+    HTTP[HTTP client] --> N[Nexus instance]
+    CLI[CLI user] --> N
+    AI[AI agent / MCP] --> N
+    N --> R[HandlerRegistry]
+    R --> W[Registered Workflow]
+    W --> S[(Shared session + state)]
+```
+
 ### Why Use Nexus?
 
 Without Nexus, deploying a workflow requires writing separate HTTP routes, CLI argument parsers, and MCP tool registrations. Nexus eliminates this boilerplate by auto-generating all three interfaces from a single registration call.

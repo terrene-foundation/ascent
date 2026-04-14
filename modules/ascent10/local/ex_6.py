@@ -168,7 +168,7 @@ feature_names = [f"feature_{i}" for i in range(10)]
 
 async def _setup_drift_monitor():
     # TODO: ConnectionManager(":memory:"), initialise, build DriftMonitor
-    # TODO: at psi_threshold=0.2, set_reference with the polars wrapper.
+    # TODO: at psi_threshold=0.2, set_reference_data with the polars wrapper.
     ____
 
 

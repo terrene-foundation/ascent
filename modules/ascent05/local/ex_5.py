@@ -24,7 +24,7 @@ import os
 
 import polars as pl
 
-from kailash.mcp_server import MCPServer
+from kailash_mcp import MCPServer
 from kaizen_agents import Delegate
 
 from shared import ASCENTDataLoader
@@ -317,7 +317,7 @@ Why MCP matters at scale:
     - One server can serve many agents (internal + external)
 
 Production deployment flow:
-  1. python -m kailash.mcp_server serve ex_5_server.py --transport sse --port 8765
+  1. python modules/ascent05/local/ex_5_server.py  # runs the MCPServer directly
   2. Agent: await delegate.connect_mcp("http://localhost:8765/mcp")
   3. Agent discovers tools automatically → uses them in reasoning loop
 

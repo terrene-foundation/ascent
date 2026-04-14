@@ -6,12 +6,12 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Detect feature drift using PSI and KS-test, monitor
 #            performance degradation, and configure scheduled monitoring.
-#            Covers set_reference(), check_drift(), check_performance(),
+#            Covers set_reference_data(), check_drift(), check_performance(),
 #            schedule_monitoring(), and DriftSpec.
 # LEVEL: Intermediate
 # PARITY: Python-only (kailash-ml has no Rust counterpart)
 # VALIDATES: DriftMonitor, DriftReport, DriftSpec, FeatureDriftResult,
-#            PerformanceDegradationReport — set_reference(), check_drift(),
+#            PerformanceDegradationReport — set_reference_data(), check_drift(),
 #            check_performance(), get_drift_history(), schedule_monitoring()
 #
 # Run: uv run python textbook/python/05-ml/12_drift_monitor.py
@@ -58,9 +58,9 @@ async def main() -> None:
         }
     )
 
-    # ── 3. set_reference() — store per-feature reference distribution ────
+    # ── 3. set_reference_data() — store per-feature reference distribution ────
 
-    await monitor.set_reference(
+    await monitor.set_reference_data(
         model_name="churn_model",
         reference_data=reference_df,
         feature_columns=["age", "income", "tenure"],

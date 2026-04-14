@@ -75,7 +75,7 @@ async def setup_monitoring():
     monitor = ____
 
     # TODO: Set the reference distribution for "credit_default_lgbm"
-    # Hint: await monitor.set_reference(model_name=..., reference_data=...,
+    # Hint: await monitor.set_reference_data(model_name=..., reference_data=...,
     #         feature_columns=feature_cols)
     ____
 

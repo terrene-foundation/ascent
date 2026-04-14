@@ -26,6 +26,25 @@ Delegate uses three layers of configuration complexity:
 
 `Delegate.run()` is an async generator that yields typed `DelegateEvent` subclass instances. These are structured data for pattern matching, not raw strings:
 
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant D as Delegate
+    participant L as LLM provider
+    U->>D: run(prompt)
+    D->>L: send turn
+    L-->>D: stream tokens
+    D-->>U: TextDelta(text)
+    L-->>D: turn done
+    D-->>U: TurnComplete(tokens)
+    D->>D: check budget
+    alt budget exceeded
+        D-->>U: BudgetExhausted
+    else error
+        D-->>U: ErrorEvent
+    end
+```
+
 | Event Type        | When Yielded                    | Key Fields                           |
 | ----------------- | ------------------------------- | ------------------------------------ |
 | `TextDelta`       | Incremental text from the model | `text`                               |

@@ -334,7 +334,7 @@ async def simulate_retirement_automation():
     try:
         monitor = DriftMonitor(drift_conn, psi_threshold=0.25)
         ref_df = pl.DataFrame(reference_data, schema=feature_names)
-        await monitor.set_reference(
+        await monitor.set_reference_data(
             model_name="fraud_detector_v1",
             reference_data=ref_df,
             feature_columns=feature_names,

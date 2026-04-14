@@ -440,7 +440,7 @@ async def _run_drift_monitoring():
     try:
         mon = DriftMonitor(conn, psi_threshold=0.2)
         ref_df = pl.DataFrame(X_train[:1000], schema=feature_names)
-        await mon.set_reference(
+        await mon.set_reference_data(
             model_name="fraud_detector_v1",
             reference_data=ref_df,
             feature_columns=feature_names,

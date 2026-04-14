@@ -22,6 +22,22 @@ GovernanceEngine wraps compilation, clearance management, envelope management, a
 - **How**: `engine = GovernanceEngine(org_def)` compiles the org and provides all decision methods
 - **When**: Always use GovernanceEngine in production; use the lower-level functions only for testing
 
+```mermaid
+flowchart TD
+    REQ[verify_action role, action, context] --> VAC[Vacancy check]
+    VAC --> ENV[Envelope eval: financial, operational]
+    ENV --> CLR[Clearance / gradient check]
+    CLR --> CLS{Classify}
+    CLS -->|allowed| AA[auto_approved]
+    CLS -->|needs review| FL[flagged]
+    CLS -->|escalate| HD[held]
+    CLS -->|deny| BL[blocked]
+    AA --> AUD[(Audit verdict)]
+    FL --> AUD
+    HD --> AUD
+    BL --> AUD
+```
+
 ### Concept 2: verify_action() -- The Primary Decision API
 
 `verify_action()` combines vacancy checks, envelope evaluation, and gradient classification into a single call. It returns a `GovernanceVerdict` with a level (`auto_approved`, `flagged`, `held`, `blocked`) and an `allowed` boolean.

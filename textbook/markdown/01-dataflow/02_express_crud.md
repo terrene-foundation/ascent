@@ -29,6 +29,19 @@ When you create a record via `express.create()`, DataFlow automatically generate
 
 Fields with defaults in the model definition are applied automatically during creation. If you omit `done` from the create dict and the model declares `done: bool = False`, the record will have `done = False`.
 
+```mermaid
+flowchart TD
+    A[Caller] --> B{Operation type}
+    B -->|Single record CRUD| C[db.express.create / read / update]
+    B -->|Multi-step pipeline| D[WorkflowBuilder]
+    C --> E[Direct connection pool]
+    D --> F[Build graph]
+    F --> G[Instantiate nodes]
+    G --> H[Runtime execute]
+    H --> E
+    E --> I[(Database)]
+```
+
 ### Key API
 
 | Method             | Parameters                                   | Returns          | Description                 |

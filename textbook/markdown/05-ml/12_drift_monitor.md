@@ -14,13 +14,25 @@ Production models degrade when the data they receive drifts from the data they w
 
 ## Concepts
 
+```mermaid
+flowchart LR
+    TR[Training data] --> SR[set_reference_data]
+    SR --> RS[(Stored stats: PSI bins, KS CDF)]
+    LIVE[Live data] --> CD[check_drift]
+    RS --> CD
+    CD --> RPT[DriftReport per feature]
+    RPT --> AL{PSI > thr or KS p < thr?}
+    AL -->|yes| ALERT[Alert: drift detected]
+    AL -->|no| OK[No drift]
+```
+
 ### Concept 1: Reference Distribution
 
-Before checking for drift, you must store the training data distribution as a reference. `set_reference()` computes per-feature statistics (histograms for PSI, empirical CDF for KS) and persists them. All subsequent `check_drift()` calls compare current data against this reference.
+Before checking for drift, you must store the training data distribution as a reference. `set_reference_data()` computes per-feature statistics (histograms for PSI, empirical CDF for KS) and persists them. All subsequent `check_drift()` calls compare current data against this reference.
 
 - **What**: A stored statistical fingerprint of the training data distribution per feature
 - **Why**: Drift is defined relative to training data -- without a reference, there is nothing to compare against
-- **How**: `set_reference(model_name, reference_data, feature_columns)` computes and stores distribution statistics
+- **How**: `set_reference_data(model_name, reference_data, feature_columns)` computes and stores distribution statistics
 - **When**: Once after training (or retraining), before deploying the model
 
 ### Concept 2: PSI and KS-Test
@@ -55,7 +67,7 @@ Beyond feature drift, DriftMonitor tracks whether the model's actual performance
 | Method                  | Parameters                                                       | Returns                        | Description                      |
 | ----------------------- | ---------------------------------------------------------------- | ------------------------------ | -------------------------------- |
 | `DriftMonitor()`        | `conn`, `psi_threshold`, `ks_threshold`, `performance_threshold` | `DriftMonitor`                 | Create with thresholds           |
-| `set_reference()`       | `model_name`, `reference_data: pl.DataFrame`, `feature_columns`  | `None`                         | Store training distribution      |
+| `set_reference_data()`  | `model_name`, `reference_data: pl.DataFrame`, `feature_columns`  | `None`                         | Store training distribution      |
 | `check_drift()`         | `model_name`, `current_data: pl.DataFrame`                       | `DriftReport`                  | Compare current vs reference     |
 | `check_performance()`   | `model_name`, `predictions`, `actuals`, `baseline_metrics=None`  | `PerformanceDegradationReport` | Check metric degradation         |
 | `get_drift_history()`   | `model_name`, `limit=10`                                         | `list[DriftReport]`            | Retrieve stored drift reports    |
@@ -106,9 +118,9 @@ async def main() -> None:
         }
     )
 
-    # ── 3. set_reference() — store per-feature distribution ─────────
+    # ── 3. set_reference_data() — store per-feature distribution ─────────
 
-    await monitor.set_reference(
+    await monitor.set_reference_data(
         model_name="churn_model",
         reference_data=reference_df,
         feature_columns=["age", "income", "tenure"],
@@ -254,7 +266,7 @@ asyncio.run(main())
 
 2. **Reference data**: A Polars DataFrame representing the training distribution. DriftMonitor computes per-feature statistics from this data.
 
-3. **set_reference()**: Stores the statistical fingerprint. This must be called before any `check_drift()` call for that model.
+3. **set_reference_data()**: Stores the statistical fingerprint. This must be called before any `check_drift()` call for that model.
 
 4. **Stable check**: When current data follows the same distribution as the reference, `overall_severity` is `"none"` or `"moderate"`. Each `FeatureDriftResult` includes PSI, KS statistic, KS p-value, and drift type.
 
@@ -276,12 +288,12 @@ asyncio.run(main())
 
 ## Common Mistakes
 
-| Mistake                                          | Correct Pattern                            | Why                                                                   |
-| ------------------------------------------------ | ------------------------------------------ | --------------------------------------------------------------------- |
-| Calling `check_drift()` before `set_reference()` | Always call `set_reference()` first        | There is no reference to compare against; raises `ValueError`         |
-| Using too-small reference data                   | Use 500+ rows for reliable statistics      | Small samples produce noisy PSI/KS values that trigger false alarms   |
-| Setting PSI threshold too low                    | Start with 0.2 (industry standard)         | Thresholds below 0.1 flag minor natural variation as drift            |
-| Forgetting to call `shutdown()` on exit          | Call `shutdown()` in your cleanup/teardown | Background tasks keep the event loop alive, preventing clean shutdown |
+| Mistake                                               | Correct Pattern                            | Why                                                                   |
+| ----------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
+| Calling `check_drift()` before `set_reference_data()` | Always call `set_reference_data()` first   | There is no reference to compare against; raises `ValueError`         |
+| Using too-small reference data                        | Use 500+ rows for reliable statistics      | Small samples produce noisy PSI/KS values that trigger false alarms   |
+| Setting PSI threshold too low                         | Start with 0.2 (industry standard)         | Thresholds below 0.1 flag minor natural variation as drift            |
+| Forgetting to call `shutdown()` on exit               | Call `shutdown()` in your cleanup/teardown | Background tasks keep the event loop alive, preventing clean shutdown |
 
 ## Exercises
 
@@ -294,7 +306,7 @@ asyncio.run(main())
 ## Key Takeaways
 
 - DriftMonitor detects feature distribution shift using PSI and KS-test per feature
-- `set_reference()` must be called before any drift checks -- it stores the training distribution
+- `set_reference_data()` must be called before any drift checks -- it stores the training distribution
 - `check_drift()` returns a `DriftReport` with per-feature results, overall severity, and drifted feature list
 - `check_performance()` compares current prediction metrics against a stored baseline
 - `DriftSpec` enables per-check custom thresholds and feature selection

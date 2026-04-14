@@ -485,6 +485,72 @@
   <section>
     <h2>RoPE — Rotary Position Encoding</h2>
     <span class="marker marker-theory">Theory</span>
+    <div class="svg-diagram">
+      <svg width="1080" height="250" viewBox="0 0 1080 250">
+        <defs>
+          <marker id="m9-rope-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+          </marker>
+          <marker id="m9-rope-q" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#DC2626"/>
+          </marker>
+          <marker id="m9-rope-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563EB"/>
+          </marker>
+        </defs>
+        <!-- Title -->
+        <text x="160" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Position m=2: rotate q,k by 2θ</text>
+        <text x="540" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Position m=5: rotate by 5θ (further)</text>
+        <text x="900" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Inner product depends only on (m−n)</text>
+        <!-- Left circle: m=2 -->
+        <circle cx="160" cy="130" r="80" fill="#F8FAFC" stroke="#CBD5E1"/>
+        <line x1="80" y1="130" x2="240" y2="130" stroke="#CBD5E1" stroke-dasharray="3,3"/>
+        <line x1="160" y1="50" x2="160" y2="210" stroke="#CBD5E1" stroke-dasharray="3,3"/>
+        <!-- Original q and k (faint) -->
+        <line x1="160" y1="130" x2="230" y2="130" stroke="#FCA5A5" stroke-width="2" stroke-dasharray="4,3"/>
+        <line x1="160" y1="130" x2="220" y2="100" stroke="#93C5FD" stroke-width="2" stroke-dasharray="4,3"/>
+        <text x="234" y="134" font-size="9" fill="#FCA5A5">q₀</text>
+        <text x="224" y="96" font-size="9" fill="#93C5FD">k₀</text>
+        <!-- Rotated q and k by 2θ (small angle) -->
+        <line x1="160" y1="130" x2="225" y2="105" stroke="#DC2626" stroke-width="2.5" marker-end="url(#m9-rope-q)"/>
+        <line x1="160" y1="130" x2="200" y2="65" stroke="#2563EB" stroke-width="2.5" marker-end="url(#m9-rope-k)"/>
+        <text x="232" y="105" font-size="10" font-weight="700" fill="#DC2626">q₂</text>
+        <text x="190" y="60" font-size="10" font-weight="700" fill="#2563EB">k₂</text>
+        <!-- arc indicator -->
+        <path d="M 215 130 A 55 55 0 0 0 200 95" fill="none" stroke="#0D9488" stroke-width="1.5"/>
+        <text x="222" y="115" font-size="9" fill="#0D9488">2θ</text>
+        <text x="160" y="234" text-anchor="middle" font-size="10" fill="#475569">m = 2</text>
+        <!-- Middle circle: m=5 -->
+        <circle cx="540" cy="130" r="80" fill="#F8FAFC" stroke="#CBD5E1"/>
+        <line x1="460" y1="130" x2="620" y2="130" stroke="#CBD5E1" stroke-dasharray="3,3"/>
+        <line x1="540" y1="50" x2="540" y2="210" stroke="#CBD5E1" stroke-dasharray="3,3"/>
+        <line x1="540" y1="130" x2="610" y2="130" stroke="#FCA5A5" stroke-width="2" stroke-dasharray="4,3"/>
+        <line x1="540" y1="130" x2="600" y2="100" stroke="#93C5FD" stroke-width="2" stroke-dasharray="4,3"/>
+        <text x="614" y="134" font-size="9" fill="#FCA5A5">q₀</text>
+        <text x="604" y="96" font-size="9" fill="#93C5FD">k₀</text>
+        <!-- Rotated q and k by 5θ (larger angle) -->
+        <line x1="540" y1="130" x2="510" y2="65" stroke="#DC2626" stroke-width="2.5" marker-end="url(#m9-rope-q)"/>
+        <line x1="540" y1="130" x2="475" y2="95" stroke="#2563EB" stroke-width="2.5" marker-end="url(#m9-rope-k)"/>
+        <text x="500" y="60" font-size="10" font-weight="700" fill="#DC2626">q₅</text>
+        <text x="460" y="92" font-size="10" font-weight="700" fill="#2563EB">k₅</text>
+        <!-- arc -->
+        <path d="M 605 130 A 65 65 0 0 0 510 65" fill="none" stroke="#0D9488" stroke-width="1.5"/>
+        <text x="582" y="100" font-size="9" fill="#0D9488">5θ</text>
+        <text x="540" y="234" text-anchor="middle" font-size="10" fill="#475569">m = 5</text>
+        <!-- Right panel: dot product -->
+        <rect x="720" y="40" width="350" height="200" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+        <text x="895" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Key property of RoPE</text>
+        <text x="735" y="86" font-size="10" fill="#475569">For original vectors q, k and</text>
+        <text x="735" y="100" font-size="10" fill="#475569">positions m, n:</text>
+        <text x="895" y="124" text-anchor="middle" font-size="11" font-weight="700" fill="#0D9488">⟨ R_m q , R_n k ⟩ = ⟨ q , R_(n−m) k ⟩</text>
+        <text x="735" y="150" font-size="10" fill="#475569">→ Attention score depends only</text>
+        <text x="735" y="164" font-size="10" fill="#475569">    on the relative offset (n−m),</text>
+        <text x="735" y="178" font-size="10" fill="#475569">    not on absolute m or n.</text>
+        <text x="735" y="202" font-size="10" font-weight="700" fill="#DC2626">No learned PE, no add op</text>
+        <text x="735" y="216" font-size="10" font-weight="700" fill="#DC2626">Extrapolates beyond train length</text>
+        <text x="735" y="230" font-size="9" fill="#64748B">Used by LLaMA, Mistral, Gemma, Qwen, DeepSeek</text>
+      </svg>
+    </div>
     <p>RoPE encodes position by <strong>rotating</strong> query and key vectors in 2D subspaces:</p>
     <div class="equation-box">
       <span class="katex-display">f(x_m, m) = x_m e^{im\theta} = \begin{pmatrix} \cos m\theta & -\sin m\theta \\ \sin m\theta & \cos m\theta \end{pmatrix} \begin{pmatrix} x_m^{(1)} \\ x_m^{(2)} \end{pmatrix}</span>
@@ -503,6 +569,118 @@
   <section>
     <h2>GQA — Grouped-Query Attention</h2>
     <span class="marker marker-advanced">Advanced</span>
+    <div class="svg-diagram">
+      <svg width="1080" height="220" viewBox="0 0 1080 220">
+        <!-- Title row -->
+        <text x="120" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">MHA — every head has its own K/V</text>
+        <text x="450" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">GQA — groups share K/V (Llama 3)</text>
+        <text x="780" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">MQA — all heads share 1 K/V</text>
+        <!-- === MHA block === -->
+        <g transform="translate(20, 40)">
+          <!-- 8 Q heads -->
+          <g font-size="9" fill="#991B1B">
+            <rect x="0"  y="0" width="24" height="24" fill="#FEE2E2" stroke="#DC2626"/><text x="12" y="16" text-anchor="middle">Q₁</text>
+            <rect x="28" y="0" width="24" height="24" fill="#FEE2E2" stroke="#DC2626"/><text x="40" y="16" text-anchor="middle">Q₂</text>
+            <rect x="56" y="0" width="24" height="24" fill="#FEE2E2" stroke="#DC2626"/><text x="68" y="16" text-anchor="middle">Q₃</text>
+            <rect x="84" y="0" width="24" height="24" fill="#FEE2E2" stroke="#DC2626"/><text x="96" y="16" text-anchor="middle">Q₄</text>
+            <rect x="112" y="0" width="24" height="24" fill="#FEE2E2" stroke="#DC2626"/><text x="124" y="16" text-anchor="middle">Q₅</text>
+            <rect x="140" y="0" width="24" height="24" fill="#FEE2E2" stroke="#DC2626"/><text x="152" y="16" text-anchor="middle">Q₆</text>
+            <rect x="168" y="0" width="24" height="24" fill="#FEE2E2" stroke="#DC2626"/><text x="180" y="16" text-anchor="middle">Q₇</text>
+            <rect x="196" y="0" width="24" height="24" fill="#FEE2E2" stroke="#DC2626"/><text x="208" y="16" text-anchor="middle">Q₈</text>
+          </g>
+          <!-- 8 K/V heads (MHA) -->
+          <g font-size="9" fill="#1E3A8A">
+            <rect x="0"  y="60" width="24" height="24" fill="#DBEAFE" stroke="#2563EB"/><text x="12" y="76" text-anchor="middle">K₁V₁</text>
+            <rect x="28" y="60" width="24" height="24" fill="#DBEAFE" stroke="#2563EB"/><text x="40" y="76" text-anchor="middle">K₂V₂</text>
+            <rect x="56" y="60" width="24" height="24" fill="#DBEAFE" stroke="#2563EB"/><text x="68" y="76" text-anchor="middle">K₃V₃</text>
+            <rect x="84" y="60" width="24" height="24" fill="#DBEAFE" stroke="#2563EB"/><text x="96" y="76" text-anchor="middle">K₄V₄</text>
+            <rect x="112" y="60" width="24" height="24" fill="#DBEAFE" stroke="#2563EB"/><text x="124" y="76" text-anchor="middle">K₅V₅</text>
+            <rect x="140" y="60" width="24" height="24" fill="#DBEAFE" stroke="#2563EB"/><text x="152" y="76" text-anchor="middle">K₆V₆</text>
+            <rect x="168" y="60" width="24" height="24" fill="#DBEAFE" stroke="#2563EB"/><text x="180" y="76" text-anchor="middle">K₇V₇</text>
+            <rect x="196" y="60" width="24" height="24" fill="#DBEAFE" stroke="#2563EB"/><text x="208" y="76" text-anchor="middle">K₈V₈</text>
+          </g>
+          <!-- 8 lines Q→KV -->
+          <g stroke="#94A3B8" stroke-width="1">
+            <line x1="12"  y1="24" x2="12"  y2="60"/>
+            <line x1="40"  y1="24" x2="40"  y2="60"/>
+            <line x1="68"  y1="24" x2="68"  y2="60"/>
+            <line x1="96"  y1="24" x2="96"  y2="60"/>
+            <line x1="124" y1="24" x2="124" y2="60"/>
+            <line x1="152" y1="24" x2="152" y2="60"/>
+            <line x1="180" y1="24" x2="180" y2="60"/>
+            <line x1="208" y1="24" x2="208" y2="60"/>
+          </g>
+          <text x="110" y="110" text-anchor="middle" font-size="10" fill="#475569">8 heads × 8 K/V pairs</text>
+          <text x="110" y="124" text-anchor="middle" font-size="10" fill="#DC2626" font-weight="700">KV cache: 8× baseline</text>
+          <text x="110" y="144" text-anchor="middle" font-size="9" fill="#64748B">max quality, max memory</text>
+        </g>
+        <!-- === GQA block (center, 8 Q / 4 KV groups) === -->
+        <g transform="translate(340, 40)">
+          <g font-size="9" fill="#92400E">
+            <rect x="0"  y="0" width="24" height="24" fill="#FEF3C7" stroke="#D97706"/><text x="12" y="16" text-anchor="middle">Q₁</text>
+            <rect x="28" y="0" width="24" height="24" fill="#FEF3C7" stroke="#D97706"/><text x="40" y="16" text-anchor="middle">Q₂</text>
+            <rect x="56" y="0" width="24" height="24" fill="#FEF3C7" stroke="#D97706"/><text x="68" y="16" text-anchor="middle">Q₃</text>
+            <rect x="84" y="0" width="24" height="24" fill="#FEF3C7" stroke="#D97706"/><text x="96" y="16" text-anchor="middle">Q₄</text>
+            <rect x="112" y="0" width="24" height="24" fill="#FEF3C7" stroke="#D97706"/><text x="124" y="16" text-anchor="middle">Q₅</text>
+            <rect x="140" y="0" width="24" height="24" fill="#FEF3C7" stroke="#D97706"/><text x="152" y="16" text-anchor="middle">Q₆</text>
+            <rect x="168" y="0" width="24" height="24" fill="#FEF3C7" stroke="#D97706"/><text x="180" y="16" text-anchor="middle">Q₇</text>
+            <rect x="196" y="0" width="24" height="24" fill="#FEF3C7" stroke="#D97706"/><text x="208" y="16" text-anchor="middle">Q₈</text>
+          </g>
+          <!-- 4 shared K/V -->
+          <g font-size="9" fill="#92400E">
+            <rect x="14" y="60" width="52" height="24" fill="#FDBA74" stroke="#D97706"/><text x="40" y="76" text-anchor="middle">K¹V¹</text>
+            <rect x="70" y="60" width="52" height="24" fill="#FDBA74" stroke="#D97706"/><text x="96" y="76" text-anchor="middle">K²V²</text>
+            <rect x="126" y="60" width="52" height="24" fill="#FDBA74" stroke="#D97706"/><text x="152" y="76" text-anchor="middle">K³V³</text>
+            <rect x="182" y="60" width="52" height="24" fill="#FDBA74" stroke="#D97706"/><text x="208" y="76" text-anchor="middle">K⁴V⁴</text>
+          </g>
+          <!-- Q→KV lines in 4 groups of 2 -->
+          <g stroke="#94A3B8" stroke-width="1">
+            <line x1="12"  y1="24" x2="40"  y2="60"/><line x1="40"  y1="24" x2="40"  y2="60"/>
+            <line x1="68"  y1="24" x2="96"  y2="60"/><line x1="96"  y1="24" x2="96"  y2="60"/>
+            <line x1="124" y1="24" x2="152" y2="60"/><line x1="152" y1="24" x2="152" y2="60"/>
+            <line x1="180" y1="24" x2="208" y2="60"/><line x1="208" y1="24" x2="208" y2="60"/>
+          </g>
+          <text x="110" y="110" text-anchor="middle" font-size="10" fill="#475569">8 heads → 4 K/V groups</text>
+          <text x="110" y="124" text-anchor="middle" font-size="10" fill="#D97706" font-weight="700">KV cache: 4× baseline</text>
+          <text x="110" y="144" text-anchor="middle" font-size="9" fill="#64748B">near-MHA quality, 2× faster</text>
+        </g>
+        <!-- === MQA block === -->
+        <g transform="translate(660, 40)">
+          <g font-size="9" fill="#0D9488">
+            <rect x="0"  y="0" width="24" height="24" fill="#CCFBF1" stroke="#0D9488"/><text x="12" y="16" text-anchor="middle">Q₁</text>
+            <rect x="28" y="0" width="24" height="24" fill="#CCFBF1" stroke="#0D9488"/><text x="40" y="16" text-anchor="middle">Q₂</text>
+            <rect x="56" y="0" width="24" height="24" fill="#CCFBF1" stroke="#0D9488"/><text x="68" y="16" text-anchor="middle">Q₃</text>
+            <rect x="84" y="0" width="24" height="24" fill="#CCFBF1" stroke="#0D9488"/><text x="96" y="16" text-anchor="middle">Q₄</text>
+            <rect x="112" y="0" width="24" height="24" fill="#CCFBF1" stroke="#0D9488"/><text x="124" y="16" text-anchor="middle">Q₅</text>
+            <rect x="140" y="0" width="24" height="24" fill="#CCFBF1" stroke="#0D9488"/><text x="152" y="16" text-anchor="middle">Q₆</text>
+            <rect x="168" y="0" width="24" height="24" fill="#CCFBF1" stroke="#0D9488"/><text x="180" y="16" text-anchor="middle">Q₇</text>
+            <rect x="196" y="0" width="24" height="24" fill="#CCFBF1" stroke="#0D9488"/><text x="208" y="16" text-anchor="middle">Q₈</text>
+          </g>
+          <!-- 1 shared K/V spanning all Q -->
+          <rect x="14" y="60" width="220" height="24" fill="#14B8A6" stroke="#0D9488"/>
+          <text x="124" y="76" text-anchor="middle" font-size="10" font-weight="700" fill="white">K V   (shared)</text>
+          <!-- Q→KV lines all funnel to one -->
+          <g stroke="#94A3B8" stroke-width="1">
+            <line x1="12"  y1="24" x2="124" y2="60"/>
+            <line x1="40"  y1="24" x2="124" y2="60"/>
+            <line x1="68"  y1="24" x2="124" y2="60"/>
+            <line x1="96"  y1="24" x2="124" y2="60"/>
+            <line x1="124" y1="24" x2="124" y2="60"/>
+            <line x1="152" y1="24" x2="124" y2="60"/>
+            <line x1="180" y1="24" x2="124" y2="60"/>
+            <line x1="208" y1="24" x2="124" y2="60"/>
+          </g>
+          <text x="110" y="110" text-anchor="middle" font-size="10" fill="#475569">8 heads → 1 K/V pair</text>
+          <text x="110" y="124" text-anchor="middle" font-size="10" fill="#0D9488" font-weight="700">KV cache: 1× baseline</text>
+          <text x="110" y="144" text-anchor="middle" font-size="9" fill="#64748B">min memory, quality hit</text>
+        </g>
+        <!-- Footer summary -->
+        <rect x="20" y="190" width="1040" height="26" rx="4" fill="#F1F5F9" stroke="#CBD5E1"/>
+        <text x="540" y="207" text-anchor="middle" font-size="10" fill="#334155">
+          Llama 3 70B uses 64 Q heads grouped into 8 K/V groups — 8× smaller KV cache than 64-head MHA at &lt;1% quality loss.
+        </text>
+      </svg>
+    </div>
     <div class="columns">
       <div class="col">
         <h3>Multi-Head Attention (MHA)</h3>
@@ -559,6 +737,78 @@
   <section>
     <h2>KV Cache — Why Inference Memory Grows</h2>
     <span class="marker marker-advanced">Advanced</span>
+    <div class="svg-diagram">
+      <svg width="1080" height="240" viewBox="0 0 1080 240">
+        <defs>
+          <marker id="m9-kv-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+          </marker>
+        </defs>
+        <text x="540" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Llama 3 — KV cache per request, FP16 precision</text>
+        <!-- Plot frame -->
+        <line x1="100" y1="200" x2="100" y2="40" stroke="#475569" stroke-width="1.2" marker-end="url(#m9-kv-arrow)"/>
+        <line x1="100" y1="200" x2="850" y2="200" stroke="#475569" stroke-width="1.2" marker-end="url(#m9-kv-arrow)"/>
+        <text x="60" y="44" text-anchor="end" font-size="9" fill="#475569">GB</text>
+        <text x="858" y="216" font-size="9" fill="#475569">tokens</text>
+        <!-- y-axis ticks -->
+        <g font-size="9" fill="#64748B">
+          <line x1="96" y1="200" x2="100" y2="200" stroke="#64748B"/><text x="92" y="204" text-anchor="end">0</text>
+          <line x1="96" y1="160" x2="100" y2="160" stroke="#64748B"/><text x="92" y="164" text-anchor="end">10</text>
+          <line x1="96" y1="120" x2="100" y2="120" stroke="#64748B"/><text x="92" y="124" text-anchor="end">20</text>
+          <line x1="96" y1="80"  x2="100" y2="80" stroke="#64748B"/><text x="92" y="84" text-anchor="end">30</text>
+          <line x1="96" y1="50"  x2="100" y2="50" stroke="#64748B"/><text x="92" y="54" text-anchor="end">40</text>
+        </g>
+        <!-- Group: 8B (teal), 70B (blue) -->
+        <!-- 8B at 1k = 0.13 GB, 8k = 1.0, 32k = 4.2, 128k = 16.8 -->
+        <!-- 70B at 1k = 0.33 GB, 8k = 2.6, 32k = 10.5, 128k = 42 -->
+        <!-- Bar groups -->
+        <!-- group 1k -->
+        <g>
+          <rect x="160" y="199" width="36" height="1" fill="#0D9488"/>
+          <rect x="200" y="198" width="36" height="2" fill="#2563EB"/>
+          <text x="198" y="216" text-anchor="middle" font-size="9" fill="#475569">1K</text>
+          <text x="178" y="194" text-anchor="middle" font-size="8" fill="#0D9488">0.13</text>
+          <text x="218" y="190" text-anchor="middle" font-size="8" fill="#2563EB">0.33</text>
+        </g>
+        <!-- group 8k -->
+        <g>
+          <rect x="290" y="196" width="36" height="4" fill="#0D9488"/>
+          <rect x="330" y="190" width="36" height="10" fill="#2563EB"/>
+          <text x="328" y="216" text-anchor="middle" font-size="9" fill="#475569">8K</text>
+          <text x="308" y="190" text-anchor="middle" font-size="8" fill="#0D9488">1.0</text>
+          <text x="348" y="184" text-anchor="middle" font-size="8" fill="#2563EB">2.6</text>
+        </g>
+        <!-- group 32k -->
+        <g>
+          <rect x="420" y="183" width="36" height="17" fill="#0D9488"/>
+          <rect x="460" y="158" width="36" height="42" fill="#2563EB"/>
+          <text x="458" y="216" text-anchor="middle" font-size="9" fill="#475569">32K</text>
+          <text x="438" y="178" text-anchor="middle" font-size="8" fill="#0D9488">4.2</text>
+          <text x="478" y="152" text-anchor="middle" font-size="8" fill="#2563EB">10.5</text>
+        </g>
+        <!-- group 128k -->
+        <g>
+          <rect x="550" y="133" width="36" height="67" fill="#0D9488"/>
+          <rect x="590" y="50" width="36" height="150" fill="#2563EB"/>
+          <text x="590" y="216" text-anchor="middle" font-size="9" fill="#475569">128K</text>
+          <text x="568" y="128" text-anchor="middle" font-size="8" fill="#0D9488">16.8</text>
+          <text x="608" y="44" text-anchor="middle" font-size="8" font-weight="700" fill="#2563EB">42</text>
+        </g>
+        <!-- Legend -->
+        <rect x="660" y="50" width="14" height="12" fill="#0D9488"/>
+        <text x="680" y="60" font-size="10" fill="#475569">Llama 3 8B (32 layers, GQA 8 KV heads)</text>
+        <rect x="660" y="68" width="14" height="12" fill="#2563EB"/>
+        <text x="680" y="78" font-size="10" fill="#475569">Llama 3 70B (80 layers, GQA 8 KV heads)</text>
+        <!-- Side panel -->
+        <rect x="660" y="92" width="400" height="108" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+        <text x="860" y="110" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">KV cache = 2 · L · h_kv · d_head · seq · bytes</text>
+        <text x="670" y="130" font-size="10" fill="#475569">Linear in seq_len → 16× cost from 1K to 128K.</text>
+        <text x="670" y="148" font-size="10" fill="#DC2626" font-weight="700">42 GB at 128K is per concurrent request.</text>
+        <text x="670" y="166" font-size="10" fill="#475569">Mitigations: GQA / MLA shrink h_kv,</text>
+        <text x="670" y="180" font-size="10" fill="#475569">PagedAttention pages cache like virtual memory,</text>
+        <text x="670" y="194" font-size="10" fill="#475569">FlashAttention recomputes tiles on the fly.</text>
+      </svg>
+    </div>
     <p>During generation, the model reuses key-value pairs from all previous tokens. This <strong>KV cache</strong> grows with context length:</p>
     <div class="equation-box">
       <span class="katex-display">\text{KV cache} = 2 \times n_{\text{layers}} \times n_{\text{heads}} \times d_{\text{head}} \times \text{seq\_len} \times \text{precision}</span>
@@ -997,6 +1247,88 @@
     <h2>Mixture-of-Experts (MoE) Architecture</h2>
     <span class="marker marker-theory">Theory</span>
     <p>MoE activates only a subset of parameters for each token:</p>
+    <div class="svg-diagram">
+      <svg width="1080" height="240" viewBox="0 0 1080 240">
+        <defs>
+          <marker id="moe-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+          </marker>
+          <marker id="moe-arrow-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#0D9488"/>
+          </marker>
+          <marker id="moe-arrow-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#CBD5E1"/>
+          </marker>
+        </defs>
+        <!-- Input token -->
+        <rect x="20" y="100" width="110" height="50" rx="6" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
+        <text x="75" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">token x</text>
+        <text x="75" y="138" text-anchor="middle" font-size="9" fill="#64748B">hidden state</text>
+        <line x1="130" y1="125" x2="175" y2="125" stroke="#475569" stroke-width="1.5" marker-end="url(#moe-arrow)"/>
+        <!-- Router / gate -->
+        <rect x="180" y="85" width="140" height="80" rx="8" fill="#F3E8FF" stroke="#7C3AED" stroke-width="2"/>
+        <text x="250" y="108" text-anchor="middle" font-size="12" font-weight="700" fill="#5B21B6">Router g(x)</text>
+        <text x="250" y="126" text-anchor="middle" font-size="9" fill="#475569">softmax(W·x)</text>
+        <text x="250" y="140" text-anchor="middle" font-size="9" fill="#475569">→ TopK = 2</text>
+        <text x="250" y="156" text-anchor="middle" font-size="9" fill="#5B21B6" font-weight="700">pick 2 of 16 experts</text>
+        <!-- Gate output scores -->
+        <text x="335" y="100" font-size="9" fill="#475569">scores:</text>
+        <text x="335" y="114" font-size="9" fill="#5B21B6">E₁ 0.02  E₂ <tspan font-weight="700" fill="#0D9488">0.41</tspan></text>
+        <text x="335" y="128" font-size="9" fill="#5B21B6">E₃ 0.03  E₄ 0.04</text>
+        <text x="335" y="142" font-size="9" fill="#5B21B6">E₅ 0.01  E₆ 0.02</text>
+        <text x="335" y="156" font-size="9" fill="#5B21B6">E₇ <tspan font-weight="700" fill="#0D9488">0.37</tspan>  … E₁₆ 0.01</text>
+        <!-- Expert bank (16 boxes, 2 rows × 8) -->
+        <g transform="translate(500, 30)">
+          <text x="180" y="12" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">16 expert FFNs (per MoE layer)</text>
+          <!-- row 1 -->
+          <rect x="0"   y="20" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="20" y="40" text-anchor="middle" font-size="9" fill="#94A3B8">E₁</text>
+          <rect x="45"  y="20" width="40" height="32" fill="#F0FDFA" stroke="#0D9488" stroke-width="2"/><text x="65" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="#0D9488">E₂ ✓</text>
+          <rect x="90"  y="20" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="110" y="40" text-anchor="middle" font-size="9" fill="#94A3B8">E₃</text>
+          <rect x="135" y="20" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="155" y="40" text-anchor="middle" font-size="9" fill="#94A3B8">E₄</text>
+          <rect x="180" y="20" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="200" y="40" text-anchor="middle" font-size="9" fill="#94A3B8">E₅</text>
+          <rect x="225" y="20" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="245" y="40" text-anchor="middle" font-size="9" fill="#94A3B8">E₆</text>
+          <rect x="270" y="20" width="40" height="32" fill="#F0FDFA" stroke="#0D9488" stroke-width="2"/><text x="290" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="#0D9488">E₇ ✓</text>
+          <rect x="315" y="20" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="335" y="40" text-anchor="middle" font-size="9" fill="#94A3B8">E₈</text>
+          <!-- row 2 -->
+          <rect x="0"   y="58" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="20" y="78" text-anchor="middle" font-size="9" fill="#94A3B8">E₉</text>
+          <rect x="45"  y="58" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="65" y="78" text-anchor="middle" font-size="9" fill="#94A3B8">E₁₀</text>
+          <rect x="90"  y="58" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="110" y="78" text-anchor="middle" font-size="9" fill="#94A3B8">E₁₁</text>
+          <rect x="135" y="58" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="155" y="78" text-anchor="middle" font-size="9" fill="#94A3B8">E₁₂</text>
+          <rect x="180" y="58" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="200" y="78" text-anchor="middle" font-size="9" fill="#94A3B8">E₁₃</text>
+          <rect x="225" y="58" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="245" y="78" text-anchor="middle" font-size="9" fill="#94A3B8">E₁₄</text>
+          <rect x="270" y="58" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="290" y="78" text-anchor="middle" font-size="9" fill="#94A3B8">E₁₅</text>
+          <rect x="315" y="58" width="40" height="32" fill="#F1F5F9" stroke="#CBD5E1"/><text x="335" y="78" text-anchor="middle" font-size="9" fill="#94A3B8">E₁₆</text>
+        </g>
+        <!-- Router → active experts (green arrows) -->
+        <line x1="320" y1="115" x2="545" y2="66" stroke="#0D9488" stroke-width="1.8" marker-end="url(#moe-arrow-on)"/>
+        <line x1="320" y1="135" x2="770" y2="66" stroke="#0D9488" stroke-width="1.8" marker-end="url(#moe-arrow-on)"/>
+        <!-- Router → inactive (faint) -->
+        <line x1="320" y1="125" x2="520" y2="66" stroke="#E2E8F0" stroke-width="1"/>
+        <line x1="320" y1="125" x2="590" y2="66" stroke="#E2E8F0" stroke-width="1"/>
+        <line x1="320" y1="125" x2="615" y2="66" stroke="#E2E8F0" stroke-width="1"/>
+        <!-- Active experts → weighted sum -->
+        <line x1="565" y1="82" x2="720" y2="155" stroke="#0D9488" stroke-width="1.5"/>
+        <text x="620" y="118" font-size="9" fill="#0D9488" font-weight="700">0.41</text>
+        <line x1="790" y1="82" x2="720" y2="155" stroke="#0D9488" stroke-width="1.5"/>
+        <text x="775" y="118" font-size="9" fill="#0D9488" font-weight="700">0.37</text>
+        <!-- Weighted sum -->
+        <rect x="675" y="155" width="100" height="50" rx="6" fill="#F0FDFA" stroke="#0D9488" stroke-width="2"/>
+        <text x="725" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="#0D9488">Σ gᵢ · Eᵢ(x)</text>
+        <text x="725" y="194" text-anchor="middle" font-size="9" fill="#475569">weighted sum</text>
+        <line x1="775" y1="180" x2="820" y2="180" stroke="#475569" stroke-width="1.5" marker-end="url(#moe-arrow)"/>
+        <!-- Output -->
+        <rect x="825" y="155" width="100" height="50" rx="6" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
+        <text x="875" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">y</text>
+        <text x="875" y="194" text-anchor="middle" font-size="9" fill="#64748B">next layer</text>
+        <!-- Legend -->
+        <rect x="945" y="30" width="125" height="90" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+        <text x="1007" y="48" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">DeepSeek V3</text>
+        <text x="955" y="66" font-size="9" fill="#475569">Total:  671B params</text>
+        <text x="955" y="80" font-size="9" fill="#0D9488">Active: 37B per token</text>
+        <text x="955" y="94" font-size="9" fill="#475569">Ratio:  18×</text>
+        <text x="955" y="108" font-size="9" fill="#475569">Experts: 256 fine-grained</text>
+      </svg>
+    </div>
     <div class="step-box">
       <strong>Dense model:</strong> Every token uses ALL 70B parameters &rarr; 70B compute<br>
       <strong>MoE model:</strong> Router selects 2 of 16 experts per token &rarr; only 37B compute<br>
@@ -1171,6 +1503,94 @@
   <section>
     <h2>GRPO: How DeepSeek Trained R1</h2>
     <span class="marker marker-advanced">Advanced</span>
+    <div class="svg-diagram">
+      <svg width="1080" height="250" viewBox="0 0 1080 250">
+        <defs>
+          <marker id="m9-grpo-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+          </marker>
+          <marker id="m9-grpo-up" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#16A34A"/>
+          </marker>
+          <marker id="m9-grpo-dn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#DC2626"/>
+          </marker>
+        </defs>
+        <!-- Prompt box -->
+        <rect x="20" y="100" width="140" height="50" rx="6" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
+        <text x="90" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">prompt q</text>
+        <text x="90" y="138" text-anchor="middle" font-size="9" fill="#64748B">"What is 17 × 23?"</text>
+        <!-- Fan-out lines to 5 rollouts -->
+        <line x1="160" y1="125" x2="200" y2="40" stroke="#94A3B8" stroke-width="1.2" marker-end="url(#m9-grpo-arrow)"/>
+        <line x1="160" y1="125" x2="200" y2="80" stroke="#94A3B8" stroke-width="1.2" marker-end="url(#m9-grpo-arrow)"/>
+        <line x1="160" y1="125" x2="200" y2="120" stroke="#94A3B8" stroke-width="1.2" marker-end="url(#m9-grpo-arrow)"/>
+        <line x1="160" y1="125" x2="200" y2="160" stroke="#94A3B8" stroke-width="1.2" marker-end="url(#m9-grpo-arrow)"/>
+        <line x1="160" y1="125" x2="200" y2="200" stroke="#94A3B8" stroke-width="1.2" marker-end="url(#m9-grpo-arrow)"/>
+        <!-- 5 Rollout boxes -->
+        <!-- o1 -->
+        <rect x="205" y="22" width="240" height="36" rx="5" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5"/>
+        <text x="215" y="38" font-size="10" font-weight="700" fill="#15803D">o₁</text>
+        <text x="232" y="38" font-size="9" fill="#475569">"= 391, correct"</text>
+        <text x="385" y="38" text-anchor="end" font-size="10" font-weight="700" fill="#15803D">r₁ = 1.0</text>
+        <text x="436" y="42" font-size="9" fill="#16A34A">✓</text>
+        <!-- o2 -->
+        <rect x="205" y="62" width="240" height="36" rx="5" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5"/>
+        <text x="215" y="78" font-size="10" font-weight="700" fill="#15803D">o₂</text>
+        <text x="232" y="78" font-size="9" fill="#475569">"= 391, also correct"</text>
+        <text x="385" y="78" text-anchor="end" font-size="10" font-weight="700" fill="#15803D">r₂ = 1.0</text>
+        <text x="436" y="82" font-size="9" fill="#16A34A">✓</text>
+        <!-- o3 -->
+        <rect x="205" y="102" width="240" height="36" rx="5" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+        <text x="215" y="118" font-size="10" font-weight="700" fill="#92400E">o₃</text>
+        <text x="232" y="118" font-size="9" fill="#475569">"= 381, math error"</text>
+        <text x="385" y="118" text-anchor="end" font-size="10" font-weight="700" fill="#92400E">r₃ = 0.0</text>
+        <text x="436" y="122" font-size="9" fill="#DC2626">✗</text>
+        <!-- o4 -->
+        <rect x="205" y="142" width="240" height="36" rx="5" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5"/>
+        <text x="215" y="158" font-size="10" font-weight="700" fill="#15803D">o₄</text>
+        <text x="232" y="158" font-size="9" fill="#475569">"= 391, with steps"</text>
+        <text x="385" y="158" text-anchor="end" font-size="10" font-weight="700" fill="#15803D">r₄ = 1.0</text>
+        <text x="436" y="162" font-size="9" fill="#16A34A">✓</text>
+        <!-- o5 -->
+        <rect x="205" y="182" width="240" height="36" rx="5" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+        <text x="215" y="198" font-size="10" font-weight="700" fill="#991B1B">o₅</text>
+        <text x="232" y="198" font-size="9" fill="#475569">"≈ 400, no work shown"</text>
+        <text x="385" y="198" text-anchor="end" font-size="10" font-weight="700" fill="#991B1B">r₅ = 0.0</text>
+        <text x="436" y="202" font-size="9" fill="#DC2626">✗</text>
+        <!-- Baseline computation -->
+        <rect x="465" y="92" width="160" height="60" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+        <text x="545" y="110" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">baseline = mean(r)</text>
+        <text x="545" y="128" text-anchor="middle" font-size="11" font-weight="700" fill="#0D9488">(1+1+0+1+0)/5</text>
+        <text x="545" y="144" text-anchor="middle" font-size="11" font-weight="700" fill="#0D9488">= 0.6</text>
+        <line x1="450" y1="120" x2="465" y2="120" stroke="#475569" stroke-width="1.2" marker-end="url(#m9-grpo-arrow)"/>
+        <!-- Advantages column -->
+        <text x="660" y="38" font-size="10" font-weight="700" fill="#334155">advantage Â_i = r_i − 0.6</text>
+        <line x1="625" y1="120" x2="660" y2="120" stroke="#475569" stroke-width="1.2" marker-end="url(#m9-grpo-arrow)"/>
+        <!-- Per-rollout advantage bars/arrows -->
+        <text x="660" y="56" font-size="10" fill="#15803D">Â₁ = +0.4</text>
+        <line x1="730" y1="52" x2="780" y2="36" stroke="#16A34A" stroke-width="2" marker-end="url(#m9-grpo-up)"/>
+        <text x="660" y="76" font-size="10" fill="#15803D">Â₂ = +0.4</text>
+        <line x1="730" y1="72" x2="780" y2="56" stroke="#16A34A" stroke-width="2" marker-end="url(#m9-grpo-up)"/>
+        <text x="660" y="116" font-size="10" fill="#92400E">Â₃ = −0.6</text>
+        <line x1="730" y1="112" x2="780" y2="128" stroke="#DC2626" stroke-width="2" marker-end="url(#m9-grpo-dn)"/>
+        <text x="660" y="156" font-size="10" fill="#15803D">Â₄ = +0.4</text>
+        <line x1="730" y1="152" x2="780" y2="136" stroke="#16A34A" stroke-width="2" marker-end="url(#m9-grpo-up)"/>
+        <text x="660" y="196" font-size="10" fill="#991B1B">Â₅ = −0.6</text>
+        <line x1="730" y1="192" x2="780" y2="208" stroke="#DC2626" stroke-width="2" marker-end="url(#m9-grpo-dn)"/>
+        <!-- Policy update box -->
+        <rect x="800" y="60" width="270" height="160" rx="6" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"/>
+        <text x="935" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="#0D9488">policy update</text>
+        <text x="810" y="100" font-size="10" fill="#475569">∇θ J ≈ Σᵢ Âᵢ · ∇θ log πθ(oᵢ | q)</text>
+        <text x="810" y="124" font-size="10" fill="#16A34A" font-weight="700">↑ reinforce above-mean rollouts</text>
+        <text x="810" y="140" font-size="10" fill="#DC2626" font-weight="700">↓ suppress below-mean rollouts</text>
+        <text x="810" y="166" font-size="10" fill="#475569">No reward model needed —</text>
+        <text x="810" y="180" font-size="10" fill="#475569">verifier (e.g. exact-match) supplies r,</text>
+        <text x="810" y="194" font-size="10" fill="#475569">group mean is the baseline.</text>
+        <text x="810" y="212" font-size="9" fill="#0D9488">~50% cheaper than PPO (no critic).</text>
+        <!-- Title at top -->
+        <text x="540" y="240" text-anchor="middle" font-size="9" fill="#64748B">G = 5 rollouts per prompt; advantages renormalised by group std (omitted for clarity)</text>
+      </svg>
+    </div>
     <p>Group Relative Policy Optimization — train reasoning without a reward model:</p>
     <div class="equation-box">
       <span class="katex-display">\hat{A}_i = \frac{r_i - \text{mean}(r_1, \ldots, r_G)}{\text{std}(r_1, \ldots, r_G)}</span>
@@ -3936,7 +4356,7 @@ await agent(message="Can I change the address?", session_id="user_123")  # Still
   <section>
     <h2>Building an MCP Server</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <pre><code class="language-python">from kailash.mcp_server import MCPServer, tool
+    <pre><code class="language-python">from kailash_mcp import MCPServer, tool
 
 server = MCPServer("ml-tools")
 
@@ -4028,7 +4448,7 @@ server.run()  # Starts MCP server on stdio or HTTP</code></pre>
     <h2>MCP Resources: Data Access</h2>
     <span class="marker marker-theory">Theory</span>
     <p>MCP Resources expose data sources that agents can read:</p>
-    <pre><code class="language-python">from kailash.mcp_server import MCPServer, resource
+    <pre><code class="language-python">from kailash_mcp import MCPServer, resource
 
 server = MCPServer("data-platform")
 
@@ -4116,7 +4536,7 @@ async def analyze_prompt(dataset_name: str) -> str:
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>kailash.mcp_server</strong><br>
+          <strong>kailash_mcp</strong><br>
           <small>Decorator-based server creation</small>
         </div>
       </div>

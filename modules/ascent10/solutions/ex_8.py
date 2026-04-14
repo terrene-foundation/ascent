@@ -622,7 +622,7 @@ async def deploy_and_monitor():
     # DriftMonitor — reuse the capstone ConnectionManager
     monitor = DriftMonitor(conn, psi_threshold=0.2)
     ref_df = pl.DataFrame(X_train_all[:2000], schema=feature_names)
-    await monitor.set_reference(
+    await monitor.set_reference_data(
         model_name="capstone_fraud_regulated",
         reference_data=ref_df,
         feature_columns=feature_names,

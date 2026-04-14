@@ -227,7 +227,7 @@ QUIZ = {
                 "What is wrong with this setup?"
             ),
             "code": (
-                "from kailash.mcp_server import MCPServer, MCPTool, MCPToolResult\n"
+                "from kailash_mcp import MCPServer, MCPTool, MCPToolResult\n"
                 "\n"
                 "server = MCPServer(name='ml_tools')\n"
                 "\n"
@@ -243,7 +243,7 @@ QUIZ = {
             ),
             "options": [
                 "A) server.register_tool() is missing — the function must be wrapped in MCPTool and registered before server.start(); without registration, the server starts but advertises an empty tool list to clients",
-                "B) MCPServer must be imported from kailash.mcp_server.server, not kailash.mcp_server",
+                "B) MCPServer must be imported from kailash_mcp.server, not kailash_mcp",
                 "C) StdioTransport cannot be used for multi-agent scenarios; use SSETransport",
                 "D) MCPToolResult must include a status field; content alone is insufficient",
             ],

@@ -33,6 +33,18 @@ Connections define how data flows between nodes. A connection maps an **output p
 
 The `Workflow` returned by `build()` is **immutable** -- it cannot be modified after creation. It contains the validated graph (node instances and connections) plus optional metadata (name, description, version). Immutability guarantees that a workflow can be executed repeatedly with consistent behavior.
 
+```mermaid
+stateDiagram-v2
+    [*] --> Empty: WorkflowBuilder()
+    Empty --> Building: add_node()
+    Building --> Building: add_node() / connect()
+    Building --> Validated: build()
+    Validated --> Executed: runtime.execute()
+    Executed --> Executed: re-run (immutable)
+    Building --> Rejected: duplicate id / bad ref
+    Rejected --> [*]
+```
+
 ### Key API
 
 | Method                | Parameters                                                                                              | Returns             | Description                          |

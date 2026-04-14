@@ -2914,7 +2914,7 @@ spec = DriftSpec(
 )
 
 monitor = DriftMonitor(spec)
-monitor.set_reference(training_df)
+monitor.set_reference_data(training_df)
 
 # Check production data
 report = monitor.check_drift(production_df)
@@ -2947,7 +2947,7 @@ monitor.schedule_monitoring(interval="daily", alert_on="drift")</code></pre>
     <tr><td>K-Means, GMM, HDBSCAN, Spectral</td><td>AutoMLEngine (task="clustering")</td><td>fit(), predict(), best_model</td></tr>
     <tr><td>Algorithm comparison</td><td>AutoMLEngine</td><td>compare(), results.ranking</td></tr>
     <tr><td>Ensemble anomaly detection</td><td>EnsembleEngine</td><td>blend(), stack()</td></tr>
-    <tr><td>PSI, KS drift detection</td><td>DriftMonitor</td><td>set_reference(), check_drift()</td></tr>
+    <tr><td>PSI, KS drift detection</td><td>DriftMonitor</td><td>set_reference_data(), check_drift()</td></tr>
     <tr><td>Cluster visualisation, PCA plots</td><td>ModelVisualizer</td><td>plot_clusters(), plot_pca()</td></tr>
     <tr><td>Preprocessing, standardisation</td><td>PreprocessingPipeline</td><td>standardize(), fit_transform()</td></tr>
   </table>
@@ -3072,7 +3072,7 @@ sup_pipeline.fit(df_features)
 
 # 5. Monitor for drift
 monitor = DriftMonitor(DriftSpec(features=df_clean.columns))
-monitor.set_reference(df_clean)
+monitor.set_reference_data(df_clean)
 # Later: monitor.check_drift(new_data)</code></pre>
   <aside class="notes">
     "This is the complete USML pipeline: preprocess, cluster, extract features, use in supervised model, monitor for drift. Five steps, all with Kailash engines. This IS the automated feature engineering workflow." Timing: ~3 min.

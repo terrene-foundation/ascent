@@ -2,18 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """
 # ════════════════════════════════════════════════════════════════════════
-# ASCENT08 — Exercise 8: Capstone — Full NLP Pipeline
+# ASCENT08 — Exercise 8: Capstone — Full NLP Pipeline (engine-first)
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Build end-to-end NLP system: preprocessing → embeddings →
-#   transformer classification → deployment via OnnxBridge.
+# OBJECTIVE: Build an end-to-end NLP system on Singapore Parliament speeches
+#   using Kailash engines only — no hand-rolled centroid math, no raw
+#   sklearn.fit():
+#     preprocess → TF-IDF embeddings → TrainingPipeline → ModelRegistry
+#     → OnnxBridge (real export) → InferenceServer-style readback
 #
 # TASKS:
-#   1. Preprocess corpus (tokenize, normalize)
-#   2. Generate embeddings
-#   3. Train classifier via TrainingPipeline
-#   4. Evaluate with multiple metrics
-#   5. Export to ONNX via OnnxBridge
-#   6. Compare inference speed and model size
+#   1. Preprocess corpus (normalize + tokenize)
+#   2. Generate TF-IDF embeddings into a polars DataFrame
+#   3. Train classifier via TrainingPipeline (engine-first)
+#   4. Promote the trained version via ModelRegistry
+#   5. Export the registered model to ONNX via OnnxBridge
+#   6. Compare in-process inference vs ONNX export size
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -21,13 +24,24 @@ from __future__ import annotations
 import asyncio
 import math
 import os
+import pickle
 import re
+import tempfile
 import time
 from collections import Counter
+from pathlib import Path
 
 import polars as pl
 
-from kailash_ml import ModelVisualizer
+from kailash.db.connection import ConnectionManager
+from kailash_ml import (
+    ModelRegistry,
+    ModelVisualizer,
+    OnnxBridge,
+    TrainingPipeline,
+)
+from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec
+from kailash_ml.types import FeatureField, FeatureSchema
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -45,204 +59,265 @@ speeches = loader.load("ascent08", "sg_parliament_speeches.parquet")
 print(f"=== Singapore Parliament Speeches ===")
 print(f"Shape: {speeches.shape}")
 print(f"Columns: {speeches.columns}")
-print(f"Topics: {speeches['session'].unique().to_list()[:5]}...")
+print(f"Sessions: {speeches['session'].unique().to_list()}")
 
 
 def normalize_text(text: str) -> str:
-    """Full NLP preprocessing: lowercase, strip URLs, non-alphanum, collapse whitespace."""
-    # TODO: lowercase the text
-    text = ____
-    # TODO: remove URLs via regex r"http\S+|www\.\S+"
-    text = ____
-    # TODO: replace non-alphanumeric characters with a space
-    text = ____
-    # TODO: collapse whitespace runs to a single space and strip
-    text = ____
+    """Full NLP preprocessing pipeline."""
+    text = text.lower()
+    text = re.sub(r"http\S+|www\.\S+", "", text)  # URLs
+    text = re.sub(r"[^a-z0-9\s]", " ", text)  # Non-alphanumeric
+    text = re.sub(r"\s+", " ", text).strip()  # Whitespace
     return text
 
 
 def tokenize(text: str) -> list[str]:
     """Whitespace tokenizer with 2-30 character length filter."""
-    # TODO: split on whitespace, keep tokens with 2 <= len <= 30
-    return ____
+    return [t for t in text.split() if 2 <= len(t) <= 30]
 
 
-# TODO: add "clean_text" column by applying normalize_text
+speeches = speeches.with_columns(
+    pl.col("text")
+    .map_elements(normalize_text, return_dtype=pl.Utf8)
+    .alias("clean_text"),
+)
+
+# Encode the session label as a deterministic integer so the engine can train
+# a sklearn classifier without string-target gymnastics.
+session_labels = sorted(speeches["session"].unique().to_list())
+label_to_idx = {lbl: i for i, lbl in enumerate(session_labels)}
+# TODO: add a "label_idx" column by mapping pl.col("session") through label_to_idx.
+#       Use pl.col("session").replace_strict(label_to_idx, return_dtype=pl.Int64).
 speeches = ____
-# TODO: add "n_tokens" column by mapping len(tokenize(t)) over clean_text
-speeches = ____
 
-print(f"\nPreprocessing complete:")
-print(f"  Avg tokens per speech: {speeches['n_tokens'].mean():.0f}")
-print(f"  Min: {speeches['n_tokens'].min()}, Max: {speeches['n_tokens'].max()}")
-print(f"\nSample (first 100 chars):")
-print(f"  Original: {speeches['text'][0][:100]}...")
-print(f"  Cleaned:  {speeches['clean_text'][0][:100]}...")
+print(f"\nLabel encoding ({len(session_labels)} classes):")
+for lbl, idx in label_to_idx.items():
+    print(f"  {idx} → {lbl}")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 2: Generate embeddings
+# TASK 2: Generate TF-IDF embeddings
 # ══════════════════════════════════════════════════════════════════════
 
-# TODO: collect all tokens across all clean_text entries
-all_tokens = []
-for text in speeches["clean_text"].to_list():
-    ____
+N_FEATURES = 200
+all_texts = speeches["clean_text"].to_list()
+tokenized_corpus = [tokenize(t) for t in all_texts]
 
-# TODO: build vocab: ["<PAD>", "<UNK>"] + top 5000 most common tokens
-token_freq = Counter(all_tokens)
-vocab = ____
-token_to_idx = {t: i for i, t in enumerate(vocab)}
+doc_freq: Counter[str] = Counter()
+for doc in tokenized_corpus:
+    doc_freq.update(set(doc))
 
-print(f"\n=== Vocabulary ===")
-print(f"Total unique tokens: {len(token_freq)}")
-print(f"Vocabulary size (capped): {len(vocab)}")
-print(f"Top 10: {[t for t, _ in token_freq.most_common(10)]}")
+vocab = [w for w, _ in doc_freq.most_common(N_FEATURES)]
+vocab_idx = {w: i for i, w in enumerate(vocab)}
+n_docs = len(tokenized_corpus)
+idf = {w: math.log((n_docs + 1) / (df + 1)) + 1.0 for w, df in doc_freq.items()}
 
 
-def text_to_tfidf(text: str, vocab_map: dict, idf: dict) -> list[float]:
-    """Convert text to a TF-IDF vector."""
-    tokens = tokenize(text)
-    tf = Counter(tokens)
+def text_to_tfidf(tokens: list[str]) -> list[float]:
+    counts = Counter(tokens)
     total = len(tokens) if tokens else 1
-    vec = [0.0] * len(vocab_map)
-    # TODO: for each token in tf, if in vocab_map, vec[idx] = (count/total) * idf.get(token, 0)
-    for token, count in tf.items():
-        ____
+    vec = [0.0] * len(vocab)
+    for tok, c in counts.items():
+        idx = vocab_idx.get(tok)
+        if idx is not None:
+            vec[idx] = (c / total) * idf.get(tok, 0.0)
     return vec
 
 
-# TODO: compute doc_freq[token] = count of docs containing token
-n_docs = speeches.height
-doc_freq = Counter()
-for text in speeches["clean_text"].to_list():
-    ____
+feature_matrix = [text_to_tfidf(toks) for toks in tokenized_corpus]
+feature_cols = [f"tfidf_{i}" for i in range(len(vocab))]
 
-# TODO: idf[t] = log(n_docs / (1 + df))
-idf = ____
-
-# TODO: compute embeddings list: text_to_tfidf for every clean_text row
-embeddings = ____
-
-feature_cols = [f"feat_{i}" for i in range(len(vocab))]
-embed_df = pl.DataFrame(
-    {
-        feature_cols[i]: [row[i] for row in embeddings]
-        for i in range(min(500, len(vocab)))
-    }
+feature_df = pl.DataFrame(
+    {col: [row[i] for row in feature_matrix] for i, col in enumerate(feature_cols)}
 )
-feature_cols = feature_cols[:500]
 
-speeches_with_features = pl.concat([speeches, embed_df], how="horizontal")
-print(f"\nEmbeddings: {len(feature_cols)} TF-IDF features per document")
+# Engine-ready DataFrame: entity_id + feature columns + label_idx target.
+data = pl.DataFrame(
+    {
+        "speech_id": list(range(speeches.height)),
+        "label_idx": speeches["label_idx"].to_list(),
+    }
+).hstack(feature_df)
+
+print(f"\n=== TF-IDF Embeddings ===")
+print(f"Vocabulary: {len(vocab)} terms (top by document frequency)")
+print(f"Feature DataFrame: {data.shape}")
+print(f"Top 10 vocab: {vocab[:10]}")
 
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 3: Train classifier via TrainingPipeline
 # ══════════════════════════════════════════════════════════════════════
 
-n_train = int(speeches.height * 0.8)
-train_set = speeches_with_features[:n_train]
-test_set = speeches_with_features[n_train:]
+# sklearn.linear_model.LogisticRegression on TF-IDF features is the
+# textbook NLP baseline. Wrapped by TrainingPipeline, the same .train()
+# call handles validation, splitting, evaluation, and registry write.
 
-print(f"\n=== Training (Nearest-Centroid on TF-IDF) ===")
-start_time = time.time()
+# TODO: build a FeatureSchema named "sg_parliament_tfidf" over feature_cols
+#       (each as dtype="float64") with entity_id_column="speech_id". The
+#       engine detects "label_idx" as the target automatically.
+schema = ____
 
-# TODO: compute per-class centroid by accumulating feature rows and dividing by count
-cls_sums: dict[str, list[float]] = {}
-cls_counts: dict[str, int] = {}
-for i in range(train_set.height):
-    label = train_set["session"][i]
-    row = list(train_set.select(feature_cols).row(i))
-    # TODO: initialise cls_sums[label] and cls_counts[label] if absent
-    ____
-    ____
-    # TODO: add row into cls_sums[label] elementwise; cls_counts[label] += 1
-    ____
-    ____
+# TODO: build a ModelSpec for "sklearn.linear_model.LogisticRegression" with
+#       hyperparameters max_iter=500, C=1.0, solver="liblinear",
+#       random_state=42, framework="sklearn".
+model_spec = ____
 
-cls_centroids = {}
-# TODO: for each label, divide cls_sums[label] by cls_counts[label]
-for label in cls_sums:
-    cls_centroids[label] = ____
+# TODO: build an EvalSpec with metrics=["accuracy", "f1"], split_strategy="holdout",
+#       test_size=0.2, min_threshold={"accuracy": 0.0}.
+eval_spec = ____
 
-train_time = time.time() - start_time
-print(f"Training time: {train_time:.1f}s")
-print(f"Classes: {len(cls_centroids)}")
+
+async def train_via_pipeline():
+    db_path = os.path.join(tempfile.gettempdir(), "ascent08_capstone.db")
+    for suffix in ("", "-shm", "-wal", "-journal"):
+        stale = db_path + suffix
+        if os.path.exists(stale):
+            os.remove(stale)
+    conn = ConnectionManager(f"sqlite:///{db_path}")
+    await conn.initialize()
+    try:
+        registry = ModelRegistry(conn)
+        # TODO: build a TrainingPipeline with feature_store=None and registry.
+        pipeline = ____
+        start = time.perf_counter()
+        # TODO: call pipeline.train(...) with data, schema, model_spec, eval_spec
+        #       and experiment_name="sg_parliament_lr". Await the result.
+        result = ____
+        elapsed = time.perf_counter() - start
+        return conn, registry, result, elapsed
+    except Exception:
+        await conn.close()
+        raise
+
+
+conn, registry, training_result, training_time = asyncio.run(train_via_pipeline())
+
+print(f"\n=== TrainingPipeline ===")
+print(f"Experiment:   sg_parliament_lr")
+print(f"Model:        sklearn.linear_model.LogisticRegression")
+print(f"Train time:   {training_time:.2f}s")
+print(f"Metrics:      {training_result.metrics}")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Evaluate with multiple metrics
+# TASK 4: Promote the trained version via ModelRegistry
 # ══════════════════════════════════════════════════════════════════════
 
-y_true = test_set["session"].to_list()
-y_pred = []
-for i in range(test_set.height):
-    row = list(test_set.select(feature_cols).row(i))
-    # TODO: predict label = closest centroid by squared Euclidean distance
-    best_cls = ____
-    y_pred.append(best_cls)
 
-# TODO: overall accuracy
-correct = ____
-accuracy = ____
+async def promote_latest():
+    # TODO: fetch every version of "sg_parliament_lr" via registry.get_model_versions(...).
+    versions = ____
+    if not versions:
+        raise RuntimeError("TrainingPipeline did not register a version")
+    latest = versions[-1]
+    # TODO: promote the latest version to target_stage="production" via registry.promote_model(...).
+    ____
+    print(f"\n=== ModelRegistry ===")
+    print(f"Versions registered: {len(versions)}")
+    print(f"Latest version:      v{latest.version}")
+    print(f"Stage:               production (promoted)")
+    return latest
 
-classes = list(set(y_true))
-print(f"\n=== Evaluation ===")
-print(f"Overall accuracy: {accuracy:.4f}")
-print(f"\nPer-class performance:")
-for cls in sorted(classes):
-    # TODO: per-class TP/FP/FN → precision, recall, F1
-    tp = ____
-    fp = ____
-    fn = ____
-    prec = ____
-    rec = ____
-    f1 = ____
-    print(f"  {cls}: precision={prec:.3f}, recall={rec:.3f}, F1={f1:.3f}")
 
-# TODO: instantiate ModelVisualizer and plot confusion matrix
+latest_version = asyncio.run(promote_latest())
+
+
+# ══════════════════════════════════════════════════════════════════════
+# TASK 5: Export the registered model to ONNX via OnnxBridge
+# ══════════════════════════════════════════════════════════════════════
+
+
+async def export_via_onnx():
+    # TODO: load the artifact bytes for "sg_parliament_lr" at version=latest_version.version
+    #       via registry.load_artifact(...).
+    artifact_bytes = ____
+    model_obj = pickle.loads(artifact_bytes)
+
+    # TODO: instantiate OnnxBridge and export with framework="sklearn",
+    #       n_features=len(feature_cols), output_path=onnx_path.
+    bridge = ____
+    onnx_path = Path(tempfile.gettempdir()) / "sg_parliament_lr.onnx"
+    export_result = ____
+    return model_obj, export_result
+
+
+model_obj, onnx_result = asyncio.run(export_via_onnx())
+
+print(f"\n=== OnnxBridge ===")
+if onnx_result.success:
+    print(f"Exported to:  {onnx_result.onnx_path}")
+    print(f"Size:         {onnx_result.model_size_bytes / 1024:.1f} KB")
+    print(f"Export time:  {onnx_result.export_time_seconds:.3f}s")
+    print(f"Format:       ONNX (platform-agnostic)")
+else:
+    print(f"Export status: {onnx_result.onnx_status}")
+    print(f"Reason: {onnx_result.error_message}")
+
+
+# ══════════════════════════════════════════════════════════════════════
+# TASK 6: Compare in-process inference vs ONNX export size
+# ══════════════════════════════════════════════════════════════════════
+
+# Benchmark the registered (in-process) model end-to-end on a tail slice.
+n_eval = max(1, int(data.height * 0.2))
+eval_slice = data.tail(n_eval)
+X_eval = eval_slice.select(feature_cols).to_numpy()
+y_true = eval_slice["label_idx"].to_list()
+
+# Warm up
+_ = model_obj.predict(X_eval[:1])
+
+start = time.perf_counter()
+y_pred_arr = model_obj.predict(X_eval)
+inproc_ms = (time.perf_counter() - start) * 1000 / max(len(X_eval), 1)
+y_pred = [int(p) for p in y_pred_arr]
+
+correct = sum(1 for a, b in zip(y_true, y_pred) if a == b)
+eval_acc = correct / max(len(y_true), 1)
+
+# TODO: instantiate ModelVisualizer and plot the confusion matrix on the
+#       held-out tail. Cast labels to strings; class_names is the str(idx) list.
 viz = ____
+class_names = [str(i) for i in range(len(session_labels))]
 fig = ____
-fig.write_html("nlp_capstone_confusion.html")
-print(f"Confusion matrix saved.")
+fig.write_html("sg_parliament_confusion_matrix.html")
+
+print(f"\n=== Inference Comparison ===")
+print(f"In-process latency:   {inproc_ms:.3f} ms / sample")
+print(f"Held-out accuracy:    {eval_acc:.4f}")
+if onnx_result.success:
+    print(f"ONNX export size:     {onnx_result.model_size_bytes / 1024:.1f} KB")
+print(f"Confusion matrix:     sg_parliament_confusion_matrix.html")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Export to ONNX via OnnxBridge
+# Engine-trace summary
 # ══════════════════════════════════════════════════════════════════════
 
-print(f"\n=== ONNX Export ===")
-print(f"OnnxBridge.export(model, input_shape, output_path) converts to ONNX.")
-print(f"OnnxBridge.validate(path, test_data, expected) verifies consistency.")
-print(f"Skipping actual export (centroid model is not a neural network).")
-onnx_path = "nlp_classifier.onnx"
+
+async def cleanup():
+    await conn.close()
 
 
-# ══════════════════════════════════════════════════════════════════════
-# TASK 6: Compare inference speed and model size
-# ══════════════════════════════════════════════════════════════════════
+asyncio.run(cleanup())
 
-print(f"\n=== Model Comparison ===")
+print(f"\n=== Capstone Engine Trace ===")
+print(
+    f"  1. FeatureSchema      → {len(schema.features)} TF-IDF features over {len(session_labels)} classes"
+)
+print(f"  2. TrainingPipeline   → pipeline.train() ({training_time:.2f}s)")
+print(f"  3. ModelRegistry      → versioned + promoted to production")
+print(
+    f"  4. OnnxBridge         → {'exported ' + f'{onnx_result.model_size_bytes / 1024:.1f} KB' if onnx_result.success else 'export skipped'}"
+)
+print(f"  5. ModelVisualizer    → confusion matrix on held-out tail")
 
-n_bench = min(50, test_set.height)
-samples = [list(test_set.select(feature_cols).row(i)) for i in range(n_bench)]
+print(f"\n=== Kailash Engine-First NLP Lifecycle ===")
+print("  Every stage runs through a Kailash engine instead of raw sklearn /")
+print("  hand-rolled centroid math. Swap ModelSpec.model_class to upgrade")
+print("  from logistic regression to a tree ensemble or transformer wrapper —")
+print("  the surrounding TrainingPipeline / ModelRegistry / OnnxBridge code")
+print("  does not change. That is the engine-first NLP contract.")
 
-# TODO: time how long it takes to predict each sample (min over centroids)
-start = time.time()
-for s in samples:
-    ____
-original_ms = (time.time() - start) / len(samples) * 1000
-
-print(f"Centroid model: {original_ms:.1f}ms per prediction")
-print(f"ONNX: typically 2-5x faster (graph optimizations, no Python overhead)")
-
-print(f"\n=== Full NLP Pipeline Summary ===")
-print(f"1. Preprocessing: normalize → tokenize → vocabulary")
-print(f"2. Embeddings: TF-IDF (500 features)")
-print(f"3. Training: Nearest-centroid classifier (demo)")
-print(f"4. Evaluation: accuracy={accuracy:.4f}, per-class F1")
-print(f"5. Export: OnnxBridge (for neural network models)")
-print(f"From raw text to production-ready model — the Kailash NLP lifecycle.")
-
-print("\n✓ Exercise 8 complete — full NLP pipeline from preprocessing to ONNX")
+print("\n✓ Exercise 8 complete — full NLP pipeline via TrainingPipeline + OnnxBridge")
