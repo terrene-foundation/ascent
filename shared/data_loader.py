@@ -96,8 +96,22 @@ def _download_from_drive(module: str, filename: str, dest: Path) -> Path:
     return dest_file
 
 
+_LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/"
+
+
+def _is_lfs_pointer(path: Path) -> bool:
+    """Return True if the file is a Git LFS pointer rather than the data itself."""
+    with path.open("rb") as f:
+        return f.read(len(_LFS_POINTER_PREFIX)) == _LFS_POINTER_PREFIX
+
+
 def _read_file(path: Path) -> pl.DataFrame:
     """Read a data file into a polars DataFrame."""
+    if _is_lfs_pointer(path):
+        raise RuntimeError(
+            f"{path} is a Git LFS pointer, not the data itself. "
+            f"Run 'git lfs install' and 'git lfs pull' in the repo, then try again."
+        )
     suffix = path.suffix.lower()
     if suffix == ".csv":
         return pl.read_csv(path, try_parse_dates=True)
@@ -126,7 +140,12 @@ class ASCENTDataLoader:
     Resolution order:
     1. Colab: Drive mount at /content/drive/MyDrive/ascent_data/
     2. Local repo data/ directory (committed datasets)
-    3. Google Drive download via gdown (cached in .data_cache/)
+    3. Google Drive download via gdown (cached in .data_cache/), only when
+       the file is missing locally
+
+    A local file that is still a Git LFS pointer raises an error that says to
+    run 'git lfs pull'. It does not fall back to Drive, which may hold a
+    different version.
 
     Usage:
         loader = ASCENTDataLoader()

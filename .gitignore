@@ -60,3 +60,6 @@ node_modules/
 .claude/
 scripts/hooks/
 .session-notes
+
+# Downloaded real datasets: not cleared for redistribution
+data/.real_staging/

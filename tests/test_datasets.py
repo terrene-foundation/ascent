@@ -158,3 +158,16 @@ class TestDatasetCompleteness:
             f"Dataset count mismatch: {actual_count} on disk vs "
             f"{expected_count} expected. Update EXPECTED_DATASETS."
         )
+
+
+def test_lfs_pointer_raises_with_instructions(tmp_path: Path) -> None:
+    """An unfetched Git LFS pointer must explain itself, not fail as bad Parquet."""
+    from shared.data_loader import _read_file
+
+    pointer = tmp_path / "icu_patients.parquet"
+    pointer.write_text(
+        "version https://git-lfs.github.com/spec/v1\n"
+        "oid sha256:" + "0" * 64 + "\nsize 80441\n"
+    )
+    with pytest.raises(RuntimeError, match="git lfs pull"):
+        _read_file(pointer)

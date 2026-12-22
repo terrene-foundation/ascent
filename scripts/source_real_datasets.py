@@ -19,9 +19,9 @@ Requirements (install first):
     pip install requests kagglehub  # hdb, cc_fraud
     pip install datasets            # reviews (HuggingFace)
 
-The script writes to data/.real_staging/ first, then prints instructions
-for moving files to the correct data/ascentNN/ directories and/or
-uploading to Google Drive for large files.
+The script only writes to data/.real_staging/. Nothing here has been cleared
+for redistribution: check rights and personal data for each source, as
+specs/datasets.md describes, before moving a file into data/ or to Drive.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ REPO_ROOT = Path(__file__).parent.parent
 STAGING = REPO_ROOT / "data" / ".real_staging"
 RNG = np.random.default_rng(42)
 
-# ── Git size threshold: files above this go to Google Drive ──
+# ── Git size threshold: once cleared, files above this go to Google Drive ──
 GIT_THRESHOLD_MB = 10
 
 
@@ -482,11 +482,6 @@ def main():
         default="all",
         help="Which dataset to source (default: all)",
     )
-    parser.add_argument(
-        "--replace",
-        action="store_true",
-        help="Replace existing data files (default: write to .real_staging/)",
-    )
     args = parser.parse_args()
 
     STAGING.mkdir(parents=True, exist_ok=True)
@@ -529,11 +524,13 @@ def main():
 
     print("\nNext steps:")
     print("  1. Review files in data/.real_staging/")
-    print("  2. For GIT-tier files: move to data/ascentNN/ (replacing synthetic)")
-    print("  3. For DRIVE-tier files: upload to Google Drive folder")
-    print(f"     Drive folder ID: 16c3RkGmiwMWbjD7cJKbJx-JRZlgmQdws")
-    print("  4. Update shared/data_loader.py if column schemas changed")
-    print("  5. Run: .venv/bin/python -m pytest tests/ -x")
+    print("  2. STOP: clear redistribution rights and personal data for each source")
+    print("     and record the result in specs/datasets.md. If unclear, keep the")
+    print("     synthetic file.")
+    print("  3. Cleared GIT-tier files: move to data/ascentNN/ (Git LFS)")
+    print("  4. Cleared DRIVE-tier files: upload to the shared Drive folder")
+    print("  5. Update shared/data_loader.py if column schemas changed")
+    print("  6. Run: .venv/bin/python -m pytest tests/ -x")
 
 
 if __name__ == "__main__":
