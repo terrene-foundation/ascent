@@ -6,7 +6,8 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Study reward misspecification and Goodhart's Law — when a
 #   measure becomes a target, it ceases to be a good measure. Implement
-#   proxy rewards, demonstrate gaming, and build robust reward defenses.
+#   proxy rewards, demonstrate gaming, and build robust reward defenses,
+#   then fit a learned reward model via TrainingPipeline (engine-first).
 #
 # TASKS:
 #   1. Define proxy rewards and show optimization against them
@@ -14,18 +15,22 @@
 #   3. Implement KL-regularization to prevent gaming
 #   4. Implement reward ensemble (multiple independent proxies)
 #   5. Design robust reward for SG regulatory Q&A
+#   6. Fit a learned reward model via TrainingPipeline (engine-first)
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
 import asyncio
 import os
+import tempfile
 
 import numpy as np
 import polars as pl
 
-from kaizen_agents import Delegate
-from kaizen import Signature, InputField, OutputField
+from kailash.db.connection import ConnectionManager
+from kailash_ml import ModelRegistry, TrainingPipeline
+from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec
+from kailash_ml.types import FeatureField, FeatureSchema
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -556,4 +561,203 @@ print(f"                for c, p in zip(completions, prompts)]")
 print(f"")
 print(f"    config = AlignmentConfig(method='grpo', reward_funcs=['sg_robust'], ...)")
 
-print("\n=== Exercise 6 complete -- reward hacking and Goodhart's Law ===")
+
+# ══════════════════════════════════════════════════════════════════════
+# TASK 6: Fit a learned reward model via TrainingPipeline (engine-first)
+# ══════════════════════════════════════════════════════════════════════
+# In RLHF/GRPO, the reward model is itself a small neural network that
+# regresses scalar reward from response features. Production pipelines
+# train this with TrainingPipeline + ModelRegistry rather than a
+# hand-rolled sklearn loop — the same engine-first pattern used for
+# every other ML model in the curriculum.
+#
+# Here we synthesize a reward training set by featurizing many
+# (response, true_quality) pairs and then training an MLPRegressor as
+# the policy-value approximation network. The MLP is the same
+# architecture family used in real RL value heads — replacing it with
+# a torch policy net later is a one-line spec change.
+
+
+def featurize_response(
+    response: str,
+    reference: str,
+    keywords: list[str],
+) -> dict[str, float]:
+    """Extract the proxy-feature vector that a reward model regresses on."""
+    return {
+        "length_norm": min(1.0, len(response.split()) / 200),
+        "keyword_density": proxy_reward_keywords(response, keywords),
+        "format_score": proxy_reward_format(response),
+        "hedge_count": float(
+            sum(
+                1
+                for phrase in [
+                    "please consult",
+                    "seek professional",
+                    "this is general",
+                    "may vary",
+                    "subject to change",
+                    "as of",
+                    "according to",
+                ]
+                if phrase.lower() in response.lower()
+            )
+        ),
+        "ref_overlap": len(
+            set(reference.lower().split()) & set(response.lower().split())
+        )
+        / max(len(set(reference.lower().split())), 1),
+    }
+
+
+def synthesize_reward_dataset(
+    n: int,
+    reference: str,
+    keywords: list[str],
+    rng: np.random.Generator,
+) -> pl.DataFrame:
+    """Generate (features, true_quality) pairs by perturbing seed responses.
+
+    Each row is a sampled response variant scored by the held-out
+    `true_quality_reward` we already trust. The reward model learns to
+    predict that scalar from cheap surface features — exactly what a
+    real preference model does in RLHF.
+    """
+    # Three seeds spanning the quality spectrum so the reward model
+    # sees high / medium / low examples instead of just the bimodal pair
+    weak_response = "It depends on the situation. Please consult a lawyer."
+    seeds = [good_response, gamed_response, weak_response, reference]
+    ref_words_list = reference.split()
+    rows: list[dict[str, float]] = []
+    for i in range(n):
+        seed = seeds[i % len(seeds)]
+        words = seed.split()
+        # Random truncation to span the length / overlap feature space
+        cut = int(rng.integers(low=max(5, len(words) // 4), high=len(words) + 1))
+        variant_words = words[:cut]
+        # Sometimes splice in reference fragments (raises overlap)
+        if rng.random() < 0.35:
+            start = int(rng.integers(0, max(1, len(ref_words_list) - 8)))
+            variant_words.extend(ref_words_list[start : start + 6])
+        # Sometimes pad with keyword stuffing (Goodhart-style example)
+        if rng.random() < 0.4:
+            variant_words.extend(
+                list(rng.choice(keywords, size=int(rng.integers(1, 8))))
+            )
+        variant = " ".join(variant_words)
+
+        feats = featurize_response(variant, reference, keywords)
+        feats["sample_id"] = float(i)
+        feats["true_quality"] = true_quality_reward(variant, reference)
+        rows.append(feats)
+    return pl.DataFrame(rows)
+
+
+feature_columns = [
+    "length_norm",
+    "keyword_density",
+    "format_score",
+    "hedge_count",
+    "ref_overlap",
+]
+
+reward_dataset = synthesize_reward_dataset(
+    n=400,
+    reference=reference_answer,
+    keywords=regulatory_keywords,
+    rng=rng,
+)
+
+print(f"\n=== TrainingPipeline — Learned Reward Model ===")
+print(
+    f"Synthesized dataset: {reward_dataset.height} samples, {len(feature_columns)} features"
+)
+print(f"Target column:       true_quality")
+print(f"Mean target:         {float(reward_dataset['true_quality'].mean()):.3f}")
+
+reward_schema = FeatureSchema(
+    name="reward_model_features",
+    features=[FeatureField(name=c, dtype="float64") for c in feature_columns],
+    entity_id_column="sample_id",
+)
+
+# MLPRegressor is a feed-forward neural network with backpropagation —
+# the same architecture class as a real RL value head. Swapping
+# framework="sklearn" for framework="lightning" is the only change
+# needed to upgrade this to a torch policy net later.
+reward_model_spec = ModelSpec(
+    model_class="sklearn.neural_network.MLPRegressor",
+    hyperparameters={
+        "hidden_layer_sizes": (32, 16),
+        "activation": "relu",
+        "solver": "adam",
+        "learning_rate_init": 1e-3,
+        "max_iter": 300,
+        "random_state": 42,
+        "early_stopping": True,
+        "n_iter_no_change": 10,
+    },
+    framework="sklearn",
+)
+
+reward_eval_spec = EvalSpec(
+    metrics=["r2", "mae"],
+    split_strategy="holdout",
+    test_size=0.25,
+)
+
+
+async def train_reward_model() -> dict:
+    db_path = os.path.join(tempfile.gettempdir(), "ascent09_ex6_reward_model.db")
+    if os.path.exists(db_path):
+        os.remove(db_path)
+    conn = ConnectionManager(f"sqlite:///{db_path}")
+    await conn.initialize()
+    try:
+        registry = ModelRegistry(conn)
+        pipeline = TrainingPipeline(feature_store=None, registry=registry)
+        result = await pipeline.train(
+            data=reward_dataset,
+            schema=reward_schema,
+            model_spec=reward_model_spec,
+            eval_spec=reward_eval_spec,
+            experiment_name="sg_reward_model_v1",
+        )
+        versions = await registry.get_model_versions("sg_reward_model_v1")
+        return {
+            "metrics": result.metrics,
+            "training_time_seconds": result.training_time_seconds,
+            "registered": result.registered,
+            "data_shape": result.data_shape,
+            "version": versions[-1].version if versions else None,
+        }
+    finally:
+        await conn.close()
+
+
+reward_summary = asyncio.run(train_reward_model())
+
+print(f"Engine:              TrainingPipeline → ModelRegistry")
+print(f"Model:               sklearn.neural_network.MLPRegressor (32→16 hidden)")
+print(f"Train time:          {reward_summary['training_time_seconds']:.2f}s")
+print(f"Metrics:             {reward_summary['metrics']}")
+print(
+    f"Registered version:  v{reward_summary['version']} (registered={reward_summary['registered']})"
+)
+print(f"Data shape:          {reward_summary['data_shape']}")
+
+print(f"\n  Why engine-first reward modeling matters:")
+print(
+    f"    1. ModelRegistry tracks every reward-model version → lineage for RLHF audits"
+)
+print(
+    f"    2. TrainingPipeline standardizes split/eval → reward-model R² is comparable"
+)
+print(f"       across runs without ad-hoc holdout code")
+print(f"    3. Swapping framework='sklearn' → 'lightning' upgrades to a torch value")
+print(f"       head with no algorithmic change")
+print(f"    4. The same registry feeds InferenceServer at policy rollout time")
+
+print(
+    "\n=== Exercise 6 complete -- reward hacking, Goodhart's Law, and engine-first reward modeling ==="
+)

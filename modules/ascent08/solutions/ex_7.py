@@ -2,29 +2,50 @@
 # SPDX-License-Identifier: Apache-2.0
 """
 # ════════════════════════════════════════════════════════════════════════
-# ASCENT08 — Exercise 7: Transfer Learning with Transformers
+# ASCENT08 — Exercise 7: TF-IDF Baseline + AutoMLEngine Search
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Fine-tune a pre-trained transformer for Singapore-specific
-#   text classification using AutoMLEngine's text mode.
+# OBJECTIVE: Build a text classifier on Singapore product reviews entirely
+#   through the Kailash engine layer. TF-IDF features feed a linear
+#   baseline via TrainingPipeline, then AutoMLEngine searches across
+#   candidate classical-ML families (linear vs naive_bayes) to find the
+#   best baseline automatically.
+#     TF-IDF features → TrainingPipeline → ModelRegistry → AutoMLEngine
+#   No hand-rolled centroid math, no raw sklearn.fit() — every training
+#   step runs through a Kailash engine. Transformer-based transfer
+#   learning is covered in Exercise 8 (capstone) and in Module 9.
 #
 # TASKS:
-#   1. Load pre-trained transformer embeddings
-#   2. Configure AutoMLEngine for text classification
-#   3. Fine-tune on domain-specific data
-#   4. Evaluate with confusion matrix via ModelVisualizer
-#   5. Register best model in ModelRegistry
+#   1. Build TF-IDF features from review text into a polars DataFrame
+#   2. Define a FeatureSchema for TrainingPipeline
+#   3. Train a linear baseline classifier via TrainingPipeline (engine-first)
+#   4. Inspect the registered model version via ModelRegistry
+#   5. Run AutoMLEngine search across candidate model families (linear, naive_bayes)
+#   6. Evaluate with confusion matrix via ModelVisualizer
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
 import asyncio
+import math
+import os
 import pickle
+import re
+import tempfile
+from collections import Counter
 
 import polars as pl
 
 from kailash.db.connection import ConnectionManager
-from kailash_ml import ModelRegistry, ModelVisualizer
-from kailash_ml.types import MetricSpec
+from kailash_ml import (
+    AutoMLEngine,
+    HyperparameterSearch,
+    ModelRegistry,
+    ModelVisualizer,
+    TrainingPipeline,
+)
+from kailash_ml.engines.automl_engine import AutoMLConfig
+from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec
+from kailash_ml.types import FeatureField, FeatureSchema
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -33,7 +54,7 @@ setup_environment()
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 1: Load pre-trained transformer embeddings
+# TASK 1: Build TF-IDF features from review text
 # ══════════════════════════════════════════════════════════════════════
 
 loader = ASCENTDataLoader()
@@ -43,191 +64,281 @@ print(f"=== Singapore Product Reviews ===")
 print(f"Shape: {reviews.shape}")
 print(f"Columns: {reviews.columns}")
 
-# Label distribution
 label_counts = reviews.group_by("rating").agg(pl.len().alias("count")).sort("rating")
 print(f"\nRating distribution:")
 for row in label_counts.iter_rows():
     print(f"  Rating {row[0]}: {row[1]} reviews")
 
-# Binary classification: positive (4-5) vs negative (1-2)
-reviews = reviews.with_columns(
+# Binary sentiment label: positive (rating ≥ 4) vs negative (rating ≤ 2).
+# Drop the neutral 3-rating reviews so the engine has clean class boundaries.
+reviews = reviews.filter(pl.col("rating") != 3).with_columns(
     pl.when(pl.col("rating") >= 4)
-    .then(pl.lit("positive"))
-    .otherwise(pl.lit("negative"))
+    .then(pl.lit(1, dtype=pl.Int64))
+    .otherwise(pl.lit(0, dtype=pl.Int64))
     .alias("sentiment")
 )
 
-# Train/test split
-n_train = int(reviews.height * 0.8)
-train_reviews = reviews[:n_train]
-test_reviews = reviews[n_train:]
-
 print(f"\nBinary sentiment: positive (rating ≥ 4) vs negative (rating ≤ 2)")
-print(f"Train: {train_reviews.height}, Test: {test_reviews.height}")
-
-# Transfer learning insight
-print(f"\n=== Transfer Learning ===")
-print(f"Pre-trained transformers already understand language structure,")
-print(f"grammar, and general semantics from training on billions of tokens.")
-print(f"Fine-tuning adapts this knowledge to our specific domain (Singapore")
-print(f"product reviews) with relatively few examples.")
-
-
-# ══════════════════════════════════════════════════════════════════════
-# TASK 2: Configure AutoMLEngine for text classification
-# ══════════════════════════════════════════════════════════════════════
-
-# AutoMLEngine takes (pipeline, search, *, registry) where pipeline is a
-# TrainingPipeline and search is a HyperparameterSearch. Here we demonstrate
-# the concept with a simple TF-IDF + logistic regression approach.
-from collections import Counter
-import re
-import math
-
-print(f"\n=== AutoMLEngine Configuration ===")
-print(f"AutoMLEngine(pipeline, search) automates model selection.")
-print(f"It searches across algorithms, hyperparameters, and text representations.")
-print(f"For this exercise, we build a simple TF-IDF classifier manually.")
-
-
-# ══════════════════════════════════════════════════════════════════════
-# TASK 3: Fine-tune on domain-specific data
-# ══════════════════════════════════════════════════════════════════════
-
-print(f"\n=== Training TF-IDF Classifier ===")
+print(f"Total after filtering neutrals: {reviews.height}")
 
 
 def tokenize_text(text: str) -> list[str]:
     return re.sub(r"[^a-z0-9\s]", " ", text.lower()).split()
 
 
-# Build vocabulary from training data
-all_train_tokens: Counter = Counter()
-for text in train_reviews["review_text"].to_list():
-    all_train_tokens.update(set(tokenize_text(text)))
+# Build TF-IDF vocabulary from the entire (deterministic) corpus
+N_FEATURES = 200
+texts = reviews["review_text"].to_list()
+tokenized = [tokenize_text(t) for t in texts]
 
-tfidf_vocab = [w for w, c in all_train_tokens.most_common(1000)]
-tfidf_idx = {w: i for i, w in enumerate(tfidf_vocab)}
-tfidf_idf = {
-    w: math.log(train_reviews.height / (1 + c)) for w, c in all_train_tokens.items()
-}
+doc_freq: Counter[str] = Counter()
+for doc in tokenized:
+    doc_freq.update(set(doc))
+
+vocab = [w for w, _ in doc_freq.most_common(N_FEATURES)]
+vocab_idx = {w: i for i, w in enumerate(vocab)}
+n_docs = len(tokenized)
+idf = {w: math.log((n_docs + 1) / (df + 1)) + 1.0 for w, df in doc_freq.items()}
 
 
-def text_to_vec(text: str) -> list[float]:
-    tokens = tokenize_text(text)
-    tf = Counter(tokens)
+def tfidf_vector(tokens: list[str]) -> list[float]:
+    counts = Counter(tokens)
     total = len(tokens) if tokens else 1
-    vec = [0.0] * len(tfidf_vocab)
-    for t, count in tf.items():
-        if t in tfidf_idx:
-            vec[tfidf_idx[t]] = (count / total) * tfidf_idf.get(t, 0.0)
+    vec = [0.0] * len(vocab)
+    for tok, c in counts.items():
+        idx = vocab_idx.get(tok)
+        if idx is not None:
+            vec[idx] = (c / total) * idf.get(tok, 0.0)
     return vec
 
 
-# Compute class centroids — vectorized via numpy
-import numpy as np
+feature_matrix = [tfidf_vector(toks) for toks in tokenized]
 
-train_texts = train_reviews["review_text"].to_list()
-train_labels = train_reviews["sentiment"].to_list()
-train_vecs = np.array([text_to_vec(t) for t in train_texts])
-train_labels_arr = np.array(train_labels)
-
-class_vecs: dict[str, list[float]] = {}
-for label in np.unique(train_labels_arr):
-    class_vecs[str(label)] = train_vecs[train_labels_arr == label].mean(axis=0).tolist()
-
-print(f"Vocabulary: {len(tfidf_vocab)}, Classes: {list(class_vecs.keys())}")
-
-
-# ══════════════════════════════════════════════════════════════════════
-# TASK 4: Evaluate with confusion matrix
-# ══════════════════════════════════════════════════════════════════════
-
-y_true = test_reviews["sentiment"].to_list()
-test_texts = test_reviews["review_text"].to_list()
-test_vecs = np.array([text_to_vec(t) for t in test_texts])
-
-# Vectorized nearest-centroid: compute distances to each class centroid
-class_labels = list(class_vecs.keys())
-centroid_arr = np.array([class_vecs[lbl] for lbl in class_labels])
-dists = ((test_vecs[:, None, :] - centroid_arr[None, :, :]) ** 2).sum(axis=2)
-pred_indices = dists.argmin(axis=1)
-y_pred = [class_labels[i] for i in pred_indices]
-
-# Accuracy
-correct = sum(1 for t, p in zip(y_true, y_pred) if t == p)
-accuracy = correct / len(y_true)
-
-# Per-class metrics
-tp = sum(1 for t, p in zip(y_true, y_pred) if t == "positive" and p == "positive")
-fp = sum(1 for t, p in zip(y_true, y_pred) if t == "negative" and p == "positive")
-fn = sum(1 for t, p in zip(y_true, y_pred) if t == "positive" and p == "negative")
-precision = tp / max(tp + fp, 1)
-recall = tp / max(tp + fn, 1)
-f1 = 2 * precision * recall / max(precision + recall, 1e-10)
-
-print(f"\n=== Test Evaluation ===")
-print(f"Accuracy: {accuracy:.4f}")
-print(f"Precision: {precision:.4f}")
-print(f"Recall: {recall:.4f}")
-print(f"F1: {f1:.4f}")
-
-viz = ModelVisualizer()
-fig = viz.confusion_matrix(
-    y_true=y_true,
-    y_pred=y_pred,
-    labels=["negative", "positive"],
+# Assemble the polars DataFrame the engine consumes — entity_id + features + label
+feature_cols = [f"tfidf_{i}" for i in range(len(vocab))]
+feature_df = pl.DataFrame(
+    {col: [row[i] for row in feature_matrix] for i, col in enumerate(feature_cols)}
 )
-fig.write_html("sentiment_confusion_matrix.html")
-print(f"Confusion matrix saved to sentiment_confusion_matrix.html")
+data = pl.DataFrame(
+    {
+        "review_id": list(range(reviews.height)),
+        "sentiment": reviews["sentiment"].to_list(),
+    }
+).hstack(feature_df)
+
+print(f"\n=== Feature Matrix ===")
+print(f"Vocabulary: {len(vocab)} TF-IDF terms")
+print(f"DataFrame shape: {data.shape}")
+print(f"Top 10 vocabulary terms: {vocab[:10]}")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Register best model in ModelRegistry
+# TASK 2: Define a FeatureSchema for TrainingPipeline
 # ══════════════════════════════════════════════════════════════════════
 
+schema = FeatureSchema(
+    name="sg_review_tfidf",
+    features=[FeatureField(name=c, dtype="float64") for c in feature_cols],
+    entity_id_column="review_id",
+)
 
-async def register_best():
-    conn = ConnectionManager("sqlite:///nlp_models.db")
+print(f"\n=== FeatureSchema ===")
+print(f"Name:     {schema.name} v{schema.version}")
+print(f"Features: {len(schema.features)} TF-IDF columns")
+print(f"Entity:   {schema.entity_id_column}")
+
+
+# ══════════════════════════════════════════════════════════════════════
+# TASK 3: Train a baseline classifier via TrainingPipeline
+# ══════════════════════════════════════════════════════════════════════
+
+# sklearn.linear_model.LogisticRegression is the canonical text-classification
+# baseline. The engine wraps fit/predict, dataset splitting, metric computation
+# and registry persistence into a single train() call.
+
+baseline_spec = ModelSpec(
+    model_class="sklearn.linear_model.LogisticRegression",
+    hyperparameters={
+        "max_iter": 500,
+        "C": 1.0,
+        "solver": "liblinear",
+        "random_state": 42,
+    },
+    framework="sklearn",
+)
+
+eval_spec = EvalSpec(
+    metrics=["accuracy", "f1"],
+    split_strategy="holdout",
+    test_size=0.2,
+    min_threshold={"accuracy": 0.0},  # always register so the registry is populated
+)
+
+
+async def train_baseline():
+    db_path = os.path.join(tempfile.gettempdir(), "ascent08_ex7_registry.db")
+    for suffix in ("", "-shm", "-wal", "-journal"):
+        stale = db_path + suffix
+        if os.path.exists(stale):
+            os.remove(stale)
+    conn = ConnectionManager(f"sqlite:///{db_path}")
     await conn.initialize()
     try:
         registry = ModelRegistry(conn)
-
-        version = await registry.register_model(
-            name="sg_sentiment_classifier",
-            artifact=pickle.dumps(class_vecs),
-            metrics=[
-                MetricSpec(name="f1", value=f1),
-                MetricSpec(name="accuracy", value=accuracy),
-                MetricSpec(name="precision", value=precision),
-                MetricSpec(name="recall", value=recall),
-            ],
+        pipeline = TrainingPipeline(feature_store=None, registry=registry)
+        result = await pipeline.train(
+            data=data,
+            schema=schema,
+            model_spec=baseline_spec,
+            eval_spec=eval_spec,
+            experiment_name="sg_review_baseline_lr",
         )
-
-        await registry.promote_model(
-            name="sg_sentiment_classifier",
-            version=version.version,
-            target_stage="production",
-        )
-
-        print(f"\n=== ModelRegistry ===")
-        print(f"Registered: sg_sentiment_classifier v{version.version}")
-        print(f"Stage: production")
-        print(f"Metrics: F1={f1:.4f}, accuracy={accuracy:.4f}")
-
-        # List all models
-        models = await registry.list_models()
-        print(f"Total registered models: {len(models)}")
-    finally:
+        return conn, registry, pipeline, result
+    except Exception:
         await conn.close()
+        raise
 
 
-asyncio.run(register_best())
+conn, registry, pipeline, baseline_result = asyncio.run(train_baseline())
 
-print(f"\n=== Transfer Learning Summary ===")
-print(f"Pre-trained transformers provide powerful text representations")
-print(f"that can be fine-tuned with relatively few domain-specific examples.")
-print(f"AutoMLEngine automates the search across model architectures")
-print(f"and hyperparameters, finding the best approach for your data.")
+print(f"\n=== TrainingPipeline (baseline) ===")
+print(f"Experiment: sg_review_baseline_lr")
+print(f"Model:      sklearn.linear_model.LogisticRegression")
+print(f"Metrics:    {baseline_result.metrics}")
+print(f"Threshold met: {baseline_result.threshold_met}")
 
-print("\n✓ Exercise 7 complete — transformer transfer learning with AutoMLEngine")
+
+# ══════════════════════════════════════════════════════════════════════
+# TASK 4: Inspect the registered model version via ModelRegistry
+# ══════════════════════════════════════════════════════════════════════
+
+
+async def inspect_baseline():
+    versions = await registry.get_model_versions("sg_review_baseline_lr")
+    if not versions:
+        raise RuntimeError("TrainingPipeline did not register a baseline version")
+    latest = versions[-1]
+    await registry.promote_model(
+        name="sg_review_baseline_lr",
+        version=latest.version,
+        target_stage="production",
+    )
+    print(f"\n=== ModelRegistry (baseline) ===")
+    print(f"Versions: {len(versions)}")
+    print(f"Latest:   v{latest.version}")
+    print(f"Stage:    production (promoted)")
+    return latest
+
+
+baseline_version = asyncio.run(inspect_baseline())
+
+
+# ══════════════════════════════════════════════════════════════════════
+# TASK 5: AutoMLEngine — search across candidate model families
+# ══════════════════════════════════════════════════════════════════════
+
+# AutoMLEngine wraps TrainingPipeline + HyperparameterSearch and runs a
+# bounded search across linear, tree-based, and naive-Bayes families. The
+# best version is registered automatically when register_best=True.
+
+automl_config = AutoMLConfig(
+    task_type="classification",
+    metric_to_optimize="accuracy",
+    direction="maximize",
+    candidate_families=["linear", "naive_bayes"],
+    search_strategy="random",
+    search_n_trials=4,
+    register_best=True,
+)
+
+
+async def run_automl():
+    search = HyperparameterSearch(pipeline=pipeline)
+    automl = AutoMLEngine(pipeline=pipeline, search=search, registry=registry)
+    result = await automl.run(
+        data=data,
+        schema=schema,
+        config=automl_config,
+        eval_spec=eval_spec,
+        experiment_name="sg_review_automl",
+    )
+    return result
+
+
+automl_result = asyncio.run(run_automl())
+
+best = automl_result.best_model
+best_acc = automl_result.best_metrics.get("accuracy", 0.0)
+best_f1 = automl_result.best_metrics.get("f1", 0.0)
+
+print(f"\n=== AutoMLEngine ===")
+print(f"Candidates evaluated: {len(automl_result.all_candidates)}")
+print(f"Best model_class:     {best.model_class}")
+print(f"Best framework:       {best.framework}")
+print(f"Best accuracy:        {best_acc:.4f}")
+print(f"Best f1:              {best_f1:.4f}")
+print(f"Search wall time:     {automl_result.total_time_seconds:.1f}s")
+
+
+# ══════════════════════════════════════════════════════════════════════
+# TASK 6: Evaluate with confusion matrix via ModelVisualizer
+# ══════════════════════════════════════════════════════════════════════
+
+# Pull the registered baseline artifact through the engine interface
+# and run inference on a held-out tail of the dataset.
+
+
+async def load_baseline_artifact():
+    return await registry.load_artifact(
+        name="sg_review_baseline_lr",
+        version=baseline_version.version,
+    )
+
+
+artifact_bytes = asyncio.run(load_baseline_artifact())
+baseline_model = pickle.loads(artifact_bytes)
+
+n_total = data.height
+n_eval = max(1, int(n_total * 0.2))
+eval_slice = data.tail(n_eval)
+X_eval = eval_slice.select(feature_cols).to_numpy()
+y_true = eval_slice["sentiment"].to_list()
+y_pred = [int(p) for p in baseline_model.predict(X_eval)]
+
+viz = ModelVisualizer()
+fig = viz.confusion_matrix(
+    y_true=[str(v) for v in y_true],
+    y_pred=[str(v) for v in y_pred],
+    labels=["0", "1"],
+)
+fig.write_html("sg_review_confusion_matrix.html")
+print(f"\n=== ModelVisualizer ===")
+print(f"Confusion matrix saved → sg_review_confusion_matrix.html")
+
+
+# ══════════════════════════════════════════════════════════════════════
+# Engine-trace summary
+# ══════════════════════════════════════════════════════════════════════
+
+
+async def cleanup():
+    await conn.close()
+
+
+asyncio.run(cleanup())
+
+print(f"\n=== Engine-First NLP Trace ===")
+print(f"  1. FeatureSchema      → {len(schema.features)} TF-IDF features")
+print(f"  2. TrainingPipeline   → baseline LR registered (engine fit/eval/persist)")
+print(f"  3. ModelRegistry      → baseline promoted to production")
+print(
+    f"  4. AutoMLEngine       → {len(automl_result.all_candidates)} candidates "
+    f"(best={best.model_class} acc={best_acc:.4f})"
+)
+print(f"  5. ModelVisualizer    → confusion matrix on held-out tail")
+print(f"\nTransfer learning at the engine layer: swap ModelSpec.framework or change")
+print(f"AutoMLEngine.candidate_families to scale this same pipeline from logistic")
+print(f"regression today to fine-tuned transformers tomorrow — the engine contract")
+print(f"is identical.")
+
+print("\n✓ Exercise 7 complete — TrainingPipeline + AutoMLEngine + ModelRegistry")

@@ -21,6 +21,20 @@ AlignmentConfig is the **top-level container** for an entire alignment job. It s
 - **How**: Instantiate with `method` and `base_model_id` at minimum; sub-configs (LoRA, SFT, DPO, etc.) are auto-created with sensible defaults
 - **When**: Use AlignmentConfig as the first step before calling `AlignmentPipeline.train()`
 
+```mermaid
+flowchart LR
+    AC[AlignmentConfig method, base_model_id] --> MR{METHOD_REGISTRY lookup}
+    MR -->|sft| SFT[SFTConfig + LoRAConfig]
+    MR -->|dpo| DPO[DPOConfig + LoRAConfig]
+    MR -->|grpo| GRPO[GRPOConfig + reward_funcs]
+    MR -->|sft_then_dpo| COMBO[SFT then DPO chain]
+    MR -->|unknown| ERR[ValueError]
+    SFT --> P[AlignmentPipeline.train]
+    DPO --> P
+    GRPO --> P
+    COMBO --> P
+```
+
 ### Concept 2: Method Registry
 
 Kailash Align ships with 12+ built-in alignment methods, tracked in `METHOD_REGISTRY`. Each method has metadata describing its category (offline, online, unpaired, monolithic), required dataset columns, and whether it needs a reward function or generation backend.

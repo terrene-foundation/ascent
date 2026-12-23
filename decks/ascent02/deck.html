@@ -143,6 +143,8 @@
       background: #F0FDF4;
       border: 1px solid var(--ascent-success);
     }
+    .svg-diagram { text-align: center; margin: 16px 0; }
+    .svg-diagram svg { max-width: 100%; }
   </style>
 </head>
 <body>
@@ -542,6 +544,57 @@
 <section>
   <h2>The Feature Engineering Workflow</h2>
   <span class="marker marker-foundations">Foundations</span>
+  <div class="svg-diagram">
+    <svg width="1080" height="200" viewBox="0 0 1080 200" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="m2-dag-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#0D9488"/>
+        </marker>
+        <style>.dag-title{font-family:Inter,system-ui,sans-serif;font-size:13px;fill:#334155;font-weight:700;text-anchor:middle}.dag-desc{font-family:Inter,system-ui,sans-serif;font-size:10px;fill:#64748B;text-anchor:middle}.dag-cap{font-family:Inter,system-ui,sans-serif;font-size:11px;fill:#475569;text-anchor:middle;font-style:italic}</style>
+      </defs>
+      <!-- Stage 1: Raw Data -->
+      <rect x="20" y="50" width="140" height="80" rx="8" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
+      <text x="90" y="80" class="dag-title">Raw Data</text>
+      <text x="90" y="100" class="dag-desc">CSV / DB / API</text>
+      <text x="90" y="116" class="dag-desc">messy, untyped</text>
+      <!-- arrow -->
+      <line x1="160" y1="90" x2="195" y2="90" stroke="#0D9488" stroke-width="2" marker-end="url(#m2-dag-arrow)"/>
+      <!-- Stage 2: Clean -->
+      <rect x="200" y="50" width="140" height="80" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5"/>
+      <text x="270" y="80" class="dag-title">Clean</text>
+      <text x="270" y="100" class="dag-desc">impute, dedupe</text>
+      <text x="270" y="116" class="dag-desc">type coercion</text>
+      <line x1="340" y1="90" x2="375" y2="90" stroke="#0D9488" stroke-width="2" marker-end="url(#m2-dag-arrow)"/>
+      <!-- Stage 3: Feature -->
+      <rect x="380" y="50" width="140" height="80" rx="8" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.5"/>
+      <text x="450" y="80" class="dag-title">Engineer Features</text>
+      <text x="450" y="100" class="dag-desc">scale, encode</text>
+      <text x="450" y="116" class="dag-desc">interactions</text>
+      <line x1="520" y1="90" x2="555" y2="90" stroke="#0D9488" stroke-width="2" marker-end="url(#m2-dag-arrow)"/>
+      <!-- Stage 4: Split -->
+      <rect x="560" y="50" width="140" height="80" rx="8" fill="#FED7AA" stroke="#D97706" stroke-width="1.5"/>
+      <text x="630" y="80" class="dag-title">Split</text>
+      <text x="630" y="100" class="dag-desc">train / val / test</text>
+      <text x="630" y="116" class="dag-desc">temporal-aware</text>
+      <line x1="700" y1="90" x2="735" y2="90" stroke="#0D9488" stroke-width="2" marker-end="url(#m2-dag-arrow)"/>
+      <!-- Stage 5: Model -->
+      <rect x="740" y="50" width="140" height="80" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5"/>
+      <text x="810" y="80" class="dag-title">Train Model</text>
+      <text x="810" y="100" class="dag-desc">fit on train</text>
+      <text x="810" y="116" class="dag-desc">tune on val</text>
+      <line x1="880" y1="90" x2="915" y2="90" stroke="#0D9488" stroke-width="2" marker-end="url(#m2-dag-arrow)"/>
+      <!-- Stage 6: Eval -->
+      <rect x="920" y="50" width="140" height="80" rx="8" fill="#FAF5FF" stroke="#9333EA" stroke-width="1.5"/>
+      <text x="990" y="80" class="dag-title">Evaluate</text>
+      <text x="990" y="100" class="dag-desc">test set only</text>
+      <text x="990" y="116" class="dag-desc">untouched</text>
+      <!-- Caption -->
+      <text x="540" y="170" class="dag-cap">Each stage's parameters are fit on training data only — never on val or test.</text>
+      <!-- back arrow showing iteration -->
+      <path d="M 990 145 Q 540 195 90 145" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4,3" fill="none" marker-end="url(#m2-dag-arrow)"/>
+      <text x="540" y="195" class="dag-desc">iterate: new features / hyperparameters</text>
+    </svg>
+  </div>
   <div style="margin:20px 0;">
     <div class="step-row"><span class="step-number">1</span><span><strong>Understand the data</strong> — use DataExplorer to profile every column</span></div>
     <div class="step-row"><span class="step-number">2</span><span><strong>Transform</strong> — scale, encode, create new features from existing ones</span></div>
@@ -1808,6 +1861,37 @@ print(selected.eliminated_features)   # list of dropped columns + reason</code><
 <section>
   <h2>Train-Test Contamination</h2>
   <span class="marker marker-theory">Theory</span>
+  <div class="svg-diagram">
+    <svg width="1080" height="200" viewBox="0 0 1080 200" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <style>.split-title{font-family:Inter,system-ui,sans-serif;font-size:13px;fill:#FFFFFF;font-weight:700;text-anchor:middle}.split-pct{font-family:Inter,system-ui,sans-serif;font-size:18px;fill:#FFFFFF;font-weight:800;text-anchor:middle}.split-cap{font-family:Inter,system-ui,sans-serif;font-size:11px;fill:#475569;text-anchor:middle}.split-rule{font-family:Inter,system-ui,sans-serif;font-size:11px;fill:#334155;text-anchor:middle;font-weight:600}</style>
+      </defs>
+      <text x="540" y="22" class="split-rule">Typical 70 / 15 / 15 split — sizes are scaled from total dataset</text>
+      <!-- Train (70%) -->
+      <rect x="40" y="40" width="700" height="60" fill="#16A34A" stroke="#15803D" stroke-width="2"/>
+      <text x="390" y="68" class="split-title">TRAIN</text>
+      <text x="390" y="90" class="split-pct">70%</text>
+      <!-- Val (15%) -->
+      <rect x="740" y="40" width="150" height="60" fill="#D97706" stroke="#92400E" stroke-width="2"/>
+      <text x="815" y="68" class="split-title">VAL</text>
+      <text x="815" y="90" class="split-pct">15%</text>
+      <!-- Test (15%) -->
+      <rect x="890" y="40" width="150" height="60" fill="#DC2626" stroke="#991B1B" stroke-width="2"/>
+      <text x="965" y="68" class="split-title">TEST</text>
+      <text x="965" y="90" class="split-pct">15%</text>
+      <!-- Captions for each segment -->
+      <line x1="390" y1="105" x2="390" y2="120" stroke="#16A34A" stroke-width="1"/>
+      <text x="390" y="138" class="split-cap" fill="#16A34A">fit scalers, encoders, model weights</text>
+      <text x="390" y="154" class="split-cap" fill="#16A34A">may be sub-split for cross-validation</text>
+      <line x1="815" y1="105" x2="815" y2="120" stroke="#D97706" stroke-width="1"/>
+      <text x="815" y="138" class="split-cap" fill="#D97706">tune hyperparameters</text>
+      <text x="815" y="154" class="split-cap" fill="#D97706">pick best model</text>
+      <line x1="965" y1="105" x2="965" y2="120" stroke="#DC2626" stroke-width="1"/>
+      <text x="965" y="138" class="split-cap" fill="#DC2626">touched ONCE</text>
+      <text x="965" y="154" class="split-cap" fill="#DC2626">final report only</text>
+      <text x="540" y="186" class="split-rule">Rule: split BEFORE preprocessing. Fit on train. Apply with frozen parameters to val and test.</text>
+    </svg>
+  </div>
   <div class="vs-box">
     <div class="vs-left">
       <h3 style="color:var(--ascent-error);margin-top:0;">Wrong (Leakage)</h3>
@@ -1856,6 +1940,61 @@ test = scaler.transform(test)
 <section>
   <h2>Prevention: The Feature Pipeline</h2>
   <span class="marker marker-theory">Theory</span>
+  <div class="svg-diagram">
+    <svg width="1080" height="220" viewBox="0 0 1080 220" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="m2-leak-arrow-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#16A34A"/>
+        </marker>
+        <marker id="m2-leak-arrow-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#DC2626"/>
+        </marker>
+        <style>.lk-title{font-family:Inter,system-ui,sans-serif;font-size:14px;font-weight:700;text-anchor:middle}.lk-step{font-family:Inter,system-ui,sans-serif;font-size:11px;fill:#334155;text-anchor:middle;font-weight:600}.lk-tag{font-family:Inter,system-ui,sans-serif;font-size:10px;text-anchor:middle}</style>
+      </defs>
+      <!-- Correct side -->
+      <text x="270" y="22" class="lk-title" fill="#16A34A">CORRECT &mdash; fit on train only</text>
+      <rect x="20" y="35" width="500" height="170" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="2"/>
+      <rect x="40" y="60" width="100" height="50" rx="6" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.5"/>
+      <text x="90" y="82" class="lk-step">Split</text>
+      <text x="90" y="98" class="lk-tag" fill="#475569">first</text>
+      <line x1="140" y1="85" x2="170" y2="85" stroke="#16A34A" stroke-width="2" marker-end="url(#m2-leak-arrow-good)"/>
+      <rect x="170" y="60" width="100" height="50" rx="6" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.5"/>
+      <text x="220" y="82" class="lk-step">Fit Scaler</text>
+      <text x="220" y="98" class="lk-tag" fill="#475569">on TRAIN</text>
+      <line x1="270" y1="85" x2="300" y2="85" stroke="#16A34A" stroke-width="2" marker-end="url(#m2-leak-arrow-good)"/>
+      <rect x="300" y="60" width="100" height="50" rx="6" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.5"/>
+      <text x="350" y="82" class="lk-step">Transform</text>
+      <text x="350" y="98" class="lk-tag" fill="#475569">train + test</text>
+      <line x1="400" y1="85" x2="430" y2="85" stroke="#16A34A" stroke-width="2" marker-end="url(#m2-leak-arrow-good)"/>
+      <rect x="430" y="60" width="80" height="50" rx="6" fill="#FFFFFF" stroke="#16A34A" stroke-width="1.5"/>
+      <text x="470" y="82" class="lk-step">Train</text>
+      <text x="470" y="98" class="lk-tag" fill="#475569">model</text>
+      <text x="270" y="140" class="lk-tag" fill="#16A34A">Test stats are NEVER seen at fit time.</text>
+      <text x="270" y="160" class="lk-tag" fill="#16A34A">Generalisation estimate is honest.</text>
+      <text x="270" y="190" class="lk-step" fill="#16A34A">&#10003; production-ready pipeline</text>
+      <!-- Leaky side -->
+      <text x="810" y="22" class="lk-title" fill="#DC2626">LEAKY &mdash; fit on all data</text>
+      <rect x="560" y="35" width="500" height="170" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+      <rect x="580" y="60" width="100" height="50" rx="6" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.5"/>
+      <text x="630" y="82" class="lk-step">Fit Scaler</text>
+      <text x="630" y="98" class="lk-tag" fill="#475569">on ALL data</text>
+      <line x1="680" y1="85" x2="710" y2="85" stroke="#DC2626" stroke-width="2" marker-end="url(#m2-leak-arrow-bad)"/>
+      <rect x="710" y="60" width="100" height="50" rx="6" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.5"/>
+      <text x="760" y="82" class="lk-step">Transform</text>
+      <text x="760" y="98" class="lk-tag" fill="#475569">all rows</text>
+      <line x1="810" y1="85" x2="840" y2="85" stroke="#DC2626" stroke-width="2" marker-end="url(#m2-leak-arrow-bad)"/>
+      <rect x="840" y="60" width="100" height="50" rx="6" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.5"/>
+      <text x="890" y="82" class="lk-step">Split</text>
+      <text x="890" y="98" class="lk-tag" fill="#475569">too late</text>
+      <line x1="940" y1="85" x2="970" y2="85" stroke="#DC2626" stroke-width="2" marker-end="url(#m2-leak-arrow-bad)"/>
+      <rect x="970" y="60" width="80" height="50" rx="6" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.5"/>
+      <text x="1010" y="82" class="lk-step">Train</text>
+      <text x="1010" y="98" class="lk-tag" fill="#475569">model</text>
+      <text x="810" y="140" class="lk-tag" fill="#DC2626">Test mean/std bled into the scaler.</text>
+      <text x="810" y="160" class="lk-tag" fill="#DC2626">Validation score is optimistic; production fails.</text>
+      <text x="810" y="190" class="lk-step" fill="#DC2626">&#10007; silent contamination</text>
+    </svg>
+  </div>
   <div style="margin:16px 0;">
     <div class="step-row"><span class="step-number">1</span><span><strong>Define prediction time</strong> — the exact moment the prediction is needed</span></div>
     <div class="step-row"><span class="step-number">2</span><span><strong>Split BEFORE preprocessing</strong> — temporal split for time-series, random for i.i.d.</span></div>

@@ -524,7 +524,7 @@ async def deploy_federated():
         # DriftMonitor for distribution shift
         monitor = DriftMonitor(conn, psi_threshold=0.2)
         ref_df = pl.DataFrame(X[:200], schema=feature_names)
-        await monitor.set_reference(
+        await monitor.set_reference_data(
             model_name="federated_fraud_dp",
             reference_data=ref_df,
             feature_columns=feature_names,

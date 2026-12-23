@@ -38,6 +38,18 @@ After decorating a class, you can inspect registered models and their fields usi
 
 `db.initialize()` is an async method that creates database tables, runs any pending migrations, and sets up the connection pool. You must call it before performing any CRUD operations. After initialization, all registered models have corresponding tables in the database.
 
+```mermaid
+flowchart LR
+    A["@db.model class Product"] --> B[Decorator scans annotations]
+    B --> C[Register model metadata]
+    C --> D[Auto-generate CRUD nodes]
+    D --> E[CreateProduct]
+    D --> F[ReadProduct]
+    D --> G[UpdateProduct]
+    D --> H[ListProduct]
+    C --> I[db.initialize: create table]
+```
+
 ### Key API
 
 | Method / Decorator      | Parameters          | Returns         | Description                              |

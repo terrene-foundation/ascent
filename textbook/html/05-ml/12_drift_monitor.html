@@ -52,7 +52,7 @@ href="../00-core/10_connection_manager.html">Core Chapter 10</a></li>
 <h3 id="concept-1-reference-distribution">Concept 1: Reference
 Distribution</h3>
 <p>Before checking for drift, you must store the training data
-distribution as a reference. <code>set_reference()</code> computes
+distribution as a reference. <code>set_reference_data()</code> computes
 per-feature statistics (histograms for PSI, empirical CDF for KS) and
 persists them. All subsequent <code>check_drift()</code> calls compare
 current data against this reference.</p>
@@ -62,7 +62,7 @@ training data distribution per feature</li>
 <li><strong>Why</strong>: Drift is defined relative to training data –
 without a reference, there is nothing to compare against</li>
 <li><strong>How</strong>:
-<code>set_reference(model_name, reference_data, feature_columns)</code>
+<code>set_reference_data(model_name, reference_data, feature_columns)</code>
 computes and stores distribution statistics</li>
 <li><strong>When</strong>: Once after training (or retraining), before
 deploying the model</li>
@@ -146,7 +146,7 @@ scheduled monitoring with an appropriate interval</li>
 <td>Create with thresholds</td>
 </tr>
 <tr>
-<td><code>set_reference()</code></td>
+<td><code>set_reference_data()</code></td>
 <td><code>model_name</code>, <code>reference_data: pl.DataFrame</code>,
 <code>feature_columns</code></td>
 <td><code>None</code></td>
@@ -235,9 +235,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>        }</span>
 <span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ── 3. set_reference() — store per-feature distribution ─────────</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ── 3. set_reference_data() — store per-feature distribution ─────────</span></span>
 <span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> monitor.set_reference(</span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> monitor.set_reference_data(</span>
 <span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>        model_name<span class="op">=</span><span class="st">&quot;churn_model&quot;</span>,</span>
 <span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>        reference_data<span class="op">=</span>reference_df,</span>
 <span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>        feature_columns<span class="op">=</span>[<span class="st">&quot;age&quot;</span>, <span class="st">&quot;income&quot;</span>, <span class="st">&quot;tenure&quot;</span>],</span>
@@ -385,7 +385,7 @@ above this flags degradation).</p></li>
 <li><p><strong>Reference data</strong>: A Polars DataFrame representing
 the training distribution. DriftMonitor computes per-feature statistics
 from this data.</p></li>
-<li><p><strong>set_reference()</strong>: Stores the statistical
+<li><p><strong>set_reference_data()</strong>: Stores the statistical
 fingerprint. This must be called before any <code>check_drift()</code>
 call for that model.</p></li>
 <li><p><strong>Stable check</strong>: When current data follows the same
@@ -436,8 +436,8 @@ construction.</p></li>
 <tbody>
 <tr>
 <td>Calling <code>check_drift()</code> before
-<code>set_reference()</code></td>
-<td>Always call <code>set_reference()</code> first</td>
+<code>set_reference_data()</code></td>
+<td>Always call <code>set_reference_data()</code> first</td>
 <td>There is no reference to compare against; raises
 <code>ValueError</code></td>
 </tr>
@@ -477,7 +477,7 @@ and decide whether to trigger retraining based on the reports.</p></li>
 <ul>
 <li>DriftMonitor detects feature distribution shift using PSI and
 KS-test per feature</li>
-<li><code>set_reference()</code> must be called before any drift checks
+<li><code>set_reference_data()</code> must be called before any drift checks
 – it stores the training distribution</li>
 <li><code>check_drift()</code> returns a <code>DriftReport</code> with
 per-feature results, overall severity, and drifted feature list</li>

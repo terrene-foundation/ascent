@@ -27,6 +27,19 @@ This chapter covers:
 
 ## Concepts
 
+```mermaid
+flowchart LR
+    D[Raw data] --> V[Validate vs FeatureSchema]
+    V --> S[Split: holdout / kfold / walk_forward]
+    S --> T[Train ModelSpec]
+    T --> E[Evaluate EvalSpec metrics]
+    E --> G{Threshold met?}
+    G -->|yes| R[Register in ModelRegistry]
+    G -->|no| X[Skip registration]
+    R --> RES[TrainingResult]
+    X --> RES
+```
+
 ### ModelSpec
 
 `ModelSpec` declares what to train. It contains:

@@ -30,7 +30,7 @@ QUIZ = {
                 "A) HDBSCAN — highest silhouette score means best clustering",
                 "B) GMM — soft cluster assignments are better for marketing because customers can belong to multiple segments",
                 "C) K-means — despite lower silhouette, it produces exactly 5 non-overlapping segments for every customer. HDBSCAN's 18% noise means 18% of customers have no segment and cannot be targeted, making it unsuitable for exhaustive campaign segmentation",
-                "D) Increase HDBSCAN's min_cluster_size to eliminate noise points"
+                "D) Increase HDBSCAN's min_cluster_size to eliminate noise points",
             ],
             "answer": "C",
             "explanation": (
@@ -66,7 +66,7 @@ QUIZ = {
                 "A) task='clustering' is not supported; use task='unsupervised'",
                 "B) AutoMLEngine cannot be awaited; use engine.run_sync() instead",
                 "C) AutoMLEngine requires agent=True as an explicit opt-in when using the autonomous search mode — without it, the engine raises a configuration error to prevent accidental unattended LLM-driven trials",
-                "D) data must be a numpy array, not a Polars DataFrame"
+                "D) data must be a numpy array, not a Polars DataFrame",
             ],
             "answer": "C",
             "explanation": (
@@ -96,7 +96,7 @@ QUIZ = {
                 "A) Customer A is most likely from the low-value segment (71% probability), with some chance of being a mid-value customer (24%). K-means hard assignment would place them in segment 1 (lowest mean), ignoring the 24% probability of mid-value membership",
                 "B) The customer belongs to all three segments equally; K-means cannot handle this",
                 "C) The responsibilities sum to 1.0 which means the GMM has converged; the customer is in segment 3",
-                "D) The 0.05 responsibility for the high-value segment means the customer is high-value"
+                "D) The 0.05 responsibility for the high-value segment means the customer is high-value",
             ],
             "answer": "A",
             "explanation": (
@@ -127,7 +127,7 @@ QUIZ = {
                 "A) UMAP for visualisation of non-linear structure — it preserves local neighbourhood relationships and handles curved manifolds. Trade-off: UMAP embeddings are not linearly interpretable (you cannot say 'UMAP dimension 1 = purchasing frequency'), while PCA components are linear combinations of original features",
                 "B) PCA — always use PCA before any visualisation to avoid overfitting",
                 "C) Both are equivalent for 2D projection; use PCA because it is faster",
-                "D) UMAP only works if clusters are spherical; use PCA for curved boundaries"
+                "D) UMAP only works if clusters are spherical; use PCA for curved boundaries",
             ],
             "answer": "A",
             "explanation": (
@@ -158,7 +158,7 @@ QUIZ = {
                 "A) Stacking is never worth it — use the best single model",
                 "B) The 1.4% improvement is always worth it regardless of operational cost",
                 "C) Stacking only helps when all base models have similar AUC scores",
-                "D) Stacking adds minimal benefit when base models are highly correlated (similar errors on the same samples). If LightGBM and XGBoost make mistakes on the same customers, the meta-learner has nothing to correct — the 1.4% gain may not justify the inference latency, increased model complexity, and maintenance of three model artefacts"
+                "D) Stacking adds minimal benefit when base models are highly correlated (similar errors on the same samples). If LightGBM and XGBoost make mistakes on the same customers, the meta-learner has nothing to correct — the 1.4% gain may not justify the inference latency, increased model complexity, and maintenance of three model artefacts",
             ],
             "answer": "D",
             "explanation": (
@@ -190,7 +190,7 @@ QUIZ = {
                 "A) Both scores are identical because TF is the same; TF-IDF cannot distinguish them",
                 "B) Singapore TF-IDF = 0; words appearing in >90% of documents are stopwords",
                 "C) Singapore: 0.062; monetary: 3.507. TF is not multiplied in — IDF alone determines importance",
-                "D) Singapore: 0.08 × 0.062 = 0.005; monetary: 0.08 × 3.507 = 0.281. 'monetary' is far more discriminative — its high IDF reflects that it appears in very few documents, so high TF-IDF signals a document genuinely about monetary policy"
+                "D) Singapore: 0.08 × 0.062 = 0.005; monetary: 0.08 × 3.507 = 0.281. 'monetary' is far more discriminative — its high IDF reflects that it appears in very few documents, so high TF-IDF signals a document genuinely about monetary policy",
             ],
             "answer": "D",
             "explanation": (
@@ -219,7 +219,7 @@ QUIZ = {
                 "A) NMF — always faster; BERTopic is only for academic research",
                 "B) BERTopic requires 10+ GPUs; NMF is the only practical choice",
                 "C) With a 2-hour GPU budget, BERTopic is feasible — it requires a pretrained sentence transformer (SentenceTransformer) for embeddings, which NMF does not. NMF on TF-IDF runs on CPU in minutes but produces topics as word bags. BERTopic captures semantic similarity and discovers more coherent topics from 50,000 articles",
-                "D) NMF is better because BERTopic topics are not interpretable"
+                "D) NMF is better because BERTopic topics are not interpretable",
             ],
             "answer": "C",
             "explanation": (
@@ -254,7 +254,7 @@ QUIZ = {
                 "A) No action needed; PSI < 0.5 is within normal range",
                 "B) Increase the PSI threshold in DriftSpec to 0.5 to suppress the alert",
                 "C) PSI = 0.42 indicates severe drift (>0.25 is the critical threshold). Immediately shadow the production model with a retrained version on 2026 data. Under MAS model risk management, a drift alert at this severity triggers mandatory model revalidation — continued use without revalidation exposes the bank to regulatory sanction",
-                "D) PSI measures concept drift only; feature drift does not require retraining"
+                "D) PSI measures concept drift only; feature drift does not require retraining",
             ],
             "answer": "C",
             "explanation": (
@@ -273,39 +273,46 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student sets up DriftMonitor but the async context manager raises TypeError. "
-                "What is wrong?"
+                "A student wires up DriftMonitor and the reference call raises "
+                "TypeError: set_reference_data() missing 1 required positional argument: 'feature_columns'. "
+                "What is wrong with the setup?"
             ),
             "code": (
                 "async def setup_monitoring():\n"
                 "    conn = ConnectionManager('sqlite:///ascent04_drift.db')\n"
                 "    await conn.initialize()\n"
                 "\n"
-                "    monitor = DriftMonitor(conn)\n"
-                "    spec = DriftSpec(psi_threshold=0.2, ks_alpha=0.05)\n"
+                "    monitor = DriftMonitor(conn, psi_threshold=0.2, ks_threshold=0.05)\n"
                 "\n"
-                "    # Student tries to use tracker without async context manager\n"
-                "    await monitor.set_reference(reference_data, spec=spec)\n"
-                "    result = await monitor.check(current_data)\n"
-                "    print(result.alerts)"
+                "    # Student assumes set_reference_data only needs the data\n"
+                "    await monitor.set_reference_data(\n"
+                "        model_name='credit_default_lgbm',\n"
+                "        reference_data=reference_df,\n"
+                "    )\n"
+                "    report = await monitor.check_drift('credit_default_lgbm', current_df)\n"
+                "    print(report.overall_drift_detected)"
             ),
             "options": [
-                "A) DriftMonitor requires 'async with monitor:' context manager before calling set_reference() and check() — without it, the monitor's internal connection is not initialised, causing TypeError on the first method call",
-                "B) DriftMonitor must be imported from kailash_ml.engines, not kailash_ml",
-                "C) set_reference() is a synchronous method and should not be awaited",
-                "D) DriftSpec must be created inside the async context manager"
+                "A) set_reference_data requires (model_name, reference_data, feature_columns) — the student omitted feature_columns. Pass the list of column names DriftMonitor should track so PSI/KS are computed against the same columns in check_drift()",
+                "B) DriftMonitor must be used inside 'async with monitor:' context manager — remove the bare method calls",
+                "C) psi_threshold and ks_threshold must be passed to set_reference_data, not DriftMonitor",
+                "D) The ConnectionManager must be passed to set_reference_data explicitly",
             ],
             "answer": "A",
             "explanation": (
-                "DriftMonitor follows the async context manager pattern like ExperimentTracker and FeatureStore. "
-                "The correct usage is:\n"
-                "async with monitor:\n"
-                "    await monitor.set_reference(reference_data, spec=spec)\n"
-                "    result = await monitor.check(current_data)\n"
-                "Without 'async with', the monitor's __aenter__ is never called, "
-                "leaving internal state uninitialised."
+                "DriftMonitor.set_reference_data has signature "
+                "(model_name, reference_data, feature_columns). The feature_columns list tells the monitor "
+                "which columns to compare in subsequent check_drift() calls — the reference distribution "
+                "and production distribution must be computed over the same columns. "
+                "Fix:\n"
+                "    await monitor.set_reference_data(\n"
+                "        model_name='credit_default_lgbm',\n"
+                "        reference_data=reference_df,\n"
+                "        feature_columns=['age', 'income', 'dti', ...],\n"
+                "    )\n"
+                "Thresholds are passed to DriftMonitor's constructor, not per-call."
             ),
-            "learning_outcome": "Use DriftMonitor with the required async context manager pattern",
+            "learning_outcome": "Call DriftMonitor.set_reference_data with model_name, reference_data, and feature_columns",
         },
         # ── Lesson 7: Deep learning, OnnxBridge ───────────────────────────
         {
@@ -326,7 +333,7 @@ QUIZ = {
                 "A) The oscillations are expected: cosine annealing cyclically increases LR from near-zero back to a warm value, helping the model escape local minima. The loss rises when LR rises (exploration) then falls as LR decreases (exploitation). The final cycle stabilises at 0.31, lower than the 0.41 achieved without restarts — confirming the approach worked",
                 "B) The student is right — oscillating loss means the LR is too high and should be reduced",
                 "C) Oscillations are a numerical precision issue; switch to Adam optimiser",
-                "D) Cosine annealing only has one cycle; multiple oscillations indicate a bug"
+                "D) Cosine annealing only has one cycle; multiple oscillations indicate a bug",
             ],
             "answer": "A",
             "explanation": (
@@ -365,7 +372,7 @@ QUIZ = {
                 "A) OnnxBridge does not support CNN models; only linear models can be exported",
                 "B) OnnxBridge export requires opset_version=11 explicitly; the default produces wrong outputs",
                 "C) The file existence check is sufficient; ONNX format guarantees bit-identical outputs",
-                "D) input_shape=(1, 4, 32, 32) is a 4D image shape but the tabular credit model takes 1D feature vectors — the wrong shape causes the ONNX graph to reshape/pad incorrectly. The validation must compare actual numerical outputs: run the same batch through both PyTorch and ONNX, then assert np.allclose(pytorch_out, onnx_out, atol=1e-5)"
+                "D) input_shape=(1, 4, 32, 32) is a 4D image shape but the tabular credit model takes 1D feature vectors — the wrong shape causes the ONNX graph to reshape/pad incorrectly. The validation must compare actual numerical outputs: run the same batch through both PyTorch and ONNX, then assert np.allclose(pytorch_out, onnx_out, atol=1e-5)",
             ],
             "answer": "D",
             "explanation": (
@@ -434,7 +441,7 @@ QUIZ = {
                 "A) GaussianMixture does not support n_components=5 for 2D data",
                 "B) covariance_type='full' requires n_components=1",
                 "C) Log-likelihood decrease is expected in EM; it always increases after iteration 5",
-                "D) Three bugs combine: random init_params can place centroids in degenerate positions; None random_state makes results irreproducible; max_iter=10 may not reach convergence. Use init_params='kmeans' (more stable), random_state=42 (reproducibility), and max_iter=200 (sufficient for convergence)"
+                "D) Three bugs combine: random init_params can place centroids in degenerate positions; None random_state makes results irreproducible; max_iter=10 may not reach convergence. Use init_params='kmeans' (more stable), random_state=42 (reproducibility), and max_iter=200 (sufficient for convergence)",
             ],
             "answer": "D",
             "explanation": (
@@ -463,7 +470,7 @@ QUIZ = {
                 "A) 5 components suffice for 90% variance; the first component captures most information",
                 "B) The first component (31%) captures most information; use only 1 component",
                 "C) More than 5 components are needed (cumulative at 5 is only 75%). The slow accumulation after component 1 (from 31% to 18% to 12%...) suggests the data does not have a dominant low-dimensional linear structure — variance is distributed across many dimensions. This is typical of customer behaviour data where no single factor dominates",
-                "D) 90% variance always requires exactly half the original dimensions"
+                "D) 90% variance always requires exactly half the original dimensions",
             ],
             "answer": "C",
             "explanation": (
@@ -533,7 +540,7 @@ QUIZ = {
                 "A) PSI=0.04 means no drift is possible with the new model; set threshold to 0.01",
                 "B) Keep the old reference distribution; updating it defeats the purpose of monitoring",
                 "C) PSI=0.04 means the reference is wrong; it should always be 0.00",
-                "D) PSI=0.04 confirms the new reference distribution matches current production data — the 'drift' is now baselined away. Going forward, set psi_threshold to 0.15 (moderate drift) or 0.25 (severe) with the new reference. The threshold choice depends on how quickly you can retrain: monthly retraining supports 0.25, weekly supports 0.15"
+                "D) PSI=0.04 confirms the new reference distribution matches current production data — the 'drift' is now baselined away. Going forward, set psi_threshold to 0.15 (moderate drift) or 0.25 (severe) with the new reference. The threshold choice depends on how quickly you can retrain: monthly retraining supports 0.25, weekly supports 0.15",
             ],
             "answer": "D",
             "explanation": (
@@ -590,7 +597,7 @@ QUIZ = {
                 "A) ONNX Runtime skips error checking; PyTorch validates every tensor operation",
                 "B) ONNX Runtime uses GPU automatically even when told to use CPU",
                 "C) (1) Operator fusion: ONNX Runtime merges sequential operators (Conv + BatchNorm + ReLU) into a single fused kernel, reducing memory round-trips. (2) Graph optimisation: ONNX Runtime applies constant folding and dead code elimination at the graph level before execution, removing redundant operations that PyTorch's eager mode cannot eliminate",
-                "D) PyTorch's Python overhead is the only difference; ONNX eliminates Python calls"
+                "D) PyTorch's Python overhead is the only difference; ONNX eliminates Python calls",
             ],
             "answer": "C",
             "explanation": (
@@ -621,7 +628,7 @@ QUIZ = {
                 "A) Metrics measure different properties: silhouette measures cohesion and separation (k=5 wins), CH measures cluster compactness relative to separation (k=8 wins), DB measures average worst-case similarity (k=8 wins). For 5 well-defined marketing segments (business requirement), k=5 is correct — the silhouette advantage and operational simplicity (fewer segments to manage) outweigh DB/CH improvements from k=8",
                 "B) CH always wins; use k=8 because CH=1680 > 1240",
                 "C) Always use the metric that gives the best score for the chosen k",
-                "D) Use the average of all three metrics to produce a single ranking"
+                "D) Use the average of all three metrics to produce a single ranking",
             ],
             "answer": "A",
             "explanation": (
@@ -657,7 +664,7 @@ QUIZ = {
                 "A) InferenceServer automatically polls ModelRegistry for updates",
                 "B) Use registry.get('credit_v2') instead of 'credit_v1' to always get the latest",
                 "C) cache_predictions=True prevents model updates; set it to False",
-                "D) The model is fetched once at startup and held in memory — the server never checks ModelRegistry for newer versions. Fix: pass a model_loader callable instead of a model object: server = InferenceServer(model_loader=lambda: registry.get_latest('credit'), cache_predictions=True, cache_ttl=3600); the server reloads the model on cache miss"
+                "D) The model is fetched once at startup and held in memory — the server never checks ModelRegistry for newer versions. Fix: pass a model_loader callable instead of a model object: server = InferenceServer(model_loader=lambda: registry.get_latest('credit'), cache_predictions=True, cache_ttl=3600); the server reloads the model on cache miss",
             ],
             "answer": "D",
             "explanation": (
@@ -685,7 +692,7 @@ QUIZ = {
                 "A) non-convergence means the EM algorithm hit max_iter before the log-likelihood stopped improving — the found solution may be a suboptimal local optimum. Address: (1) increase max_iter (e.g., from 100 to 500); (2) run multiple restarts with different random seeds (n_init=10) and take the solution with the highest lower_bound_",
                 "B) Non-convergence means the data has no cluster structure; use K-means instead",
                 "C) Non-convergence is normal; the model is still usable as-is",
-                "D) Reduce n_components until converged_ is True"
+                "D) Reduce n_components until converged_ is True",
             ],
             "answer": "A",
             "explanation": (

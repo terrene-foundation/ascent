@@ -697,7 +697,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the code: DriftSpec, set_reference, check_drift, schedule_monitoring.
+- Walk through the code: DriftSpec, set_reference_data, check_drift, schedule_monitoring.
 - Emphasise: daily automated monitoring with drift alerts.
 - SWITCH TO LIVE CODING if time allows.
   **Transition**: "That completes Part A. Now: deep learning."

@@ -16,14 +16,15 @@ import pytest
 
 # (package_name, min_version, import_name)
 KAILASH_PACKAGES: list[tuple[str, str, str]] = [
-    ("kailash", "2.5.0", "kailash"),
-    ("kailash-ml", "0.7.0", "kailash_ml"),
-    ("kailash-dataflow", "1.8.0", "dataflow"),
-    ("kailash-nexus", "1.9.0", "nexus"),
-    ("kailash-kaizen", "2.5.0", "kaizen"),
-    ("kaizen-agents", "0.7.0", "kaizen_agents"),
-    ("kailash-pact", "0.8.0", "pact"),
+    ("kailash", "2.8.4", "kailash"),
+    ("kailash-ml", "0.9.0", "kailash_ml"),
+    ("kailash-dataflow", "2.0.6", "dataflow"),
+    ("kailash-nexus", "2.0.1", "nexus"),
+    ("kailash-kaizen", "2.7.3", "kaizen"),
+    ("kaizen-agents", "0.9.2", "kaizen_agents"),
+    ("kailash-pact", "0.8.1", "pact"),
     ("kailash-align", "0.3.1", "kailash_align"),
+    ("kailash-mcp", "0.2.1", "mcp"),
 ]
 
 CORE_DEPS: list[tuple[str, str]] = [

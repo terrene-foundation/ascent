@@ -2055,6 +2055,63 @@ predictions = await db.express.list(Prediction,
 <section>
   <h2>Grid Search &mdash; Exhaustive but Exponential</h2>
   <span class="marker marker-foundations">Foundations</span>
+  <div class="svg-diagram">
+    <svg width="1080" height="220" viewBox="0 0 1080 220" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <style>.hp-title{font-family:Inter,system-ui,sans-serif;font-size:14px;fill:#334155;font-weight:700;text-anchor:middle}.hp-tag{font-family:Inter,system-ui,sans-serif;font-size:11px;fill:#475569;text-anchor:middle}.hp-axis{stroke:#94A3B8;stroke-width:1}.hp-axlabel{font-family:Inter,system-ui,sans-serif;font-size:10px;fill:#64748B}</style>
+      </defs>
+      <!-- Grid -->
+      <text x="170" y="22" class="hp-title">Grid Search</text>
+      <g transform="translate(60,40)">
+        <rect x="0" y="0" width="220" height="140" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="0" y1="35" x2="220" y2="35" stroke="#E2E8F0"/>
+        <line x1="0" y1="70" x2="220" y2="70" stroke="#E2E8F0"/>
+        <line x1="0" y1="105" x2="220" y2="105" stroke="#E2E8F0"/>
+        <line x1="44" y1="0" x2="44" y2="140" stroke="#E2E8F0"/>
+        <line x1="88" y1="0" x2="88" y2="140" stroke="#E2E8F0"/>
+        <line x1="132" y1="0" x2="132" y2="140" stroke="#E2E8F0"/>
+        <line x1="176" y1="0" x2="176" y2="140" stroke="#E2E8F0"/>
+        <!-- 25 points on grid -->
+        <g fill="#2563EB">
+          <circle cx="22" cy="17" r="3.5"/><circle cx="66" cy="17" r="3.5"/><circle cx="110" cy="17" r="3.5"/><circle cx="154" cy="17" r="3.5"/><circle cx="198" cy="17" r="3.5"/>
+          <circle cx="22" cy="52" r="3.5"/><circle cx="66" cy="52" r="3.5"/><circle cx="110" cy="52" r="3.5"/><circle cx="154" cy="52" r="3.5"/><circle cx="198" cy="52" r="3.5"/>
+          <circle cx="22" cy="87" r="3.5"/><circle cx="66" cy="87" r="3.5"/><circle cx="110" cy="87" r="3.5"/><circle cx="154" cy="87" r="3.5"/><circle cx="198" cy="87" r="3.5"/>
+          <circle cx="22" cy="122" r="3.5"/><circle cx="66" cy="122" r="3.5"/><circle cx="110" cy="122" r="3.5"/><circle cx="154" cy="122" r="3.5"/><circle cx="198" cy="122" r="3.5"/>
+        </g>
+      </g>
+      <text x="170" y="200" class="hp-tag">25 trials &middot; rigid coverage</text>
+      <!-- Random -->
+      <text x="540" y="22" class="hp-title">Random Search</text>
+      <g transform="translate(430,40)">
+        <rect x="0" y="0" width="220" height="140" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+        <g fill="#D97706">
+          <circle cx="14" cy="22" r="4"/><circle cx="48" cy="58" r="4"/><circle cx="78" cy="11" r="4"/><circle cx="105" cy="92" r="4"/><circle cx="133" cy="34" r="4"/>
+          <circle cx="160" cy="115" r="4"/><circle cx="188" cy="47" r="4"/><circle cx="205" cy="125" r="4"/><circle cx="32" cy="100" r="4"/><circle cx="68" cy="130" r="4"/>
+          <circle cx="92" cy="65" r="4"/><circle cx="120" cy="20" r="4"/><circle cx="148" cy="78" r="4"/><circle cx="178" cy="92" r="4"/><circle cx="22" cy="50" r="4"/>
+        </g>
+      </g>
+      <text x="540" y="200" class="hp-tag">15 trials &middot; better axis coverage</text>
+      <!-- Bayesian -->
+      <text x="900" y="22" class="hp-title">Bayesian Optimisation</text>
+      <g transform="translate(800,40)">
+        <rect x="0" y="0" width="220" height="140" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+        <!-- Hot zone -->
+        <ellipse cx="140" cy="55" rx="55" ry="35" fill="#CCFBF1" stroke="#0D9488" stroke-width="1" stroke-dasharray="3,2"/>
+        <text x="140" y="60" class="hp-tag" fill="#0F766E">good region</text>
+        <g fill="#0D9488">
+          <circle cx="22" cy="105" r="4"/>
+          <circle cx="180" cy="115" r="4"/>
+          <circle cx="55" cy="22" r="4"/>
+          <circle cx="105" cy="80" r="5"/>
+          <circle cx="135" cy="48" r="5"/>
+          <circle cx="148" cy="62" r="5"/>
+          <circle cx="125" cy="55" r="5"/>
+          <circle cx="158" cy="40" r="5"/>
+        </g>
+      </g>
+      <text x="900" y="200" class="hp-tag">8 trials &middot; concentrates on best region</text>
+    </svg>
+  </div>
   <p>Try <strong>every combination</strong> of hyperparameters on a predefined grid:</p>
   <div class="equation-box">
     <span class="katex-display">\text{Grid size} = \prod_{i=1}^{d} |G_i| = |G_1| \times |G_2| \times \cdots \times |G_d|</span>
@@ -2592,6 +2649,69 @@ await registry.annotate(failing_version.id,
 <section>
   <h2>Why Ensembles?</h2>
   <span class="marker marker-foundations">Foundations</span>
+  <div class="svg-diagram">
+    <svg width="1080" height="220" viewBox="0 0 1080 220" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="m5-ens-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B"/>
+        </marker>
+        <style>.ens-title{font-family:Inter,system-ui,sans-serif;font-size:14px;fill:#334155;font-weight:700;text-anchor:middle}.ens-step{font-family:Inter,system-ui,sans-serif;font-size:11px;fill:#FFFFFF;text-anchor:middle;font-weight:600}.ens-tag{font-family:Inter,system-ui,sans-serif;font-size:10px;fill:#475569;text-anchor:middle}</style>
+      </defs>
+      <!-- Bagging -->
+      <text x="180" y="22" class="ens-title">Bagging (parallel)</text>
+      <rect x="40" y="35" width="80" height="32" rx="6" fill="#0D9488"/>
+      <text x="80" y="55" class="ens-step">Bootstrap</text>
+      <line x1="120" y1="51" x2="155" y2="51" stroke="#64748B" stroke-width="1.5" marker-end="url(#m5-ens-arrow)"/>
+      <rect x="160" y="35" width="65" height="32" rx="6" fill="#2563EB"/>
+      <text x="192" y="55" class="ens-step">Tree 1</text>
+      <line x1="120" y1="80" x2="155" y2="100" stroke="#64748B" stroke-width="1.5" marker-end="url(#m5-ens-arrow)"/>
+      <rect x="160" y="90" width="65" height="32" rx="6" fill="#2563EB"/>
+      <text x="192" y="110" class="ens-step">Tree 2</text>
+      <line x1="120" y1="80" x2="155" y2="155" stroke="#64748B" stroke-width="1.5" marker-end="url(#m5-ens-arrow)"/>
+      <rect x="160" y="145" width="65" height="32" rx="6" fill="#2563EB"/>
+      <text x="192" y="165" class="ens-step">Tree N</text>
+      <text x="135" y="195" class="ens-tag">average / vote &rarr; reduces variance</text>
+      <!-- Divider -->
+      <line x1="350" y1="35" x2="350" y2="200" stroke="#E2E8F0" stroke-width="1"/>
+      <!-- Boosting -->
+      <text x="510" y="22" class="ens-title">Boosting (sequential)</text>
+      <rect x="380" y="55" width="65" height="32" rx="6" fill="#16A34A"/>
+      <text x="412" y="75" class="ens-step">Tree 1</text>
+      <line x1="445" y1="71" x2="475" y2="71" stroke="#64748B" stroke-width="1.5" marker-end="url(#m5-ens-arrow)"/>
+      <rect x="478" y="55" width="80" height="32" rx="6" fill="#FED7AA" stroke="#D97706"/>
+      <text x="518" y="75" class="ens-tag" fill="#92400E">residuals</text>
+      <line x1="558" y1="71" x2="588" y2="71" stroke="#64748B" stroke-width="1.5" marker-end="url(#m5-ens-arrow)"/>
+      <rect x="591" y="55" width="65" height="32" rx="6" fill="#16A34A"/>
+      <text x="623" y="75" class="ens-step">Tree 2</text>
+      <line x1="623" y1="92" x2="623" y2="115" stroke="#64748B" stroke-width="1.5" marker-end="url(#m5-ens-arrow)"/>
+      <rect x="478" y="120" width="80" height="32" rx="6" fill="#FED7AA" stroke="#D97706"/>
+      <text x="518" y="140" class="ens-tag" fill="#92400E">residuals</text>
+      <line x1="478" y1="136" x2="448" y2="136" stroke="#64748B" stroke-width="1.5" marker-end="url(#m5-ens-arrow)"/>
+      <line x1="558" y1="136" x2="623" y2="100" stroke="#64748B" stroke-width="1"/>
+      <rect x="380" y="120" width="65" height="32" rx="6" fill="#16A34A"/>
+      <text x="412" y="140" class="ens-step">Tree N</text>
+      <text x="510" y="195" class="ens-tag">each fits the previous error &rarr; reduces bias</text>
+      <!-- Divider -->
+      <line x1="700" y1="35" x2="700" y2="200" stroke="#E2E8F0" stroke-width="1"/>
+      <!-- Stacking -->
+      <text x="880" y="22" class="ens-title">Stacking (meta-learner)</text>
+      <rect x="730" y="40" width="65" height="28" rx="6" fill="#9333EA"/>
+      <text x="762" y="58" class="ens-step">XGB</text>
+      <rect x="730" y="75" width="65" height="28" rx="6" fill="#9333EA"/>
+      <text x="762" y="93" class="ens-step">RF</text>
+      <rect x="730" y="110" width="65" height="28" rx="6" fill="#9333EA"/>
+      <text x="762" y="128" class="ens-step">LR</text>
+      <rect x="730" y="145" width="65" height="28" rx="6" fill="#9333EA"/>
+      <text x="762" y="163" class="ens-step">NN</text>
+      <line x1="795" y1="54" x2="900" y2="100" stroke="#64748B" stroke-width="1.5" marker-end="url(#m5-ens-arrow)"/>
+      <line x1="795" y1="89" x2="900" y2="100" stroke="#64748B" stroke-width="1.5"/>
+      <line x1="795" y1="124" x2="900" y2="100" stroke="#64748B" stroke-width="1.5"/>
+      <line x1="795" y1="159" x2="900" y2="100" stroke="#64748B" stroke-width="1.5"/>
+      <rect x="905" y="80" width="120" height="40" rx="6" fill="#DC2626"/>
+      <text x="965" y="105" class="ens-step">Meta-Learner</text>
+      <text x="880" y="195" class="ens-tag">learns which base model to trust where</text>
+    </svg>
+  </div>
   <p><strong>Wisdom of crowds:</strong> A group of imperfect predictors, combined wisely, outperforms any individual predictor.</p>
   <div class="callout callout-foundations">
     <strong>Analogy:</strong> If you ask 100 people to guess the number of jellybeans in a jar, the average guess is almost always closer to the truth than any individual guess. Why? Individual errors cancel out. The same principle applies to ML models.
@@ -2952,6 +3072,56 @@ result = await ensemble.boost(
 <section>
   <h2>Monitoring &mdash; Data Drift</h2>
   <span class="marker marker-foundations">Foundations</span>
+  <div class="svg-diagram">
+    <svg width="1080" height="220" viewBox="0 0 1080 220" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="m5-drift-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#0D9488"/>
+        </marker>
+        <marker id="m5-drift-arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#DC2626"/>
+        </marker>
+        <style>.df-title{font-family:Inter,system-ui,sans-serif;font-size:13px;fill:#334155;font-weight:700;text-anchor:middle}.df-sub{font-family:Inter,system-ui,sans-serif;font-size:10px;fill:#64748B;text-anchor:middle}.df-cap{font-family:Inter,system-ui,sans-serif;font-size:11px;fill:#475569;text-anchor:middle;font-style:italic}</style>
+      </defs>
+      <!-- Production data -->
+      <rect x="20" y="60" width="150" height="70" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5"/>
+      <text x="95" y="88" class="df-title">Production Data</text>
+      <text x="95" y="106" class="df-sub">live inference inputs</text>
+      <text x="95" y="120" class="df-sub">batched window</text>
+      <line x1="170" y1="95" x2="205" y2="95" stroke="#0D9488" stroke-width="2" marker-end="url(#m5-drift-arrow)"/>
+      <!-- DriftMonitor -->
+      <rect x="210" y="60" width="170" height="70" rx="8" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.5"/>
+      <text x="295" y="88" class="df-title">DriftMonitor</text>
+      <text x="295" y="106" class="df-sub">PSI &middot; KS &middot; Wasserstein</text>
+      <text x="295" y="120" class="df-sub">per-feature checks</text>
+      <line x1="380" y1="95" x2="415" y2="95" stroke="#0D9488" stroke-width="2" marker-end="url(#m5-drift-arrow)"/>
+      <!-- Threshold check -->
+      <polygon points="420,95 490,55 560,95 490,135" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+      <text x="490" y="92" class="df-title">PSI &gt; 0.25 ?</text>
+      <text x="490" y="108" class="df-sub">significant?</text>
+      <!-- No path: continue -->
+      <line x1="490" y1="135" x2="490" y2="170" stroke="#16A34A" stroke-width="2" marker-end="url(#m5-drift-arrow)"/>
+      <text x="510" y="158" class="df-sub" fill="#16A34A">no</text>
+      <text x="490" y="190" class="df-cap" fill="#16A34A">continue serving current model</text>
+      <!-- Yes path -->
+      <line x1="560" y1="95" x2="595" y2="95" stroke="#DC2626" stroke-width="2" marker-end="url(#m5-drift-arrow-red)"/>
+      <text x="578" y="86" class="df-sub" fill="#DC2626">yes</text>
+      <!-- Alert -->
+      <rect x="600" y="60" width="140" height="70" rx="8" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+      <text x="670" y="88" class="df-title">Alert</text>
+      <text x="670" y="106" class="df-sub">page on-call</text>
+      <text x="670" y="120" class="df-sub">log + dashboard</text>
+      <line x1="740" y1="95" x2="775" y2="95" stroke="#DC2626" stroke-width="2" marker-end="url(#m5-drift-arrow-red)"/>
+      <!-- Retrain -->
+      <rect x="780" y="60" width="140" height="70" rx="8" fill="#FED7AA" stroke="#D97706" stroke-width="1.5"/>
+      <text x="850" y="88" class="df-title">Retrain</text>
+      <text x="850" y="106" class="df-sub">new training window</text>
+      <text x="850" y="120" class="df-sub">register new version</text>
+      <!-- Loop back -->
+      <path d="M 850 130 Q 850 200 95 200 Q 95 200 95 135" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4,3" fill="none" marker-end="url(#m5-drift-arrow)"/>
+      <text x="500" y="215" class="df-cap">closed loop &mdash; new model becomes the reference distribution</text>
+    </svg>
+  </div>
   <p><strong>Data drift</strong> = the input data distribution changes after deployment.</p>
   <div class="callout callout-foundations">
     <strong>Analogy:</strong> You trained a weather model on Singapore data. Suddenly, you start getting inputs from Norway. The model has never seen temperatures below 10&deg;C. It will make terrible predictions &mdash; but it will not <em>know</em> its predictions are terrible.

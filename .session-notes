@@ -1,58 +1,27 @@
-# Session Notes — 2026-04-08 (Session 16)
+# Session Notes — 2026-04-13
 
-### Read These Files First (in order)
+## Where we are
 
-1. `CLAUDE.md` — 10-module structure, scaffolding targets per module
-2. `git log --oneline d2ee21b..HEAD` — 10 commits this session (rules, decks, fixes, scaffolding, drift API)
-3. `workspaces/curriculum/04-validate/redteam-round2-2026-04-08.md` — round 2 audit report
-4. `tests/conftest.py` — SLOW_EXERCISES list (11 entries), test_results captured in `.test-results`
-5. `.spec-coverage` — spec coverage report (320/320 files)
+Session 17 completed engine-first compliance audit + retrofit (M7/M8/M9), visual density retrofit (33 deck SVGs + 9 textbook mermaid), kailash stack bump to 2.8.4/0.9.0 + kailash-mcp 0.2.1, red team rounds 4-5 convergence, and codification. All work is uncommitted.
 
-## Accomplished
+## Read first
 
-- **Red Team Round 2 — converged** — all critical findings fixed across 10 modules
-- **Deck title drift fixed (7 decks)** — ascent01/04/05/06/07/09/10 H2 titles now match CLAUDE.md
-- **All 10 modules re-stripped to scaffolding targets** — M1 light, M9/M10 aggressive
-  - M9: 8-29 blanks/file → 20-74 blanks/file (~3-4x increase)
-  - M10: 30-65 blanks/file (was minimal)
-  - M3/M4/M7/M8 also re-stripped from over-scaffolded baselines
-  - All 240 notebooks regenerated across the 10 modules
-- **DriftMonitor API bug fixed** — root cause of 1500s test timeouts
-  - All 5 M10 exercises (ex_2/4/6/7/8) called `monitor.check_drift(data)` with wrong signature
-  - Correct API: `await monitor.check_drift(model_name, current_df)` with `pl.DataFrame` schema
-  - Refactored all drift code into async functions with `try/finally: conn.close()`
-  - Fixed `report.has_drift` → `overall_drift_detected`, `feature_scores` dict → `feature_results` list
-  - **M10 slow tests now pass in 117s (was 1500s timeout)**
-- **Collateral fixes in ex_7/ex_8** — DataFlow tempfile, removed `from __future__ import annotations`, fixed feature naming off-by-one (v0..v27 → v1..v28)
-- **Quality fixes** — bare `except:pass` in M4/ex_2, placeholder column names in M4/ex_6
-- **M10 perf optimizations** — n_estimators 100→30, n_adv 2000→500, n_certify 100→20, FedAvg rounds 5→3
-- **kailash-py issue #351 filed** — DriftMonitor API ergonomics (alias properties, async context manager, cleanup)
-- **Tests**: 1121/1121 static, 5/5 M10 slow tests passing in 117s
+1. `workspaces/curriculum/04-validate/redteam-round5-2026-04-13.md` — convergence report with all finding dispositions
+2. `workspaces/curriculum/journal/` — 5 entries (2 GAP, 1 RISK, 1 DECISION, 1 DISCOVERY)
+3. `.claude/rules/exercise-standards.md` — 4 new MUST rules codified from session failures
+4. `.claude/skills/project/ml-quick-reference.md` — updated to kailash-ml 0.9.0 API
+5. `pyproject.toml` — all kailash floors bumped + kailash-mcp added
+6. `tests/test_imports.py` — kailash-mcp entry added, floors match pyproject
 
-## Outstanding
+## In-flight state
 
-- [ ] **13 SDK issues open** — kailash-py #341-348+#351, kailash-rs #240-243
-- [ ] **6 M10 sklearn files** — pedagogical (FedAvg, k-anonymity, FGSM internals)
-- [ ] **Notebook end-to-end execution** — 240 notebooks regenerated but not run via nbconvert
-- [ ] **Non-slow solution test full run** — verify 69/69 still passing after re-strips (in progress as of session end)
-- [ ] **Slow tests for M3/M4/M7/M8** — verify still pass after re-strip work
-- [ ] **Scaffolding measurement methodology** — different audit methods give different numbers; need to align CLAUDE.md targets with reality. Absolute blank counts went up significantly across all modules; ratio-based measurements still under target due to large file sizes (lots of prints/scaffolding kept intact)
-- [ ] **Git LFS history cleanup** — old data files still as raw blobs
+- All changes uncommitted. Large diff across modules/, decks/, textbook/, .claude/, tests/, pyproject.toml.
+- `.claude/` synced files still have stale `set_reference` — upstream-owned, filed as kailash-py#440. Next `/sync` restores them.
+- Two upstream issues open: kailash-py#435 (MCP CLI broken), kailash-py#440 (COC template stale DriftMonitor API).
 
-## Oversight — Verify Before Starting
+## Traps
 
-- [ ] `git log --oneline -1` should be `6331358 fix(curriculum): sync M10 local/notebooks with corrected DriftMonitor API`
-- [ ] `uv run pytest tests/test_consistency.py tests/test_imports.py tests/test_datasets.py -q` → **1121 passed**
-- [ ] `uv run pytest tests/test_solutions.py -m slow -q -k "ascent10"` → 5 passed in ~120s
-
-## Oversight — Verify After Completing
-
-- [ ] All 11 slow tests pass: `uv run pytest tests/test_solutions.py -m slow -q`
-- [ ] All 69 non-slow tests pass: `uv run pytest tests/test_solutions.py -m "not slow" -q`
-- [ ] No regressions in static tests
-- [ ] M9 exercise blank counts: `grep -c "____" modules/ascent09/local/ex_*.py` should show 20-74
-
-## Blockers
-
-- **SDK API gaps** — kailash-py #341-348 still open. M3/M4 exercises need sklearn until shipped.
-- **DriftMonitor ergonomics** — issue #351 filed but until aliases/context manager land, exercises must use the verbose API
+- `kailash-mcp 0.2.1` CLI bin script is broken (kailash-py#435). Imports work; only `kailash-mcp` command fails.
+- `OnnxBridge.export()` requires `output_path=Path(...)` not `str`.
+- Next `/sync` will overwrite local `.claude/skills/project/ml-quick-reference.md` fix for `set_reference` → check if #440 landed first.
+- M7/ex_8 uses 4 separate `asyncio.run()` calls with module-level globals — fragile if reordered. Deferred MEDIUM.

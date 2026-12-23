@@ -235,7 +235,7 @@ async def _setup_monitor():
     # TODO: Build a ConnectionManager(":memory:"), initialise it,
     # TODO: instantiate DriftMonitor(conn, psi_threshold=0.2),
     # TODO: convert X_train[:2000] to a polars DataFrame and call
-    # TODO: monitor.set_reference(model_name, reference_data, feature_columns).
+    # TODO: monitor.set_reference_data(model_name, reference_data, feature_columns).
     ____
 
 
