@@ -35,10 +35,10 @@ Packages) &mdash; Kailash SDK Textbook</title>
 <p>This chapter demonstrates all eight Kailash packages working together
 in a single Python environment. Each package handles a specific layer of
 the platform: workflow orchestration, ML lifecycle, database operations,
-multi-channel deployment, agent framework, specialized agents,
-organizational governance, and LLM fine-tuning. This chapter validates
-that all packages import correctly and shows how they compose into a
-complete ML platform.</p>
+HTTP deployment, agent framework, specialized agents, organizational
+governance, and LLM fine-tuning. This chapter validates that all
+packages import correctly and shows how they compose into a complete ML
+platform.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>All Kailash packages installed:
@@ -228,11 +228,11 @@ monitoring.</p>
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dataflow <span class="im">import</span> DataFlow</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>db <span class="op">=</span> DataFlow(database_url<span class="op">=</span><span class="st">&quot;sqlite:///&quot;</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>db <span class="op">=</span> DataFlow(database_url<span class="op">=</span><span class="st">&quot;sqlite:///:memory:&quot;</span>)</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(db, DataFlow)</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;3/8 kailash-dataflow: DataFlow&quot;</span>)</span></code></pre></div>
 <p>DataFlow provides zero-config database operations. The
-<code>sqlite:///</code> URL creates an in-memory database for
+<code>sqlite:///:memory:</code> URL creates an in-memory database for
 testing.</p>
 <h3 id="package-4-kailash-nexus">Package 4: kailash-nexus</h3>
 <div class="sourceCode" id="cb4"><pre
@@ -241,8 +241,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Nexus(enable_durability<span class="op">=</span><span class="va">False</span>)</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(app, Nexus)</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;4/8 kailash-nexus: Nexus&quot;</span>)</span></code></pre></div>
-<p>Nexus deploys workflows as multi-channel endpoints (HTTP API + MCP
-tools simultaneously).</p>
+<p>Nexus deploys workflows as an HTTP API.</p>
 <h3 id="package-5-kailash-kaizen">Package 5: kailash-kaizen</h3>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen <span class="im">import</span> Signature, InputField, OutputField</span>
@@ -272,7 +271,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 <span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>addr <span class="op">=</span> Address.parse(<span class="st">&quot;D1-R1&quot;</span>)</span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> addr.depth() <span class="op">==</span> <span class="dv">2</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> addr.depth <span class="op">==</span> <span class="dv">2</span></span>
 <span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;7/8 kailash-pact: Address, GovernanceEngine, compile_org&quot;</span>)</span></code></pre></div>
 <p>PACT provides organizational governance: D/T/R addressing, clearance
 levels, constraint envelopes, and access decisions.</p>
@@ -294,7 +293,7 @@ adapter management, evaluation, and serving.</p>
   1. kailash       -- Workflow orchestration
   2. kailash-ml    -- 13 ML engines
   3. kailash-dataflow -- Database operations
-  4. kailash-nexus -- Multi-channel deployment
+  4. kailash-nexus -- HTTP deployment
   5. kailash-kaizen -- Agent framework
   6. kaizen-agents -- Specialized agents
   7. kailash-pact  -- Governance

@@ -41,6 +41,15 @@ that generate completions and score them with reward functions.
 <strong>OnlineDPO</strong> applies DPO loss to online-generated pairs.
 This chapter teaches you how to configure each method and when to choose
 one over another.</p>
+<blockquote>
+<p><strong>Before you plan a training run:</strong> with the versions of
+this textbook (kailash-align 0.3 and TRL 1.0), training stops with an
+error for every method. See the last section of <a
+href="01_alignment_config.html">Chapter 1</a>. ORPO and OnlineDPO do not
+even have a trainer in the main TRL package. If you have preference
+pairs, plan for DPO instead of ORPO. If you have reward functions, plan
+for GRPO instead of OnlineDPO.</p>
+</blockquote>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li><a href="01_alignment_config.html">Chapter 1: AlignmentConfig
@@ -109,8 +118,9 @@ Functions (Online Methods)</h3>
 <p>GRPO and RLOO require reward functions to score generated
 completions. These functions are registered in the
 <code>RewardRegistry</code> and called during training to evaluate each
-completion. OnlineDPO does not require reward functions – it uses the
-model’s own log probabilities.</p>
+completion. The registry does not list a reward function as required for
+OnlineDPO. Something must still judge which completion of a pair is
+better, usually a reward model.</p>
 <h3 id="concept-3-generation-backend">Concept 3: Generation Backend</h3>
 <p>Online methods (GRPO, RLOO, OnlineDPO) generate completions during
 training. They can use either vLLM (<code>use_vllm=True</code>) for
@@ -184,7 +194,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_align.method_registry <span class="im">import</span> METHOD_REGISTRY</span>
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>model_id <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;meta-llama/Llama-3.1-8B&quot;</span>)</span></code></pre></div>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Fine-tuning needs a Hugging Face model id, so this is not the same setting</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co"># as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>model_id <span class="op">=</span> os.environ.get(<span class="st">&quot;SFT_BASE_MODEL&quot;</span>, <span class="st">&quot;TinyLlama/TinyLlama-1.1B-Chat-v1.0&quot;</span>)</span></code></pre></div>
 <h3 id="kto-unpaired-binary-feedback">KTO – Unpaired Binary
 Feedback</h3>
 <div class="sourceCode" id="cb2"><pre
@@ -200,7 +212,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 label is binary (good/bad). This dramatically lowers the data barrier –
 you do not need paired preferences (chosen vs rejected), just a
 thumbs-up or thumbs-down per completion. Note the very low default
-learning rate (5e-7), which is 10x lower than DPO’s default.</p>
+learning rate (5e-7), which is 100x lower than DPO’s default (5e-5).</p>
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Custom KTO with asymmetric weighting</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>kto_custom <span class="op">=</span> KTOConfig(</span>
@@ -312,9 +324,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a h
 <span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> online_dpo.max_prompt_length <span class="op">==</span> <span class="dv">512</span></span>
 <span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> online_dpo.max_completion_length <span class="op">==</span> <span class="dv">512</span></span>
 <span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> online_dpo.use_vllm <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
-<p>OnlineDPO generates completions online and applies DPO loss. Unlike
-GRPO/RLOO, it does not require reward functions – it uses the model’s
-own log probabilities to create preference pairs.</p>
+<p>OnlineDPO generates completions online and applies DPO loss. A judge,
+usually a reward model, decides which completion of a pair is
+better.</p>
 <div class="sourceCode" id="cb13"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>online_dpo_method <span class="op">=</span> METHOD_REGISTRY[<span class="st">&quot;online_dpo&quot;</span>]</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> online_dpo_method.category <span class="op">==</span> <span class="st">&quot;online&quot;</span></span>
@@ -346,6 +358,18 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a h
 <span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> sub <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>, <span class="ss">f&quot;</span><span class="sc">{</span>method<span class="sc">}</span><span class="ss"> config should be auto-created&quot;</span></span></code></pre></div>
 <p>All method-specific configs are auto-created when you set the method
 on AlignmentConfig, just like SFT and DPO.</p>
+<h3 id="orpo-and-onlinedpo-have-no-trainer-here">ORPO and OnlineDPO Have
+No Trainer Here</h3>
+<div class="sourceCode" id="cb16"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> method <span class="kw">in</span> (<span class="st">&quot;orpo&quot;</span>, <span class="st">&quot;online_dpo&quot;</span>):</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    cfg <span class="op">=</span> AlignmentConfig(method<span class="op">=</span>method, base_model_id<span class="op">=</span>model_id)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>        cfg.get_method_config(method).to_trl_config(output_dir<span class="op">=</span><span class="st">&quot;unused&quot;</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="va">False</span>, <span class="ss">f&quot;</span><span class="sc">{</span>method<span class="sc">}</span><span class="ss"> has a trainer now&quot;</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ImportError</span> <span class="im">as</span> e:</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="st">&quot;cannot import name&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e)</span></code></pre></div>
+<p>The config objects exist, but TRL 1.0 does not have these trainers in
+its main package.</p>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
 <li>You have a dataset of 10,000 customer support responses, each
@@ -367,8 +391,10 @@ preference pairs</li>
 preference alignment</li>
 <li>GRPO and RLOO are online RL methods that generate and score
 completions during training</li>
-<li>OnlineDPO generates completions online but does not need reward
-functions</li>
+<li>OnlineDPO generates completions online and needs a judge to compare
+them</li>
+<li>ORPO and OnlineDPO have settings here but no trainer in the main TRL
+1.0 package</li>
 <li>All configs share validation rules: bf16/fp16 mutual exclusion,
 frozen immutability, positive learning rates</li>
 <li>Method-specific configs are auto-created in AlignmentConfig</li>

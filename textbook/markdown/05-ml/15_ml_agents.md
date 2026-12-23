@@ -2,13 +2,14 @@
 
 ## Overview
 
-Kailash ML includes six specialized AI agents that augment ML engines with LLM-powered reasoning: data scientist, feature engineer, model selector, experiment interpreter, drift analyst, and retraining decision agent. These agents follow a **double opt-in** pattern (install the extra + enable at the call site) and are governed by five mandatory guardrails: confidence thresholds, cost budgets, human approval gates, baseline comparison, and audit trails. This chapter covers agent discovery, the infusion protocol, guardrail configuration, and each guardrail mechanism.
+Kailash ML includes six agent classes for ML decisions: data scientist, feature engineer, model selector, experiment interpreter, drift analyst, and retraining decision agent. It also includes tools for five guardrails: confidence thresholds, cost budgets, human approval gates, baseline comparison, and audit trails. This chapter covers the agent classes, how an engine accepts an agent, and how to use each guardrail tool in your own code.
+
+> **The six agents do not run in this version.** With kailash-ml 0.9.0 and kailash-kaizen 2.7.3, the classes load, but every agent stops with an `ImportError` before it reaches an LLM. The message tells you to install kailash-kaizen, even when it is already installed. Until this is fixed, build your agent with Kaizen directly, as in the Kaizen and Agents chapters, and add the guardrails from this chapter around it.
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash ML installed (`pip install kailash-ml`)
-- Optional: `pip install kailash-ml[agents]` for live agent execution (requires Kaizen)
 - Completed [Chapter 14: OnnxBridge](14_onnx_bridge.md)
 - Understanding of Kaizen Delegate from [Kaizen Chapter 2](../03-kaizen/02_delegate.md)
 
@@ -21,39 +22,43 @@ Kailash ML provides six agents, each specialized for a phase of the ML lifecycle
 - **What**: Six LLM-powered agents specialized for ML lifecycle decisions
 - **Why**: ML decisions (which model? which features? retrain now?) benefit from LLM reasoning combined with quantitative analysis
 - **How**: `from kailash_ml.agents import ModelSelectorAgent` -- lazy-loaded, requires `kailash-ml[agents]`
-- **When**: When you want AI-assisted recommendations at any ML lifecycle decision point
+- **When**: Not yet -- see the limit at the top of this page
 
-### Concept 2: AgentInfusionProtocol (Double Opt-In)
+### Concept 2: AgentInfusionProtocol
 
-Agent features are not active by default. The double opt-in pattern requires: (1) installing the agents extra (`pip install kailash-ml[agents]`), and (2) passing `agent=True` at the call site. Without both, engines use pure algorithmic paths. This prevents accidental LLM costs and ensures agents are a deliberate choice.
+You can pass your own agent object to two engine methods: `TrainingPipeline.train(..., agent=my_agent)` and `DriftMonitor.check_drift(..., agent=my_agent)`. If you do not pass one, no agent is used and nothing is spent.
 
-- **What**: A two-step activation pattern for agent-augmented ML operations
-- **Why**: Prevents accidental LLM API calls and costs; keeps the default path deterministic and free
-- **How**: `AgentInfusionProtocol` is a runtime-checkable Protocol with methods like `suggest_model()`, `suggest_features()`, `interpret_results()`, and `interpret_drift()`
-- **When**: Opt in when you want LLM reasoning to augment engine decisions; leave off for pure algorithmic mode
+In kailash-ml 0.9.0, the engine calls your agent's methods but ignores what they return, and it hides their errors. Save the answers inside your agent. Setting `agent=True` in `AutoMLConfig` does nothing (see Chapter 9).
 
-### Concept 3: The Five Mandatory Guardrails
+- **What**: The list of async methods that an engine may call on your agent
+- **Why**: Keeps the default path free and predictable; an agent is used only if you pass one
+- **How**: `AgentInfusionProtocol` is a Protocol with the methods `suggest_model()`, `suggest_features()`, `interpret_results()`, and `interpret_drift()`
+- **When**: When you want an agent to comment on a training run or a drift report
 
-Every ML agent operation must pass through five guardrails, implemented via `AgentGuardrailMixin`:
+### Concept 3: The Five Guardrail Tools
 
-1. **Confidence threshold** -- Agent recommendations below `min_confidence` are rejected (engine falls back to algorithmic mode)
-2. **Cost budget** -- Cumulative LLM cost is tracked; exceeding `max_llm_cost_usd` raises `GuardrailBudgetExceededError`
-3. **Human approval gate** -- Non-auto-approved recommendations create `ApprovalRequest` objects that require explicit human approval or rejection
-4. **Baseline comparison** -- When `require_baseline=True`, the engine runs a pure algorithmic baseline alongside the agent for comparison
-5. **Audit trail** -- Every agent operation is logged as an `AuditEntry` with agent name, engine name, input/output summaries, confidence, cost, and approval status
+`AgentGuardrailMixin` gives your class tools for five guardrails.
 
-- **What**: Five mandatory checks that govern every agent recommendation
-- **Why**: LLM agents are non-deterministic; guardrails ensure safety, accountability, and cost control
+> **Nothing is checked automatically:** No engine in kailash-ml 0.9.0 uses this mixin. A guardrail works only if your own code calls the method and acts on the answer.
+
+1. **Confidence threshold** -- `_check_confidence()` returns `False` below `min_confidence`. Your code must then ignore the advice. The number is the LLM's own guess about itself, so a high value is no proof
+2. **Cost budget** -- Cumulative LLM cost is tracked; exceeding `max_llm_cost_usd` raises `GuardrailBudgetExceededError`. The call that breaks the budget is already paid for. Token counts and prices are not checked: check them yourself before you record
+3. **Human approval gate** -- Non-auto-approved recommendations create `ApprovalRequest` objects. Your program does not pause: do not act before `approve()` returns. Nobody checks who calls `approve()`; the name in `approved_by` is only text
+4. **Baseline comparison** -- `require_baseline` is only a setting that nothing reads. Train a baseline without the agent yourself, and compare
+5. **Audit trail** -- `_log_audit()` creates an `AuditEntry`. Entries stay in memory until you call `await engine.flush_audit(conn)`; without that, they are lost when the program stops
+
+- **What**: Five tools for checking an agent's advice
+- **Why**: An LLM can give a different or wrong answer each time; checks limit the harm and the cost
 - **How**: `AgentGuardrailMixin` provides `_check_confidence()`, `_record_cost()`, `_request_approval()`, and `_log_audit()`
-- **When**: Automatically on every agent-augmented operation; configured via `GuardrailConfig`
+- **When**: Call them yourself around every piece of agent advice; set the limits with `GuardrailConfig`
 
 ### Concept 4: GuardrailConfig
 
-`GuardrailConfig` centralizes guardrail settings: `max_llm_cost_usd` (default 1.0), `auto_approve` (default False), `require_baseline` (default True), `audit_trail` (default True), and `min_confidence` (default 0.5). All numeric values are validated against NaN, Inf, and negative numbers.
+`GuardrailConfig` centralizes guardrail settings: `max_llm_cost_usd` (default 1.0), `auto_approve` (default False), `require_baseline` (default True), `audit_trail` (default True), and `min_confidence` (default 0.5). `max_llm_cost_usd` must be a finite number, 0 or more. `min_confidence` is checked only for NaN and Inf, so choose a value between 0 and 1 yourself.
 
 - **What**: A configuration object for all five guardrails
 - **Why**: Centralizes safety parameters in one place, making them reviewable and auditable
-- **How**: Pass to any engine that uses `AgentGuardrailMixin`: `MockEngine(GuardrailConfig(max_llm_cost_usd=0.05))`
+- **How**: Pass it to your own class that uses `AgentGuardrailMixin`: `MockEngine(GuardrailConfig(max_llm_cost_usd=0.05))`
 - **When**: At engine initialization, before any agent operations
 
 ## Key API
@@ -100,13 +105,25 @@ expected_agents = {
 
 assert set(agents.__all__) == expected_agents
 
+# The classes load, but no agent runs in this version.  Every agent method
+# starts with this step.  No LLM is contacted.
+for agent_name in sorted(expected_agents):
+    agent_class = getattr(agents, agent_name)
+    try:
+        agent_class(model="any-model")._ensure_agent()
+        assert False, "This agent now loads: the limit is out of date"
+    except ImportError as e:
+        assert "kailash-kaizen is required" in str(e)
+
 # Non-existent agent raises AttributeError
 try:
     agents.__getattr__("NonExistentAgent")
 except AttributeError:
     pass  # Expected
+else:
+    raise AssertionError("Should raise AttributeError")
 
-# ── 2. AgentInfusionProtocol (double opt-in) ───────────────────────
+# ── 2. AgentInfusionProtocol — what an engine may call ─────────────
 
 assert hasattr(AgentInfusionProtocol, "suggest_model")
 assert hasattr(AgentInfusionProtocol, "suggest_features")
@@ -128,11 +145,15 @@ try:
     GuardrailConfig(max_llm_cost_usd=float("nan"))
 except ValueError:
     pass  # Expected
+else:
+    raise AssertionError("Should reject NaN")
 
 try:
     GuardrailConfig(max_llm_cost_usd=-5.0)
 except ValueError:
     pass  # Expected
+else:
+    raise AssertionError("Should reject a negative budget")
 
 # ── 5. CostTracker — tracks cumulative LLM costs ───────────────────
 
@@ -150,6 +171,8 @@ try:
     tracker.record("test-model", input_tokens=100000, output_tokens=100000)
 except GuardrailBudgetExceededError:
     pass  # Expected
+else:
+    raise AssertionError("Should go over the budget")
 
 tracker.reset()
 assert tracker.total_spent == 0.0
@@ -175,6 +198,8 @@ try:
     budget_engine._record_cost("model", 100000, 100000)
 except GuardrailBudgetExceededError:
     pass  # Expected
+else:
+    raise AssertionError("Should go over the budget")
 
 # Guardrail 3: Human approval gate
 approval_engine = MockEngine(GuardrailConfig(auto_approve=False))
@@ -195,7 +220,7 @@ auto_engine = MockEngine(GuardrailConfig(auto_approve=True))
 no_request = auto_engine._request_approval("Agent", "Summary", 0.9)
 assert no_request is None
 
-# Guardrail 4: Baseline comparison (flag checked in engine logic)
+# Guardrail 4: Baseline comparison (nothing reads this flag: compare yourself)
 assert engine._guardrail_config.require_baseline is True
 
 # Guardrail 5: Audit trail
@@ -225,37 +250,41 @@ try:
     approval_engine.approve("nonexistent-id", "reviewer")
 except ValueError:
     pass  # Expected
+else:
+    raise AssertionError("Should not find this request")
 
 print("PASS: 05-ml/15_ml_agents")
 ```
 
 ### Step-by-Step Explanation
 
-1. **Agent discovery**: The `kailash_ml.agents` module exposes six agents via `__all__`. They are lazy-loaded -- the actual classes require `kailash-ml[agents]` (which pulls in Kaizen). Accessing a non-existent agent raises `AttributeError`.
+1. **Agent discovery**: The `kailash_ml.agents` module exposes six agents via `__all__`. They are lazy-loaded. The loop shows that each agent stops with an `ImportError` in this version. Accessing a non-existent agent raises `AttributeError`.
 
-2. **AgentInfusionProtocol**: A runtime-checkable Protocol that defines the agent interface: `suggest_model()`, `suggest_features()`, `interpret_results()`, `interpret_drift()`. Engines check for this protocol to determine whether agent features are available.
+2. **AgentInfusionProtocol**: A runtime-checkable Protocol that defines the agent interface: `suggest_model()`, `suggest_features()`, `interpret_results()`, `interpret_drift()`. `TrainingPipeline.train()` and `DriftMonitor.check_drift()` accept an object with these methods as `agent=`.
 
 3. **GuardrailConfig defaults**: The default configuration provides conservative safety: $1.00 budget, no auto-approval, baseline required, audit trail enabled, 0.5 minimum confidence.
 
-4. **Config validation**: Non-finite and negative values are rejected at construction, preventing misconfigured guardrails from silently disabling safety checks.
+4. **Config validation**: A budget that is NaN, infinite, or negative is rejected at construction. `min_confidence` may still be negative, and then every answer passes, so check it yourself.
 
-5. **CostTracker**: Tracks cumulative LLM costs across calls. `record()` adds a call and returns its estimated cost. Exceeding the budget raises `GuardrailBudgetExceededError`. `reset()` clears the tracking for reuse.
+5. **CostTracker**: Tracks cumulative LLM costs across calls. `record()` adds a call and returns its estimated cost. Exceeding the budget raises `GuardrailBudgetExceededError`. `reset()` clears the tracking for reuse. `record()` accepts any token count and any price, and a wrong one makes the total wrong, so the budget may never stop you. Before you record a call, check that token counts are whole numbers, 0 or more, and that prices are finite numbers, 0 or more.
 
 6. **The five guardrails in action**:
-   - **Confidence**: `_check_confidence(0.3, "Agent")` returns `False` when below the 0.6 threshold, signaling the engine to fall back to algorithmic mode.
+   - **Confidence**: `_check_confidence(0.3, "Agent")` returns `False` when below the 0.6 threshold, so your code should ignore the advice.
    - **Cost budget**: `_record_cost()` tracks spending via the mixin; exceeding the budget raises an error.
    - **Approval gate**: `_request_approval()` creates an `ApprovalRequest` that must be explicitly approved or rejected. With `auto_approve=True`, it returns `None` (no approval needed).
-   - **Baseline comparison**: The `require_baseline` flag tells engines to run a pure algorithmic baseline alongside the agent. This is checked in engine logic, not the mixin.
-   - **Audit trail**: `_log_audit()` creates an `AuditEntry` with full context: agent name, engine, I/O summaries, confidence, cost, approval, and baseline. Entries are buffered in `audit_entries`.
+   - **Baseline comparison**: Nothing reads the `require_baseline` flag. Train a baseline yourself and compare.
+   - **Audit trail**: `_log_audit()` creates an `AuditEntry` with full context: agent name, engine, I/O summaries, confidence, cost, approval, and baseline. Entries are kept in memory in `audit_entries`; save them with `flush_audit(conn)`.
 
 ## Common Mistakes
 
 | Mistake                                   | Correct Pattern                                  | Why                                                                          |
 | ----------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Using agents without guardrails           | Always configure `GuardrailConfig`               | Unguarded agents can produce costly, unreviewed recommendations              |
+| Creating a `GuardrailConfig` and stopping | Call the guardrail methods and act on the answers | The config alone checks nothing                                              |
+| Reinstalling Kaizen after the ImportError | Build the agent with Kaizen directly             | The six agents do not run in this version, whatever is installed             |
 | Setting `auto_approve=True` in production | Keep `auto_approve=False` for production         | Auto-approval bypasses human review of LLM recommendations                   |
 | Ignoring confidence scores                | Check `_check_confidence()` and fall back if low | Low-confidence recommendations are unreliable; algorithmic fallback is safer |
 | Not checking audit entries                | Review `audit_entries` periodically              | Audit trail is useless if never reviewed                                     |
+| Not saving audit entries                  | Call `flush_audit(conn)`                         | Entries are only in memory and are lost when the program stops               |
 
 ## Exercises
 
@@ -267,13 +296,13 @@ print("PASS: 05-ml/15_ml_agents")
 
 ## Key Takeaways
 
-- Six ML agents cover the full ML lifecycle: data analysis, feature engineering, model selection, experiment interpretation, drift analysis, and retraining decisions
-- Double opt-in (install extra + `agent=True`) prevents accidental LLM costs
-- Five mandatory guardrails: confidence, cost budget, approval gate, baseline comparison, audit trail
-- `GuardrailConfig` centralizes all safety settings with validated defaults
-- `CostTracker` enforces per-operation LLM spending limits
+- Kailash ML has six agent classes, but none of them runs with the versions used here. Build your agent with Kaizen
+- An engine uses an agent only if you pass one with `agent=`, and it ignores what the agent returns
+- Five guardrail tools: confidence, cost budget, approval gate, baseline comparison, audit trail. They work only when your code calls them
+- `GuardrailConfig` keeps all safety settings in one place. It checks the budget, but not every value
+- `CostTracker` adds up the costs you record and raises an error when the total goes over the budget
 - Approval requests require explicit human approve/reject when `auto_approve=False`
-- `AuditEntry` captures full context for every agent operation
+- `AuditEntry` captures the context of one agent decision; save entries with `flush_audit()`
 
 ## Next Chapter
 

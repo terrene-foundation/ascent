@@ -38,9 +38,9 @@ This chapter teaches you the ReAct loop, convergence detection, and the
 <code>MultiCycleStrategy</code> that powers autonomous agents.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
-<li>Python 3.10+ installed</li>
-<li>Kailash Kaizen installed
-(<code>pip install kailash-kaizen</code>)</li>
+<li>Python 3.11+ installed</li>
+<li>Kaizen Agents installed (<code>pip install kaizen-agents</code>;
+this also installs Kailash Kaizen)</li>
 <li>Completion of Chapters 1-2 (Delegate, SimpleQA)</li>
 <li>Understanding of <code>BaseAgent</code> and
 <code>AsyncSingleShotStrategy</code> (Chapter 2)</li>
@@ -101,9 +101,9 @@ autonomous agent types</li>
 <h3 id="concept-4-convergence-detection">Concept 4: Convergence
 Detection</h3>
 <p>Convergence determines when the agent should stop iterating. Kaizen
-uses a two-tier system: <strong>objective convergence</strong> (ADR-013)
-checks the <code>tool_calls</code> field – if empty, the agent has no
-more actions to take. <strong>Subjective fallback</strong> checks
+uses a two-tier system: <strong>objective convergence</strong> checks
+the <code>tool_calls</code> field – if empty, the agent has no more
+actions to take. <strong>Subjective fallback</strong> checks
 <code>action</code> and <code>confidence</code> when
 <code>tool_calls</code> is absent.</p>
 <ul>
@@ -192,8 +192,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents.specialized.react <span class="im">import</span> (</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    ReActAgent,</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents <span class="im">import</span> ReActAgent</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents.specialized.react <span class="im">import</span> (</span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    ReActConfig,</span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    ReActSignature,</span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    ActionType,</span>
@@ -201,7 +201,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.core.base_agent <span class="im">import</span> BaseAgent</span>
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.strategies.multi_cycle <span class="im">import</span> MultiCycleStrategy</span>
 <span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;claude-sonnet-4-20250514&quot;</span>)</span></code></pre></div>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;offline-demo&quot; is only a label for when no model is configured.</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;offline-demo&quot;</span>)</span></code></pre></div>
 <p>The ReAct module provides four key exports: the agent class, its
 config, the signature, and the action type enum.
 <code>MultiCycleStrategy</code> is imported from the core strategies
@@ -230,12 +231,12 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;need_tool&quot;</span> <span class="kw">in</span> ReActSignature._signature_outputs</span>
 <span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> (</span>
 <span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;tool_calls&quot;</span> <span class="kw">in</span> ReActSignature._signature_outputs</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>), <span class="st">&quot;ADR-013: tool_calls enables objective convergence detection&quot;</span></span></code></pre></div>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>), <span class="st">&quot;tool_calls enables objective convergence detection&quot;</span></span></code></pre></div>
 <p>The ReAct signature is richer than QASignature. Inputs include the
 task, context, available tools, and the history of previous actions.
 Outputs include the agent’s thought process, chosen action, confidence
 level, and a <code>tool_calls</code> field that enables objective
-convergence detection (ADR-013).</p>
+convergence detection.</p>
 <h3 id="reactconfig">ReActConfig</h3>
 <div class="sourceCode" id="cb4"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>config <span class="op">=</span> ReActConfig()</span>
@@ -279,8 +280,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <code>AsyncSingleShotStrategy</code>. This strategy drives the iterative
 Reason-Act-Observe loop. The assertion confirms the correct strategy is
 in place.</p>
-<h3 id="objective-convergence-detection-adr-013">Objective Convergence
-Detection (ADR-013)</h3>
+<h3 id="objective-convergence-detection">Objective Convergence
+Detection</h3>
 <div class="sourceCode" id="cb6"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Simulate: tool calls present -&gt; continue</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>result_with_tools <span class="op">=</span> {</span>
@@ -421,8 +422,8 @@ single-shot agents</li>
 configurable cycle limits</li>
 <li><code>ActionType</code> provides a fixed vocabulary:
 <code>TOOL_USE</code>, <code>FINISH</code>, <code>CLARIFY</code></li>
-<li>Objective convergence (ADR-013) uses <code>tool_calls</code> – empty
-means done, non-empty means continue</li>
+<li>Objective convergence uses <code>tool_calls</code> – empty means
+done, non-empty means continue</li>
 <li>Subjective fallback uses <code>action</code> and
 <code>confidence</code> when <code>tool_calls</code> is unavailable</li>
 <li>Input validation catches empty tasks before any LLM call, preserving

@@ -2,12 +2,12 @@
 
 ## Overview
 
-The **ToTAgent** (Tree-of-Thoughts) explores multiple reasoning paths in parallel, evaluates each independently, and selects the best one. Unlike Chain-of-Thought (one linear path) or ReAct (one iterative path), ToT generates N diverse approaches simultaneously, scores them, and picks the winner. This chapter teaches you the four-phase ToT pattern, path evaluation criteria, best-path selection, and configuration for controlling exploration breadth.
+The **ToTAgent** (Tree-of-Thoughts) explores several separate reasoning paths, scores each one, and selects the one with the highest score. Unlike Chain-of-Thought (one linear path) or ReAct (one iterative path), ToT generates N approaches, scores them, and picks the winner. This chapter teaches you the four-phase ToT pattern, path evaluation criteria, best-path selection, and configuration for controlling exploration breadth.
 
 ## Prerequisites
 
-- Python 3.10+ installed
-- Kailash Kaizen installed (`pip install kailash-kaizen`)
+- Python 3.11+ installed
+- Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 3-4 (ReAct and Chain-of-Thought)
 - Understanding of the difference between single-path and multi-path reasoning
 
@@ -15,9 +15,9 @@ The **ToTAgent** (Tree-of-Thoughts) explores multiple reasoning paths in paralle
 
 ### Concept 1: Multi-Path Exploration
 
-Tree-of-Thoughts explores N reasoning paths in parallel rather than committing to a single approach. Each path represents a different strategy for solving the same problem. After generation, paths are evaluated and the best one is selected. This is analogous to brainstorming multiple solutions before choosing.
+Tree-of-Thoughts explores N separate reasoning paths rather than committing to a single approach. Each path represents a different strategy for solving the same problem. After generation, paths are evaluated and the best one is selected. This is analogous to brainstorming multiple solutions before choosing.
 
-- **What**: Parallel generation of N diverse reasoning paths for the same problem
+- **What**: Generation of N separate reasoning paths for the same problem
 - **Why**: Complex problems often have multiple valid approaches -- exploring several increases the chance of finding the best one
 - **How**: The agent generates `num_paths` independent paths, each with its own reasoning and steps
 - **When**: Use for complex decisions, creative problem-solving, or tasks where the optimal approach is not obvious
@@ -33,21 +33,21 @@ ToT operates in four phases: Generate (create N paths), Evaluate (score each pat
 
 ### Concept 3: Path Evaluation Criteria
 
-Each path is evaluated on four weighted criteria: Completeness (reasoning length > 20 chars, weight 0.3), No errors (no "error" key, weight 0.3), Structured steps (non-empty steps list, weight 0.2), and Reasoning quality (reasoning > 100 chars, weight 0.2). A perfect path scores 1.0.
+Each path is evaluated on four weighted criteria: Completeness (reasoning length > 20 chars, weight 0.3), No errors (no "error" key, weight 0.3), Structured steps (non-empty steps list, weight 0.2), and Reasoning quality (reasoning > 100 chars, weight 0.2). A path that meets all four scores 1.0. These are simple rules about length and structure. They do not judge whether the reasoning is right.
 
 - **What**: A weighted scoring function that assesses path quality on four dimensions
-- **Why**: Automated scoring removes subjective bias and enables consistent best-path selection
+- **Why**: Fixed rules give the same score every time, but a long wrong answer can still win
 - **How**: Each criterion contributes its weight if met; scores sum to a maximum of 1.0
 - **When**: Called automatically during the Evaluate phase for every generated path
 
 ### Concept 4: Configuration Guards
 
-`ToTAgentConfig` includes safety guards: `num_paths` cannot exceed `max_paths` (default 20). High temperature (0.9) encourages diverse path generation. The `evaluation_criteria` parameter selects the scoring strategy (default: "quality").
+`ToTAgentConfig` includes safety guards: `num_paths` cannot exceed `max_paths` (default 20). High temperature (0.9) encourages diverse path generation. The `evaluation_criteria` setting is only mentioned in the evaluation text; it does not change the score.
 
 - **What**: Validation rules that prevent misconfiguration and ensure sensible exploration bounds
 - **Why**: Unbounded path generation wastes tokens and time -- `max_paths` caps the cost
-- **How**: The agent validates `num_paths <= max_paths` at construction time; violation raises `ValueError`
-- **When**: Always validated at instantiation -- invalid configs are caught before any LLM call
+- **How**: `ToTAgent` checks `num_paths <= max_paths` when you create it; violation raises `ValueError`. `ToTAgentConfig` alone does not check it
+- **When**: When the agent is created, before any LLM call
 
 ### Key API
 
@@ -84,7 +84,8 @@ from kaizen_agents.agents.specialized.tree_of_thoughts import (
 )
 from kaizen.core.base_agent import BaseAgent
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
+# "offline-demo" is only a label for when no model is configured.
+model = os.environ.get("DEFAULT_LLM_MODEL", "offline-demo")
 ```
 
 The module exports the agent, config, signature, and two TypedDicts (`ToTPath` and `ToTEvaluation`) that provide type safety for paths and their evaluations.
@@ -132,8 +133,14 @@ config = ToTAgentConfig()
 assert config.num_paths == 5, "Generate 5 reasoning paths by default"
 assert config.max_paths == 20, "Safety limit: max 20 paths"
 assert config.evaluation_criteria == "quality", "Default: quality-based evaluation"
-assert config.parallel_execution is True, "Parallel generation by default"
+# In this version the paths are still generated one after another
+assert config.parallel_execution is True, "On by default"
 assert config.temperature == 0.9, "High temperature for diverse paths"
+
+# The config does not check that num_paths fits within max_paths.
+# ToTAgent checks it (see section 6).
+unchecked = ToTAgentConfig(num_paths=25, max_paths=20)
+assert unchecked.num_paths > unchecked.max_paths
 
 # Custom configuration
 custom_config = ToTAgentConfig(
@@ -146,7 +153,7 @@ assert custom_config.num_paths == 10
 assert custom_config.evaluation_criteria == "creativity"
 ```
 
-Notable defaults: `temperature=0.9` is much higher than other agents (0.1-0.7) because diverse paths require creative variation. `parallel_execution=True` generates all paths concurrently for speed. `num_paths=5` balances exploration breadth against token cost.
+Notable defaults: `temperature=0.9` is much higher than other agents (0.1-0.7) because diverse paths require creative variation. In this version, `parallel_execution=True` still generates the paths one after another, so do not expect it to be faster. `num_paths=5` balances exploration breadth against token cost.
 
 ### Agent Instantiation and Validation
 
@@ -199,15 +206,21 @@ error_path = {
 error_eval = agent._evaluate_path(error_path, "test task")
 assert error_eval["score"] == 0.7, "Error costs 0.3"
 
-# Empty path: scores 0.0
+# Empty path: still gets 0.3, because it has no "error" key
 empty_path = {"path_id": 3, "reasoning": ""}
 empty_eval = agent._evaluate_path(empty_path, "test task")
-assert empty_eval["score"] == 0.0, "Empty path scores 0.0"
+assert empty_eval["score"] == 0.3, "Only the no-errors points"
+
+# Failed path: this is what the agent records when a path cannot be
+# generated. It meets none of the four criteria.
+failed_path = {"path_id": 5, "reasoning": "", "error": "model call failed"}
+failed_eval = agent._evaluate_path(failed_path, "test task")
+assert failed_eval["score"] == 0.0, "Failed path scores 0.0"
 
 # Short path: partial score
 short_path = {"path_id": 4, "reasoning": "Brief reasoning about the problem"}
 short_eval = agent._evaluate_path(short_path, "test task")
-assert 0.0 < short_eval["score"] < 1.0, "Short path gets partial score"
+assert short_eval["score"] == 0.6, "More than 20 chars and no errors"
 ```
 
 The four evaluation criteria and their weights:
@@ -219,7 +232,7 @@ The four evaluation criteria and their weights:
 | Structured steps  | 0.2    | Non-empty `steps` list present |
 | Reasoning quality | 0.2    | Reasoning length > 100 chars   |
 
-A path with long reasoning, steps, and no errors scores 1.0. An empty reasoning string scores 0.0 (fails all criteria). An error costs 0.3 even if everything else is perfect.
+A path with long reasoning, steps, and no errors scores 1.0. An empty path still gets 0.3, because it has no `"error"` key. A failed path, which has an `"error"` key and no reasoning, scores 0.0. An error costs 0.3 even if everything else is perfect.
 
 ### Best Path Selection
 
@@ -294,10 +307,11 @@ The full result includes all paths (for transparency), all evaluations (for audi
 
 ## Key Takeaways
 
-- ToT explores N diverse reasoning paths in parallel, then evaluates and selects the best
+- ToT explores N separate reasoning paths, then scores them and selects the highest score
 - Four phases: Generate, Evaluate, Select, Execute -- each phase has distinct responsibilities
 - Path evaluation uses four weighted criteria: completeness, no errors, structured steps, reasoning quality
-- High temperature (0.9) is essential for generating diverse paths
+- High temperature (0.9) helps to generate different paths
+- The score rewards length and structure, not correctness, so read the winning answer yourself
 - `num_paths` is guarded by `max_paths` to prevent runaway token costs
 - The full result includes all paths and evaluations for transparency and audit
 

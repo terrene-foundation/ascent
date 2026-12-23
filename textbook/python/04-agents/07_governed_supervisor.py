@@ -8,11 +8,12 @@
 # LEVEL: Advanced
 # PARITY: Equivalent — Rust has orchestration runtime with budget envelopes
 # VALIDATES: GovernedSupervisor, SupervisorResult, PACT governance,
-#            budget tracking, audit trail, clearance enforcement
+#            budget tracking, audit trail, clearance levels
 #
 # Run: uv run python textbook/python/04-agents/07_governed_supervisor.py
 # ════════════════════════════════════════════════════════════════════════
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -27,7 +28,8 @@ from kaizen_agents import GovernedSupervisor, SupervisorResult
 from kaizen_agents.supervisor import HoldRecord
 from kailash.trust import ConfidentialityLevel
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
+# "offline-demo" is only a label for when no model is configured.
+model = os.environ.get("DEFAULT_LLM_MODEL", "offline-demo")
 
 # ── 1. GovernedSupervisor — progressive disclosure ────────────────────
 # GovernedSupervisor hides the 20-concept L3 surface area behind
@@ -38,6 +40,7 @@ model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
 # Layer 3 (advanced):  direct access to governance subsystems
 #
 # Defaults follow PACT default-deny: empty tools, $1 budget, PUBLIC.
+# Your own code must respect these settings (see sections 11 and 12).
 
 # ── 2. Layer 1: minimal instantiation ─────────────────────────────────
 # Just model and budget. Everything else gets sensible defaults.
@@ -64,7 +67,7 @@ configured = GovernedSupervisor(
     timeout_seconds=600.0,
     max_children=15,
     max_depth=3,
-    policy_source="jack.hong@example.com",
+    policy_source="governance@example.com",
 )
 
 assert configured.tools == ["read_file", "grep", "write_report"]
@@ -132,7 +135,7 @@ except ValueError:
 
 # ── 7. Constraint envelope (Layer 2 access) ───────────────────────────
 # The envelope encapsulates financial, operational, temporal, and
-# data access constraints. It is returned as a deep copy (immutable).
+# data access constraints. You get a deep copy each time.
 
 envelope = supervisor.envelope
 assert envelope is not None
@@ -226,19 +229,88 @@ assert dry_result.success is True
 
 # ── 11. Custom executor callback ──────────────────────────────────────
 # For real execution, provide an async callback that runs each node.
+#   spec.description -> the node's task description
+#   spec.tool_ids    -> the tools you allowed
+#   inputs           -> resolved upstream outputs + context
+# The callback returns its result and what it cost.
 #
-# async def my_executor(spec, inputs):
-#     # spec.description contains the node's task description
-#     # inputs contains resolved upstream outputs + context
-#     result = await call_llm(spec.description, inputs)
-#     return {"result": result, "cost": 0.05}
-#
-# result = await supervisor.run(
-#     "Analyze and report",
-#     execute_node=my_executor,
-# )
+# IMPORTANT: the supervisor checks the budget before a node starts. It cannot
+# stop a node that is already running, and it does not block tools inside your
+# callback. Your callback must keep to spec.tool_ids and limit its own spending.
 
-# ── 12. Tool use recording ────────────────────────────────────────────
+
+async def costly_executor(spec, inputs):
+    # A real callback would call a model here. We only pretend to spend $5.
+    assert spec.tool_ids == ["read_file"], "The allowed tools are passed on"
+    return {"result": "report", "cost": 5.0}
+
+
+async def _budget_run():
+    s = GovernedSupervisor(model=model, budget_usd=1.0, tools=["read_file"])
+    first = await s.run("Analyze and report", execute_node=costly_executor)
+    second = await s.run("Analyze again", execute_node=costly_executor)
+    return first, second
+
+
+first_run, second_run = asyncio.run(_budget_run())
+
+# The first run spent $5 of a $1 budget, and still counts as a success
+assert first_run.success is True
+assert first_run.budget_consumed == 5.0
+assert first_run.budget_allocated == 1.0
+
+# Only the next run is held back
+assert second_run.success is False
+assert second_run.results == {}
+
+# ── 12. Sensitive data and time limits ────────────────────────────────
+# data_clearance and timeout_seconds are settings that the supervisor stores.
+# In this version it does not filter your context, and it does not stop a slow
+# callback. (timeout_seconds sets how long a held decision may stay open. It is
+# cut to 300 seconds.)
+
+
+async def slow_executor(spec, inputs):
+    await asyncio.sleep(0.2)
+    return {"result": sorted(inputs)}
+
+
+async def _unprotected_run():
+    s = GovernedSupervisor(model=model, data_clearance="public", timeout_seconds=0.01)
+    context = {"team": "Sales", "salary": 9000}
+    return await s.run("Describe the team", context, slow_executor)
+
+
+unprotected = asyncio.run(_unprotected_run())
+assert unprotected.success is True, "Not stopped after 0.01 seconds"
+assert list(unprotected.results.values()) == [
+    ["salary", "team"]
+], "Salary was passed on"
+
+# So protect the data and the time yourself: pass on only the fields that are
+# public, and put asyncio.timeout() around the run.
+
+PUBLIC_FIELDS = {"team"}
+
+
+async def _protected_run(seconds: float):
+    s = GovernedSupervisor(model=model, data_clearance="public")
+    context = {"team": "Sales", "salary": 9000}
+    public = {key: value for key, value in context.items() if key in PUBLIC_FIELDS}
+    async with asyncio.timeout(seconds):
+        return await s.run("Describe the team", public, slow_executor)
+
+
+protected = asyncio.run(_protected_run(seconds=30))
+assert list(protected.results.values()) == [["team"]], "Only public data"
+
+try:
+    asyncio.run(_protected_run(seconds=0.05))
+    assert False, "Should have raised TimeoutError"
+except TimeoutError:
+    print("The slow run was stopped")
+
+# ── 13. Tool use recording ────────────────────────────────────────────
 # CLI/entrypoint code can record tool invocations in the audit trail.
 
 supervisor.record_tool_use("read_file", {"path": "/src/main.py"})
@@ -249,16 +321,17 @@ supervisor.record_tool_use(
 audit_entries = supervisor.audit.to_list()
 assert len(audit_entries) > 0, "Tool use recorded in audit trail"
 
-# ── 13. Cost recording ────────────────────────────────────────────────
+# ── 14. Cost recording ────────────────────────────────────────────────
 # External code can record costs against the session budget.
 
 supervisor.record_cost(1.50, source="llm_tokens")
 budget_snap = supervisor.budget.get_snapshot("root")
 assert budget_snap.consumed >= 1.50
 
-# Invalid costs are silently ignored (safety guard)
+# Invalid costs are ignored, with a logged warning (safety guard)
 supervisor.record_cost(-1.0, source="invalid")
 supervisor.record_cost(float("inf"), source="invalid")
 supervisor.record_cost(float("nan"), source="invalid")
+assert supervisor.budget.get_snapshot("root").consumed == 1.50
 
 print("PASS: 04-agents/07_governed_supervisor")

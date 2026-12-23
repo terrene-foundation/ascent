@@ -55,6 +55,10 @@ async def main() -> None:
             [0, 1, 0, 1, 0, 1, 0, 1],
         )
 
+        # The signature lists the input columns.  List them in the order the
+        # model was trained on: the server sorts each request into this order.
+        # If the signature order is wrong, the answers are wrong, with no error.
+
         signature = ModelSignature(
             input_schema=FeatureSchema(
                 name="inference_input",
@@ -81,6 +85,8 @@ async def main() -> None:
         )
 
         # ── 2. Create InferenceServer ───────────────────────────────────
+        # The server unpickles the model file, which can run code stored in
+        # it.  Only serve models that you or your team registered.
 
         server = InferenceServer(registry, cache_size=5)
         assert isinstance(server, InferenceServer)
@@ -103,6 +109,27 @@ async def main() -> None:
         assert result.probabilities is not None
         assert len(result.probabilities) == 2  # Binary classifier
         assert abs(sum(result.probabilities) - 1.0) < 0.01
+
+        # With a signature, the order of your dict does not matter
+        shuffled = await server.predict(
+            "serving_model",
+            features={"feat_c": 1.5, "feat_a": 3.0, "feat_b": 4.0},
+        )
+        assert shuffled.probabilities == result.probabilities
+
+        # A missing feature is an error, not a silent guess
+        try:
+            await server.predict("serving_model", features={"feat_a": 3.0})
+            assert False, "Should reject a record with missing features"
+        except ValueError as e:
+            assert "feat_b" in str(e)
+
+        # An extra feature is ignored without any message
+        extra = await server.predict(
+            "serving_model",
+            features={"feat_a": 3.0, "feat_b": 4.0, "feat_c": 1.5, "typo": 9.0},
+        )
+        assert extra.probabilities == result.probabilities
 
         # ── 4. predict() — with specific version ────────────────────────
 
@@ -132,12 +159,22 @@ async def main() -> None:
             assert r.prediction in (0, 1)
             assert r.model_name == "serving_model"
 
+        # predict() uses the ONNX copy of the model when there is one.
+        # predict_batch() always runs the original Python model, even though
+        # inference_path still says "onnx".  The two can differ in the last
+        # digits, so check the ONNX copy as shown in 14_onnx_bridge.py.
+        X_batch = [[r["feat_a"], r["feat_b"], r["feat_c"]] for r in records]
+        assert [r.probabilities for r in batch_results] == (
+            model.predict_proba(X_batch).tolist()
+        )
+        assert batch_results[0].inference_path == "onnx"
+
         # ── 6. predict_batch() — empty list ──────────────────────────────
 
         empty_results = await server.predict_batch("serving_model", [])
         assert empty_results == []
 
-        # ── 7. warm_cache() — pre-load models ───────────────────────────
+        # ── 7. warm_cache() — pre-load the newest version of each model ─
 
         await server.warm_cache(["serving_model"])
 
@@ -170,7 +207,9 @@ async def main() -> None:
         assert 1 in model_info["versions"]
         assert model_info["signature"] is not None
 
-        # ── 10. Register a second version and verify latest-serving ──────
+        # ── 10. The newest version is served, even before you approve it ─
+
+        await registry.promote_model("serving_model", 1, "production")
 
         model_v2 = RandomForestClassifier(n_estimators=50, random_state=42)
         model_v2.fit(
@@ -195,14 +234,27 @@ async def main() -> None:
         )
         assert mv2.version == 2
 
-        # predict() without version uses latest
+        # PITFALL: predict() without a version uses the newest version,
+        # whatever its stage.  Version 2 is only at staging, but it now
+        # answers every request.
+        assert mv2.stage == "staging"
         latest_result = await server.predict(
             "serving_model",
             features={"feat_a": 3.0, "feat_b": 4.0, "feat_c": 1.5},
         )
         assert latest_result.model_version == 2
 
-        # Can still target v1 explicitly
+        # To serve only approved models, look up the production version and
+        # pass its number
+        production = await registry.get_model("serving_model", stage="production")
+        approved_result = await server.predict(
+            "serving_model",
+            features={"feat_a": 3.0, "feat_b": 4.0, "feat_c": 1.5},
+            version=production.version,
+        )
+        assert approved_result.model_version == 1
+
+        # Or name a version yourself
         v1_result = await server.predict(
             "serving_model",
             features={"feat_a": 3.0, "feat_b": 4.0, "feat_c": 1.5},

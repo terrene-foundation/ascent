@@ -21,6 +21,7 @@ import asyncio
 import tempfile
 
 import polars as pl
+from sklearn.model_selection import KFold, cross_val_score
 
 from kailash.db.connection import ConnectionManager
 from kailash_ml import FeatureField, FeatureSchema
@@ -64,8 +65,9 @@ async def main() -> None:
 
         # ── 3. Define FeatureSchema ─────────────────────────────────────
         # Target column is NOT in the schema features list.
-        # TrainingPipeline auto-detects it as the column not in features
-        # or entity_id.
+        # TrainingPipeline takes the first column that is not a feature or
+        # the entity_id.  Keep exactly one such column in your data: with an
+        # extra column, the model may learn to predict the wrong thing.
 
         schema = FeatureSchema(
             name="binary_classification",
@@ -142,14 +144,22 @@ async def main() -> None:
             experiment_name="strict_experiment",
         )
 
-        # If threshold not met, model is not registered
-        if not strict_result.threshold_met:
-            assert strict_result.registered is False
-            assert strict_result.model_version is None
+        # The model scores below 0.99, so it is not registered
+        assert strict_result.metrics["accuracy"] < 0.99
+        assert strict_result.threshold_met is False
+        assert strict_result.registered is False
+        assert strict_result.model_version is None
+
+        # min_threshold is a minimum, so use it only with metrics where
+        # higher is better.  With an error metric such as "rmse", it would
+        # reject the good models and accept the bad ones.
 
         # ── 8. Different split strategies ───────────────────────────────
 
-        # K-fold split
+        # K-fold split: divide the rows into n_splits parts.  The pipeline
+        # tests on the first part and trains on the rest, so with
+        # n_splits=5 it tests on 20% of the rows.  It trains one model; it
+        # does not average a score over all five parts.
         kfold_eval = EvalSpec(
             metrics=["accuracy"],
             split_strategy="kfold",
@@ -164,6 +174,17 @@ async def main() -> None:
             experiment_name="kfold_experiment",
         )
         assert isinstance(kfold_result, TrainingResult)
+
+        # Here are the scores for all five parts, using scikit-learn.  The
+        # pipeline reported only the first one, not the average.
+        part_scores = cross_val_score(
+            model_spec.instantiate(),
+            df.select("feature_a", "feature_b", "feature_c").to_numpy(),
+            df["target"].to_numpy(),
+            cv=KFold(n_splits=5, shuffle=True, random_state=42),
+        )
+        assert abs(kfold_result.metrics["accuracy"] - part_scores[0]) < 1e-9
+        assert abs(kfold_result.metrics["accuracy"] - part_scores.mean()) > 1e-3
 
         # Walk-forward split (time-series aware — no shuffle)
         wf_eval = EvalSpec(
@@ -182,6 +203,8 @@ async def main() -> None:
         assert isinstance(wf_result, TrainingResult)
 
         # ── 9. Evaluate a registered model on new data ──────────────────
+        # evaluate() loads the saved model with pickle, which can run code
+        # stored in the file.  Only use registries whose models you trust.
 
         new_data = pl.DataFrame(
             {

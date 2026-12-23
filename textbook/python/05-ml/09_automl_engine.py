@@ -4,10 +4,10 @@
 # ════════════════════════════════════════════════════════════════════════
 # Kailash SDK Textbook — ML / AutoMLEngine
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Automated model selection and hyperparameter optimization
-#            with agent double opt-in.  AutoMLEngine quick-trains multiple
-#            model families, ranks by metric, then runs deep
-#            HyperparameterSearch on the top candidate.
+# OBJECTIVE: Automated model selection and hyperparameter
+#            tuning.  AutoMLEngine quick-trains multiple model families,
+#            ranks by metric, then runs HyperparameterSearch on the top
+#            candidate.  Also shows which settings have no effect.
 # LEVEL: Intermediate
 # PARITY: Python-only (kailash-ml has no Rust counterpart)
 # VALIDATES: AutoMLEngine, AutoMLConfig, AutoMLResult, CandidateResult,
@@ -19,7 +19,9 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import math
+import os
 import tempfile
 
 import polars as pl
@@ -38,6 +40,23 @@ from kailash_ml.engines.feature_store import FeatureStore
 from kailash_ml.engines.hyperparameter_search import HyperparameterSearch
 from kailash_ml.engines.model_registry import LocalFileArtifactStore, ModelRegistry
 from kailash_ml.engines.training_pipeline import EvalSpec, TrainingPipeline
+
+
+def record_checked(
+    tracker: LLMCostTracker, model: str, input_tokens: int, output_tokens: int
+) -> None:
+    # record() does not check these numbers, so check them first
+    for tokens in (input_tokens, output_tokens):
+        if not isinstance(tokens, int) or tokens < 0:
+            raise ValueError("Token counts must be whole numbers, 0 or more")
+    for name in (
+        "KAILASH_ML_LLM_COST_INPUT_PER_1K",
+        "KAILASH_ML_LLM_COST_OUTPUT_PER_1K",
+    ):
+        price = float(os.environ.get(name, "0"))
+        if not math.isfinite(price) or price < 0:
+            raise ValueError(f"{name} must be a finite number, 0 or more")
+    tracker.record(model, input_tokens=input_tokens, output_tokens=output_tokens)
 
 
 async def main() -> None:
@@ -81,7 +100,10 @@ async def main() -> None:
             entity_id_column="entity_id",
         )
 
-        # ── 3. AutoMLConfig — classification without agents ──────────────
+        # ── 3. AutoMLConfig — classification ─────────────────────────────
+        # Use search_strategy "random" or "grid".  "bayesian" and
+        # "successive_halving" need the optuna package, which kailash-ml
+        # does not install for you (see section 9).
 
         config = AutoMLConfig(
             task_type="classification",
@@ -89,12 +111,12 @@ async def main() -> None:
             direction="maximize",
             search_strategy="random",
             search_n_trials=2,  # Small for tutorial speed
-            agent=False,  # No agent augmentation
+            agent=False,  # No LLM; agent=True changes nothing (section 10)
         )
 
         assert config.task_type == "classification"
         assert config.agent is False
-        assert config.auto_approve is False  # Default: human approval required
+        assert config.auto_approve is False  # Default
 
         eval_spec = EvalSpec(metrics=["accuracy", "f1"])
 
@@ -119,11 +141,29 @@ async def main() -> None:
         for i, candidate in enumerate(result.all_candidates):
             assert candidate.rank == i + 1
 
-        # Baseline recommendation is populated (Guardrail 4)
+        # best_model.default_metrics is the score before the search, and
+        # best_metrics is the best score found by the search.  The search does
+        # not include the default settings, so it can end up worse.  Compare
+        # the two before you choose.  Both come from the same test rows that
+        # picked the winner, so check your choice on rows never used here.
+        assert "accuracy" in result.best_model.default_metrics
+        assert result.search_result.best_metrics == result.best_metrics
+
+        # The run does not register one best model for you, even though
+        # register_best is True.  It saves every model it trains, at the
+        # staging stage: 3 candidates and 2 search trials.
+        assert config.register_best is True
+        assert result.model_version is None
+        saved = {m["name"] for m in await registry.list_models()}
+        assert len(saved) == 5
+        assert "automl_classification_hp_search_trial_0" in saved
+
+        # The baseline recommendation is a fixed rule based on the number of
+        # rows and features.  It does not look at the scores.
         assert isinstance(result.baseline_recommendation, list)
         assert len(result.baseline_recommendation) >= 1
 
-        # Agent recommendation is None when agent=False
+        # No agent is involved, so there is no agent recommendation
         assert result.agent_recommendation is None
 
         # ── 5. AutoMLConfig for regression ───────────────────────────────
@@ -167,24 +207,45 @@ async def main() -> None:
         assert isinstance(reg_result, AutoMLResult)
         assert len(reg_result.all_candidates) >= 1
 
-        # ── 6. LLMCostTracker — budget guardrail ────────────────────────
+        # ── 6. LLMCostTracker — a budget you apply yourself ──────────────
+        # AutoMLEngine 0.9.0 makes no LLM call and does not use this class.
+        # If your own code calls an LLM, record each call here.  record()
+        # runs after the call, so the call that breaks the budget is already
+        # paid for.  The prices are estimates: set
+        # KAILASH_ML_LLM_COST_INPUT_PER_1K and
+        # KAILASH_ML_LLM_COST_OUTPUT_PER_1K to match your provider.
+        #
+        # record() accepts any token count and any price, and a wrong one
+        # makes the total wrong, so the budget may never stop you.
+        # record_checked(), at the top of this file, checks them first.
 
         tracker = LLMCostTracker(max_budget_usd=0.10)
         assert tracker.total_spent == 0.0
 
         # Record a small call
-        tracker.record("test-model", input_tokens=100, output_tokens=50)
+        record_checked(tracker, "test-model", input_tokens=100, output_tokens=50)
         assert tracker.total_spent > 0.0
         assert len(tracker.calls) == 1
 
         # Budget exceeded raises LLMBudgetExceededError
         try:
-            tracker.record("test-model", input_tokens=100000, output_tokens=100000)
+            record_checked(
+                tracker, "test-model", input_tokens=100000, output_tokens=100000
+            )
             assert False, "Should raise LLMBudgetExceededError"
         except LLMBudgetExceededError:
             pass  # Expected
 
-        # ── 7. LLMCostTracker — validation ───────────────────────────────
+        # A wrong token count is refused before it reaches the total
+        spent_before = tracker.total_spent
+        try:
+            record_checked(tracker, "test-model", input_tokens=-1, output_tokens=0)
+            assert False, "Should refuse a negative token count"
+        except ValueError:
+            pass  # Expected
+        assert tracker.total_spent == spent_before
+
+        # ── 7. LLMCostTracker — budget validation ───────────────────────────────
 
         try:
             LLMCostTracker(max_budget_usd=-1.0)
@@ -230,27 +291,52 @@ async def main() -> None:
         except ValueError:
             pass  # Expected
 
-        # ── 9. Agent double opt-in pattern ───────────────────────────────
-        # Agent augmentation requires BOTH:
-        #   1. agent=True in AutoMLConfig
-        #   2. pip install kailash-ml[agents]
-        #
-        # Without the [agents] extra installed, agent features are
-        # simply not available.  The engine falls back to algorithmic
-        # mode gracefully.
+        # ── 9. Strategies that need optuna ───────────────────────────────
+        # Without optuna, the engine trains every candidate first and only
+        # then stops with ModuleNotFoundError.
 
-        agent_config = AutoMLConfig(
-            task_type="classification",
-            agent=True,  # Opt-in 1: enable agent
-            auto_approve=False,  # Human approval gate (default)
-            max_llm_cost_usd=5.0,  # Cost budget
+        if importlib.util.find_spec("optuna") is None:
+            for strategy in ("bayesian", "successive_halving"):
+                try:
+                    await engine.run(
+                        data=df,
+                        schema=schema,
+                        config=AutoMLConfig(
+                            search_strategy=strategy, search_n_trials=2
+                        ),
+                        eval_spec=eval_spec,
+                        experiment_name=f"needs_optuna_{strategy}",
+                    )
+                    assert False, "Should raise ModuleNotFoundError without optuna"
+                except ModuleNotFoundError as e:
+                    assert "optuna" in str(e)
+
+        # ── 10. Settings that do nothing in kailash-ml 0.9.0 ─────────────
+        # agent, auto_approve, max_llm_cost_usd, approval_timeout_seconds and
+        # candidate_families can be set, but the engine never reads them.  So
+        # agent=True asks no LLM, and auto_approve=False does NOT pause for a
+        # person.  Do not rely on them as a safety check.
+
+        agent_result = await engine.run(
+            data=df,
+            schema=schema,
+            config=AutoMLConfig(
+                task_type="classification",
+                search_n_trials=2,
+                agent=True,
+                auto_approve=False,
+                max_llm_cost_usd=5.0,
+                candidate_families=["LogisticRegression"],
+            ),
+            eval_spec=eval_spec,
+            experiment_name="agent_flag",
         )
+        # The same run as before: no agent answer, and all three families
+        assert agent_result.agent_recommendation is None
+        assert len(agent_result.all_candidates) == 3
+        assert agent_result.best_metrics == result.best_metrics
 
-        assert agent_config.agent is True
-        assert agent_config.auto_approve is False
-        assert agent_config.max_llm_cost_usd == 5.0
-
-        # ── 10. Serialization round-trips ────────────────────────────────
+        # ── 11. Serialization round-trips ────────────────────────────────
 
         # AutoMLConfig
         cfg_dict = config.to_dict()
@@ -271,7 +357,7 @@ async def main() -> None:
         assert len(ar_restored.all_candidates) == len(result.all_candidates)
         assert ar_restored.total_time_seconds == result.total_time_seconds
 
-        # ── 11. Edge case: invalid task type ─────────────────────────────
+        # ── 12. Edge case: invalid task type ─────────────────────────────
 
         try:
             bad_config = AutoMLConfig(task_type="unsupervised")
@@ -286,7 +372,7 @@ async def main() -> None:
         except ValueError:
             pass  # Expected
 
-    # ── 12. Clean up ─────────────────────────────────────────────────────
+    # ── 13. Clean up ─────────────────────────────────────────────────────
 
     await conn.close()
 

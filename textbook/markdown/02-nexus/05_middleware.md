@@ -25,7 +25,9 @@ This is identical to Starlette's model.
 
 ### Why Middleware Ordering Matters
 
-Security headers should be added before CSRF so that security headers are always present even on CSRF-rejected requests. Response caching should be outermost to cache final responses including all header modifications.
+When CSRF rejects a request, it answers 403 itself. Middleware closer to the handler never sees that request. So add the security headers **last**. As the outermost layer, they reach every response, including the 403s.
+
+Add the response cache **first**. Next to the handler, it stores only the handler's answer, and every request still passes the outer checks.
 
 ### Built-In Middleware
 
@@ -96,7 +98,7 @@ app2 = Nexus(api_port=8001, enable_durability=False)
 app2.add_middleware(
     CSRFMiddleware,
     allowed_origins=["https://app.example.com"],
-    exempt_paths=["/webhooks/stripe", "/healthz"],
+    exempt_paths=["/webhooks/payments", "/healthz"],
 )
 ```
 
@@ -110,17 +112,48 @@ from nexus.middleware.cache import CacheConfig, ResponseCacheMiddleware
 cache_config = CacheConfig(
     default_ttl=300,
     max_entries=5000,
-    no_cache_handlers={"create_user", "delete_user"},
+    no_cache_handlers={"my_account", "my_orders"},
 )
 
 app2.add_middleware(ResponseCacheMiddleware, config=cache_config)
 ```
 
-`no_cache_handlers` exempts specific handlers from caching -- essential for mutation operations.
+Only GET and HEAD answers are cached, so requests that change data never are.
+
+> **Security warning:** the cache finds a stored answer by its method, path and query. It does not look at who is asking: not the login, not the cookies, not the tenant. If an answer depends on the user, the next user can receive it. Cache only answers that are the same for everyone.
+
+`no_cache_handlers` lists names that the cache must skip. It compares them with the **last part of the URL path** only, so it does not cover a path such as `/my_orders/123`. The safer way is to mark each personal answer with `Cache-Control: no-store`. The cache then never keeps it:
+
+```python
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.testclient import TestClient
+
+
+def personal_page(request: Request) -> JSONResponse:
+    """Each person must see only their own name."""
+    return JSONResponse(
+        {"user": request.headers["x-user"]},
+        headers={"Cache-Control": "no-store"},  # Never keep a copy
+    )
+
+
+site = FastAPI()
+site.add_api_route("/account", personal_page)
+site.add_middleware(ResponseCacheMiddleware, config=CacheConfig())
+
+with TestClient(site) as client:
+    for user in ("ana", "ben"):
+        page = client.get("/account", headers={"x-user": user})
+        if page.json() != {"user": user}:
+            raise RuntimeError("One person received the page of another person")
+```
 
 ### Step 5: Introspect the Stack
 
 ```python
+from nexus import MiddlewareInfo
+
 for mw_info in app2.middleware:
     assert isinstance(mw_info, MiddlewareInfo)
     print(f"{mw_info.name} added at {mw_info.added_at}")
@@ -136,24 +169,30 @@ assert "ResponseCacheMiddleware" in names
 app3 = Nexus(api_port=8002, enable_durability=False)
 
 (
-    app3.add_middleware(SecurityHeadersMiddleware, config=SecurityHeadersConfig())
+    app3.add_middleware(ResponseCacheMiddleware, config=CacheConfig())
     .add_middleware(CSRFMiddleware, allowed_origins=["https://example.com"])
-    .add_middleware(ResponseCacheMiddleware, config=CacheConfig())
+    .add_middleware(SecurityHeadersMiddleware, config=SecurityHeadersConfig())
 )
 
-assert len(app3.middleware) >= 3
+# The FastAPI app lists its middleware from outermost to innermost
+stack = [m.cls.__name__ for m in app3.fastapi_app.user_middleware]
+assert stack[:3] == [
+    "SecurityHeadersMiddleware",
+    "CSRFMiddleware",
+    "ResponseCacheMiddleware",
+]
 ```
 
 `add_middleware()` returns `self`, enabling fluent configuration.
 
 ## Common Mistakes
 
-| Mistake                                 | Problem                                        | Fix                                                   |
-| --------------------------------------- | ---------------------------------------------- | ----------------------------------------------------- |
-| Adding caching before security headers  | Security headers missing from cached responses | Add security headers first (innermost)                |
-| Exempting too many paths from CSRF      | Attack surface widened                         | Only exempt webhook paths that verify via other means |
-| Setting `no_cache_handlers` too broadly | All responses uncached                         | Only exempt mutation handlers                         |
-| Forgetting middleware ordering is LIFO  | Unexpected execution order                     | Last added = outermost (sees request first)           |
+| Mistake                                 | Problem                                       | Fix                                                   |
+| --------------------------------------- | --------------------------------------------- | ----------------------------------------------------- |
+| Adding security headers before CSRF     | CSRF's 403 responses have no security headers | Add security headers last (outermost)                 |
+| Exempting too many paths from CSRF      | Attack surface widened                        | Only exempt webhook paths that verify via other means |
+| Caching personal or tenant answers      | One user can receive another user's data      | Send `Cache-Control: no-store` with these answers     |
+| Forgetting middleware ordering is LIFO  | Unexpected execution order                    | Last added = outermost (sees request first)           |
 
 ## Exercises
 
@@ -169,7 +208,7 @@ assert len(app3.middleware) >= 3
 - `add_middleware(Class, **kwargs)` follows the LIFO onion model.
 - `SecurityHeadersMiddleware` provides secure-by-default response headers.
 - `CSRFMiddleware` performs stateless Origin/Referer validation.
-- `ResponseCacheMiddleware` provides TTL + LRU + ETag caching.
+- `ResponseCacheMiddleware` provides TTL + LRU + ETag caching. Use it only for answers that are the same for everyone.
 - `app.middleware` returns a list of `MiddlewareInfo` for runtime introspection.
 - `add_middleware()` returns `self` for method chaining.
 

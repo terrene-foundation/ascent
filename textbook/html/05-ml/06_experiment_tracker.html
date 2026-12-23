@@ -61,7 +61,7 @@ pattern</li>
 <tbody>
 <tr>
 <td>Python</td>
-<td>3.10+</td>
+<td>3.11+</td>
 </tr>
 <tr>
 <td>kailash-ml</td>
@@ -223,14 +223,25 @@ would corrupt comparison logic.</p>
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
 <h3 id="step-1-set-up-infrastructure">Step 1: Set Up Infrastructure</h3>
+<blockquote>
+<p><strong>Where await works:</strong> In a notebook, you can run these
+lines as they are. In a <code>.py</code> file, <code>await</code>
+outside a function is a syntax error. Put the lines inside
+<code>async def main():</code> and call
+<code>asyncio.run(main())</code>, as the full script
+<code>textbook/python/05-ml/06_experiment_tracker.py</code> does.</p>
+</blockquote>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.db.connection <span class="im">import</span> ConnectionManager</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.experiment_tracker <span class="im">import</span> ExperimentTracker</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>conn <span class="op">=</span> ConnectionManager(<span class="st">&quot;sqlite:///:memory:&quot;</span>)</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.initialize()</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>tracker <span class="op">=</span> ExperimentTracker(conn, artifact_root<span class="op">=</span><span class="st">&quot;/tmp/artifacts&quot;</span>)</span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.db.connection <span class="im">import</span> ConnectionManager</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.experiment_tracker <span class="im">import</span> ExperimentTracker</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>conn <span class="op">=</span> ConnectionManager(<span class="st">&quot;sqlite:///:memory:&quot;</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.initialize()</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co"># A new, empty folder for files that your runs save</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>tracker <span class="op">=</span> ExperimentTracker(conn, artifact_root<span class="op">=</span>tempfile.mkdtemp())</span></code></pre></div>
 <h3 id="step-2-track-a-run-with-the-context-manager">Step 2: Track a Run
 with the Context Manager</h3>
 <div class="sourceCode" id="cb2"><pre
@@ -260,41 +271,58 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> completed_run.status <span class="op">==</span> <span class="st">&quot;COMPLETED&quot;</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> completed_run.params[<span class="st">&quot;model_class&quot;</span>] <span class="op">==</span> <span class="st">&quot;RandomForestClassifier&quot;</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> completed_run.metrics[<span class="st">&quot;accuracy&quot;</span>] <span class="op">==</span> <span class="fl">0.92</span></span></code></pre></div>
-<h3 id="step-4-failed-run">Step 4: Failed Run</h3>
+<h3 id="step-4-track-a-second-run">Step 4: Track a Second Run</h3>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="cf">with</span> tracker.run(<span class="st">&quot;churn_experiment&quot;</span>, run_name<span class="op">=</span><span class="st">&quot;failed_run&quot;</span>) <span class="im">as</span> ctx3:</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        failed_run_id <span class="op">=</span> ctx3.run_id</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">RuntimeError</span>(<span class="st">&quot;Training crashed&quot;</span>)</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">RuntimeError</span>:</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>failed_run <span class="op">=</span> <span class="cf">await</span> tracker.get_run(failed_run_id)</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> failed_run.status <span class="op">==</span> <span class="st">&quot;FAILED&quot;</span></span></code></pre></div>
-<h3 id="step-5-compare-runs">Step 5: Compare Runs</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="cf">with</span> tracker.run(<span class="st">&quot;churn_experiment&quot;</span>, run_name<span class="op">=</span><span class="st">&quot;improved&quot;</span>) <span class="im">as</span> ctx2:</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> ctx2.log_params({</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;model_class&quot;</span>: <span class="st">&quot;GradientBoostingClassifier&quot;</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;n_estimators&quot;</span>: <span class="st">&quot;200&quot;</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;learning_rate&quot;</span>: <span class="st">&quot;0.05&quot;</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> ctx2.log_metrics({<span class="st">&quot;accuracy&quot;</span>: <span class="fl">0.95</span>, <span class="st">&quot;f1&quot;</span>: <span class="fl">0.93</span>})</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>improved_run_id <span class="op">=</span> ctx2.run_id</span></code></pre></div>
+<h3 id="step-5-failed-run">Step 5: Failed Run</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>comparison <span class="op">=</span> <span class="cf">await</span> tracker.compare_runs([baseline_run_id, improved_run_id])</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> comparison.metrics[<span class="st">&quot;accuracy&quot;</span>][<span class="dv">0</span>] <span class="op">==</span> <span class="fl">0.92</span>  <span class="co"># baseline</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> comparison.metrics[<span class="st">&quot;accuracy&quot;</span>][<span class="dv">1</span>] <span class="op">==</span> <span class="fl">0.95</span>  <span class="co"># improved</span></span></code></pre></div>
-<h3 id="step-6-retrieve-metric-history">Step 6: Retrieve Metric
-History</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="cf">with</span> tracker.run(<span class="st">&quot;churn_experiment&quot;</span>, run_name<span class="op">=</span><span class="st">&quot;failed_run&quot;</span>) <span class="im">as</span> ctx3:</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        failed_run_id <span class="op">=</span> ctx3.run_id</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">RuntimeError</span>(<span class="st">&quot;Training crashed&quot;</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">RuntimeError</span>:</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>failed_run <span class="op">=</span> <span class="cf">await</span> tracker.get_run(failed_run_id)</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> failed_run.status <span class="op">==</span> <span class="st">&quot;FAILED&quot;</span></span></code></pre></div>
+<h3 id="step-6-compare-runs">Step 6: Compare Runs</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> <span class="cf">await</span> tracker.get_metric_history(baseline_run_id, <span class="st">&quot;train_loss&quot;</span>)</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(history) <span class="op">==</span> <span class="dv">3</span>  <span class="co"># steps 0, 1, 2</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> history[<span class="dv">0</span>].value <span class="op">==</span> <span class="fl">0.65</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> history[<span class="dv">2</span>].value <span class="op">==</span> <span class="fl">0.28</span></span></code></pre></div>
-<h3 id="step-7-search-runs-by-parameters">Step 7: Search Runs by
-Parameters</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>comparison <span class="op">=</span> <span class="cf">await</span> tracker.compare_runs([baseline_run_id, improved_run_id])</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> comparison.metrics[<span class="st">&quot;accuracy&quot;</span>][<span class="dv">0</span>] <span class="op">==</span> <span class="fl">0.92</span>  <span class="co"># baseline</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> comparison.metrics[<span class="st">&quot;accuracy&quot;</span>][<span class="dv">1</span>] <span class="op">==</span> <span class="fl">0.95</span>  <span class="co"># improved</span></span></code></pre></div>
+<h3 id="step-7-retrieve-metric-history">Step 7: Retrieve Metric
+History</h3>
 <div class="sourceCode" id="cb7"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> <span class="cf">await</span> tracker.search_runs(</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;churn_experiment&quot;</span>,</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    filter_params<span class="op">=</span>{<span class="st">&quot;model_class&quot;</span>: <span class="st">&quot;GradientBoostingClassifier&quot;</span>},</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(results) <span class="op">==</span> <span class="dv">1</span></span></code></pre></div>
-<h3 id="step-8-delete-operations">Step 8: Delete Operations</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> <span class="cf">await</span> tracker.get_metric_history(baseline_run_id, <span class="st">&quot;train_loss&quot;</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(history) <span class="op">==</span> <span class="dv">3</span>  <span class="co"># steps 0, 1, 2</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> history[<span class="dv">0</span>].value <span class="op">==</span> <span class="fl">0.65</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> history[<span class="dv">2</span>].value <span class="op">==</span> <span class="fl">0.28</span></span></code></pre></div>
+<h3 id="step-8-search-runs-by-parameters">Step 8: Search Runs by
+Parameters</h3>
 <div class="sourceCode" id="cb8"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tracker.delete_run(failed_run_id)</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tracker.delete_experiment(<span class="st">&quot;throwaway&quot;</span>)</span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> <span class="cf">await</span> tracker.search_runs(</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;churn_experiment&quot;</span>,</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    filter_params<span class="op">=</span>{<span class="st">&quot;model_class&quot;</span>: <span class="st">&quot;GradientBoostingClassifier&quot;</span>},</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(results) <span class="op">==</span> <span class="dv">1</span></span></code></pre></div>
+<h3 id="step-9-delete-operations">Step 9: Delete Operations</h3>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tracker.delete_run(failed_run_id)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Deleting an experiment also deletes all its runs</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="cf">with</span> tracker.run(<span class="st">&quot;throwaway&quot;</span>) <span class="im">as</span> ctx4:</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> ctx4.log_metric(<span class="st">&quot;accuracy&quot;</span>, <span class="fl">0.5</span>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tracker.delete_experiment(<span class="st">&quot;throwaway&quot;</span>)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.close()</span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>

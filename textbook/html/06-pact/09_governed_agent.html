@@ -67,9 +67,9 @@ initialization; it is the only governance object agents should hold</li>
 <h3 id="concept-2-trust-posture-capping">Concept 2: Trust Posture
 Capping</h3>
 <p>The effective clearance level is the minimum of the role’s granted
-clearance and the posture ceiling. Higher trust postures (DELEGATED)
-have higher ceilings; lower postures (PSEUDO_AGENT) cap clearance to
-PUBLIC regardless of what was granted.</p>
+clearance and the posture ceiling. Higher trust postures (AUTONOMOUS)
+have higher ceilings; lower postures (PSEUDO) cap clearance to PUBLIC
+regardless of what was granted.</p>
 <ul>
 <li><strong>What</strong>: A mechanism that limits effective clearance
 based on the operational trust posture</li>
@@ -85,8 +85,9 @@ Check-Before-Action Pattern</h3>
 <p>Agents follow a two-step pattern: (1) quick check against the
 context’s <code>allowed_actions</code> set (no engine call), then (2)
 full verification through <code>engine.verify_action()</code> for the
-audit trail. If either step blocks, the agent raises
-<code>GovernanceBlockedError</code>.</p>
+audit trail. If either step does not allow the action, the agent raises
+<code>GovernanceBlockedError</code>. That includes a <code>held</code>
+verdict: a person must approve it first.</p>
 <ul>
 <li><strong>What</strong>: A defense-in-depth pattern where agents
 verify governance before every action</li>
@@ -102,20 +103,28 @@ accesses data, or spends budget</li>
 <h3 id="concept-4-security-invariants">Concept 4: Security
 Invariants</h3>
 <p>GovernanceContext enforces three security invariants: (1) frozen — no
-attribute mutation after creation, (2) unpicklable — cannot be
-serialized and forged, (3) no engine reference — the context has no
-access to mutable governance state.</p>
+attribute mutation after creation, (2) unpicklable — Python’s
+<code>pickle</code> cannot store or load it, (3) no engine reference —
+the context has no access to mutable governance state.</p>
 <ul>
-<li><strong>What</strong>: Invariants that prevent privilege escalation,
-context forging, and self-modification</li>
-<li><strong>Why</strong>: Without these, a compromised agent could
-pickle a context, modify it, unpickle it, and gain elevated
-permissions</li>
+<li><strong>What</strong>: Invariants that make it harder for an agent
+to change its own permissions</li>
+<li><strong>Why</strong>: A context that an agent can edit is not proof
+of what the agent may do</li>
 <li><strong>How</strong>: <code>@dataclass(frozen=True)</code>, custom
 <code>__reduce__</code> that raises TypeError, no engine attribute</li>
 <li><strong>When</strong>: Always enforced — these are not
 configurable</li>
 </ul>
+<blockquote>
+<p><strong>Security warning:</strong> a context can still be turned into
+a dictionary with <code>to_dict()</code> and rebuilt with
+<code>from_dict()</code>. The rebuilt context is not checked by the
+engine, so its values may be wrong or changed. Use it only for display
+or audit. For every access decision, ask the engine:
+<code>engine.get_context()</code> and
+<code>engine.verify_action()</code>.</p>
+</blockquote>
 <h3 id="key-api">Key API</h3>
 <table>
 <colgroup>
@@ -159,12 +168,12 @@ configurable</li>
 </tr>
 <tr>
 <td><code>ctx.clearance</code></td>
-<td><code>RoleClearance | None</code></td>
+<td><code>RoleClearance \| None</code></td>
 <td>Clearance grant</td>
 </tr>
 <tr>
 <td><code>ctx.effective_clearance_level</code></td>
-<td><code>ConfidentialityLevel | None</code></td>
+<td><code>ConfidentialityLevel \| None</code></td>
 <td>Posture-capped clearance</td>
 </tr>
 <tr>
@@ -180,7 +189,7 @@ configurable</li>
 <tr>
 <td><code>GovernanceContext.from_dict()</code></td>
 <td><code>dict</code> → <code>GovernanceContext</code></td>
-<td>Reconstruct (emits warning)</td>
+<td>Rebuild for display or audit only (not checked, emits warning)</td>
 </tr>
 <tr>
 <td><code>GovernanceBlockedError</code></td>
@@ -237,13 +246,16 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    envelope<span class="op">=</span>ConstraintEnvelopeConfig(</span>
 <span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-deploy-agent&quot;</span>,</span>
 <span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>        confidentiality_clearance<span class="op">=</span>ConfidentialityLevel.RESTRICTED,</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>        financial<span class="op">=</span>FinancialConstraintConfig(max_spend_usd<span class="op">=</span><span class="fl">100.0</span>),</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>        operational<span class="op">=</span>OperationalConstraintConfig(</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>            allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>, <span class="st">&quot;deploy&quot;</span>, <span class="st">&quot;rollback&quot;</span>],</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>            blocked_actions<span class="op">=</span>[<span class="st">&quot;delete_production&quot;</span>, <span class="st">&quot;approve&quot;</span>],</span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>        ),</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>))</span></code></pre></div>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>        financial<span class="op">=</span>FinancialConstraintConfig(</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>            max_spend_usd<span class="op">=</span><span class="fl">100.0</span>,</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>            requires_approval_above_usd<span class="op">=</span><span class="fl">50.0</span>,</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>        operational<span class="op">=</span>OperationalConstraintConfig(</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>            allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>, <span class="st">&quot;deploy&quot;</span>, <span class="st">&quot;rollback&quot;</span>],</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>            blocked_actions<span class="op">=</span>[<span class="st">&quot;delete_production&quot;</span>, <span class="st">&quot;approve&quot;</span>],</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>))</span></code></pre></div>
 <p>The deploy lead defines the agent’s envelope: read, deploy, rollback
 are allowed; delete_production and approve are blocked.</p>
 <h3 id="getting-a-governancecontext">Getting a GovernanceContext</h3>
@@ -254,9 +266,11 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <h3 id="verifying-immutability">Verifying immutability</h3>
 <div class="sourceCode" id="cb4"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    ctx.posture <span class="op">=</span> TrustPosture.DELEGATED</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    ctx.posture <span class="op">=</span> TrustPosture.AUTONOMOUS</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">AttributeError</span>:</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Expected: frozen=True prevents mutation</span></span></code></pre></div>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Expected: frozen=True prevents mutation</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;The context was changed&quot;</span>)</span></code></pre></div>
 <h3 id="checking-allowed-actions">Checking allowed actions</h3>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;deploy&quot;</span> <span class="kw">in</span> ctx.allowed_actions</span>
@@ -264,26 +278,39 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <h3 id="the-check-before-action-pattern">The check-before-action
 pattern</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> agent_perform_action(context, engine_ref, action):</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> agent_perform_action(context, engine_ref, action, details<span class="op">=</span><span class="va">None</span>):</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> action <span class="kw">not</span> <span class="kw">in</span> context.allowed_actions:</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> GovernanceBlockedError(GovernanceVerdict(</span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>            level<span class="op">=</span><span class="st">&quot;blocked&quot;</span>, reason<span class="op">=</span><span class="ss">f&quot;Action &#39;</span><span class="sc">{</span>action<span class="sc">}</span><span class="ss">&#39; not in allowed_actions&quot;</span>,</span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>            role_address<span class="op">=</span>context.role_address, action<span class="op">=</span>action,</span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>        ))</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    verdict <span class="op">=</span> engine_ref.verify_action(context.role_address, action)</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> verdict.is_blocked:</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> GovernanceBlockedError(verdict)</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f&quot;Action &#39;</span><span class="sc">{</span>action<span class="sc">}</span><span class="ss">&#39; executed successfully&quot;</span></span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> agent_perform_action(ctx, engine, <span class="st">&quot;deploy&quot;</span>)</span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;successfully&quot;</span> <span class="kw">in</span> result</span></code></pre></div>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    verdict <span class="op">=</span> engine_ref.verify_action(context.role_address, action, details)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># &quot;held&quot; means a person must approve first, so it must not run either</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> verdict.allowed:</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> GovernanceBlockedError(verdict)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f&quot;Action &#39;</span><span class="sc">{</span>action<span class="sc">}</span><span class="ss">&#39; executed successfully&quot;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> agent_perform_action(ctx, engine, <span class="st">&quot;deploy&quot;</span>)</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;successfully&quot;</span> <span class="kw">in</span> result</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="co"># A $75 deploy is above the $50 approval limit, so it is held</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>    agent_perform_action(ctx, engine, <span class="st">&quot;deploy&quot;</span>, {<span class="st">&quot;cost&quot;</span>: <span class="fl">75.0</span>})</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Should raise GovernanceBlockedError&quot;</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> GovernanceBlockedError <span class="im">as</span> e:</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> e.verdict.level <span class="op">==</span> <span class="st">&quot;held&quot;</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> e.verdict.is_blocked <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
+<p>Decide with <code>verdict.allowed</code>, not with
+<code>verdict.is_blocked</code>. A held action is not “blocked”, so a
+check of <code>is_blocked</code> would let it run before a person
+approves it.</p>
 <h3 id="posture-capped-clearance">Posture-capped clearance</h3>
 <div class="sourceCode" id="cb7"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># SUPERVISED ceiling = RESTRICTED → effective = RESTRICTED</span></span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># SUPERVISED ceiling = CONFIDENTIAL, role max = RESTRICTED → effective = RESTRICTED</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ctx.effective_clearance_level <span class="op">==</span> ConfidentialityLevel.RESTRICTED</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># PSEUDO_AGENT ceiling = PUBLIC → effective = PUBLIC</span></span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>pseudo_ctx <span class="op">=</span> engine.get_context(role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1-R1&quot;</span>, posture<span class="op">=</span>TrustPosture.PSEUDO_AGENT)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># PSEUDO ceiling = PUBLIC → effective = PUBLIC</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>pseudo_ctx <span class="op">=</span> engine.get_context(role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1-R1&quot;</span>, posture<span class="op">=</span>TrustPosture.PSEUDO)</span>
 <span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> pseudo_ctx.effective_clearance_level <span class="op">==</span> ConfidentialityLevel.PUBLIC</span></code></pre></div>
 <h3 id="security-unpicklable-context">Security: unpicklable context</h3>
 <div class="sourceCode" id="cb8"><pre
@@ -291,21 +318,24 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    pickle.dumps(ctx)</span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">TypeError</span> <span class="im">as</span> e:</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;cannot be pickled&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span></code></pre></div>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;cannot be pickled&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;The context was pickled&quot;</span>)</span></code></pre></div>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
 <li><p><strong>Add a second agent role</strong> — Define a
 “monitor-agent” under the deploy team with read-only actions. Create its
 context and verify it cannot deploy.</p></li>
-<li><p><strong>Budget checking</strong> — Extend
-<code>agent_perform_action</code> to check
-<code>ctx.effective_envelope.financial.max_spend_usd</code> before
-allowing actions that cost money. Simulate a $150 action and verify it
-raises GovernanceBlockedError.</p></li>
+<li><p><strong>Cost checking</strong> — Extend the quick check in
+<code>agent_perform_action</code> to compare the cost with
+<code>ctx.effective_envelope.financial.max_spend_usd</code> before it
+calls the engine. Simulate a $150 action and verify it raises
+GovernanceBlockedError. This limit is for one action. What would you add
+to limit the total?</p></li>
 <li><p><strong>Posture comparison</strong> — Get contexts for the same
-role at all three posture levels (DELEGATED, SUPERVISED, PSEUDO_AGENT).
-Create a table showing effective clearance level and allowed
-compartments at each posture.</p></li>
+role at three posture levels (AUTONOMOUS, SUPERVISED, PSEUDO). Create a
+table showing effective clearance level and allowed compartments at each
+posture.</p></li>
 </ol>
 
   <footer>

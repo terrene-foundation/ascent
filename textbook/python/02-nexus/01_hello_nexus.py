@@ -19,9 +19,9 @@ from kailash import WorkflowBuilder
 from nexus import Nexus
 
 # ── 1. Create a Nexus instance ──────────────────────────────────────
-# Nexus is the multi-channel deployment platform. Like FastAPI, it
-# provides a single instance that exposes workflows via API, CLI, and MCP.
-# Default: port 8000 (API), port 3001 (MCP).
+# Nexus is a deployment platform. Like FastAPI, it gives you one app
+# object. Workflows that you register become an HTTP API, and a small CLI
+# client can call them too. The default port is 8000.
 
 app = Nexus(
     api_port=8000,
@@ -32,9 +32,12 @@ app = Nexus(
 assert isinstance(app, Nexus)
 
 # ── 2. Register a workflow ──────────────────────────────────────────
-# register(name, workflow) makes the workflow available on all channels:
-#   - POST /workflows/{name}/execute (HTTP API)
-#   - MCP tool: workflow_{name}
+# register(name, workflow) makes the workflow available:
+#   - HTTP: POST /workflows/{name}/execute
+#   - CLI:  python -m nexus.cli run {name} --param key=value
+# The log also prints "MCP Tool: workflow_{name}". In this version, that is
+# not true: no MCP server is running. Tutorial 03 shows how to offer a tool
+# to AI agents.
 
 builder = WorkflowBuilder()
 builder.add_node(
@@ -61,23 +64,30 @@ async def add(a: int, b: int = 0) -> dict:
 
 
 # ── 4. Inspect registered handlers ─────────────────────────────────
-# The handler registry tracks all registered workflows and handlers.
+# The registry tracks everything you registered. A handler is wrapped in a
+# workflow, so list_workflows() shows both names. list_handlers() shows
+# only the functions registered with @handler.
 
 registry = app._registry
-assert registry is not None
 
-# Both the workflow and handler are registered
-print(f"Registered entries: {registry}")
+assert set(registry.list_workflows()) == {"greet", "add"}
+assert [h.name for h in registry.list_handlers()] == ["add"]
+assert app._mcp_server is None  # No MCP server
+
+print(f"Registered workflows: {sorted(registry.list_workflows())}")
 
 # ── 5. Preset system ───────────────────────────────────────────────
 # Nexus supports presets for one-line middleware configuration:
-#   "lightweight" — minimal overhead
-#   "production" — logging, rate limiting, security headers
-#   "saas" — full enterprise stack
+#   "none"        — no middleware
+#   "lightweight" — CORS and security headers
+#   "standard", "saas" and "enterprise" — these add CSRF protection
+# No preset checks logins or limits the number of requests. Read
+# 06_presets.py before you put an app on a network.
 
 from nexus import get_preset, PRESETS
 
-assert "lightweight" in PRESETS or len(PRESETS) > 0, "Presets are available"
+assert set(PRESETS) == {"none", "lightweight", "standard", "saas", "enterprise"}
+assert get_preset("lightweight") is PRESETS["lightweight"]
 
 # ── 6. Nexus with preset ───────────────────────────────────────────
 
@@ -90,8 +100,8 @@ app_prod = Nexus(
 assert isinstance(app_prod, Nexus)
 
 # ── 7. Key Nexus concepts ──────────────────────────────────────────
-# - register(): workflow → all channels (auto)
-# - @handler: function → workflow → all channels (auto)
+# - register(): workflow → HTTP API
+# - @handler: function → workflow → HTTP API
 # - preset: one-line middleware stack
 # - start(): begins listening (NOT called in this tutorial)
 #

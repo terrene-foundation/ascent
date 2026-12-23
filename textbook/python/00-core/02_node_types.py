@@ -8,27 +8,49 @@
 # LEVEL: Basic
 # PARITY: Equivalent — Python has ~18 specialized node types via
 #         @register_node; Rust uses Agent struct with AgentConfig (DIV-011)
-# VALIDATES: NodeRegistry, NodeMetadata, NodeParameter, built-in nodes
+# VALIDATES: NodeRegistry.list_nodes(), NodeRegistry.get(), NodeMetadata,
+#            NodeParameter, built-in nodes
 #
 # Run: uv run python textbook/python/00-core/02_node_types.py
 # ════════════════════════════════════════════════════════════════════════
 """
+
 from __future__ import annotations
 
-from kailash.nodes.base import Node, NodeMetadata, NodeParameter, NodeRegistry
+from kailash import LocalRuntime, Node, NodeMetadata, NodeParameter, WorkflowBuilder
+from kailash.nodes import NodeRegistry
+from kailash.sdk_exceptions import NodeConfigurationError
+from kailash.security import SecurityConfig, set_security_config
+
+# ── Setup: memory limit ─────────────────────────────────────────────
+# PythonCodeNode limits memory to 512 MB by default. On Linux the limit
+# covers the whole Python program, and the libraries the SDK loads can
+# need more than that. Then a node fails, even if its code is tiny. Set a
+# higher limit once, before you run a workflow. Do not remove the limit:
+# it stops code that uses too much memory.
+
+set_security_config(SecurityConfig(memory_limit=16 * 1024**3))  # 16 GB
 
 # ── 1. NodeRegistry: discover available nodes ───────────────────────
 # The registry is populated by @register_node decorators at import time.
-# It maps string names → Node classes.
+# It maps string names → Node classes. list_nodes() returns a copy of that map.
 
-registered_names = NodeRegistry.list()
-assert isinstance(registered_names, (list, dict)), "list() returns registered nodes"
-print(f"Registered node types: {len(registered_names)}")
+registered_nodes = NodeRegistry.list_nodes()
+assert isinstance(registered_nodes, dict), "list_nodes() returns name → class"
+assert "PythonCodeNode" in registered_nodes
+print(f"Registered node types: {len(registered_nodes)}")
 
 # PythonCodeNode is always available (built-in)
 python_code_cls = NodeRegistry.get("PythonCodeNode")
-assert python_code_cls is not None, "PythonCodeNode must be registered"
+assert python_code_cls is registered_nodes["PythonCodeNode"]
 assert issubclass(python_code_cls, Node), "Registered class extends Node"
+
+# An unknown name raises an error that lists the names you can use
+try:
+    NodeRegistry.get("PythonCodNode")  # misspelled
+    assert False, "Should have raised NodeConfigurationError"
+except NodeConfigurationError as e:
+    assert "not found in registry" in str(e)
 
 # ── 2. NodeMetadata: inspect node information ───────────────────────
 # Every Node class has metadata (name, description, version, tags).
@@ -40,19 +62,22 @@ assert isinstance(metadata.tags, set), "Tags default to empty set"
 
 # ── 3. NodeParameter: define inputs and outputs ─────────────────────
 # Parameters describe what data flows into and out of a node.
+# "type" is a real Python type (str, int, list...), not the word in quotes.
+# The SDK uses it to check values when the node runs.
 
 param = NodeParameter(
     name="input_data",
-    type="str",
+    type=str,
     description="The input string to process",
     required=True,
 )
 assert param.name == "input_data"
+assert param.type is str
 assert param.required is True
 
 optional_param = NodeParameter(
     name="separator",
-    type="str",
+    type=str,
     description="Optional separator",
     required=False,
     default=",",
@@ -61,10 +86,10 @@ assert optional_param.required is False
 assert optional_param.default == ","
 
 # ── 4. Using PythonCodeNode in a workflow ───────────────────────────
-# PythonCodeNode executes Python code strings in a sandboxed environment.
+# PythonCodeNode runs Python code from a string. It limits which modules the
+# code can import, but it is not a security barrier: the code can still read
+# and change files. Only run code that you wrote or that you trust.
 # Config keys: "code" (str), "inputs" (dict), "output_type" (str)
-
-from kailash import WorkflowBuilder, LocalRuntime
 
 builder = WorkflowBuilder()
 
@@ -92,18 +117,19 @@ builder.add_node(
 builder.connect("make_list", "sum_it", mapping={"output": "numbers"})
 
 workflow = builder.build(name="node-types-demo")
-assert len(workflow.node_instances) == 2
+assert len(workflow.nodes) == 2
 
 # Execute and verify
-runtime = LocalRuntime()
-results, run_id = runtime.execute(workflow)
-runtime.close()
+with LocalRuntime() as runtime:
+    results, run_id = runtime.execute(workflow)
 
 assert run_id is not None, "execute() returns a run_id"
 assert isinstance(results, dict), "Results are a dict keyed by node_id"
 
 # Results are nested: {node_id: {output_name: value}}
-sum_result = results.get("sum_it", {})
+# The code set a variable called "output", so that is the output name.
+sum_result = results["sum_it"]["output"]
+assert sum_result == 15, "1 + 2 + 3 + 4 + 5"
 print(f"Sum result: {sum_result}")
 
 print("PASS: 00-core/02_node_types")

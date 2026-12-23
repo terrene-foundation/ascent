@@ -40,7 +40,7 @@ predicting, caching, querying metrics, and handling multiple
 versions.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
-<li>Python 3.10+ installed</li>
+<li>Python 3.11+ installed</li>
 <li>Kailash ML installed (<code>pip install kailash-ml</code>)</li>
 <li>Completed <a href="11_model_registry.html">Chapter 11:
 ModelRegistry</a></li>
@@ -56,11 +56,23 @@ ModelRegistry. When you call <code>predict()</code>, the server fetches
 the model artifact from the registry, deserializes it, and runs
 inference. This means every model served through InferenceServer has
 full version tracking, metrics, and lifecycle management.</p>
+<blockquote>
+<p><strong>The newest version is served by default:</strong> Without a
+<code>version</code>, the server uses the newest registered version,
+whatever its stage. As soon as you register version 2, it answers every
+request, even if nobody has approved it. To serve only approved models,
+look up the production version and pass its number, as step 9 of the
+code shows.</p>
+</blockquote>
+<blockquote>
+<p><strong>Only serve models you trust:</strong> The server unpickles
+the model file, which can run code stored in it.</p>
+</blockquote>
 <ul>
 <li><strong>What</strong>: A prediction server backed by ModelRegistry
 for model resolution</li>
 <li><strong>Why</strong>: Decouples the serving layer from model
-storage, enabling version management, A/B testing, and rollback</li>
+storage, so you can choose a version and go back to an older one</li>
 <li><strong>How</strong>:
 <code>server.predict("model_name", features={...})</code> resolves the
 model from the registry, loads it, and calls
@@ -68,6 +80,12 @@ model from the registry, loads it, and calls
 <li><strong>When</strong>: Use for any model that needs versioned,
 managed serving – which is every production model</li>
 </ul>
+<p>The model signature lists the input features. The server sorts each
+request into that order, so the order of your dict does not matter. The
+order in the signature does matter: it must be the order the model was
+trained on. If it is not, the answers are wrong and there is no error.
+Always register a signature; without one, the server uses the order of
+your dict and cannot notice a missing feature.</p>
 <h3 id="concept-2-single-vs-batch-prediction">Concept 2: Single vs Batch
 Prediction</h3>
 <p><code>predict()</code> handles one record at a time, returning a
@@ -75,6 +93,10 @@ Prediction</h3>
 classifiers), model version, and inference time.
 <code>predict_batch()</code> handles multiple records efficiently,
 returning a list of <code>PredictionResult</code> objects.</p>
+<p><code>predict()</code> uses the ONNX copy of the model when there is
+one. <code>predict_batch()</code> always runs the original Python model,
+even though <code>inference_path</code> still says <code>"onnx"</code>.
+The two can differ in the last digits.</p>
 <ul>
 <li><strong>What</strong>: Two prediction APIs for different throughput
 needs</li>
@@ -87,10 +109,11 @@ prediction passes all records through the model in one call</li>
 or backfilling predictions</li>
 </ul>
 <h3 id="concept-3-model-caching">Concept 3: Model Caching</h3>
-<p><code>warm_cache()</code> pre-loads models into memory so subsequent
-predictions avoid the deserialization overhead. The
-<code>cache_size</code> parameter controls how many models are kept in
-memory. Cached models serve predictions significantly faster.</p>
+<p><code>warm_cache()</code> pre-loads the newest version of each model
+into memory so subsequent predictions avoid the deserialization
+overhead. The <code>cache_size</code> parameter controls how many models
+are kept in memory. Cached models serve predictions significantly
+faster.</p>
 <ul>
 <li><strong>What</strong>: An in-memory LRU cache of deserialized model
 objects</li>
@@ -260,108 +283,129 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-81"><a href="#cb1-81" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">len</span>(result.probabilities) <span class="op">==</span> <span class="dv">2</span></span>
 <span id="cb1-82"><a href="#cb1-82" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">abs</span>(<span class="bu">sum</span>(result.probabilities) <span class="op">-</span> <span class="fl">1.0</span>) <span class="op">&lt;</span> <span class="fl">0.01</span></span>
 <span id="cb1-83"><a href="#cb1-83" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-84"><a href="#cb1-84" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 4. predict() — with specific version ───────────────────</span></span>
-<span id="cb1-85"><a href="#cb1-85" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-86"><a href="#cb1-86" aria-hidden="true" tabindex="-1"></a>        versioned_result <span class="op">=</span> <span class="cf">await</span> server.predict(</span>
-<span id="cb1-87"><a href="#cb1-87" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
-<span id="cb1-88"><a href="#cb1-88" aria-hidden="true" tabindex="-1"></a>            features<span class="op">=</span>{<span class="st">&quot;feat_a&quot;</span>: <span class="fl">5.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">6.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">2.5</span>},</span>
-<span id="cb1-89"><a href="#cb1-89" aria-hidden="true" tabindex="-1"></a>            version<span class="op">=</span><span class="dv">1</span>,</span>
-<span id="cb1-90"><a href="#cb1-90" aria-hidden="true" tabindex="-1"></a>        )</span>
-<span id="cb1-91"><a href="#cb1-91" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> versioned_result.model_version <span class="op">==</span> <span class="dv">1</span></span>
-<span id="cb1-92"><a href="#cb1-92" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-93"><a href="#cb1-93" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 5. predict_batch() — multiple records at once ───────────</span></span>
-<span id="cb1-94"><a href="#cb1-94" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-95"><a href="#cb1-95" aria-hidden="true" tabindex="-1"></a>        records <span class="op">=</span> [</span>
-<span id="cb1-96"><a href="#cb1-96" aria-hidden="true" tabindex="-1"></a>            {<span class="st">&quot;feat_a&quot;</span>: <span class="fl">1.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">2.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">0.5</span>},</span>
-<span id="cb1-97"><a href="#cb1-97" aria-hidden="true" tabindex="-1"></a>            {<span class="st">&quot;feat_a&quot;</span>: <span class="fl">3.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">4.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">1.5</span>},</span>
-<span id="cb1-98"><a href="#cb1-98" aria-hidden="true" tabindex="-1"></a>            {<span class="st">&quot;feat_a&quot;</span>: <span class="fl">5.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">6.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">2.5</span>},</span>
-<span id="cb1-99"><a href="#cb1-99" aria-hidden="true" tabindex="-1"></a>            {<span class="st">&quot;feat_a&quot;</span>: <span class="fl">7.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">8.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">3.5</span>},</span>
-<span id="cb1-100"><a href="#cb1-100" aria-hidden="true" tabindex="-1"></a>        ]</span>
-<span id="cb1-101"><a href="#cb1-101" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-102"><a href="#cb1-102" aria-hidden="true" tabindex="-1"></a>        batch_results <span class="op">=</span> <span class="cf">await</span> server.predict_batch(<span class="st">&quot;serving_model&quot;</span>, records)</span>
-<span id="cb1-103"><a href="#cb1-103" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-104"><a href="#cb1-104" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">len</span>(batch_results) <span class="op">==</span> <span class="dv">4</span></span>
-<span id="cb1-105"><a href="#cb1-105" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> r <span class="kw">in</span> batch_results:</span>
-<span id="cb1-106"><a href="#cb1-106" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> <span class="bu">isinstance</span>(r, PredictionResult)</span>
-<span id="cb1-107"><a href="#cb1-107" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> r.prediction <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb1-84"><a href="#cb1-84" aria-hidden="true" tabindex="-1"></a>        <span class="co"># With a signature, the order of your dict does not matter</span></span>
+<span id="cb1-85"><a href="#cb1-85" aria-hidden="true" tabindex="-1"></a>        shuffled <span class="op">=</span> <span class="cf">await</span> server.predict(</span>
+<span id="cb1-86"><a href="#cb1-86" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
+<span id="cb1-87"><a href="#cb1-87" aria-hidden="true" tabindex="-1"></a>            features<span class="op">=</span>{<span class="st">&quot;feat_c&quot;</span>: <span class="fl">1.5</span>, <span class="st">&quot;feat_a&quot;</span>: <span class="fl">3.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">4.0</span>},</span>
+<span id="cb1-88"><a href="#cb1-88" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb1-89"><a href="#cb1-89" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> shuffled.probabilities <span class="op">==</span> result.probabilities</span>
+<span id="cb1-90"><a href="#cb1-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-91"><a href="#cb1-91" aria-hidden="true" tabindex="-1"></a>        <span class="co"># A missing feature is an error, not a silent guess</span></span>
+<span id="cb1-92"><a href="#cb1-92" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb1-93"><a href="#cb1-93" aria-hidden="true" tabindex="-1"></a>            <span class="cf">await</span> server.predict(<span class="st">&quot;serving_model&quot;</span>, features<span class="op">=</span>{<span class="st">&quot;feat_a&quot;</span>: <span class="fl">3.0</span>})</span>
+<span id="cb1-94"><a href="#cb1-94" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Should reject a record with missing features&quot;</span></span>
+<span id="cb1-95"><a href="#cb1-95" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb1-96"><a href="#cb1-96" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> <span class="st">&quot;feat_b&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e)</span>
+<span id="cb1-97"><a href="#cb1-97" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-98"><a href="#cb1-98" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 4. predict() — with specific version ───────────────────</span></span>
+<span id="cb1-99"><a href="#cb1-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-100"><a href="#cb1-100" aria-hidden="true" tabindex="-1"></a>        versioned_result <span class="op">=</span> <span class="cf">await</span> server.predict(</span>
+<span id="cb1-101"><a href="#cb1-101" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
+<span id="cb1-102"><a href="#cb1-102" aria-hidden="true" tabindex="-1"></a>            features<span class="op">=</span>{<span class="st">&quot;feat_a&quot;</span>: <span class="fl">5.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">6.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">2.5</span>},</span>
+<span id="cb1-103"><a href="#cb1-103" aria-hidden="true" tabindex="-1"></a>            version<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb1-104"><a href="#cb1-104" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb1-105"><a href="#cb1-105" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> versioned_result.model_version <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb1-106"><a href="#cb1-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-107"><a href="#cb1-107" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 5. predict_batch() — multiple records at once ───────────</span></span>
 <span id="cb1-108"><a href="#cb1-108" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-109"><a href="#cb1-109" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Empty list returns empty results</span></span>
-<span id="cb1-110"><a href="#cb1-110" aria-hidden="true" tabindex="-1"></a>        empty_results <span class="op">=</span> <span class="cf">await</span> server.predict_batch(<span class="st">&quot;serving_model&quot;</span>, [])</span>
-<span id="cb1-111"><a href="#cb1-111" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> empty_results <span class="op">==</span> []</span>
-<span id="cb1-112"><a href="#cb1-112" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-113"><a href="#cb1-113" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 6. warm_cache() — pre-load models ──────────────────────</span></span>
-<span id="cb1-114"><a href="#cb1-114" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-115"><a href="#cb1-115" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> server.warm_cache([<span class="st">&quot;serving_model&quot;</span>])</span>
-<span id="cb1-116"><a href="#cb1-116" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-117"><a href="#cb1-117" aria-hidden="true" tabindex="-1"></a>        cached_result <span class="op">=</span> <span class="cf">await</span> server.predict(</span>
-<span id="cb1-118"><a href="#cb1-118" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
-<span id="cb1-119"><a href="#cb1-119" aria-hidden="true" tabindex="-1"></a>            features<span class="op">=</span>{<span class="st">&quot;feat_a&quot;</span>: <span class="fl">2.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">3.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">1.0</span>},</span>
-<span id="cb1-120"><a href="#cb1-120" aria-hidden="true" tabindex="-1"></a>        )</span>
-<span id="cb1-121"><a href="#cb1-121" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">isinstance</span>(cached_result, PredictionResult)</span>
+<span id="cb1-109"><a href="#cb1-109" aria-hidden="true" tabindex="-1"></a>        records <span class="op">=</span> [</span>
+<span id="cb1-110"><a href="#cb1-110" aria-hidden="true" tabindex="-1"></a>            {<span class="st">&quot;feat_a&quot;</span>: <span class="fl">1.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">2.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">0.5</span>},</span>
+<span id="cb1-111"><a href="#cb1-111" aria-hidden="true" tabindex="-1"></a>            {<span class="st">&quot;feat_a&quot;</span>: <span class="fl">3.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">4.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">1.5</span>},</span>
+<span id="cb1-112"><a href="#cb1-112" aria-hidden="true" tabindex="-1"></a>            {<span class="st">&quot;feat_a&quot;</span>: <span class="fl">5.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">6.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">2.5</span>},</span>
+<span id="cb1-113"><a href="#cb1-113" aria-hidden="true" tabindex="-1"></a>            {<span class="st">&quot;feat_a&quot;</span>: <span class="fl">7.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">8.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">3.5</span>},</span>
+<span id="cb1-114"><a href="#cb1-114" aria-hidden="true" tabindex="-1"></a>        ]</span>
+<span id="cb1-115"><a href="#cb1-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-116"><a href="#cb1-116" aria-hidden="true" tabindex="-1"></a>        batch_results <span class="op">=</span> <span class="cf">await</span> server.predict_batch(<span class="st">&quot;serving_model&quot;</span>, records)</span>
+<span id="cb1-117"><a href="#cb1-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-118"><a href="#cb1-118" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">len</span>(batch_results) <span class="op">==</span> <span class="dv">4</span></span>
+<span id="cb1-119"><a href="#cb1-119" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> r <span class="kw">in</span> batch_results:</span>
+<span id="cb1-120"><a href="#cb1-120" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> <span class="bu">isinstance</span>(r, PredictionResult)</span>
+<span id="cb1-121"><a href="#cb1-121" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> r.prediction <span class="kw">in</span> (<span class="dv">0</span>, <span class="dv">1</span>)</span>
 <span id="cb1-122"><a href="#cb1-122" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-123"><a href="#cb1-123" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 7. get_metrics() — MLToolProtocol ───────────────────────</span></span>
-<span id="cb1-124"><a href="#cb1-124" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-125"><a href="#cb1-125" aria-hidden="true" tabindex="-1"></a>        metrics_info <span class="op">=</span> <span class="cf">await</span> server.get_metrics(<span class="st">&quot;serving_model&quot;</span>)</span>
-<span id="cb1-126"><a href="#cb1-126" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> metrics_info[<span class="st">&quot;metrics&quot;</span>][<span class="st">&quot;accuracy&quot;</span>] <span class="op">==</span> <span class="fl">0.95</span></span>
-<span id="cb1-127"><a href="#cb1-127" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> metrics_info[<span class="st">&quot;metrics&quot;</span>][<span class="st">&quot;f1&quot;</span>] <span class="op">==</span> <span class="fl">0.93</span></span>
+<span id="cb1-123"><a href="#cb1-123" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Empty list returns empty results</span></span>
+<span id="cb1-124"><a href="#cb1-124" aria-hidden="true" tabindex="-1"></a>        empty_results <span class="op">=</span> <span class="cf">await</span> server.predict_batch(<span class="st">&quot;serving_model&quot;</span>, [])</span>
+<span id="cb1-125"><a href="#cb1-125" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> empty_results <span class="op">==</span> []</span>
+<span id="cb1-126"><a href="#cb1-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-127"><a href="#cb1-127" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 6. warm_cache() — pre-load models ──────────────────────</span></span>
 <span id="cb1-128"><a href="#cb1-128" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-129"><a href="#cb1-129" aria-hidden="true" tabindex="-1"></a>        versioned_metrics <span class="op">=</span> <span class="cf">await</span> server.get_metrics(</span>
-<span id="cb1-130"><a href="#cb1-130" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>, version<span class="op">=</span><span class="st">&quot;1&quot;</span></span>
-<span id="cb1-131"><a href="#cb1-131" aria-hidden="true" tabindex="-1"></a>        )</span>
-<span id="cb1-132"><a href="#cb1-132" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> versioned_metrics[<span class="st">&quot;version&quot;</span>] <span class="op">==</span> <span class="dv">1</span></span>
-<span id="cb1-133"><a href="#cb1-133" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-134"><a href="#cb1-134" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 8. get_model_info() — MLToolProtocol ────────────────────</span></span>
-<span id="cb1-135"><a href="#cb1-135" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-136"><a href="#cb1-136" aria-hidden="true" tabindex="-1"></a>        model_info <span class="op">=</span> <span class="cf">await</span> server.get_model_info(<span class="st">&quot;serving_model&quot;</span>)</span>
-<span id="cb1-137"><a href="#cb1-137" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> model_info[<span class="st">&quot;name&quot;</span>] <span class="op">==</span> <span class="st">&quot;serving_model&quot;</span></span>
-<span id="cb1-138"><a href="#cb1-138" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">isinstance</span>(model_info[<span class="st">&quot;versions&quot;</span>], <span class="bu">list</span>)</span>
-<span id="cb1-139"><a href="#cb1-139" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> model_info[<span class="st">&quot;signature&quot;</span>] <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb1-140"><a href="#cb1-140" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-141"><a href="#cb1-141" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 9. Multiple versions — latest-serving ───────────────────</span></span>
+<span id="cb1-129"><a href="#cb1-129" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> server.warm_cache([<span class="st">&quot;serving_model&quot;</span>])</span>
+<span id="cb1-130"><a href="#cb1-130" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-131"><a href="#cb1-131" aria-hidden="true" tabindex="-1"></a>        cached_result <span class="op">=</span> <span class="cf">await</span> server.predict(</span>
+<span id="cb1-132"><a href="#cb1-132" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
+<span id="cb1-133"><a href="#cb1-133" aria-hidden="true" tabindex="-1"></a>            features<span class="op">=</span>{<span class="st">&quot;feat_a&quot;</span>: <span class="fl">2.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">3.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">1.0</span>},</span>
+<span id="cb1-134"><a href="#cb1-134" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb1-135"><a href="#cb1-135" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">isinstance</span>(cached_result, PredictionResult)</span>
+<span id="cb1-136"><a href="#cb1-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-137"><a href="#cb1-137" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 7. get_metrics() — MLToolProtocol ───────────────────────</span></span>
+<span id="cb1-138"><a href="#cb1-138" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-139"><a href="#cb1-139" aria-hidden="true" tabindex="-1"></a>        metrics_info <span class="op">=</span> <span class="cf">await</span> server.get_metrics(<span class="st">&quot;serving_model&quot;</span>)</span>
+<span id="cb1-140"><a href="#cb1-140" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> metrics_info[<span class="st">&quot;metrics&quot;</span>][<span class="st">&quot;accuracy&quot;</span>] <span class="op">==</span> <span class="fl">0.95</span></span>
+<span id="cb1-141"><a href="#cb1-141" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> metrics_info[<span class="st">&quot;metrics&quot;</span>][<span class="st">&quot;f1&quot;</span>] <span class="op">==</span> <span class="fl">0.93</span></span>
 <span id="cb1-142"><a href="#cb1-142" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-143"><a href="#cb1-143" aria-hidden="true" tabindex="-1"></a>        model_v2 <span class="op">=</span> RandomForestClassifier(n_estimators<span class="op">=</span><span class="dv">50</span>, random_state<span class="op">=</span><span class="dv">42</span>)</span>
-<span id="cb1-144"><a href="#cb1-144" aria-hidden="true" tabindex="-1"></a>        model_v2.fit(</span>
-<span id="cb1-145"><a href="#cb1-145" aria-hidden="true" tabindex="-1"></a>            [</span>
-<span id="cb1-146"><a href="#cb1-146" aria-hidden="true" tabindex="-1"></a>                [<span class="fl">1.0</span>, <span class="fl">2.0</span>, <span class="fl">0.5</span>], [<span class="fl">3.0</span>, <span class="fl">4.0</span>, <span class="fl">1.5</span>],</span>
-<span id="cb1-147"><a href="#cb1-147" aria-hidden="true" tabindex="-1"></a>                [<span class="fl">5.0</span>, <span class="fl">6.0</span>, <span class="fl">2.5</span>], [<span class="fl">7.0</span>, <span class="fl">8.0</span>, <span class="fl">3.5</span>],</span>
-<span id="cb1-148"><a href="#cb1-148" aria-hidden="true" tabindex="-1"></a>                [<span class="fl">2.0</span>, <span class="fl">1.0</span>, <span class="fl">0.2</span>], [<span class="fl">4.0</span>, <span class="fl">3.0</span>, <span class="fl">1.2</span>],</span>
-<span id="cb1-149"><a href="#cb1-149" aria-hidden="true" tabindex="-1"></a>                [<span class="fl">6.0</span>, <span class="fl">5.0</span>, <span class="fl">2.2</span>], [<span class="fl">8.0</span>, <span class="fl">7.0</span>, <span class="fl">3.2</span>],</span>
-<span id="cb1-150"><a href="#cb1-150" aria-hidden="true" tabindex="-1"></a>            ],</span>
-<span id="cb1-151"><a href="#cb1-151" aria-hidden="true" tabindex="-1"></a>            [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>],</span>
-<span id="cb1-152"><a href="#cb1-152" aria-hidden="true" tabindex="-1"></a>        )</span>
-<span id="cb1-153"><a href="#cb1-153" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-154"><a href="#cb1-154" aria-hidden="true" tabindex="-1"></a>        mv2 <span class="op">=</span> <span class="cf">await</span> registry.register_model(</span>
-<span id="cb1-155"><a href="#cb1-155" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
-<span id="cb1-156"><a href="#cb1-156" aria-hidden="true" tabindex="-1"></a>            pickle.dumps(model_v2),</span>
-<span id="cb1-157"><a href="#cb1-157" aria-hidden="true" tabindex="-1"></a>            metrics<span class="op">=</span>[MetricSpec(name<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>, value<span class="op">=</span><span class="fl">0.97</span>)],</span>
-<span id="cb1-158"><a href="#cb1-158" aria-hidden="true" tabindex="-1"></a>            signature<span class="op">=</span>signature,</span>
-<span id="cb1-159"><a href="#cb1-159" aria-hidden="true" tabindex="-1"></a>        )</span>
-<span id="cb1-160"><a href="#cb1-160" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-161"><a href="#cb1-161" aria-hidden="true" tabindex="-1"></a>        <span class="co"># predict() without version uses latest</span></span>
-<span id="cb1-162"><a href="#cb1-162" aria-hidden="true" tabindex="-1"></a>        latest_result <span class="op">=</span> <span class="cf">await</span> server.predict(</span>
-<span id="cb1-163"><a href="#cb1-163" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
-<span id="cb1-164"><a href="#cb1-164" aria-hidden="true" tabindex="-1"></a>            features<span class="op">=</span>{<span class="st">&quot;feat_a&quot;</span>: <span class="fl">3.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">4.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">1.5</span>},</span>
-<span id="cb1-165"><a href="#cb1-165" aria-hidden="true" tabindex="-1"></a>        )</span>
-<span id="cb1-166"><a href="#cb1-166" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> latest_result.model_version <span class="op">==</span> <span class="dv">2</span></span>
-<span id="cb1-167"><a href="#cb1-167" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-168"><a href="#cb1-168" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Can still target v1 explicitly</span></span>
-<span id="cb1-169"><a href="#cb1-169" aria-hidden="true" tabindex="-1"></a>        v1_result <span class="op">=</span> <span class="cf">await</span> server.predict(</span>
-<span id="cb1-170"><a href="#cb1-170" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
-<span id="cb1-171"><a href="#cb1-171" aria-hidden="true" tabindex="-1"></a>            features<span class="op">=</span>{<span class="st">&quot;feat_a&quot;</span>: <span class="fl">3.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">4.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">1.5</span>},</span>
-<span id="cb1-172"><a href="#cb1-172" aria-hidden="true" tabindex="-1"></a>            version<span class="op">=</span><span class="dv">1</span>,</span>
-<span id="cb1-173"><a href="#cb1-173" aria-hidden="true" tabindex="-1"></a>        )</span>
-<span id="cb1-174"><a href="#cb1-174" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> v1_result.model_version <span class="op">==</span> <span class="dv">1</span></span>
-<span id="cb1-175"><a href="#cb1-175" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-176"><a href="#cb1-176" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 10. Serialization round-trip ────────────────────────────</span></span>
-<span id="cb1-177"><a href="#cb1-177" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-178"><a href="#cb1-178" aria-hidden="true" tabindex="-1"></a>        pr_dict <span class="op">=</span> result.to_dict()</span>
-<span id="cb1-179"><a href="#cb1-179" aria-hidden="true" tabindex="-1"></a>        pr_restored <span class="op">=</span> PredictionResult.from_dict(pr_dict)</span>
-<span id="cb1-180"><a href="#cb1-180" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> pr_restored.prediction <span class="op">==</span> result.prediction</span>
-<span id="cb1-181"><a href="#cb1-181" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> pr_restored.model_name <span class="op">==</span> result.model_name</span>
-<span id="cb1-182"><a href="#cb1-182" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-183"><a href="#cb1-183" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> conn.close()</span>
-<span id="cb1-184"><a href="#cb1-184" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-185"><a href="#cb1-185" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span></code></pre></div>
+<span id="cb1-143"><a href="#cb1-143" aria-hidden="true" tabindex="-1"></a>        versioned_metrics <span class="op">=</span> <span class="cf">await</span> server.get_metrics(</span>
+<span id="cb1-144"><a href="#cb1-144" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>, version<span class="op">=</span><span class="st">&quot;1&quot;</span></span>
+<span id="cb1-145"><a href="#cb1-145" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb1-146"><a href="#cb1-146" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> versioned_metrics[<span class="st">&quot;version&quot;</span>] <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb1-147"><a href="#cb1-147" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-148"><a href="#cb1-148" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 8. get_model_info() — MLToolProtocol ────────────────────</span></span>
+<span id="cb1-149"><a href="#cb1-149" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-150"><a href="#cb1-150" aria-hidden="true" tabindex="-1"></a>        model_info <span class="op">=</span> <span class="cf">await</span> server.get_model_info(<span class="st">&quot;serving_model&quot;</span>)</span>
+<span id="cb1-151"><a href="#cb1-151" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> model_info[<span class="st">&quot;name&quot;</span>] <span class="op">==</span> <span class="st">&quot;serving_model&quot;</span></span>
+<span id="cb1-152"><a href="#cb1-152" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">isinstance</span>(model_info[<span class="st">&quot;versions&quot;</span>], <span class="bu">list</span>)</span>
+<span id="cb1-153"><a href="#cb1-153" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> model_info[<span class="st">&quot;signature&quot;</span>] <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
+<span id="cb1-154"><a href="#cb1-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-155"><a href="#cb1-155" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 9. The newest version is served, even before approval ───</span></span>
+<span id="cb1-156"><a href="#cb1-156" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-157"><a href="#cb1-157" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> registry.promote_model(<span class="st">&quot;serving_model&quot;</span>, <span class="dv">1</span>, <span class="st">&quot;production&quot;</span>)</span>
+<span id="cb1-158"><a href="#cb1-158" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-159"><a href="#cb1-159" aria-hidden="true" tabindex="-1"></a>        model_v2 <span class="op">=</span> RandomForestClassifier(n_estimators<span class="op">=</span><span class="dv">50</span>, random_state<span class="op">=</span><span class="dv">42</span>)</span>
+<span id="cb1-160"><a href="#cb1-160" aria-hidden="true" tabindex="-1"></a>        model_v2.fit(</span>
+<span id="cb1-161"><a href="#cb1-161" aria-hidden="true" tabindex="-1"></a>            [</span>
+<span id="cb1-162"><a href="#cb1-162" aria-hidden="true" tabindex="-1"></a>                [<span class="fl">1.0</span>, <span class="fl">2.0</span>, <span class="fl">0.5</span>], [<span class="fl">3.0</span>, <span class="fl">4.0</span>, <span class="fl">1.5</span>],</span>
+<span id="cb1-163"><a href="#cb1-163" aria-hidden="true" tabindex="-1"></a>                [<span class="fl">5.0</span>, <span class="fl">6.0</span>, <span class="fl">2.5</span>], [<span class="fl">7.0</span>, <span class="fl">8.0</span>, <span class="fl">3.5</span>],</span>
+<span id="cb1-164"><a href="#cb1-164" aria-hidden="true" tabindex="-1"></a>                [<span class="fl">2.0</span>, <span class="fl">1.0</span>, <span class="fl">0.2</span>], [<span class="fl">4.0</span>, <span class="fl">3.0</span>, <span class="fl">1.2</span>],</span>
+<span id="cb1-165"><a href="#cb1-165" aria-hidden="true" tabindex="-1"></a>                [<span class="fl">6.0</span>, <span class="fl">5.0</span>, <span class="fl">2.2</span>], [<span class="fl">8.0</span>, <span class="fl">7.0</span>, <span class="fl">3.2</span>],</span>
+<span id="cb1-166"><a href="#cb1-166" aria-hidden="true" tabindex="-1"></a>            ],</span>
+<span id="cb1-167"><a href="#cb1-167" aria-hidden="true" tabindex="-1"></a>            [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>],</span>
+<span id="cb1-168"><a href="#cb1-168" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb1-169"><a href="#cb1-169" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-170"><a href="#cb1-170" aria-hidden="true" tabindex="-1"></a>        mv2 <span class="op">=</span> <span class="cf">await</span> registry.register_model(</span>
+<span id="cb1-171"><a href="#cb1-171" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
+<span id="cb1-172"><a href="#cb1-172" aria-hidden="true" tabindex="-1"></a>            pickle.dumps(model_v2),</span>
+<span id="cb1-173"><a href="#cb1-173" aria-hidden="true" tabindex="-1"></a>            metrics<span class="op">=</span>[MetricSpec(name<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>, value<span class="op">=</span><span class="fl">0.97</span>)],</span>
+<span id="cb1-174"><a href="#cb1-174" aria-hidden="true" tabindex="-1"></a>            signature<span class="op">=</span>signature,</span>
+<span id="cb1-175"><a href="#cb1-175" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb1-176"><a href="#cb1-176" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-177"><a href="#cb1-177" aria-hidden="true" tabindex="-1"></a>        <span class="co"># PITFALL: without a version, the newest one is used, whatever</span></span>
+<span id="cb1-178"><a href="#cb1-178" aria-hidden="true" tabindex="-1"></a>        <span class="co"># its stage.  Version 2 is only at staging.</span></span>
+<span id="cb1-179"><a href="#cb1-179" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> mv2.stage <span class="op">==</span> <span class="st">&quot;staging&quot;</span></span>
+<span id="cb1-180"><a href="#cb1-180" aria-hidden="true" tabindex="-1"></a>        latest_result <span class="op">=</span> <span class="cf">await</span> server.predict(</span>
+<span id="cb1-181"><a href="#cb1-181" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
+<span id="cb1-182"><a href="#cb1-182" aria-hidden="true" tabindex="-1"></a>            features<span class="op">=</span>{<span class="st">&quot;feat_a&quot;</span>: <span class="fl">3.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">4.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">1.5</span>},</span>
+<span id="cb1-183"><a href="#cb1-183" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb1-184"><a href="#cb1-184" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> latest_result.model_version <span class="op">==</span> <span class="dv">2</span></span>
+<span id="cb1-185"><a href="#cb1-185" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-186"><a href="#cb1-186" aria-hidden="true" tabindex="-1"></a>        <span class="co"># To serve only approved models, pass the production version</span></span>
+<span id="cb1-187"><a href="#cb1-187" aria-hidden="true" tabindex="-1"></a>        production <span class="op">=</span> <span class="cf">await</span> registry.get_model(</span>
+<span id="cb1-188"><a href="#cb1-188" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>, stage<span class="op">=</span><span class="st">&quot;production&quot;</span></span>
+<span id="cb1-189"><a href="#cb1-189" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb1-190"><a href="#cb1-190" aria-hidden="true" tabindex="-1"></a>        v1_result <span class="op">=</span> <span class="cf">await</span> server.predict(</span>
+<span id="cb1-191"><a href="#cb1-191" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;serving_model&quot;</span>,</span>
+<span id="cb1-192"><a href="#cb1-192" aria-hidden="true" tabindex="-1"></a>            features<span class="op">=</span>{<span class="st">&quot;feat_a&quot;</span>: <span class="fl">3.0</span>, <span class="st">&quot;feat_b&quot;</span>: <span class="fl">4.0</span>, <span class="st">&quot;feat_c&quot;</span>: <span class="fl">1.5</span>},</span>
+<span id="cb1-193"><a href="#cb1-193" aria-hidden="true" tabindex="-1"></a>            version<span class="op">=</span>production.version,</span>
+<span id="cb1-194"><a href="#cb1-194" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb1-195"><a href="#cb1-195" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> v1_result.model_version <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb1-196"><a href="#cb1-196" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-197"><a href="#cb1-197" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 10. Serialization round-trip ────────────────────────────</span></span>
+<span id="cb1-198"><a href="#cb1-198" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-199"><a href="#cb1-199" aria-hidden="true" tabindex="-1"></a>        pr_dict <span class="op">=</span> result.to_dict()</span>
+<span id="cb1-200"><a href="#cb1-200" aria-hidden="true" tabindex="-1"></a>        pr_restored <span class="op">=</span> PredictionResult.from_dict(pr_dict)</span>
+<span id="cb1-201"><a href="#cb1-201" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> pr_restored.prediction <span class="op">==</span> result.prediction</span>
+<span id="cb1-202"><a href="#cb1-202" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> pr_restored.model_name <span class="op">==</span> result.model_name</span>
+<span id="cb1-203"><a href="#cb1-203" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-204"><a href="#cb1-204" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> conn.close()</span>
+<span id="cb1-205"><a href="#cb1-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-206"><a href="#cb1-206" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span></code></pre></div>
 <h3 id="step-by-step-explanation">Step-by-Step Explanation</h3>
 <ol type="1">
 <li><p><strong>Setup</strong>: Train a classifier, register it in
@@ -377,8 +421,8 @@ probabilities (for classifiers), model name, version, inference time in
 milliseconds, and the inference path (native sklearn or ONNX).</p></li>
 <li><p><strong>Version pinning</strong>:
 <code>predict(..., version=1)</code> targets a specific model version.
-Without <code>version</code>, the server uses the latest
-version.</p></li>
+Without <code>version</code>, the server uses the newest version,
+whatever its stage.</p></li>
 <li><p><strong>Batch prediction</strong>: <code>predict_batch()</code>
 processes multiple records and returns a list of results. Empty input
 returns an empty list.</p></li>
@@ -392,9 +436,11 @@ monitoring dashboards.</p></li>
 returns the model name, all version numbers, and the signature – useful
 for admin endpoints and health checks.</p></li>
 <li><p><strong>Multi-version serving</strong>: Registering v2 makes it
-the latest. <code>predict()</code> without version uses v2;
-<code>predict(..., version=1)</code> still serves v1. This enables
-gradual rollout and A/B testing.</p></li>
+the newest, so <code>predict()</code> without a version uses it at once,
+although it is still at staging. Passing the production version’s number
+keeps serving v1 until you promote v2. The server does not split traffic
+between versions; your own code decides which version each request
+gets.</p></li>
 <li><p><strong>Serialization</strong>:
 <code>PredictionResult.to_dict()</code> and <code>from_dict()</code>
 support logging and API responses.</p></li>
@@ -432,6 +478,21 @@ request</td>
 <td>The server accepts feature dictionaries, not raw numpy arrays</td>
 </tr>
 <tr>
+<td>Calling <code>predict()</code> without a version in production</td>
+<td>Pass the production version’s number</td>
+<td>The newest version is served, even if nobody approved it</td>
+</tr>
+<tr>
+<td>Listing signature features in another order</td>
+<td>Use the training order</td>
+<td>The answers are wrong, with no error</td>
+</tr>
+<tr>
+<td>Misspelling an optional extra feature</td>
+<td>Check your feature names</td>
+<td>Extra names in a request are ignored without a message</td>
+</tr>
+<tr>
 <td>Ignoring <code>inference_path</code> in PredictionResult</td>
 <td>Check if ONNX path is being used</td>
 <td>ONNX serving can be faster; knowing the path helps debug
@@ -461,7 +522,10 @@ probabilities, version, and timing</li>
 efficiently</li>
 <li><code>warm_cache()</code> pre-loads models for low-latency
 serving</li>
-<li>Version pinning enables A/B testing and gradual rollout</li>
+<li>Without a version, the newest one is served. Pass the production
+version to serve only approved models</li>
+<li>List the signature features in the order the model was trained
+on</li>
 <li><code>get_metrics()</code> and <code>get_model_info()</code> provide
 model introspection without inference</li>
 <li>PredictionResult supports serialization for logging and API

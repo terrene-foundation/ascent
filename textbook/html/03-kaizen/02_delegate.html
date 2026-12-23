@@ -30,28 +30,48 @@
 
 <h1 id="chapter-2-delegate">Chapter 2: Delegate</h1>
 <h2 id="overview">Overview</h2>
-<p>Delegate is the single entry point for autonomous AI execution in
-Kaizen. It composes an AgentLoop with optional governance
-(GovernedSupervisor) and provides both streaming (<code>run()</code>)
-and synchronous (<code>run_sync()</code>) interfaces. This chapter
-covers Delegate construction with progressive disclosure (three layers),
-the typed event system for pattern matching, budget tracking, and cost
-estimation by model provider.</p>
+<p>Delegate is the primary entry point for autonomous AI execution in
+Kaizen. You give it a prompt. It calls the model, runs any tools the
+model asks for, and returns the answer. It offers a streaming interface
+(<code>run()</code>) and a synchronous one (<code>run_sync()</code>).
+This chapter covers how a Delegate connects to a model, its three layers
+of configuration, its typed events, and budgets.</p>
+<p>All examples except the optional live example at the end run without
+an API key.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Completed Chapter 1: Signatures</li>
-<li>Environment variables configured (<code>.env</code> with
-<code>DEFAULT_LLM_MODEL</code>)</li>
-<li>Understanding of async generators in Python</li>
+<li>Kaizen Agents installed
+(<code>pip install kaizen-agents</code>)</li>
+<li>Basic understanding of <code>async</code> and <code>await</code> in
+Python</li>
+<li>For the last step only: a <code>.env</code> file with
+<code>DEFAULT_LLM_MODEL</code> and that provider’s API key</li>
 </ul>
 <h2 id="concepts">Concepts</h2>
+<h3 id="adapters">Adapters</h3>
+<p>A Delegate sends every request through an adapter. There is one
+adapter per provider, and creating a provider adapter needs that
+provider’s API key. <code>get_adapter_for_model()</code> chooses the
+right adapter from the model name.</p>
+<p>An adapter is any object with a <code>stream_chat()</code> method
+that yields <code>StreamEvent</code> objects. So you can write a small
+one that replays a fixed reply. That is how this chapter runs without a
+key.</p>
+<blockquote>
+<p><strong>Important:</strong> Always pass <code>adapter=</code>.
+Without it, Delegate uses the OpenAI adapter for every model name, and
+raises <code>ValueError</code> if <code>OPENAI_API_KEY</code> is not
+set.</p>
+</blockquote>
 <h3 id="progressive-disclosure">Progressive Disclosure</h3>
-<p>Delegate uses three layers of configuration complexity:</p>
+<p>Delegate uses three layers of configuration. Start with the first and
+add more only when you need it:</p>
 <table>
 <colgroup>
-<col style="width: 21%" />
-<col style="width: 50%" />
-<col style="width: 27%" />
+<col style="width: 23%" />
+<col style="width: 45%" />
+<col style="width: 30%" />
 </colgroup>
 <thead>
 <tr>
@@ -63,31 +83,30 @@ estimation by model provider.</p>
 <tbody>
 <tr>
 <td>Layer 1 (minimal)</td>
-<td><code>model</code></td>
+<td><code>model</code>, <code>adapter</code></td>
 <td>Basic AI execution</td>
 </tr>
 <tr>
 <td>Layer 2 (configured)</td>
-<td><code>model</code>, <code>tools</code>, <code>system_prompt</code>,
+<td>+ <code>tools</code>, <code>system_prompt</code>,
 <code>max_turns</code></td>
 <td>Customized agent behavior</td>
 </tr>
 <tr>
 <td>Layer 3 (governed)</td>
-<td>All above + <code>budget_usd</code></td>
-<td>Cost-controlled execution</td>
+<td>+ <code>budget_usd</code></td>
+<td>Cost tracking and a budget</td>
 </tr>
 </tbody>
 </table>
 <h3 id="the-event-stream">The Event Stream</h3>
 <p><code>Delegate.run()</code> is an async generator that yields typed
-<code>DelegateEvent</code> subclass instances. These are structured data
-for pattern matching, not raw strings:</p>
+events, not raw strings:</p>
 <table>
 <colgroup>
-<col style="width: 20%" />
-<col style="width: 36%" />
-<col style="width: 42%" />
+<col style="width: 22%" />
+<col style="width: 40%" />
+<col style="width: 37%" />
 </colgroup>
 <thead>
 <tr>
@@ -99,17 +118,27 @@ for pattern matching, not raw strings:</p>
 <tbody>
 <tr>
 <td><code>TextDelta</code></td>
-<td>Incremental text from the model</td>
+<td>The next piece of text arrived</td>
 <td><code>text</code></td>
 </tr>
 <tr>
+<td><code>ToolCallStart</code></td>
+<td>A tool was called</td>
+<td><code>call_id</code>, <code>name</code></td>
+</tr>
+<tr>
+<td><code>ToolCallEnd</code></td>
+<td>A tool finished</td>
+<td><code>call_id</code>, <code>name</code>, <code>result</code></td>
+</tr>
+<tr>
 <td><code>TurnComplete</code></td>
-<td>Model finished responding</td>
-<td><code>prompt_tokens</code>, <code>completion_tokens</code></td>
+<td>The model finished responding</td>
+<td><code>text</code>, <code>usage</code></td>
 </tr>
 <tr>
 <td><code>BudgetExhausted</code></td>
-<td>Budget cap exceeded</td>
+<td>The budget is used up</td>
 <td><code>budget_usd</code>, <code>consumed_usd</code></td>
 </tr>
 <tr>
@@ -119,9 +148,13 @@ for pattern matching, not raw strings:</p>
 </tr>
 </tbody>
 </table>
+<p><code>usage</code> is a dictionary with the keys
+<code>prompt_tokens</code>, <code>completion_tokens</code> and
+<code>total_tokens</code>.</p>
 <h3 id="cost-estimation">Cost Estimation</h3>
-<p>Delegate uses conservative per-1M-token cost estimates by model
-prefix:</p>
+<p>With a budget, Delegate estimates cost from the start of the model
+name. Some of the prices it uses, in US dollars per 1 million
+tokens:</p>
 <table>
 <thead>
 <tr>
@@ -148,15 +181,17 @@ prefix:</p>
 </tr>
 </tbody>
 </table>
-<p>These are approximations for budget tracking, not billing data.</p>
+<p>These are rough figures for budgets, not billing data. Chapter 4 has
+the full table.</p>
+<p>A budget is not a hard limit. It is only checked before a run starts,
+so one run can cost more than the budget. Chapter 5 explains this.</p>
 <h2 id="key-api">Key API</h2>
-<table>
+<table style="width:100%;">
 <colgroup>
-<col style="width: 37%" />
-<col style="width: 7%" />
-<col style="width: 18%" />
-<col style="width: 18%" />
-<col style="width: 17%" />
+<col style="width: 44%" />
+<col style="width: 8%" />
+<col style="width: 19%" />
+<col style="width: 27%" />
 </colgroup>
 <thead>
 <tr>
@@ -164,142 +199,215 @@ prefix:</p>
 <th>Parameters</th>
 <th>Returns</th>
 <th>Description</th>
-<th></th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>Delegate(model, tools, system_prompt, max_turns, budget_usd)</code></td>
-<td>see below</td>
+<td><code>Delegate(model, adapter, tools, system_prompt, max_turns, budget_usd)</code></td>
+<td>all optional</td>
 <td><code>Delegate</code></td>
 <td>Create a delegate</td>
-<td></td>
+</tr>
+<tr>
+<td><code>get_adapter_for_model(model)</code></td>
+<td><code>model: str</code></td>
+<td><code>StreamingChatAdapter</code></td>
+<td>Create the adapter for a model’s provider</td>
 </tr>
 <tr>
 <td><code>delegate.run(prompt)</code></td>
 <td><code>prompt: str</code></td>
 <td><code>AsyncGenerator[DelegateEvent]</code></td>
 <td>Streaming async execution</td>
-<td></td>
 </tr>
 <tr>
 <td><code>delegate.run_sync(prompt)</code></td>
 <td><code>prompt: str</code></td>
 <td><code>str</code></td>
-<td>Synchronous full-text response</td>
-<td></td>
+<td>Full text; raises <code>RuntimeError</code> on failure</td>
 </tr>
 <tr>
-<td><code>delegate._budget_usd</code></td>
+<td><code>delegate.model</code></td>
 <td>–</td>
-<td><code>float                          | None</code></td>
-<td>Budget cap (None = unlimited)</td>
-<td></td>
+<td><code>str</code></td>
+<td>The model name in use</td>
 </tr>
 <tr>
-<td><code>delegate._consumed_usd</code></td>
+<td><code>delegate.tool_registry</code></td>
+<td>–</td>
+<td><code>ToolRegistry</code></td>
+<td>The tools the model can call</td>
+</tr>
+<tr>
+<td><code>delegate.budget_usd</code></td>
+<td>–</td>
+<td><code>float</code> or <code>None</code></td>
+<td>The budget (<code>None</code> = unlimited)</td>
+</tr>
+<tr>
+<td><code>delegate.consumed_usd</code></td>
 <td>–</td>
 <td><code>float</code></td>
-<td>Cost consumed so far</td>
-<td></td>
+<td>Estimated cost so far</td>
 </tr>
 <tr>
-<td><code>delegate._config.max_turns</code></td>
+<td><code>delegate.budget_remaining</code></td>
 <td>–</td>
-<td><code>int</code></td>
-<td>Maximum turns per session</td>
-<td></td>
+<td><code>float</code> or <code>None</code></td>
+<td>Budget left, never below zero</td>
 </tr>
 </tbody>
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
-<h3 id="step-1-layer-1-minimal-delegate">Step 1: Layer 1 – Minimal
-Delegate</h3>
+<h3 id="step-1-a-scripted-adapter">Step 1: A Scripted Adapter</h3>
+<p>This adapter stands in for a real model. It uses no network, no key
+and no money.</p>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dotenv <span class="im">import</span> load_dotenv</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents <span class="im">import</span> Delegate</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.delegate.adapters <span class="im">import</span> (</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    StreamEvent,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    StreamingChatAdapter,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    get_adapter_for_model,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;claude-sonnet-4-20250514&quot;</span>)</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>delegate <span class="op">=</span> Delegate(model<span class="op">=</span>model)</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(delegate, Delegate)</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate._budget_usd <span class="kw">is</span> <span class="va">None</span>  <span class="co"># No budget cap</span></span></code></pre></div>
-<p>Model names always come from environment variables – never
-hardcoded.</p>
-<h3 id="step-2-layer-2-configured-delegate">Step 2: Layer 2 – Configured
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ScriptedAdapter:</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Replays one fixed reply. It stands in for a real model.&quot;&quot;&quot;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, words: <span class="bu">list</span>[<span class="bu">str</span>]) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.words <span class="op">=</span> words</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> stream_chat(<span class="va">self</span>, messages, tools<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>options):</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        text <span class="op">=</span> <span class="st">&quot;&quot;</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> word <span class="kw">in</span> <span class="va">self</span>.words:</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>            text <span class="op">+=</span> word</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">yield</span> StreamEvent(event_type<span class="op">=</span><span class="st">&quot;text_delta&quot;</span>, content<span class="op">=</span>text, delta_text<span class="op">=</span>word)</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>        usage <span class="op">=</span> {<span class="st">&quot;prompt_tokens&quot;</span>: <span class="dv">1000</span>, <span class="st">&quot;completion_tokens&quot;</span>: <span class="dv">500</span>, <span class="st">&quot;total_tokens&quot;</span>: <span class="dv">1500</span>}</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">yield</span> StreamEvent(event_type<span class="op">=</span><span class="st">&quot;done&quot;</span>, content<span class="op">=</span>text, usage<span class="op">=</span>usage)</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>scripted <span class="op">=</span> ScriptedAdapter([<span class="st">&quot;Kailash &quot;</span>, <span class="st">&quot;runs &quot;</span>, <span class="st">&quot;workflows.&quot;</span>])</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(scripted, StreamingChatAdapter)</span></code></pre></div>
+<h3 id="step-2-layer-1-minimal-delegate">Step 2: Layer 1 – Minimal
 Delegate</h3>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>configured <span class="op">=</span> Delegate(</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span>model,</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    tools<span class="op">=</span>[],</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    system_prompt<span class="op">=</span><span class="st">&quot;You are a helpful code reviewer.&quot;</span>,</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    max_turns<span class="op">=</span><span class="dv">20</span>,</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> configured._config.max_turns <span class="op">==</span> <span class="dv">20</span></span></code></pre></div>
-<h3 id="step-3-layer-3-governed-delegate">Step 3: Layer 3 – Governed
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dotenv <span class="im">import</span> load_dotenv</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents <span class="im">import</span> Delegate</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;offline-demo&quot;</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>delegate <span class="op">=</span> Delegate(model<span class="op">=</span>model, adapter<span class="op">=</span>scripted)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate.model <span class="op">==</span> model</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate.budget_usd <span class="kw">is</span> <span class="va">None</span>  <span class="co"># No budget cap</span></span></code></pre></div>
+<p>Model names always come from the environment.
+<code>"offline-demo"</code> is only a label for when no model is
+configured.</p>
+<h3 id="step-3-layer-2-configured-delegate">Step 3: Layer 2 – Configured
 Delegate</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>governed <span class="op">=</span> Delegate(</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>configured <span class="op">=</span> Delegate(</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span>model,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    budget_usd<span class="op">=</span><span class="fl">5.0</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> governed._budget_usd <span class="op">==</span> <span class="fl">5.0</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> governed._consumed_usd <span class="op">==</span> <span class="fl">0.0</span></span></code></pre></div>
-<h3 id="step-4-event-types">Step 4: Event Types</h3>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    adapter<span class="op">=</span>scripted,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    tools<span class="op">=</span>[],</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    system_prompt<span class="op">=</span><span class="st">&quot;You are a helpful code reviewer.&quot;</span>,</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    max_turns<span class="op">=</span><span class="dv">20</span>,</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> configured._config.max_turns <span class="op">==</span> <span class="dv">20</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> configured.tool_registry.tool_names <span class="op">==</span> []</span></code></pre></div>
+<p>To give the model real tools, pass a <code>ToolRegistry</code>. A
+list of tool names does not add any tools.</p>
+<h3 id="step-4-layer-3-governed-delegate">Step 4: Layer 3 – Governed
+Delegate</h3>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.delegate.events <span class="im">import</span> (</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    DelegateEvent, TextDelta, TurnComplete,</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    BudgetExhausted, ErrorEvent,</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">issubclass</span>(TextDelta, DelegateEvent)</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">issubclass</span>(TurnComplete, DelegateEvent)</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">issubclass</span>(BudgetExhausted, DelegateEvent)</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">issubclass</span>(ErrorEvent, DelegateEvent)</span></code></pre></div>
-<h3 id="step-5-streaming-consumption-pattern">Step 5: Streaming
-Consumption Pattern</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>governed <span class="op">=</span> Delegate(model<span class="op">=</span>model, adapter<span class="op">=</span>scripted, budget_usd<span class="op">=</span><span class="fl">5.0</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> governed.budget_usd <span class="op">==</span> <span class="fl">5.0</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> governed.consumed_usd <span class="op">==</span> <span class="fl">0.0</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> governed.budget_remaining <span class="op">==</span> <span class="fl">5.0</span></span></code></pre></div>
+<h3 id="step-5-read-the-event-stream">Step 5: Read the Event Stream</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Production pattern (requires LLM API key):</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co"># async for event in delegate.run(&quot;What is Kailash?&quot;):</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">#     if isinstance(event, TextDelta):</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">#         print(event.text, end=&quot;&quot;)</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co">#     elif isinstance(event, TurnComplete):</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co">#         print(f&quot;\nTokens: {event.prompt_tokens} + {event.completion_tokens}&quot;)</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co">#     elif isinstance(event, BudgetExhausted):</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">#         print(&quot;Budget exceeded&quot;)</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#     elif isinstance(event, ErrorEvent):</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co">#         print(f&quot;Error: {event.error}&quot;)</span></span></code></pre></div>
-<h3 id="step-6-budget-validation">Step 6: Budget Validation</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.delegate <span class="im">import</span> (</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    BudgetExhausted,</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    DelegateEvent,</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    ErrorEvent,</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    TextDelta,</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    TurnComplete,</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> ask(agent: Delegate, prompt: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">list</span>[DelegateEvent]:</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Print the reply as it arrives and return all the events.&quot;&quot;&quot;</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    events <span class="op">=</span> []</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="cf">for</span> event <span class="kw">in</span> agent.run(prompt):</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>        events.append(event)</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">isinstance</span>(event, TextDelta):</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(event.text, end<span class="op">=</span><span class="st">&quot;&quot;</span>)</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">elif</span> <span class="bu">isinstance</span>(event, TurnComplete):</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>            used <span class="op">=</span> event.usage</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f&quot;</span><span class="ch">\n</span><span class="ss">Tokens: </span><span class="sc">{</span>used[<span class="st">&#39;prompt_tokens&#39;</span>]<span class="sc">}</span><span class="ss"> + </span><span class="sc">{</span>used[<span class="st">&#39;completion_tokens&#39;</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">elif</span> <span class="bu">isinstance</span>(event, BudgetExhausted):</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="st">&quot;Budget used up&quot;</span>)</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">elif</span> <span class="bu">isinstance</span>(event, ErrorEvent):</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f&quot;Error: </span><span class="sc">{</span>event<span class="sc">.</span>error<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> events</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>events <span class="op">=</span> asyncio.run(ask(delegate, <span class="st">&quot;What is Kailash?&quot;</span>))</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> [e.event_type <span class="cf">for</span> e <span class="kw">in</span> events] <span class="op">==</span> [<span class="st">&quot;text_delta&quot;</span>] <span class="op">*</span> <span class="dv">3</span> <span class="op">+</span> [<span class="st">&quot;turn_complete&quot;</span>]</span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> events[<span class="op">-</span><span class="dv">1</span>].text <span class="op">==</span> <span class="st">&quot;Kailash runs workflows.&quot;</span></span></code></pre></div>
+<p>If something goes wrong, <code>run()</code> yields an
+<code>ErrorEvent</code>. It does not raise an exception.</p>
+<h3 id="step-6-the-synchronous-shortcut">Step 6: The Synchronous
+Shortcut</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    Delegate(model<span class="op">=</span>model, budget_usd<span class="op">=-</span><span class="fl">1.0</span>)</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;non-negative&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    Delegate(model<span class="op">=</span>model, budget_usd<span class="op">=</span><span class="bu">float</span>(<span class="st">&quot;inf&quot;</span>))</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;finite&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span></code></pre></div>
-<p>Budget must be finite and non-negative.</p>
-<h3 id="step-7-model-from-environment">Step 7: Model from
-Environment</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>answer <span class="op">=</span> governed.run_sync(<span class="st">&quot;What is Kailash?&quot;</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> answer <span class="op">==</span> <span class="st">&quot;Kailash runs workflows.&quot;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> governed.consumed_usd <span class="op">&gt;</span> <span class="fl">0.0</span></span></code></pre></div>
+<p><code>run_sync()</code> does not work inside a notebook, where an
+event loop is already running. There, use
+<code>async for event in delegate.run(...)</code>.</p>
+<h3 id="step-7-budget-validation">Step 7: Budget Validation</h3>
 <div class="sourceCode" id="cb7"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>env_delegate <span class="op">=</span> Delegate(model<span class="op">=</span><span class="st">&quot;&quot;</span>)</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> env_delegate._config.model <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
-<p>When <code>model=""</code>, Delegate reads
-<code>DEFAULT_LLM_MODEL</code> from the environment.</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    Delegate(model<span class="op">=</span>model, adapter<span class="op">=</span>scripted, budget_usd<span class="op">=-</span><span class="fl">1.0</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Negative budget should raise ValueError&quot;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;non-negative&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    Delegate(model<span class="op">=</span>model, adapter<span class="op">=</span>scripted, budget_usd<span class="op">=</span><span class="bu">float</span>(<span class="st">&quot;inf&quot;</span>))</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Infinite budget should raise ValueError&quot;</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;finite&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span></code></pre></div>
+<p>A budget must be finite and non-negative.</p>
+<h3 id="step-8-model-from-environment">Step 8: Model from
+Environment</h3>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>env_delegate <span class="op">=</span> Delegate(adapter<span class="op">=</span>scripted)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> env_delegate.model <span class="op">==</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;&quot;</span>)</span></code></pre></div>
+<p>If you leave the model out, Delegate reads
+<code>DEFAULT_LLM_MODEL</code> itself.</p>
+<h3 id="step-9-use-a-real-model">Step 9: Use a Real Model</h3>
+<p>This step needs <code>DEFAULT_LLM_MODEL</code> and its API key in
+your <code>.env</code> file. The call costs a small amount of money.</p>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>live_model <span class="op">=</span> os.environ[<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>]</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>live <span class="op">=</span> Delegate(</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span>live_model,</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    adapter<span class="op">=</span>get_adapter_for_model(live_model),</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    budget_usd<span class="op">=</span><span class="fl">0.10</span>,</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(live.run_sync(<span class="st">&quot;In one short sentence, what is a workflow?&quot;</span>))</span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
-<col style="width: 29%" />
-<col style="width: 27%" />
-<col style="width: 43%" />
+<col style="width: 26%" />
+<col style="width: 33%" />
+<col style="width: 40%" />
 </colgroup>
 <thead>
 <tr>
@@ -310,8 +418,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 </thead>
 <tbody>
 <tr>
+<td>Leaving out <code>adapter=</code></td>
+<td>The OpenAI adapter is used for every model</td>
+<td>Pass <code>adapter=get_adapter_for_model(model)</code></td>
+</tr>
+<tr>
 <td>Hardcoding model names</td>
-<td>Breaks on provider changes</td>
+<td>Breaks when the provider retires a model</td>
 <td>Use <code>os.environ.get("DEFAULT_LLM_MODEL")</code></td>
 </tr>
 <tr>
@@ -322,13 +435,18 @@ access</td>
 </tr>
 <tr>
 <td>Ignoring <code>BudgetExhausted</code> events</td>
-<td>Agent runs beyond budget</td>
+<td>An empty answer with no explanation</td>
 <td>Always handle budget events in the event loop</td>
 </tr>
 <tr>
-<td>Using <code>run()</code> without async context</td>
+<td>Reading <code>event.prompt_tokens</code></td>
+<td><code>TurnComplete</code> has no such field</td>
+<td>Read <code>event.usage["prompt_tokens"]</code></td>
+</tr>
+<tr>
+<td>Using <code>run()</code> without <code>async for</code></td>
 <td><code>run()</code> is an async generator</td>
-<td>Use <code>async for</code> or <code>run_sync()</code> for
+<td>Use <code>async for</code>, or <code>run_sync()</code> in
 scripts</td>
 </tr>
 </tbody>
@@ -336,31 +454,31 @@ scripts</td>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
 <li><p><strong>Three Layers</strong>: Create a Delegate at each of the
-three layers. Verify the defaults at Layer 1, the configuration at Layer
-2, and the budget tracking at Layer 3.</p></li>
+three layers, using the scripted adapter. Verify the defaults at Layer
+1, the configuration at Layer 2, and the budget properties at Layer
+3.</p></li>
 <li><p><strong>Budget Validation</strong>: Test all invalid budget
 values: negative, infinity, NaN. Verify that each raises
 <code>ValueError</code> with an appropriate message.</p></li>
 <li><p><strong>Cost Estimation</strong>: Given a model prefix, calculate
 the estimated cost for 5000 prompt tokens and 2000 completion tokens.
-Verify the math against the cost table.</p></li>
+Change the scripted adapter to report these numbers, and compare your
+answer with <code>consumed_usd</code>.</p></li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
-<li>Delegate is the single entry point for AI execution, with three
-layers of progressive disclosure.</li>
-<li><code>run()</code> yields typed <code>DelegateEvent</code> instances
-for pattern matching (not raw strings).</li>
-<li><code>run_sync()</code> provides a synchronous convenience for
-scripts.</li>
-<li><code>budget_usd</code> enables automatic cost tracking with
+<li>Delegate is the primary entry point for AI execution, with three
+layers of configuration.</li>
+<li>An adapter connects the Delegate to a provider. Choose it with
+<code>get_adapter_for_model()</code>.</li>
+<li><code>run()</code> yields typed events. <code>run_sync()</code>
+returns the full text.</li>
+<li><code>budget_usd</code> turns on cost tracking and
 <code>BudgetExhausted</code> events.</li>
 <li>Model names always come from environment variables, never
 hardcoded.</li>
-<li>Budget must be finite and non-negative; zero is valid (immediately
-exhausted).</li>
-<li>Cost estimation uses conservative per-1M-token rates by model
-prefix.</li>
+<li>A budget must be finite and non-negative. Zero is valid: the first
+run is refused.</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p><a href="03_agent_config.html">Chapter 3: Agent Configuration</a> –

@@ -40,12 +40,12 @@ This table describes the target catalogue: the real-world source or style each d
 
 ## What is committed today
 
-Apart from the one exception below, every data file under `data/` is synthetic. `scripts/generate_datasets.py` and `scripts/generate_m9_m10_datasets.py` write them. That includes files whose names suggest a real source: ICU, credit card fraud, HDB resale, news, parliament speeches, product reviews, company reports, regulations, MNIST and Fashion-MNIST. Points to keep in mind when teaching with them:
+Every data file under `data/` is synthetic, apart from the reference tables listed below. `scripts/generate_datasets.py` and `scripts/generate_m9_m10_datasets.py` write them, with one exception noted below. That includes files whose names suggest a real source: ICU, credit card fraud, HDB resale, news, parliament speeches, product reviews, company reports, regulations, MNIST and Fashion-MNIST. Points to keep in mind when teaching with them:
 
 - `mrt_stations`, `schools` and `sg_cooling_measures` are small hand-written reference tables of real places and policy events. Check them against an official source before relying on a detail.
 - `sg_company_reports`, `sg_regulations`, `sg_parliament_speeches` and the news files name real companies, regulators or ministerial roles, but their text and figures are invented. Never present them as real filings, rules or statements.
 
-**Exception:** `data/ascent01/sg_weather.csv` has no generator in this repo and its origin is not recorded. Record its source and rights, or replace it with a generated file.
+**Exception:** `data/ascent01/sg_weather.csv` is synthetic too, but its generator was not kept in this repo. The data shows it: each day has one random station, one day has almost no link to the next, and rainfall follows the weather label. Never present it as real weather records.
 
 ## Hosting
 

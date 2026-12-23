@@ -200,8 +200,8 @@ assert history[2]["data"]["index"] == 4  # Most recent
 # Nexus creates an EventBus internally (capacity=256). The
 # HandlerRegistry publishes HANDLER_REGISTERED events automatically
 # when handlers are added via app.handler() or app.register_handler().
-# In production with a running server, the dispatch loop moves these
-# events to history and fans them out to subscribers.
+# In this version, app.start() does not start this bus. Chapter 4 shows how
+# to start it together with your server.
 
 from nexus import Nexus
 
@@ -224,6 +224,19 @@ assert handler_def is not None
 assert handler_def.name == "multiply"
 assert handler_def.description == "Multiply two numbers"
 
+
+# Run the dispatch loop briefly to see the event arrive in the history
+async def run_app_bus_briefly():
+    await app._event_bus.start()
+    await asyncio.sleep(0.1)
+    await app._event_bus.stop()
+
+
+asyncio.run(run_app_bus_briefly())
+
+registered = app._event_bus.get_history(event_type="handler.registered")
+assert [e["data"]["handler_name"] for e in registered] == ["multiply"]
+
 # ── 12. SSE URL ────────────────────────────────────────────────────
 # EventBus.sse_url() returns the canonical SSE endpoint path.
 # This is used by register_sse_endpoint() to wire up streaming.
@@ -239,6 +252,6 @@ assert EventBus.sse_url() == "/events/stream"
 # - subscribe_filtered(predicate): async queue for matching events only
 # - get_history(): read bounded deque with optional filters
 # - Nexus creates EventBus internally; handlers auto-publish events
-# - NOTE: We don't call bus.start() or app.start() because they block
+# - NOTE: We don't call app.start() because it blocks
 
 print("PASS: 02-nexus/07_event_bus")

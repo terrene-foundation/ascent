@@ -6,7 +6,7 @@
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash ML installed (`pip install kailash-ml`)
 - Completed [Chapter 10: EnsembleEngine](10_ensemble_engine.md)
 - Understanding of ConnectionManager from [Core Chapter 10](../00-core/10_connection_manager.md)
@@ -16,7 +16,9 @@
 
 ### Concept 1: Model Versions and Stages
 
-Every registered model gets an auto-incrementing version number and starts at the `"staging"` stage. The lifecycle stages are: `staging` (newly registered), `shadow` (receiving production traffic for comparison), `production` (serving live predictions), and `archived` (retired). Promoting a new version to production automatically archives the current production version.
+Every registered model gets an auto-incrementing version number and starts at the `"staging"` stage. The lifecycle stages are: `staging` (newly registered), `shadow` (being compared with the production model), `production` (serving live predictions), and `archived` (retired). Promoting a new version to production automatically archives the current production version.
+
+A stage is only a label. Moving a version to `shadow` does not send it any traffic, and registering a new version can still change what is served: `InferenceServer` uses the newest version, whatever its stage, unless you name one. Chapter 13 shows how to serve the production version.
 
 - **What**: A versioning and lifecycle system for trained model artifacts
 - **Why**: Production ML requires controlled rollouts -- you do not swap models without shadow testing
@@ -25,7 +27,9 @@ Every registered model gets an auto-incrementing version number and starts at th
 
 ### Concept 2: Artifact Storage
 
-`register_model()` takes `artifact=bytes`, not a model object. You serialize the model (e.g., with `pickle.dumps()`) before registering. Artifacts are stored via a pluggable `ArtifactStore` -- `LocalFileArtifactStore` for local development, with cloud backends available for production.
+`register_model()` takes `artifact=bytes`, not a model object. You serialize the model (e.g., with `pickle.dumps()`) before registering. Artifacts are stored via a pluggable `ArtifactStore` -- kailash-ml includes `LocalFileArtifactStore`, which writes to a folder. For other storage, you write your own class with the same methods.
+
+> **Only use models you trust:** A pickle file can run any code when it is loaded. `register_model()` and `import_mlflow()` also load it, to try an ONNX export. Never register or import a model file from someone you do not trust.
 
 - **What**: Byte-level storage of serialized model artifacts
 - **Why**: Byte storage is framework-agnostic -- sklearn, PyTorch, XGBoost models all reduce to bytes
@@ -43,10 +47,10 @@ Each model version carries `MetricSpec` values (name/value pairs like accuracy, 
 
 ### Concept 4: Version Comparison and MLflow Export
 
-`compare()` computes metric deltas between two versions and identifies the better one. `export_mlflow()` writes MLmodel metadata and the pickled artifact in MLflow-compatible format for interoperability. `import_mlflow()` reads it back.
+`compare()` computes metric deltas between two versions. Its `better_version` answer only adds up the deltas: a metric missing from one version counts as 0, and every metric is treated as "higher is better". Read the deltas yourself before you decide. `export_mlflow()` writes MLmodel metadata and the pickled artifact in MLflow-compatible format for interoperability. `import_mlflow()` reads it back.
 
 - **What**: Built-in comparison and interoperability features
-- **Why**: Comparison automates the "is v2 better than v1?" decision; MLflow export enables tool integration
+- **Why**: Comparison puts the numbers for "is v2 better than v1?" side by side; MLflow export enables tool integration
 - **How**: `compare("model", 1, 2)` returns a dict with `deltas` and `better_version`; `export_mlflow()` writes to disk
 - **When**: Before promotion decisions (compare) and when integrating with MLflow-based tooling (export)
 
@@ -60,7 +64,7 @@ Each model version carries `MetricSpec` values (name/value pairs like accuracy, 
 | `list_models()`        | --                                                         | `list[dict]`         | List all registered model names           |
 | `get_model_versions()` | `name`                                                     | `list[ModelVersion]` | All versions (newest first)               |
 | `promote_model()`      | `name`, `version`, `target_stage`, `reason=None`           | `ModelVersion`       | Transition to a new lifecycle stage       |
-| `compare()`            | `name`, `version_a`, `version_b`                           | `dict`               | Metric deltas and better version          |
+| `compare()`            | `name`, `version_a`, `version_b`                           | `dict`               | Metric deltas and their sum's winner      |
 | `load_artifact()`      | `name`, `version`                                          | `bytes`              | Retrieve serialized model bytes           |
 | `export_mlflow()`      | `name`, `version`, `output_dir`                            | `Path`               | Export in MLflow format                   |
 | `import_mlflow()`      | `path`                                                     | `ModelVersion`       | Import from MLflow format                 |
@@ -215,7 +219,9 @@ async def main() -> None:
         assert comparison["version_a"] == 1
         assert comparison["version_b"] == 2
         assert "deltas" in comparison
-        assert "better_version" in comparison
+        # Version 2 has the higher accuracy, but no f1 score, so the sum of
+        # the deltas favours version 1.  Read the deltas yourself.
+        assert comparison["better_version"] == 1
 
         # ── 11. load_artifact() — retrieve model bytes ──────────────
 
@@ -244,18 +250,24 @@ async def main() -> None:
             )
         except ValueError as e:
             assert "invalid transition" in str(e).lower()
+        else:
+            raise AssertionError("Should reject this change")
 
         # Model not found
         try:
             await registry.get_model("nonexistent_model")
         except ModelNotFoundError:
             pass  # Expected
+        else:
+            raise AssertionError("Should raise ModelNotFoundError")
 
         # MetricSpec rejects NaN/Inf
         try:
             MetricSpec(name="bad", value=float("nan"))
         except ValueError:
             pass  # Expected
+        else:
+            raise AssertionError("Should reject NaN")
 
     await conn.close()
 
@@ -282,7 +294,7 @@ asyncio.run(main())
 
 9. **Auto-archiving**: When v2 is promoted to production, v1 (the current production version) is automatically archived. Only one version can be in production at a time.
 
-10. **Comparison**: `compare()` computes metric deltas and identifies the better version based on metric improvements.
+10. **Comparison**: `compare()` computes metric deltas and adds them up to name a `better_version`. Here it names version 1, although version 2 has the higher accuracy, because version 2 was saved without an F1 score.
 
 11. **Artifact retrieval**: `load_artifact()` returns the original bytes. `pickle.loads()` reconstructs the model.
 
@@ -297,6 +309,8 @@ asyncio.run(main())
 | Passing the model object instead of bytes     | `registry.register_model("m", pickle.dumps(model))` | The registry stores bytes, not Python objects                           |
 | Promoting directly from staging to production | Go staging -> shadow -> production                  | Shadow testing catches issues before they affect live traffic           |
 | Forgetting to initialize ConnectionManager    | `await conn.initialize()` before creating registry  | Registry operations fail with RuntimeError on uninitialized connections |
+| Trusting `better_version` alone               | Record the same metrics, read `deltas` yourself     | A missing metric counts as 0, and errors count as "higher is better"    |
+| Loading or importing model files from others  | Only use models you or your team trained            | A pickle file can run any code when it is loaded                        |
 | Using NaN/Inf in MetricSpec                   | Validate metrics before creating MetricSpec         | Non-finite values are rejected to prevent corrupt comparisons           |
 
 ## Exercises
@@ -313,7 +327,8 @@ asyncio.run(main())
 - Models are stored as bytes (`pickle.dumps()`), not as Python objects
 - Version numbers auto-increment; new registrations start at staging
 - Promoting to production automatically archives the current production version
-- `compare()` computes metric deltas for data-driven promotion decisions
+- `compare()` computes metric deltas; read them yourself, because `better_version` can mislead
+- Stages are labels; they do not control which version is served
 - MLflow export/import enables interoperability with external ML tooling
 - MetricSpec rejects NaN/Inf; ModelNotFoundError is raised for missing models
 

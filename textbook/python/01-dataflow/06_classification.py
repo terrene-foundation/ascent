@@ -15,10 +15,13 @@
 # Run: uv run python textbook/python/01-dataflow/06_classification.py
 # ════════════════════════════════════════════════════════════════════════
 """
-from __future__ import annotations
 
+import asyncio
+import os
+import tempfile
 from dataclasses import dataclass
 
+from dataflow import DataFlow
 from dataflow.classification import (
     ClassificationPolicy,
     DataClassification,
@@ -28,6 +31,7 @@ from dataflow.classification import (
     classify,
     get_field_classification,
 )
+from dataflow.core.agent_context import clearance_context
 
 # ── 1. DataClassification enum — sensitivity levels ─────────────────
 # Ordered from least to most sensitive.
@@ -65,6 +69,11 @@ assert MaskingStrategy.HASH.value == "hash"
 assert MaskingStrategy.REDACT.value == "redact"
 assert MaskingStrategy.LAST_FOUR.value == "last_four"
 assert MaskingStrategy.ENCRYPT.value == "encrypt"
+
+# A masking strategy only changes what a reader sees. ENCRYPT shows the text
+# "[ENCRYPTED]". It does not encrypt the value that is stored.
+masked = ClassificationPolicy.apply_masking_strategy("secret", MaskingStrategy.ENCRYPT)
+assert masked == "[ENCRYPTED]", "A fixed text, not real encryption"
 
 print("MaskingStrategy: NONE, HASH, REDACT, LAST_FOUR, ENCRYPT")
 
@@ -166,13 +175,18 @@ assert level == "pii", f"Expected 'pii', got '{level}'"
 level = policy.classify("Customer", "notes")
 assert level == "internal"
 
-# Unclassified field defaults to "public"
+# classify() gives a field without a label the strictest level. But this is
+# only the answer of the lookup. Reading records does NOT hide a field
+# without a label (see section 12). So label every sensitive field.
 level = policy.classify("Customer", "nonexistent")
-assert level == "public", "Unclassified defaults to public"
+assert level == "highly_confidential", "Unclassified gets the strictest level"
 
-# Unregistered model also defaults to "public"
+# The same rule applies to a model that was never registered
 level = policy.classify("UnknownModel", "field")
-assert level == "public"
+assert level == "highly_confidential"
+
+# get_field() tells you if a label exists: it returns None when there is none.
+assert policy.get_field("Customer", "nonexistent") is None
 
 print("ClassificationPolicy: classify() lookups verified")
 
@@ -252,5 +266,76 @@ assert fc is not None
 assert fc.classification == DataClassification.INTERNAL
 assert fc.retention == RetentionPolicy.INDEFINITE, "Default retention"
 assert fc.masking == MaskingStrategy.NONE, "Default masking"
+
+# ── 12. Masking when records are read ───────────────────────────────
+# With a DataFlow model, db.express.read() and list() hide a labelled field
+# from a caller without enough clearance. The default clearance is PUBLIC.
+# Three rules, or private data is shown:
+#
+#   1. Put @db.model ABOVE @classify. In the other order, nothing is hidden.
+#   2. Label every sensitive field. A field without a label is not hidden.
+#   3. Use cache_enabled=False. The cache does not check the clearance, so
+#      it can show one caller what another caller was allowed to read.
+
+tmp_dir = tempfile.TemporaryDirectory()
+db_url = f"sqlite:///{os.path.join(tmp_dir.name, 'textbook_dataflow_06.db')}"
+db = DataFlow(database_url=db_url, cache_enabled=False)
+
+
+@db.model
+@classify("email", DataClassification.PII, masking=MaskingStrategy.REDACT)
+class Patient:
+    id: str
+    email: str
+    diagnosis: str  # Sensitive, but nobody labelled it
+
+
+@classify("email", DataClassification.PII, masking=MaskingStrategy.REDACT)
+@db.model
+class WrongOrder:
+    id: str
+    email: str
+
+
+async def check_masking():
+    await db.express.create(
+        "Patient", {"id": "p1", "email": "ann@example.com", "diagnosis": "flu"}
+    )
+    hidden = await db.express.read("Patient", "p1")
+    assert hidden["email"] == "[REDACTED]", "Labelled: hidden"
+    assert hidden["diagnosis"] == "flu", "Not labelled: shown to everyone!"
+
+    # A caller with PII clearance sees the real value
+    with clearance_context(DataClassification.PII):
+        visible = await db.express.read("Patient", "p1")
+    assert visible["email"] == "ann@example.com"
+
+    # Rule 1: here @classify is above @db.model, so the label is ignored
+    await db.express.create("WrongOrder", {"id": "w1", "email": "ann@example.com"})
+    leaked = await db.express.read("WrongOrder", "w1")
+    assert leaked["email"] == "ann@example.com", "Not hidden!"
+
+    # Rule 3: with the cache on, the next caller gets the unmasked record
+    cached_db = DataFlow(database_url=db_url)
+
+    @cached_db.model
+    @classify("email", DataClassification.PII, masking=MaskingStrategy.REDACT)
+    class Member:
+        id: str
+        email: str
+
+    await cached_db.express.create("Member", {"id": "m1", "email": "ann@example.com"})
+    with clearance_context(DataClassification.PII):
+        await cached_db.express.read("Member", "m1")
+    from_cache = await cached_db.express.read("Member", "m1")
+    assert from_cache["email"] == "ann@example.com", "Shown without clearance!"
+
+    await cached_db.close_async()
+    await db.close_async()
+
+
+asyncio.run(check_masking())
+tmp_dir.cleanup()
+print("Masking: only labelled fields are hidden, and the order matters")
 
 print("PASS: 01-dataflow/06_classification")

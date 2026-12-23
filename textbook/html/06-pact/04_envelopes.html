@@ -34,10 +34,12 @@ Envelopes</h1>
 <h2 id="overview">Overview</h2>
 <p>Clearance controls <em>what data</em> a role can see. Operating
 envelopes control <em>what a role can do</em> – spending limits, allowed
-actions, data paths, and time windows. Envelopes follow a strict rule:
-<strong>monotonic tightening</strong>. A child envelope can never be
-more permissive than its parent. This chapter teaches you how to create,
-intersect, and compute effective envelopes.</p>
+actions, data paths, and time windows. Envelopes follow one rule:
+<strong>monotonic tightening</strong>. A child envelope should never
+allow more than its parent. In this version the SDK does not enforce the
+rule everywhere, so this chapter also shows the checks to add yourself.
+This chapter teaches you how to create, intersect, and compute effective
+envelopes.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li><a href="03_clearance.html">Chapter 3: Knowledge Clearance</a></li>
@@ -52,13 +54,21 @@ what a role can do. It covers:</p>
 approval thresholds</li>
 <li><strong>Operational</strong> – allowed/blocked actions</li>
 <li><strong>Data access</strong> – read/write path patterns</li>
-<li><strong>Confidentiality</strong> – classification ceiling</li>
+<li><strong>Confidentiality</strong> – classification ceiling. The
+engine does not check it when a role opens data: the role’s clearance is
+the limit that counts (Step 9)</li>
 </ul>
 <h3 id="why-monotonic-tightening">Why Monotonic Tightening?</h3>
 <p>A manager cannot grant their subordinate more authority than they
 themselves have. This is monotonic tightening: each layer down the
-hierarchy can only narrow the envelope, never widen it. This prevents
-privilege escalation through delegation.</p>
+hierarchy should only narrow the envelope, never widen it. The aim is
+that nobody can gain extra authority through delegation.</p>
+<blockquote>
+<p><strong>Known gap:</strong> the SDK keeps this rule for numbers and
+for allowed actions. It does not keep it when a limit is left empty,
+because an empty limit is usually not checked at all. So check that
+every envelope has its limits before you rely on it (Steps 8 and 9).</p>
+</blockquote>
 <h3 id="three-envelope-layers">Three Envelope Layers</h3>
 <table>
 <colgroup>
@@ -102,7 +112,18 @@ privilege escalation through delegation.</p>
 <li><strong>Financial</strong>: minimum of numeric limits</li>
 <li><strong>Operational</strong>: intersection of allowed actions, union
 of blocked actions</li>
-<li><strong>Data access</strong>: intersection of path patterns</li>
+<li><strong>Data access</strong>: paths that appear in both lists,
+compared as exact text</li>
+</ul>
+<blockquote>
+<p><strong>Security warning:</strong> an empty <code>read_paths</code>
+or <code>write_paths</code> list means <strong>no limit</strong>, not
+“nothing allowed”. The paths <code>/engineering</code> and
+<code>/engineering/backend</code> are different texts, so their
+intersection is empty, and the engine then allows every path. Repeat the
+same paths in every envelope. Step 8 adds a check for this.</p>
+</blockquote>
+<ul>
 <li><strong>Confidentiality</strong>: minimum of levels</li>
 </ul>
 <h2 id="key-api">Key API</h2>
@@ -144,7 +165,7 @@ of blocked actions</li>
 </tr>
 <tr>
 <td><code>intersect_envelopes(a, b)</code></td>
-<td>Compute most restrictive combination</td>
+<td>Combine two envelopes, field by field</td>
 </tr>
 <tr>
 <td><code>compute_effective_envelope(...)</code></td>
@@ -152,7 +173,7 @@ of blocked actions</li>
 </tr>
 <tr>
 <td><code>RoleEnvelope.validate_tightening(parent, child)</code></td>
-<td>Verify monotonic tightening</td>
+<td>Compare the limits that both envelopes set</td>
 </tr>
 <tr>
 <td><code>MonotonicTighteningError</code></td>
@@ -183,8 +204,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>        blocked_actions<span class="op">=</span>[<span class="st">&quot;delete_production&quot;</span>],</span>
 <span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    ),</span>
 <span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    data_access<span class="op">=</span>DataAccessConstraintConfig(</span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>        read_paths<span class="op">=</span>[<span class="st">&quot;/engineering/**&quot;</span>, <span class="st">&quot;/shared/**&quot;</span>],</span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>        write_paths<span class="op">=</span>[<span class="st">&quot;/engineering/**&quot;</span>, <span class="st">&quot;/shared/**&quot;</span>],</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>        read_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>, <span class="st">&quot;/shared&quot;</span>],</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>        write_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>, <span class="st">&quot;/shared&quot;</span>],</span>
 <span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    ),</span>
 <span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <h3 id="step-2-create-a-tighter-subordinate-envelope">Step 2: Create a
@@ -202,8 +223,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        blocked_actions<span class="op">=</span>[<span class="st">&quot;delete_production&quot;</span>, <span class="st">&quot;approve&quot;</span>],</span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    ),</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    data_access<span class="op">=</span>DataAccessConstraintConfig(</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        read_paths<span class="op">=</span>[<span class="st">&quot;/engineering/**&quot;</span>],</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>        write_paths<span class="op">=</span>[<span class="st">&quot;/engineering/**&quot;</span>],</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        read_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>        write_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
 <span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    ),</span>
 <span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <h3 id="step-3-intersect-envelopes">Step 3: Intersect Envelopes</h3>
@@ -222,8 +243,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;approve&quot;</span> <span class="kw">in</span> intersection.operational.blocked_actions</span>
 <span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Data access: intersection of paths</span></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;/engineering/**&quot;</span> <span class="kw">in</span> intersection.data_access.read_paths</span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;/shared/**&quot;</span> <span class="kw">not</span> <span class="kw">in</span> intersection.data_access.read_paths  <span class="co"># only in CTO</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;/engineering&quot;</span> <span class="kw">in</span> intersection.data_access.read_paths</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;/shared&quot;</span> <span class="kw">not</span> <span class="kw">in</span> intersection.data_access.read_paths  <span class="co"># only in CTO</span></span>
 <span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Confidentiality: min of levels</span></span>
 <span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> intersection.confidentiality_clearance <span class="op">==</span> ConfidentialityLevel.CONFIDENTIAL</span></code></pre></div>
@@ -244,10 +265,12 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    RoleEnvelope.validate_tightening(parent_envelope<span class="op">=</span>cto_envelope, child_envelope<span class="op">=</span>wider)</span>
 <span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> MonotonicTighteningError:</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Child max_spend exceeds parent</span></span></code></pre></div>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Child max_spend exceeds parent</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;The wider envelope was accepted&quot;</span>)</span></code></pre></div>
 <h3 id="step-5-task-envelopes">Step 5: Task Envelopes</h3>
-<p>Task envelopes are ephemeral – they narrow the standing envelope for
-a specific task and expire automatically:</p>
+<p>Task envelopes are ephemeral. They are meant to narrow the standing
+envelope for one task, and they expire automatically:</p>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> UTC, datetime, timedelta</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> TaskEnvelope</span>
@@ -260,11 +283,16 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-deploy-task&quot;</span>,</span>
 <span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>        financial<span class="op">=</span>FinancialConstraintConfig(max_spend_usd<span class="op">=</span><span class="fl">500.0</span>),</span>
 <span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        operational<span class="op">=</span>OperationalConstraintConfig(allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>, <span class="st">&quot;deploy&quot;</span>]),</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    expires_at<span class="op">=</span>datetime.now(UTC) <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">4</span>),</span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> task_env.is_expired <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Repeat the role&#39;s paths. Leaving them out would remove the limit.</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>        data_access<span class="op">=</span>DataAccessConstraintConfig(</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>            read_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>            write_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    expires_at<span class="op">=</span>datetime.now(UTC) <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">4</span>),</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> task_env.is_expired <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
 <h3 id="step-6-compute-effective-envelope">Step 6: Compute Effective
 Envelope</h3>
 <p>The effective envelope is the intersection of all ancestor
@@ -272,12 +300,26 @@ RoleEnvelopes plus any TaskEnvelope:</p>
 <div class="sourceCode" id="cb6"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> compute_effective_envelope</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>effective <span class="op">=</span> compute_effective_envelope(</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    role_envelopes<span class="op">=</span>role_envelopes,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    task_envelope<span class="op">=</span>task_env,</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> effective.financial.max_spend_usd <span class="op">==</span> <span class="fl">500.0</span>  <span class="co"># min(5000, 500)</span></span></code></pre></div>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Envelopes are stored by the address of the role they apply to</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>role_envelopes <span class="op">=</span> {</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;D1-R1&quot;</span>: RoleEnvelope(</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;re-cto&quot;</span>, defining_role_address<span class="op">=</span><span class="st">&quot;R1&quot;</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>        target_role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>, envelope<span class="op">=</span>cto_envelope,</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;D1-R1-T1-R1&quot;</span>: RoleEnvelope(</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;re-lead&quot;</span>, defining_role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>,</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>        target_role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>, envelope<span class="op">=</span>lead_envelope,</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>effective <span class="op">=</span> compute_effective_envelope(</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>    role_envelopes<span class="op">=</span>role_envelopes,</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>    task_envelope<span class="op">=</span>task_env,</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> effective.financial.max_spend_usd <span class="op">==</span> <span class="fl">500.0</span>  <span class="co"># min(5000, 500)</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> effective.data_access.read_paths <span class="op">==</span> [<span class="st">&quot;/engineering&quot;</span>]</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> effective.data_access.write_paths <span class="op">==</span> [<span class="st">&quot;/engineering&quot;</span>]</span></code></pre></div>
 <p>Expired task envelopes are ignored. No envelopes means maximally
 permissive (returns <code>None</code>).</p>
 <h3 id="step-7-security-invariants">Step 7: Security Invariants</h3>
@@ -288,22 +330,299 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    FinancialConstraintConfig(max_spend_usd<span class="op">=</span><span class="bu">float</span>(<span class="st">&quot;nan&quot;</span>))</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span>:</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># NaN bypasses all comparisons</span></span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    FinancialConstraintConfig(max_spend_usd<span class="op">=</span><span class="bu">float</span>(<span class="st">&quot;inf&quot;</span>))</span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span>:</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Inf bypasses budget checks</span></span></code></pre></div>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;NaN was accepted&quot;</span>)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    FinancialConstraintConfig(max_spend_usd<span class="op">=</span><span class="bu">float</span>(<span class="st">&quot;inf&quot;</span>))</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span>:</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Inf bypasses budget checks</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;Inf was accepted&quot;</span>)</span></code></pre></div>
+<h3 id="step-8-write-paths-safely">Step 8: Write Paths Safely</h3>
+<p><code>GovernanceEngine</code> checks the paths. Write a plain folder:
+<code>/engineering</code> covers every file inside it. The characters
+<code>*</code> and <code>**</code> have no special meaning.</p>
+<p>The engine skips the path check when the list is empty, or when your
+request does not name a path. So <code>checked_level()</code> below
+refuses both cases before it asks the engine:</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> GovernanceEngine, RoleDefinition</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact.config <span class="im">import</span> DepartmentConfig, OrgDefinition</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> path_envelope(paths):</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;An envelope with the same read and write paths.&quot;&quot;&quot;</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ConstraintEnvelopeConfig(</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-paths&quot;</span>,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>        operational<span class="op">=</span>OperationalConstraintConfig(allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>, <span class="st">&quot;write&quot;</span>]),</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>        data_access<span class="op">=</span>DataAccessConstraintConfig(read_paths<span class="op">=</span>paths, write_paths<span class="op">=</span>paths),</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> engine_with(envelope):</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;An engine with one role, D1-R1, that has this envelope.&quot;&quot;&quot;</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    engine <span class="op">=</span> GovernanceEngine(OrgDefinition(</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>        org_id<span class="op">=</span><span class="st">&quot;path-demo&quot;</span>, name<span class="op">=</span><span class="st">&quot;Path Demo&quot;</span>,</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>        departments<span class="op">=</span>[DepartmentConfig(department_id<span class="op">=</span><span class="st">&quot;eng&quot;</span>, name<span class="op">=</span><span class="st">&quot;Engineering&quot;</span>)],</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>        roles<span class="op">=</span>[RoleDefinition(role_id<span class="op">=</span><span class="st">&quot;cto&quot;</span>, name<span class="op">=</span><span class="st">&quot;CTO&quot;</span>, is_primary_for_unit<span class="op">=</span><span class="st">&quot;eng&quot;</span>)],</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>    ))</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>    engine.set_role_envelope(RoleEnvelope(</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;re-paths&quot;</span>, defining_role_address<span class="op">=</span><span class="st">&quot;R1&quot;</span>,</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>        target_role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>, envelope<span class="op">=</span>envelope,</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>    ))</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> engine</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> checked_level(engine, access, path, task_id<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Check the request and the limits first. Then ask the engine.&quot;&quot;&quot;</span></span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> access <span class="kw">not</span> <span class="kw">in</span> (<span class="st">&quot;read&quot;</span>, <span class="st">&quot;write&quot;</span>) <span class="kw">or</span> <span class="kw">not</span> path:</span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Say whether you read or write, and which path&quot;</span>)</span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>    envelope <span class="op">=</span> engine.compute_envelope(<span class="st">&quot;D1-R1&quot;</span>, task_id<span class="op">=</span>task_id)</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> envelope.data_access <span class="cf">if</span> envelope <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="cf">else</span> <span class="va">None</span></span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> data <span class="kw">is</span> <span class="va">None</span> <span class="kw">or</span> <span class="kw">not</span> data.read_paths <span class="kw">or</span> <span class="kw">not</span> data.write_paths:</span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;This envelope has no path limit. Set its paths first&quot;</span>)</span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>    context <span class="op">=</span> {<span class="st">&quot;resource_path&quot;</span>: path, <span class="st">&quot;access_type&quot;</span>: access}</span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> task_id <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a>        context[<span class="st">&quot;task_id&quot;</span>] <span class="op">=</span> task_id</span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> engine.verify_action(<span class="st">&quot;D1-R1&quot;</span>, access, context).level</span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a>OWN_FILE <span class="op">=</span> <span class="st">&quot;/engineering/backend/app.py&quot;</span></span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>OTHER_FILE <span class="op">=</span> <span class="st">&quot;/finance/salaries.csv&quot;</span></span>
+<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a>plain <span class="op">=</span> engine_with(path_envelope([<span class="st">&quot;/engineering&quot;</span>]))</span>
+<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a>stars <span class="op">=</span> engine_with(path_envelope([<span class="st">&quot;/engineering/**&quot;</span>]))</span>
+<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> access <span class="kw">in</span> (<span class="st">&quot;read&quot;</span>, <span class="st">&quot;write&quot;</span>):</span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a>    <span class="co"># A plain folder covers its files, and nothing else</span></span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> checked_level(plain, access, OWN_FILE) <span class="op">==</span> <span class="st">&quot;auto_approved&quot;</span></span>
+<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> checked_level(plain, access, OTHER_FILE) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a>    <span class="co"># With &quot;**&quot; the role cannot even reach its own files</span></span>
+<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> checked_level(stars, access, OWN_FILE) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span></code></pre></div>
+<p>A limit can disappear in two ways: two envelopes name different
+folders, or a task envelope leaves out its paths. The engine reports no
+error, so the check must catch it:</p>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Two different folders have no text in common, so the result is empty</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>no_overlap <span class="op">=</span> intersect_envelopes(</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    path_envelope([<span class="st">&quot;/engineering&quot;</span>]), path_envelope([<span class="st">&quot;/engineering/backend&quot;</span>])</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> no_overlap.data_access.read_paths <span class="op">==</span> []</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> no_overlap.data_access.write_paths <span class="op">==</span> []</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="co"># This task envelope forgot its paths</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>plain.set_task_envelope(</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    TaskEnvelope(</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;te-no-paths&quot;</span>,</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>        task_id<span class="op">=</span><span class="st">&quot;task-no-paths&quot;</span>,</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>        parent_envelope_id<span class="op">=</span><span class="st">&quot;re-paths&quot;</span>,</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>        envelope<span class="op">=</span>ConstraintEnvelopeConfig(</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>            <span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-no-paths&quot;</span>,</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>            operational<span class="op">=</span>OperationalConstraintConfig(allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>, <span class="st">&quot;write&quot;</span>]),</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>        expires_at<span class="op">=</span>datetime.now(UTC) <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">1</span>),</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a><span class="co"># Our check refuses both, so no file is opened by mistake</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> bad_engine, task_id <span class="kw">in</span> [</span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>    (engine_with(no_overlap), <span class="va">None</span>),</span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>    (plain, <span class="st">&quot;task-no-paths&quot;</span>),</span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>]:</span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>        checked_level(bad_engine, <span class="st">&quot;read&quot;</span>, OWN_FILE, task_id<span class="op">=</span>task_id)</span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="st">&quot;no path limit&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e)</span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;An envelope without a path limit was accepted&quot;</span>)</span></code></pre></div>
+<h3 id="step-9-know-what-an-empty-field-means">Step 9: Know What an
+Empty Field Means</h3>
+<p><code>allowed_actions</code> is the safe one: an empty list means
+nothing is allowed. For most other fields, empty or left out means
+<strong>no limit</strong>, so always fill them in. The last row is an
+exception:</p>
+<table>
+<colgroup>
+<col style="width: 49%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Field</th>
+<th>Empty or left out means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>allowed_actions</code></td>
+<td>Nothing is allowed</td>
+</tr>
+<tr>
+<td><code>read_paths</code>, <code>write_paths</code></td>
+<td>Every path is allowed</td>
+</tr>
+<tr>
+<td><code>blocked_data_types</code></td>
+<td>No data type is blocked</td>
+</tr>
+<tr>
+<td><code>allowed_channels</code></td>
+<td>Every channel is allowed</td>
+</tr>
+<tr>
+<td><code>financial</code></td>
+<td>Any cost is allowed</td>
+</tr>
+<tr>
+<td><code>active_hours_start</code> or
+<code>active_hours_end</code></td>
+<td>Any time is allowed</td>
+</tr>
+<tr>
+<td><code>max_actions_per_day</code>,
+<code>max_actions_per_hour</code></td>
+<td>Any number of actions</td>
+</tr>
+<tr>
+<td>No envelope at all</td>
+<td>Every action is allowed</td>
+</tr>
+<tr>
+<td><code>external_requires_approval</code></td>
+<td>External messages wait for a person’s approval</td>
+</tr>
+</tbody>
+</table>
+<p>The engine also checks only the facts that you pass to it. It cannot
+check a cost or a channel that your request leaves out. And it keeps no
+totals: <code>max_spend_usd</code> limits each action, not the sum of
+all actions, and the action limits need the count from you.</p>
+<p>So check two things before you ask: the envelope has every limit, and
+the request has every fact.</p>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact.config <span class="im">import</span> (</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    CommunicationConstraintConfig, TemporalConstraintConfig,</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Every limit is set here</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>LIMITS <span class="op">=</span> {</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;operational&quot;</span>: OperationalConstraintConfig(allowed_actions<span class="op">=</span>[<span class="st">&quot;send&quot;</span>]),</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;financial&quot;</span>: FinancialConstraintConfig(max_spend_usd<span class="op">=</span><span class="fl">100.0</span>),</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;communication&quot;</span>: CommunicationConstraintConfig(allowed_channels<span class="op">=</span>[<span class="st">&quot;chat&quot;</span>]),</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;temporal&quot;</span>: TemporalConstraintConfig(</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>        active_hours_start<span class="op">=</span><span class="st">&quot;00:00&quot;</span>, active_hours_end<span class="op">=</span><span class="st">&quot;23:59&quot;</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ask(context: <span class="bu">dict</span>, <span class="op">**</span>changes) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Check the envelope and the request first. Then ask to &quot;send&quot;.&quot;&quot;&quot;</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>    envelope <span class="op">=</span> ConstraintEnvelopeConfig(<span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-send&quot;</span>, <span class="op">**</span>{<span class="op">**</span>LIMITS, <span class="op">**</span>changes})</span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>    channels <span class="op">=</span> envelope.communication <span class="kw">and</span> envelope.communication.allowed_channels</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    hours <span class="op">=</span> envelope.temporal</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> envelope.financial <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Set a spending limit first&quot;</span>)</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> channels:</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;List the allowed channels first&quot;</span>)</span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> (hours <span class="kw">and</span> hours.active_hours_start <span class="kw">and</span> hours.active_hours_end):</span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Set both the start and the end of the active hours first&quot;</span>)</span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> fact <span class="kw">in</span> (<span class="st">&quot;channel&quot;</span>, <span class="st">&quot;is_external&quot;</span>, <span class="st">&quot;cost&quot;</span>):</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> context.get(fact) <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f&quot;The request must say its </span><span class="sc">{</span>fact<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> engine_with(envelope).verify_action(<span class="st">&quot;D1-R1&quot;</span>, <span class="st">&quot;send&quot;</span>, context).level</span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a><span class="co"># A complete request inside every limit is approved</span></span>
+<span id="cb10-34"><a href="#cb10-34" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> {<span class="st">&quot;channel&quot;</span>: <span class="st">&quot;chat&quot;</span>, <span class="st">&quot;is_external&quot;</span>: <span class="va">False</span>, <span class="st">&quot;cost&quot;</span>: <span class="fl">1.0</span>}</span>
+<span id="cb10-35"><a href="#cb10-35" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(chat) <span class="op">==</span> <span class="st">&quot;auto_approved&quot;</span></span>
+<span id="cb10-36"><a href="#cb10-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-37"><a href="#cb10-37" aria-hidden="true" tabindex="-1"></a><span class="co"># The engine stops a request that breaks one limit</span></span>
+<span id="cb10-38"><a href="#cb10-38" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;channel&quot;</span>: <span class="st">&quot;email&quot;</span>}) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb10-39"><a href="#cb10-39" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;cost&quot;</span>: <span class="fl">500.0</span>}) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb10-40"><a href="#cb10-40" aria-hidden="true" tabindex="-1"></a>no_actions <span class="op">=</span> OperationalConstraintConfig(allowed_actions<span class="op">=</span>[])</span>
+<span id="cb10-41"><a href="#cb10-41" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(chat, operational<span class="op">=</span>no_actions) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb10-42"><a href="#cb10-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-43"><a href="#cb10-43" aria-hidden="true" tabindex="-1"></a>now <span class="op">=</span> datetime.now(UTC)</span>
+<span id="cb10-44"><a href="#cb10-44" aria-hidden="true" tabindex="-1"></a>start <span class="op">=</span> (now <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">2</span>)).strftime(<span class="st">&quot;%H:%M&quot;</span>)</span>
+<span id="cb10-45"><a href="#cb10-45" aria-hidden="true" tabindex="-1"></a>end <span class="op">=</span> (now <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">3</span>)).strftime(<span class="st">&quot;%H:%M&quot;</span>)</span>
+<span id="cb10-46"><a href="#cb10-46" aria-hidden="true" tabindex="-1"></a>later <span class="op">=</span> TemporalConstraintConfig(active_hours_start<span class="op">=</span>start, active_hours_end<span class="op">=</span>end)</span>
+<span id="cb10-47"><a href="#cb10-47" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(chat, temporal<span class="op">=</span>later) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb10-48"><a href="#cb10-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-49"><a href="#cb10-49" aria-hidden="true" tabindex="-1"></a><span class="co"># External messages need a person&#39;s approval by default. &quot;held&quot; means the</span></span>
+<span id="cb10-50"><a href="#cb10-50" aria-hidden="true" tabindex="-1"></a><span class="co"># action waits for that approval.</span></span>
+<span id="cb10-51"><a href="#cb10-51" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;is_external&quot;</span>: <span class="va">True</span>}) <span class="op">==</span> <span class="st">&quot;held&quot;</span></span>
+<span id="cb10-52"><a href="#cb10-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-53"><a href="#cb10-53" aria-hidden="true" tabindex="-1"></a><span class="co"># Our check refuses an envelope with an empty limit</span></span>
+<span id="cb10-54"><a href="#cb10-54" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> empty <span class="kw">in</span> (</span>
+<span id="cb10-55"><a href="#cb10-55" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;financial&quot;</span>: <span class="va">None</span>},</span>
+<span id="cb10-56"><a href="#cb10-56" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;communication&quot;</span>: CommunicationConstraintConfig(allowed_channels<span class="op">=</span>[])},</span>
+<span id="cb10-57"><a href="#cb10-57" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;temporal&quot;</span>: TemporalConstraintConfig(active_hours_start<span class="op">=</span>start)},</span>
+<span id="cb10-58"><a href="#cb10-58" aria-hidden="true" tabindex="-1"></a>):</span>
+<span id="cb10-59"><a href="#cb10-59" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb10-60"><a href="#cb10-60" aria-hidden="true" tabindex="-1"></a>        ask(chat, <span class="op">**</span>empty)</span>
+<span id="cb10-61"><a href="#cb10-61" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span>:</span>
+<span id="cb10-62"><a href="#cb10-62" aria-hidden="true" tabindex="-1"></a>        <span class="cf">pass</span>  <span class="co"># Expected: fill in the limit first</span></span>
+<span id="cb10-63"><a href="#cb10-63" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb10-64"><a href="#cb10-64" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="ss">f&quot;An empty limit was accepted: </span><span class="sc">{</span>empty<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb10-65"><a href="#cb10-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-66"><a href="#cb10-66" aria-hidden="true" tabindex="-1"></a><span class="co"># It also refuses a request that leaves out a fact</span></span>
+<span id="cb10-67"><a href="#cb10-67" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> fact <span class="kw">in</span> chat:</span>
+<span id="cb10-68"><a href="#cb10-68" aria-hidden="true" tabindex="-1"></a>    incomplete <span class="op">=</span> {key: value <span class="cf">for</span> key, value <span class="kw">in</span> chat.items() <span class="cf">if</span> key <span class="op">!=</span> fact}</span>
+<span id="cb10-69"><a href="#cb10-69" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb10-70"><a href="#cb10-70" aria-hidden="true" tabindex="-1"></a>        ask(incomplete)</span>
+<span id="cb10-71"><a href="#cb10-71" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb10-72"><a href="#cb10-72" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> fact <span class="kw">in</span> <span class="bu">str</span>(e)</span>
+<span id="cb10-73"><a href="#cb10-73" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb10-74"><a href="#cb10-74" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="ss">f&quot;A request without its </span><span class="sc">{</span>fact<span class="sc">}</span><span class="ss"> was accepted&quot;</span>)</span></code></pre></div>
+<p>Write a check like this for every kind of action in your own system.
+Include each fact that a limit needs, such as the path, the channel, the
+data type and the cost.</p>
+<p>The engine does not check the confidentiality level of an envelope
+when a role opens data. To limit what a role may read, set its
+<code>RoleClearance</code> (Chapter 3):</p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust <span class="im">import</span> TrustPosture</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> KnowledgeItem, RoleClearance</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="co"># This role has PUBLIC clearance, so it may not open a SECRET item</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>data_engine <span class="op">=</span> engine_with(</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    ConstraintEnvelopeConfig(</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-public&quot;</span>,</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>        confidentiality_clearance<span class="op">=</span>ConfidentialityLevel.PUBLIC,</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>        operational<span class="op">=</span>OperationalConstraintConfig(allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>]),</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>data_engine.grant_clearance(</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;D1-R1&quot;</span>,</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>    RoleClearance(role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>, max_clearance<span class="op">=</span>ConfidentialityLevel.PUBLIC),</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>secret_item <span class="op">=</span> KnowledgeItem(</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;doc-secret&quot;</span>,</span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.SECRET,</span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1&quot;</span>,</span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> data_engine.verify_action(</span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;D1-R1&quot;</span>,</span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;read&quot;</span>,</span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;resource&quot;</span>: secret_item, <span class="st">&quot;posture&quot;</span>: TrustPosture.AUTONOMOUS},</span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.level <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <ol type="1">
 <li><p><strong>Widening instead of tightening</strong> – Attempting to
-give a subordinate more permissive limits than the supervisor. Always
-validate with <code>RoleEnvelope.validate_tightening()</code>.</p></li>
+give a subordinate more permissive limits than the supervisor. Validate
+with <code>RoleEnvelope.validate_tightening()</code>, and also check
+that no limit is empty.</p></li>
 <li><p><strong>Forgetting task expiry</strong> – Task envelopes expire
 silently. After expiry, the effective envelope reverts to the standing
 RoleEnvelope.</p></li>
 <li><p><strong>Ignoring the intersection semantics</strong> – An action
 blocked in ANY layer is blocked in the intersection. An action must be
 allowed in ALL layers to be effective.</p></li>
+<li><p><strong>Reading an empty path list as “no access”</strong> – It
+means no limit. Repeat the same paths in every envelope, and check that
+the effective lists are not empty.</p></li>
+<li><p><strong>Leaving out the context</strong> – The engine cannot
+check a path, channel or cost that you do not pass to
+<code>verify_action()</code>.</p></li>
 </ol>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
@@ -322,13 +641,17 @@ dimension while preserving other dimensions unchanged.</p></li>
 <ul>
 <li>Operating envelopes constrain what a role can do across financial,
 operational, and data dimensions</li>
-<li>Monotonic tightening prevents privilege escalation through
-delegation</li>
-<li>Intersection computes the most restrictive combination: min for
-numbers, intersection for sets</li>
+<li>Monotonic tightening is the rule for delegation. The SDK does not
+enforce it for empty limits, so check them yourself</li>
+<li>Intersection takes the minimum of numbers and the common entries of
+lists. An empty path list then means no limit</li>
 <li>Task envelopes provide ephemeral narrowing that expires
 automatically</li>
 <li>NaN and Inf are explicitly rejected as security invariants</li>
+<li>An empty path list means no path limit, so repeat the paths in every
+envelope</li>
+<li>Only an empty <code>allowed_actions</code> list means “nothing
+allowed”</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p><a href="05_access.html">Chapter 5: 5-Step Access Enforcement</a> – The

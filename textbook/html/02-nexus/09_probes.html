@@ -96,7 +96,7 @@ can recover.</li>
 <tr>
 <td>Startup</td>
 <td><code>/startup</code></td>
-<td>Past STARTING</td>
+<td>READY or DRAINING</td>
 <td>Has the initial boot completed?</td>
 </tr>
 </tbody>
@@ -151,7 +151,7 @@ by name in the response details.</p>
 <td><code>probes.is_started</code></td>
 <td>–</td>
 <td><code>bool</code></td>
-<td>True once past STARTING</td>
+<td>True in READY or DRAINING</td>
 </tr>
 <tr>
 <td><code>probes.mark_ready()</code></td>
@@ -353,8 +353,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a h
 </tr>
 <tr>
 <td>Readiness callback that raises exceptions</td>
-<td>Unexpected behavior</td>
-<td>Callbacks must return bool, not raise</td>
+<td>Counts as a failed check (503)</td>
+<td>Return <code>False</code> when a check fails</td>
 </tr>
 <tr>
 <td>Forgetting to call <code>mark_ready()</code></td>
@@ -387,7 +387,7 @@ transitions.</li>
 <li>Liveness (<code>/healthz</code>): 200 unless FAILED.</li>
 <li>Readiness (<code>/readyz</code>): 200 only in READY state AND all
 callbacks pass.</li>
-<li>Startup (<code>/startup</code>): 200 once past STARTING.</li>
+<li>Startup (<code>/startup</code>): 200 in READY or DRAINING.</li>
 <li>Custom readiness checks via
 <code>add_readiness_check(callback)</code>.</li>
 <li><code>ProbeResponse.to_dict()</code> produces JSON-serializable

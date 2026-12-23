@@ -4,8 +4,8 @@
 # ════════════════════════════════════════════════════════════════════════
 # Kailash SDK Textbook — DataFlow / Multi-Tenant Context Switching
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Isolate data using multi-tenant context switching with
-#            sync and async context managers
+# OBJECTIVE: Track the current tenant with sync and async context
+#            managers, and use it to keep each tenant's data apart
 # LEVEL: Advanced
 # PARITY: Full — Rust has QueryInterceptor for tenancy
 # VALIDATES: TenantContextSwitch, TenantInfo, get_current_tenant_id,
@@ -15,7 +15,9 @@
 # Run: uv run python textbook/python/01-dataflow/08_multi_tenant.py
 # ════════════════════════════════════════════════════════════════════════
 """
-from __future__ import annotations
+
+# (Do not add "from __future__ import annotations" here: DataFlow needs the
+# real field types. See 01_dataflow_model.py.)
 
 import asyncio
 import os
@@ -25,12 +27,16 @@ from dataflow import DataFlow, TenantContextSwitch, TenantInfo, get_current_tena
 
 # ── Setup ───────────────────────────────────────────────────────────
 
-db_path = os.path.join(tempfile.gettempdir(), "textbook_dataflow_08.db")
-db = DataFlow(database_url=f"sqlite:///{db_path}")
+tmp_dir = tempfile.TemporaryDirectory()
+db_path = os.path.join(tmp_dir.name, "textbook_dataflow_08.db")
+# cache_enabled=False: always read the real data (see 02_express_crud.py)
+db = DataFlow(database_url=f"sqlite:///{db_path}", cache_enabled=False)
 
 
 @db.model
 class Project:
+    id: str
+    tenant_id: str
     name: str
     status: str = "active"
 
@@ -41,7 +47,8 @@ async def main():
     # ── 1. ACCESS — db.tenant_context property ──────────────────────
     # TenantContextSwitch is accessed via db.tenant_context.
     # It provides sync and async context managers for safely switching
-    # between tenant contexts with guaranteed isolation.
+    # between tenant contexts. It only remembers who the current tenant is.
+    # It does not reliably filter your queries (see section 13).
 
     ctx = db.tenant_context
     assert isinstance(ctx, TenantContextSwitch)
@@ -231,15 +238,47 @@ async def main():
     assert ctx.get_current_tenant() is None
     print("Exception safety: context restored after error")
 
+    # ── 13. Keeping the data apart ──────────────────────────────────
+    # A switch alone does NOT separate the data. In this version, list() and
+    # count() return the records of all tenants, even inside a switch, and
+    # even with DataFlow(multi_tenant=True). So do two things yourself:
+    #   - save tenant_id with every record
+    #   - filter every list() and count() by tenant_id
+    # Take the value from require_tenant(), never from what a user typed.
+
+    for tenant in ("acme", "globex"):
+        with ctx.switch(tenant):
+            await db.express.create(
+                "Project",
+                {
+                    "id": f"{tenant}-1",
+                    "tenant_id": ctx.require_tenant(),
+                    "name": f"Plan of {tenant}",
+                },
+            )
+
+    with ctx.switch("globex"):
+        everyone = await db.express.list("Project")
+        assert len(everyone) == 2, "Without a filter, globex also sees acme!"
+
+        only_mine = {"tenant_id": ctx.require_tenant()}
+        own = await db.express.list("Project", filter=only_mine)
+        assert [p["id"] for p in own] == ["globex-1"], "Only its own project"
+        assert await db.express.count("Project", filter=only_mine) == 1
+
+        # Calls that use an id do not work inside a switch on SQLite in this
+        # version: read() raises an error, and update() and delete() change
+        # nothing, although delete() returns True. Always check the result.
+        report = await db.express.update("Project", "globex-1", {"name": "New"})
+        assert report["rows_affected"] == 0, "Nothing changed"
+    print("Data kept apart by filtering on tenant_id")
+
     # ── Cleanup ─────────────────────────────────────────────────────
-    await db.stop()
+    await db.close_async()
 
 
 asyncio.run(main())
 
-try:
-    os.unlink(db_path)
-except OSError:
-    pass
+tmp_dir.cleanup()
 
 print("PASS: 01-dataflow/08_multi_tenant")

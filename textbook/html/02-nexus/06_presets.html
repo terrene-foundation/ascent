@@ -32,13 +32,12 @@
 <h2 id="overview">Overview</h2>
 <p>Presets provide one-line middleware configuration for common
 deployment scenarios. Instead of manually adding each middleware, choose
-a preset that encodes best practices: <code>none</code>,
-<code>lightweight</code>, <code>standard</code>, <code>saas</code>, or
-<code>enterprise</code>. This chapter also covers
-<code>NexusConfig</code> for centralized settings, the
-<code>NexusEngine</code> builder pattern for production deployments, and
-the <code>Preset</code> enum for cross-SDK parity with the Rust
-implementation.</p>
+a preset: <code>none</code>, <code>lightweight</code>,
+<code>standard</code>, <code>saas</code>, or <code>enterprise</code>.
+This chapter also covers <code>NexusConfig</code> for centralized
+settings, the <code>NexusEngine</code> builder pattern, the login check
+and rate limit that no preset gives you, and the <code>Preset</code>
+enum for cross-SDK parity with the Rust implementation.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Completed Chapter 5: Middleware</li>
@@ -49,21 +48,23 @@ implementation.</p>
 <h3 id="what-are-presets">What Are Presets?</h3>
 <p>A preset is a named collection of middleware and plugin factories.
 Each factory receives a <code>NexusConfig</code> and returns a
-middleware or plugin tuple. Presets are progressive – each level
-includes everything from the previous level plus more:</p>
+middleware or plugin tuple. Presets are progressive – each level lists
+everything from the previous level plus more:</p>
 <table>
 <colgroup>
+<col style="width: 11%" />
 <col style="width: 17%" />
-<col style="width: 21%" />
-<col style="width: 15%" />
-<col style="width: 46%" />
+<col style="width: 13%" />
+<col style="width: 30%" />
+<col style="width: 27%" />
 </colgroup>
 <thead>
 <tr>
 <th>Preset</th>
-<th>Middleware Count</th>
-<th>Plugin Count</th>
-<th>Includes</th>
+<th>Middleware Factories</th>
+<th>Plugin Factories</th>
+<th>Lists</th>
+<th>Really Installed in This Version</th>
 </tr>
 </thead>
 <tbody>
@@ -72,11 +73,13 @@ includes everything from the previous level plus more:</p>
 <td>0</td>
 <td>0</td>
 <td>Nothing</td>
+<td>Nothing</td>
 </tr>
 <tr>
 <td><code>lightweight</code></td>
 <td>2</td>
 <td>0</td>
+<td>CORS + Security Headers</td>
 <td>CORS + Security Headers</td>
 </tr>
 <tr>
@@ -84,21 +87,33 @@ includes everything from the previous level plus more:</p>
 <td>5</td>
 <td>0</td>
 <td>+ CSRF + Rate Limit + Error Handler</td>
+<td>+ CSRF</td>
 </tr>
 <tr>
 <td><code>saas</code></td>
 <td>5</td>
 <td>4</td>
 <td>+ JWT + RBAC + Tenant + Audit</td>
+<td>Same as <code>standard</code></td>
 </tr>
 <tr>
 <td><code>enterprise</code></td>
 <td>5</td>
 <td>6</td>
 <td>+ SSO + Feature Flags</td>
+<td>Same as <code>standard</code></td>
 </tr>
 </tbody>
 </table>
+<blockquote>
+<p><strong>Security warning:</strong> in this version many factories are
+placeholders. They write the log message “not yet implemented” and
+install nothing. <strong>No preset checks logins, and no preset limits
+the number of requests</strong>, even when you set
+<code>jwt_secret</code>, <code>enable_auth=True</code> or
+<code>rate_limit</code>. Step 4 shows how to add both with
+<code>NexusAuthPlugin</code>.</p>
+</blockquote>
 <h3 id="nexusconfig">NexusConfig</h3>
 <p><code>NexusConfig</code> centralizes all settings that preset
 factories need: CORS origins, JWT secrets, rate limits, audit settings,
@@ -107,8 +122,7 @@ safety.</p>
 <h3 id="nexusengine">NexusEngine</h3>
 <p><code>NexusEngine</code> wraps <code>Nexus</code> with enterprise
 middleware and a fluent builder API. It matches
-<code>kailash-rs NexusEngine</code> for cross-SDK parity and is the
-recommended entry point for production deployments.</p>
+<code>kailash-rs NexusEngine</code> for cross-SDK parity.</p>
 <h2 id="key-api">Key API</h2>
 <table>
 <colgroup>
@@ -176,7 +190,7 @@ unknowns)</td>
 <td><code>.bind(addr)</code></td>
 <td><code>addr: str</code></td>
 <td>builder</td>
-<td>Set bind address</td>
+<td>Set the port (the host is ignored: see Step 5)</td>
 </tr>
 <tr>
 <td><code>.config(**kwargs)</code></td>
@@ -202,6 +216,19 @@ unknowns)</td>
 <td>enum</td>
 <td>Cross-SDK preset enum</td>
 </tr>
+<tr>
+<td><code>NexusAuthPlugin(jwt, rate_limit)</code></td>
+<td><code>jwt: JWTConfig</code>,
+<code>rate_limit: RateLimitConfig</code></td>
+<td><code>NexusAuthPlugin</code></td>
+<td>Login check with JWT tokens, and a rate limit</td>
+</tr>
+<tr>
+<td><code>app.add_plugin(plugin)</code></td>
+<td><code>plugin</code></td>
+<td><code>Nexus</code></td>
+<td>Install a plugin</td>
+</tr>
 </tbody>
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
@@ -221,19 +248,26 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(lightweight.middleware_factories) <span class="op">==</span> <span class="dv">2</span></span></code></pre></div>
 <h3 id="step-2-nexusconfig">Step 2: NexusConfig</h3>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus.presets <span class="im">import</span> NexusConfig</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>config <span class="op">=</span> NexusConfig(</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    cors_origins<span class="op">=</span>[<span class="st">&quot;https://app.example.com&quot;</span>],</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    jwt_secret<span class="op">=</span><span class="st">&quot;super-secret-key&quot;</span>,</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    rate_limit<span class="op">=</span><span class="dv">200</span>,</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    environment<span class="op">=</span><span class="st">&quot;production&quot;</span>,</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> secrets</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus.presets <span class="im">import</span> NexusConfig</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="co"># In a real app, always read the secret from the environment (.env), and stop</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co"># if it is missing. Never write a secret in your code.</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>jwt_secret <span class="op">=</span> os.environ.get(<span class="st">&quot;JWT_SECRET_KEY&quot;</span>) <span class="kw">or</span> secrets.token_urlsafe(<span class="dv">32</span>)</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Secrets are redacted in repr</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>repr_str <span class="op">=</span> <span class="bu">repr</span>(config)</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;[REDACTED]&quot;</span> <span class="kw">in</span> repr_str</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;super-secret-key&quot;</span> <span class="kw">not</span> <span class="kw">in</span> repr_str</span></code></pre></div>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>config <span class="op">=</span> NexusConfig(</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    cors_origins<span class="op">=</span>[<span class="st">&quot;https://app.example.com&quot;</span>],</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    jwt_secret<span class="op">=</span>jwt_secret,</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    rate_limit<span class="op">=</span><span class="dv">200</span>,</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    environment<span class="op">=</span><span class="st">&quot;production&quot;</span>,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Secrets are redacted in repr</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>repr_str <span class="op">=</span> <span class="bu">repr</span>(config)</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;[REDACTED]&quot;</span> <span class="kw">in</span> repr_str</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> jwt_secret <span class="kw">not</span> <span class="kw">in</span> repr_str</span></code></pre></div>
 <h3 id="step-3-using-presets-with-nexus-constructor">Step 3: Using
 Presets with Nexus Constructor</h3>
 <div class="sourceCode" id="cb3"><pre
@@ -248,60 +282,169 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> app._active_preset <span class="op">==</span> <span class="st">&quot;lightweight&quot;</span></span></code></pre></div>
 <p>This is the simplest way to apply a preset – pass
 <code>preset=</code> to the constructor.</p>
-<h3 id="step-4-nexusengine-builder">Step 4: NexusEngine Builder</h3>
+<h3 id="step-4-add-a-login-check-and-a-rate-limit">Step 4: Add a Login
+Check and a Rate Limit</h3>
+<p>This function sends requests to an app inside this process, without a
+token:</p>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus <span class="im">import</span> NexusEngine, Preset</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>engine <span class="op">=</span> (</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    NexusEngine.builder()</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    .preset(Preset.SAAS)</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    .bind(<span class="st">&quot;0.0.0.0:8080&quot;</span>)</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    .config(enable_durability<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    .build()</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(engine.nexus, Nexus)</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> engine.bind_addr <span class="op">==</span> <span class="st">&quot;0.0.0.0:8080&quot;</span></span></code></pre></div>
-<p>The builder pattern provides fluent configuration for production
-deployments.</p>
-<h3 id="step-5-enterprisemiddlewareconfig">Step 5:
-EnterpriseMiddlewareConfig</h3>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> httpx</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> send(app: Nexus, method: <span class="bu">str</span>, path: <span class="bu">str</span>, times: <span class="bu">int</span> <span class="op">=</span> <span class="dv">1</span>) <span class="op">-&gt;</span> httpx.Response:</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Send requests without a token, inside this process. Return the last answer.&quot;&quot;&quot;</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> run() <span class="op">-&gt;</span> httpx.Response:</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        transport <span class="op">=</span> httpx.ASGITransport(app<span class="op">=</span>app.fastapi_app)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">async</span> <span class="cf">with</span> httpx.AsyncClient(</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>            transport<span class="op">=</span>transport, base_url<span class="op">=</span><span class="st">&quot;http://localhost&quot;</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>        ) <span class="im">as</span> client:</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(times):</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>                response <span class="op">=</span> <span class="cf">await</span> client.request(method, path)</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> response</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> asyncio.run(run())</span></code></pre></div>
+<p>First see the problem. Here we ask for a login check
+(<code>enable_auth</code>) and a limit of 5 requests per minute. Nexus
+accepts both settings, and enforces neither:</p>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus.engine <span class="im">import</span> EnterpriseMiddlewareConfig</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>enterprise_config <span class="op">=</span> EnterpriseMiddlewareConfig(</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    enable_csrf<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    enable_audit<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    enable_metrics<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    enable_rate_limiting<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    rate_limit_rpm<span class="op">=</span><span class="dv">500</span>,</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    enable_cors<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    cors_origins<span class="op">=</span>[<span class="st">&quot;https://api.example.com&quot;</span>],</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>engine2 <span class="op">=</span> (</span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    NexusEngine.builder()</span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    .enterprise(enterprise_config)</span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    .bind(<span class="st">&quot;0.0.0.0:9090&quot;</span>)</span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    .config(enable_durability<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    .build()</span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> engine2.enterprise_config.rate_limit_rpm <span class="op">==</span> <span class="dv">500</span></span></code></pre></div>
-<h3 id="step-6-register-workflows-on-nexusengine">Step 6: Register
-Workflows on NexusEngine</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>saas_app <span class="op">=</span> Nexus(</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    preset<span class="op">=</span><span class="st">&quot;saas&quot;</span>,</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    api_port<span class="op">=</span><span class="dv">8002</span>,</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    enable_auth<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    rate_limit<span class="op">=</span><span class="dv">5</span>,</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    enable_durability<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> [m.name <span class="cf">for</span> m <span class="kw">in</span> saas_app.middleware] <span class="op">==</span> [</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;CORSMiddleware&quot;</span>,</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;SecurityHeadersMiddleware&quot;</span>,</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;CSRFMiddleware&quot;</span>,</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> saas_app.plugins <span class="op">==</span> {}  <span class="co"># No JWT, RBAC, tenant or audit plugin</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Danger: no token is needed, and the 20th request still gets an answer</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> send(saas_app, <span class="st">&quot;GET&quot;</span>, <span class="st">&quot;/workflows&quot;</span>, times<span class="op">=</span><span class="dv">20</span>).status_code <span class="op">==</span> <span class="dv">200</span></span></code></pre></div>
+<p>To get both, install <code>NexusAuthPlugin</code>. (The import shows
+a <code>DeprecationWarning</code>: this part of Nexus is moving to a new
+place.)</p>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash <span class="im">import</span> WorkflowBuilder</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus.auth <span class="im">import</span> JWTConfig, NexusAuthPlugin, RateLimitConfig</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>wb <span class="op">=</span> WorkflowBuilder()</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>wb.add_node(<span class="st">&quot;PythonCodeNode&quot;</span>, <span class="st">&quot;double&quot;</span>, {</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;code&quot;</span>: <span class="st">&quot;output = n * 2&quot;</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;inputs&quot;</span>: {<span class="st">&quot;n&quot;</span>: <span class="st">&quot;int&quot;</span>},</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;output_type&quot;</span>: <span class="st">&quot;int&quot;</span>,</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>engine.register(<span class="st">&quot;double&quot;</span>, wb.build(name<span class="op">=</span><span class="st">&quot;double&quot;</span>))</span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;double&quot;</span> <span class="kw">in</span> engine.nexus._workflows</span></code></pre></div>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>safe_app <span class="op">=</span> Nexus(preset<span class="op">=</span><span class="st">&quot;saas&quot;</span>, api_port<span class="op">=</span><span class="dv">8003</span>, enable_durability<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>safe_app.add_plugin(</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    NexusAuthPlugin(</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>        jwt<span class="op">=</span>JWTConfig(secret<span class="op">=</span>jwt_secret),</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>        rate_limit<span class="op">=</span>RateLimitConfig(requests_per_minute<span class="op">=</span><span class="dv">5</span>, burst_size<span class="op">=</span><span class="dv">0</span>),</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;nexus_auth&quot;</span> <span class="kw">in</span> safe_app.plugins</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> send(safe_app, <span class="st">&quot;GET&quot;</span>, <span class="st">&quot;/workflows&quot;</span>).status_code <span class="op">==</span> <span class="dv">401</span>  <span class="co"># Protected</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> send(safe_app, <span class="st">&quot;GET&quot;</span>, <span class="st">&quot;/health&quot;</span>).status_code <span class="op">==</span> <span class="dv">200</span>  <span class="co"># Open to everyone</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> send(safe_app, <span class="st">&quot;GET&quot;</span>, <span class="st">&quot;/metrics&quot;</span>).status_code <span class="op">==</span> <span class="dv">200</span>  <span class="co"># Open to everyone</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Three requests are used. The fifth is the last one allowed this minute.</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> send(safe_app, <span class="st">&quot;GET&quot;</span>, <span class="st">&quot;/health&quot;</span>, times<span class="op">=</span><span class="dv">2</span>).status_code <span class="op">==</span> <span class="dv">200</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> send(safe_app, <span class="st">&quot;GET&quot;</span>, <span class="st">&quot;/health&quot;</span>).status_code <span class="op">==</span> <span class="dv">429</span>  <span class="co"># Too many requests</span></span></code></pre></div>
+<p>A request without a valid token now gets a 401 answer, except on a
+short list of open routes. By default these are <code>/health</code>,
+<code>/metrics</code>, <code>/docs</code>, <code>/openapi.json</code>,
+<code>/redoc</code>, <code>/auth/login</code>,
+<code>/auth/refresh</code> and <code>/auth/sso/*</code>. So everyone can
+read your metrics and your API description. To choose your own list, use
+<code>JWTConfig(secret=..., exempt_paths=["/health"])</code>.</p>
+<blockquote>
+<p><strong>In a notebook:</strong> <code>asyncio.run()</code> fails
+there, because a notebook already runs an event loop. Run this step as a
+<code>.py</code> file.</p>
+</blockquote>
+<h3 id="step-5-nexusengine-builder">Step 5: NexusEngine Builder</h3>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus <span class="im">import</span> NexusEngine, Preset</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>engine <span class="op">=</span> (</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    NexusEngine.builder()</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    .preset(Preset.SAAS)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    .bind(<span class="st">&quot;0.0.0.0:8080&quot;</span>)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    .config(enable_durability<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    .build()</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(engine.nexus, Nexus)</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> engine.bind_addr <span class="op">==</span> <span class="st">&quot;0.0.0.0:8080&quot;</span></span></code></pre></div>
+<p>The builder pattern provides fluent configuration.</p>
+<blockquote>
+<p><strong>Security warning:</strong> the engine uses only the
+<strong>port</strong> of <code>bind()</code>. In this version
+<code>start()</code> listens on every network interface
+(<code>0.0.0.0</code>), even if you ask for <code>127.0.0.1</code>. Use
+a firewall to keep the port private.</p>
+</blockquote>
+<p>This check replaces the function that opens the port, so that it only
+notes the host:</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>local_engine <span class="op">=</span> (</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    NexusEngine.builder()</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    .bind(<span class="st">&quot;127.0.0.1:8081&quot;</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    .config(enable_durability<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    .build()</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>hosts: <span class="bu">list</span>[<span class="bu">str</span>] <span class="op">=</span> []</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>local_engine.nexus._http_transport.run_blocking <span class="op">=</span> <span class="kw">lambda</span> host: hosts.append(host)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>local_engine.start()</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>local_engine.close()</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> hosts <span class="op">==</span> [<span class="st">&quot;0.0.0.0&quot;</span>]  <span class="co"># Not 127.0.0.1</span></span></code></pre></div>
+<h3 id="step-6-enterprisemiddlewareconfig">Step 6:
+EnterpriseMiddlewareConfig</h3>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus.engine <span class="im">import</span> EnterpriseMiddlewareConfig</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>enterprise_config <span class="op">=</span> EnterpriseMiddlewareConfig(</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    enable_csrf<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    enable_audit<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    enable_metrics<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    enable_rate_limiting<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    rate_limit_rpm<span class="op">=</span><span class="dv">500</span>,</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    enable_cors<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    cors_origins<span class="op">=</span>[<span class="st">&quot;https://api.example.com&quot;</span>],</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>engine2 <span class="op">=</span> (</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>    NexusEngine.builder()</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    .enterprise(enterprise_config)</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>    .bind(<span class="st">&quot;0.0.0.0:9090&quot;</span>)</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>    .config(enable_durability<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>    .build()</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> engine2.enterprise_config.rate_limit_rpm <span class="op">==</span> <span class="dv">500</span>  <span class="co"># Only a stored value</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> [m.name <span class="cf">for</span> m <span class="kw">in</span> engine2.nexus.middleware] <span class="op">==</span> [</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;CORSMiddleware&quot;</span>,</span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;SecurityHeadersMiddleware&quot;</span>,</span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;CSRFMiddleware&quot;</span>,</span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>]</span></code></pre></div>
+<p>The engine passes the CORS origins and the metrics switch on to
+Nexus. The other switches, such as <code>enable_audit</code>, are stored
+but add no middleware. <code>rate_limit_rpm</code> is stored too, but
+nothing enforces it. Use <code>NexusAuthPlugin</code>, as in Step 4:
+<code>engine2.nexus.add_plugin(...)</code>.</p>
+<h3 id="step-7-register-workflows-on-nexusengine">Step 7: Register
+Workflows on NexusEngine</h3>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash <span class="im">import</span> WorkflowBuilder</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>wb <span class="op">=</span> WorkflowBuilder()</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>wb.add_node(<span class="st">&quot;PythonCodeNode&quot;</span>, <span class="st">&quot;double&quot;</span>, {</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;code&quot;</span>: <span class="st">&quot;output = n * 2&quot;</span>,</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;inputs&quot;</span>: {<span class="st">&quot;n&quot;</span>: <span class="st">&quot;int&quot;</span>},</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;output_type&quot;</span>: <span class="st">&quot;int&quot;</span>,</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>engine.register(<span class="st">&quot;double&quot;</span>, wb.build(name<span class="op">=</span><span class="st">&quot;double&quot;</span>))</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;double&quot;</span> <span class="kw">in</span> engine.nexus._workflows</span></code></pre></div>
 <p><code>NexusEngine.register()</code> delegates to the underlying Nexus
 instance.</p>
 <h2 id="common-mistakes">Common Mistakes</h2>
@@ -320,9 +463,19 @@ instance.</p>
 </thead>
 <tbody>
 <tr>
-<td>Using <code>saas</code> preset without JWT secret</td>
-<td>JWT middleware fails at runtime</td>
-<td>Set <code>jwt_secret</code> in NexusConfig</td>
+<td>Expecting a preset to check logins</td>
+<td>Anyone can call your workflows</td>
+<td>Install <code>NexusAuthPlugin</code></td>
+</tr>
+<tr>
+<td>Expecting <code>rate_limit=</code> to limit requests</td>
+<td>Nothing limits them</td>
+<td>Use <code>RateLimitConfig</code> in the plugin</td>
+</tr>
+<tr>
+<td>Expecting the login check on every route</td>
+<td><code>/metrics</code> and <code>/docs</code> are open</td>
+<td>Set <code>exempt_paths</code> in <code>JWTConfig</code></td>
 </tr>
 <tr>
 <td>Misspelling preset name</td>
@@ -354,10 +507,9 @@ Which settings are development-friendly? Which are
 security-conscious?</p></li>
 <li><p><strong>Engine Builder</strong>: Build a <code>NexusEngine</code>
 with the <code>ENTERPRISE</code> preset, a bind address of
-<code>"0.0.0.0:443"</code>, and an
-<code>EnterpriseMiddlewareConfig</code> with rate limiting at 1000 RPM.
-Register a workflow and verify it appears in the engine’s Nexus
-instance.</p></li>
+<code>"0.0.0.0:8443"</code>, and a workflow of your own. Add a login
+check and a limit of 3 requests per minute to <code>engine.nexus</code>.
+Use <code>send()</code> from Step 4 to show that both work.</p></li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
@@ -369,12 +521,14 @@ lightweight, standard, saas, enterprise.</li>
 redaction in <code>repr()</code>.</li>
 <li><code>Nexus(preset="lightweight")</code> is the simplest one-line
 middleware setup.</li>
-<li><code>NexusEngine.builder()</code> provides a fluent builder for
-production deployments.</li>
+<li><code>NexusEngine.builder()</code> provides a fluent builder. It
+ignores the host in <code>bind()</code>.</li>
 <li>The <code>Preset</code> enum (<code>NONE</code>, <code>SAAS</code>,
 <code>ENTERPRISE</code>) maintains cross-SDK parity.</li>
-<li><code>EnterpriseMiddlewareConfig</code> provides fine-grained
-control over the middleware stack.</li>
+<li><code>EnterpriseMiddlewareConfig</code> sets the CORS origins and
+metrics for the engine.</li>
+<li>No preset checks logins or limits requests. Install
+<code>NexusAuthPlugin</code>, and check its open routes.</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p><a href="07_event_bus.html">Chapter 7: Event Bus</a> – Deep dive into

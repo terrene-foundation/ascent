@@ -56,6 +56,8 @@ Both `verify_action()` and `check_access()` are fail-closed: any exception durin
 - **How**: The engine wraps all evaluation in try/except and returns BLOCKED on any exception
 - **When**: Automatically applied to every governance decision
 
+> **Security warning:** fail-closed covers errors, not missing rules. If a role has no envelope, nothing restricts it and `verify_action()` approves every action. This is also true for an address that does not exist in the organization. The walkthrough shows how to guard against this.
+
 ### Concept 4: Thread Safety
 
 All public methods on GovernanceEngine acquire an internal `threading.Lock`. This means multiple threads can safely call `verify_action()`, `grant_clearance()`, and `check_access()` concurrently without data races.
@@ -70,6 +72,8 @@ All public methods on GovernanceEngine acquire an internal `threading.Lock`. Thi
 | `verify_action()`     | `role_address`, `action`, `context=None`    | `GovernanceVerdict` | Authorize an action                |
 | `check_access()`      | `role_address`, `knowledge_item`, `posture` | `AccessDecision`    | Check knowledge access             |
 | `get_context()`       | `role_address`, `posture`                   | `GovernanceContext` | Create frozen context for agents   |
+| `get_org()`           | --                                          | `CompiledOrg`       | Read the compiled organization     |
+| `get_node()`          | `address`                                   | `OrgNode` or `None` | Check that an address exists       |
 
 ## Code Walkthrough
 
@@ -137,8 +141,8 @@ This defines a three-role hierarchy: VP Operations -> Infrastructure Lead -> SRE
 engine = GovernanceEngine(org_def)
 
 # The engine compiled the org internally
-assert engine._compiled_org.org_id == "engine-demo"
-assert "D1-R1" in engine._compiled_org.nodes
+assert engine.get_org().org_id == "engine-demo"
+assert "D1-R1" in engine.get_org().nodes
 ```
 
 Pass an `OrgDefinition` and the engine compiles it internally. You can also pass a pre-compiled `CompiledOrg` to skip recompilation.
@@ -222,7 +226,7 @@ engine.set_role_envelope(
 )
 ```
 
-Notice the monotonic tightening: the VP can approve, but the Lead cannot. The VP can spend $100K, the Lead only $10K. The `defining_role_address` records who set the envelope -- the Board defines the VP's, the VP defines the Lead's.
+Notice the monotonic tightening: the VP can approve, but the Lead cannot. The VP can spend up to $100K on one action, the Lead only $10K. The `defining_role_address` records who set the envelope -- the Board defines the VP's, the VP defines the Lead's.
 
 ### verify_action() -- Allowed Action
 
@@ -260,9 +264,21 @@ low_cost_verdict = engine.verify_action(
     {"cost": 100.0},
 )
 assert low_cost_verdict.allowed is True
+
+# Above requires_approval_above_usd (5000) the action waits for a human
+held_verdict = engine.verify_action("D1-R1-T1-R1", "provision", {"cost": 6000.0})
+assert held_verdict.level == "held"
+assert held_verdict.allowed is False
+assert held_verdict.is_blocked is False  # So check allowed, not is_blocked
+
+# Above max_spend_usd (10000) the action is blocked
+over_verdict = engine.verify_action("D1-R1-T1-R1", "provision", {"cost": 20000.0})
+assert over_verdict.level == "blocked"
 ```
 
-Passing a `cost` in the context dict triggers financial envelope checks. $100 is within the Lead's $10K budget, so it is approved.
+Passing a `cost` in the context dict triggers financial envelope checks. $100 is within the Lead's $10K limit for one action, so it is approved. $6,000 is held: a person must approve it first, so your code must not run it yet. Always decide with `verdict.allowed`. `is_blocked` is `False` for a held action.
+
+> **Not a budget:** `max_spend_usd` and `requires_approval_above_usd` apply to each action. The engine keeps no running total, so many small actions can together cost far more than the limit. Record the total in your own accounts, and refuse an action when the total would go over your budget.
 
 ### check_access() -- Knowledge Access
 
@@ -276,7 +292,7 @@ ops_doc = KnowledgeItem(
 decision = engine.check_access(
     role_address="D1-R1-T1-R1-R1",
     knowledge_item=ops_doc,
-    posture=TrustPosture.DELEGATED,
+    posture=TrustPosture.AUTONOMOUS,
 )
 
 assert decision.allowed is True  # SRE is in the same team
@@ -294,7 +310,7 @@ secret_doc = KnowledgeItem(
 secret_decision = engine.check_access(
     role_address="D1-R1-T1-R1-R1",
     knowledge_item=secret_doc,
-    posture=TrustPosture.DELEGATED,
+    posture=TrustPosture.AUTONOMOUS,
 )
 
 assert secret_decision.allowed is False
@@ -318,27 +334,42 @@ Verdicts serialize to dictionaries for logging and audit trails.
 ### Thread Safety
 
 ```python
-import threading
+from concurrent.futures import ThreadPoolExecutor
 
-assert isinstance(engine._lock, threading.Lock)
+with ThreadPoolExecutor(max_workers=8) as pool:
+    parallel = list(
+        pool.map(lambda _: engine.verify_action("D1-R1-T1-R1", "deploy"), range(50))
+    )
+
+assert len(parallel) == 50
+assert all(v.level == "auto_approved" for v in parallel)
 ```
 
-The engine uses a `threading.Lock` to ensure all public methods are thread-safe.
+The engine uses a lock, so many threads can share one engine.
 
-### Fail-Closed Behavior
+### Bad Input Is Blocked, but a Missing Envelope Is Not
 
 ```python
+# A cost that is not a real number cannot be compared with a limit
+nan_verdict = engine.verify_action("D1-R1-T1-R1", "provision", {"cost": float("nan")})
+assert nan_verdict.level == "blocked"
+
+# Watch out: this address does not exist, and the action is approved
 unknown_verdict = engine.verify_action("D99-R99", "some_action")
-assert isinstance(unknown_verdict, GovernanceVerdict)
-assert unknown_verdict.level in ("auto_approved", "blocked", "flagged", "held")
+assert unknown_verdict.level == "auto_approved"
 ```
 
-Even for unknown roles, `verify_action()` returns a valid verdict rather than raising an exception.
+No envelope means no limits. So do two things. Give every role an envelope, and check that the address exists before you ask for a verdict:
+
+```python
+assert engine.get_node("D99-R99") is None
+assert engine.get_node("D1-R1-T1-R1") is not None
+```
 
 ## Exercises
 
 1. Create an OrgDefinition with two departments (Engineering and Finance), each with one team and two roles. Set different clearance levels and envelopes for each role. Verify that actions allowed in Engineering are blocked in Finance.
-2. Test the fail-closed behavior: call `verify_action()` with an address that does not exist in the org. What verdict level do you get? Why is this the safe default?
+2. Write a function `safe_verify(engine, address, action)`. It must refuse an address that does not exist, and a role without an envelope (`engine.compute_envelope(address)` returns `None`). Otherwise it returns the verdict of `verify_action()`. Test it with `"D99-R99"`. Why is `verify_action()` alone not enough?
 3. Use `check_access()` to test whether a CONFIDENTIAL-cleared role can access a RESTRICTED document (should succeed) and a SECRET document (should fail). Verify the `step_failed` value.
 
 ## Key Takeaways
@@ -347,6 +378,9 @@ Even for unknown roles, `verify_action()` returns a valid verdict rather than ra
 - `verify_action()` combines vacancy, envelope, and gradient checks into one call
 - `check_access()` evaluates knowledge access with clearance, ownership, and posture
 - Both decision APIs are fail-closed: exceptions produce BLOCKED/DENY verdicts
+- A role without an envelope has no limits, and an unknown address is approved. Check both yourself
+- Spending limits apply to each action. Keep the total yourself
+- Run an action only when `verdict.allowed` is `True`. A held action is not blocked, but it must wait
 - All public methods acquire a lock for thread safety
 - Verdicts serialize to dictionaries for audit trails
 - The engine accepts either OrgDefinition (compiles internally) or pre-compiled CompiledOrg

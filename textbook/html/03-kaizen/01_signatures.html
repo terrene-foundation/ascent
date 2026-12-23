@@ -76,9 +76,19 @@ the agent’s capabilities transparent.</li>
 <p>The <code>Signature</code> class uses a metaclass
 (<code>SignatureMeta</code>) that processes class definitions at import
 time. It extracts <code>InputField</code> and <code>OutputField</code>
-instances from class annotations and stores them in
-<code>_signature_inputs</code> and <code>_signature_outputs</code>
-dictionaries.</p>
+instances from class annotations and stores them in two dictionaries,
+<code>_signature_inputs</code> and <code>_signature_outputs</code>.</p>
+<p>Each field is stored as a plain dictionary, not as an
+<code>InputField</code> object. An input field has the keys
+<code>type</code>, <code>desc</code>, <code>default</code>,
+<code>required</code> and <code>metadata</code>. An output field has
+<code>type</code>, <code>desc</code> and <code>metadata</code>.</p>
+<blockquote>
+<p><strong>Important:</strong> Do not add
+<code>from __future__ import annotations</code> to a file with
+Signatures. It turns every field type into text, and the model is then
+told that all output fields are strings.</p>
+</blockquote>
 <h3 id="intent-and-guidelines">Intent and Guidelines</h3>
 <p>Beyond the docstring, signatures support:</p>
 <ul>
@@ -88,12 +98,12 @@ exists.</li>
 the agent should behave).</li>
 </ul>
 <h2 id="key-api">Key API</h2>
-<table style="width:100%;">
+<table>
 <colgroup>
 <col style="width: 24%" />
 <col style="width: 30%" />
-<col style="width: 17%" />
-<col style="width: 28%" />
+<col style="width: 14%" />
+<col style="width: 31%" />
 </colgroup>
 <thead>
 <tr>
@@ -130,49 +140,81 @@ the agent should behave).</li>
 <td>Declare an output field</td>
 </tr>
 <tr>
-<td><code>cls._signature_inputs</code></td>
+<td><code>sig.inputs</code>, <code>sig.outputs</code></td>
 <td>–</td>
-<td><code>dict[str, InputField]</code></td>
-<td>All input fields</td>
+<td><code>list[str]</code></td>
+<td>Field names, in order</td>
 </tr>
 <tr>
-<td><code>cls._signature_outputs</code></td>
+<td><code>sig.input_fields</code></td>
 <td>–</td>
-<td><code>dict[str, OutputField]</code></td>
-<td>All output fields</td>
+<td><code>dict[str, dict]</code></td>
+<td>Input fields by name</td>
 </tr>
 <tr>
-<td><code>cls._signature_intent</code></td>
+<td><code>sig.output_fields</code></td>
+<td>–</td>
+<td><code>dict[str, dict]</code></td>
+<td>Output fields by name</td>
+</tr>
+<tr>
+<td><code>sig.instructions</code></td>
+<td>–</td>
+<td><code>str</code></td>
+<td>The class docstring</td>
+</tr>
+<tr>
+<td><code>sig.intent</code></td>
 <td>–</td>
 <td><code>str</code></td>
 <td>The intent statement</td>
 </tr>
 <tr>
-<td><code>cls._signature_guidelines</code></td>
+<td><code>sig.guidelines</code></td>
 <td>–</td>
 <td><code>list[str]</code></td>
 <td>Behavioral guidelines</td>
 </tr>
 <tr>
-<td><code>field.required</code></td>
+<td><code>cls._signature_inputs</code></td>
+<td>–</td>
+<td><code>dict[str, dict]</code></td>
+<td>Input fields, read from the class</td>
+</tr>
+<tr>
+<td><code>cls._signature_outputs</code></td>
+<td>–</td>
+<td><code>dict[str, dict]</code></td>
+<td>Output fields, read from the class</td>
+</tr>
+<tr>
+<td><code>field["type"]</code></td>
+<td>–</td>
+<td><code>type</code></td>
+<td>The type from the annotation</td>
+</tr>
+<tr>
+<td><code>field["required"]</code></td>
 <td>–</td>
 <td><code>bool</code></td>
-<td>True if no default value</td>
+<td>True if no default value (input fields only)</td>
 </tr>
 <tr>
-<td><code>field.default</code></td>
+<td><code>field["default"]</code></td>
 <td>–</td>
 <td><code>Any</code></td>
-<td>Default value (if set)</td>
+<td>Default value, or <code>None</code> (input fields only)</td>
 </tr>
 <tr>
-<td><code>field.metadata</code></td>
+<td><code>field["metadata"]</code></td>
 <td>–</td>
 <td><code>dict</code></td>
 <td>Extra keyword arguments</td>
 </tr>
 </tbody>
 </table>
+<p><code>sig</code> is an instance, for example
+<code>QASignature()</code>. <code>cls</code> is the class itself.</p>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
 <h3 id="step-1-class-based-signature-recommended">Step 1: Class-Based
 Signature (Recommended)</h3>
@@ -198,72 +240,92 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;confidence&quot;</span> <span class="kw">in</span> QASignature._signature_outputs</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>question_field <span class="op">=</span> QASignature._signature_inputs[<span class="st">&quot;question&quot;</span>]</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> question_field.required <span class="kw">is</span> <span class="va">True</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>context_field <span class="op">=</span> QASignature._signature_inputs[<span class="st">&quot;context&quot;</span>]</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> context_field.required <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> context_field.default <span class="op">==</span> <span class="st">&quot;&quot;</span></span></code></pre></div>
-<h3 id="step-3-intent-and-guidelines">Step 3: Intent and Guidelines</h3>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> question_field[<span class="st">&quot;type&quot;</span>] <span class="kw">is</span> <span class="bu">str</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> question_field[<span class="st">&quot;required&quot;</span>] <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>context_field <span class="op">=</span> QASignature._signature_inputs[<span class="st">&quot;context&quot;</span>]</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> context_field[<span class="st">&quot;required&quot;</span>] <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> context_field[<span class="st">&quot;default&quot;</span>] <span class="op">==</span> <span class="st">&quot;&quot;</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>confidence_field <span class="op">=</span> QASignature._signature_outputs[<span class="st">&quot;confidence&quot;</span>]</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> confidence_field[<span class="st">&quot;type&quot;</span>] <span class="kw">is</span> <span class="bu">float</span></span></code></pre></div>
+<p>An instance gives you the same information through public
+properties:</p>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> CustomerSupportSignature(Signature):</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;You are a customer support agent for an e-commerce platform.&quot;&quot;&quot;</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    __intent__ <span class="op">=</span> <span class="st">&quot;Resolve customer issues efficiently and empathetically&quot;</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    __guidelines__ <span class="op">=</span> [</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Acknowledge concerns before proposing solutions&quot;</span>,</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Use empathetic language&quot;</span>,</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Escalate if unresolved in 3 turns&quot;</span>,</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    ]</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    customer_message: <span class="bu">str</span> <span class="op">=</span> InputField(description<span class="op">=</span><span class="st">&quot;Customer&#39;s message&quot;</span>)</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    order_history: <span class="bu">str</span> <span class="op">=</span> InputField(description<span class="op">=</span><span class="st">&quot;Recent order history&quot;</span>, default<span class="op">=</span><span class="st">&quot;&quot;</span>)</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    response: <span class="bu">str</span> <span class="op">=</span> OutputField(description<span class="op">=</span><span class="st">&quot;Support response&quot;</span>)</span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    action: <span class="bu">str</span> <span class="op">=</span> OutputField(description<span class="op">=</span><span class="st">&quot;Action: resolve, escalate, transfer&quot;</span>)</span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> CustomerSupportSignature._signature_intent <span class="op">==</span> (</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Resolve customer issues efficiently and empathetically&quot;</span></span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(CustomerSupportSignature._signature_guidelines) <span class="op">==</span> <span class="dv">3</span></span></code></pre></div>
-<h3 id="step-4-programmatic-creation">Step 4: Programmatic Creation</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>qa <span class="op">=</span> QASignature()</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> qa.inputs <span class="op">==</span> [<span class="st">&quot;question&quot;</span>, <span class="st">&quot;context&quot;</span>]</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> qa.outputs <span class="op">==</span> [<span class="st">&quot;answer&quot;</span>, <span class="st">&quot;confidence&quot;</span>]</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> qa.input_fields[<span class="st">&quot;question&quot;</span>][<span class="st">&quot;required&quot;</span>] <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> qa.instructions <span class="op">==</span> <span class="st">&quot;You are a helpful question-answering assistant.&quot;</span></span></code></pre></div>
+<h3 id="step-3-intent-and-guidelines">Step 3: Intent and Guidelines</h3>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>sig <span class="op">=</span> Signature(</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    inputs<span class="op">=</span>[<span class="st">&quot;query&quot;</span>, <span class="st">&quot;context&quot;</span>],</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    outputs<span class="op">=</span>[<span class="st">&quot;result&quot;</span>],</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;search&quot;</span>,</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    description<span class="op">=</span><span class="st">&quot;Search for relevant information&quot;</span>,</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> CustomerSupportSignature(Signature):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;You are a customer support agent for an e-commerce platform.&quot;&quot;&quot;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    __intent__ <span class="op">=</span> <span class="st">&quot;Resolve customer issues efficiently and empathetically&quot;</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    __guidelines__ <span class="op">=</span> [</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Acknowledge concerns before proposing solutions&quot;</span>,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Use empathetic language&quot;</span>,</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Escalate if unresolved in 3 turns&quot;</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    customer_message: <span class="bu">str</span> <span class="op">=</span> InputField(description<span class="op">=</span><span class="st">&quot;Customer&#39;s message&quot;</span>)</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    order_history: <span class="bu">str</span> <span class="op">=</span> InputField(description<span class="op">=</span><span class="st">&quot;Recent order history&quot;</span>, default<span class="op">=</span><span class="st">&quot;&quot;</span>)</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    response: <span class="bu">str</span> <span class="op">=</span> OutputField(description<span class="op">=</span><span class="st">&quot;Support response&quot;</span>)</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    action: <span class="bu">str</span> <span class="op">=</span> OutputField(description<span class="op">=</span><span class="st">&quot;Action to take: resolve, escalate, transfer&quot;</span>)</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> CustomerSupportSignature._signature_intent <span class="op">==</span> (</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Resolve customer issues efficiently and empathetically&quot;</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(CustomerSupportSignature._signature_guidelines) <span class="op">==</span> <span class="dv">3</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>support <span class="op">=</span> CustomerSupportSignature()</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> support.intent <span class="op">==</span> <span class="st">&quot;Resolve customer issues efficiently and empathetically&quot;</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> support.guidelines[<span class="dv">1</span>] <span class="op">==</span> <span class="st">&quot;Use empathetic language&quot;</span></span></code></pre></div>
+<h3 id="step-4-programmatic-creation">Step 4: Programmatic Creation</h3>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>sig <span class="op">=</span> Signature(</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    inputs<span class="op">=</span>[<span class="st">&quot;query&quot;</span>, <span class="st">&quot;context&quot;</span>],</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    outputs<span class="op">=</span>[<span class="st">&quot;result&quot;</span>],</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;search&quot;</span>,</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    description<span class="op">=</span><span class="st">&quot;Search for relevant information&quot;</span>,</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> sig.inputs <span class="op">==</span> [<span class="st">&quot;query&quot;</span>, <span class="st">&quot;context&quot;</span>]</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> sig.outputs <span class="op">==</span> [<span class="st">&quot;result&quot;</span>]</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> sig.name <span class="op">==</span> <span class="st">&quot;search&quot;</span></span></code></pre></div>
 <p>Use programmatic creation when inputs/outputs are determined at
 runtime.</p>
 <h3 id="step-5-signature-inheritance">Step 5: Signature Inheritance</h3>
-<div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> DetailedQA(QASignature):</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Extended QA with source citations.&quot;&quot;&quot;</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    sources: <span class="bu">str</span> <span class="op">=</span> OutputField(description<span class="op">=</span><span class="st">&quot;List of sources used&quot;</span>)</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;question&quot;</span> <span class="kw">in</span> DetailedQA._signature_inputs   <span class="co"># Inherited</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;answer&quot;</span> <span class="kw">in</span> DetailedQA._signature_outputs     <span class="co"># Inherited</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;sources&quot;</span> <span class="kw">in</span> DetailedQA._signature_outputs    <span class="co"># Added</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> DetailedQA(QASignature):</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Extended QA with source citations.&quot;&quot;&quot;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    sources: <span class="bu">str</span> <span class="op">=</span> OutputField(description<span class="op">=</span><span class="st">&quot;List of sources used&quot;</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;question&quot;</span> <span class="kw">in</span> DetailedQA._signature_inputs   <span class="co"># Inherited</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;answer&quot;</span> <span class="kw">in</span> DetailedQA._signature_outputs     <span class="co"># Inherited</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;sources&quot;</span> <span class="kw">in</span> DetailedQA._signature_outputs    <span class="co"># Added</span></span></code></pre></div>
 <p>Child fields merge with parent fields. On name collision, the child
 field wins.</p>
 <h3 id="step-6-field-metadata">Step 6: Field Metadata</h3>
-<div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> RichSignature(Signature):</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Signature with rich field metadata.&quot;&quot;&quot;</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    data: <span class="bu">str</span> <span class="op">=</span> InputField(</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>        description<span class="op">=</span><span class="st">&quot;Input data&quot;</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>        <span class="bu">format</span><span class="op">=</span><span class="st">&quot;json&quot;</span>,</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>        max_length<span class="op">=</span><span class="dv">10000</span>,</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    result: <span class="bu">str</span> <span class="op">=</span> OutputField(description<span class="op">=</span><span class="st">&quot;Processed result&quot;</span>)</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>data_field <span class="op">=</span> RichSignature._signature_inputs[<span class="st">&quot;data&quot;</span>]</span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> data_field.metadata.get(<span class="st">&quot;format&quot;</span>) <span class="op">==</span> <span class="st">&quot;json&quot;</span></span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> data_field.metadata.get(<span class="st">&quot;max_length&quot;</span>) <span class="op">==</span> <span class="dv">10000</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> RichSignature(Signature):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Signature with rich field metadata.&quot;&quot;&quot;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    data: <span class="bu">str</span> <span class="op">=</span> InputField(</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>        description<span class="op">=</span><span class="st">&quot;Input data&quot;</span>,</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>        <span class="bu">format</span><span class="op">=</span><span class="st">&quot;json&quot;</span>,</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        max_length<span class="op">=</span><span class="dv">10000</span>,</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    result: <span class="bu">str</span> <span class="op">=</span> OutputField(description<span class="op">=</span><span class="st">&quot;Processed result&quot;</span>)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>data_field <span class="op">=</span> RichSignature._signature_inputs[<span class="st">&quot;data&quot;</span>]</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> data_field[<span class="st">&quot;metadata&quot;</span>][<span class="st">&quot;format&quot;</span>] <span class="op">==</span> <span class="st">&quot;json&quot;</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> data_field[<span class="st">&quot;metadata&quot;</span>][<span class="st">&quot;max_length&quot;</span>] <span class="op">==</span> <span class="dv">10000</span></span></code></pre></div>
 <p>Extra keyword arguments on
-<code>InputField</code>/<code>OutputField</code> are stored in
-<code>field.metadata</code>.</p>
+<code>InputField</code>/<code>OutputField</code> are stored under the
+field’s <code>"metadata"</code> key.</p>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -293,6 +355,11 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <td>Minimal output fields</td>
 <td>Agent response lacks structure</td>
 <td>Include all expected output dimensions</td>
+</tr>
+<tr>
+<td>Writing <code>field.required</code></td>
+<td>Fields are dictionaries</td>
+<td>Write <code>field["required"]</code></td>
 </tr>
 <tr>
 <td>Putting logic in signatures</td>
@@ -334,8 +401,8 @@ optional.</li>
 high-level purpose and behavioral constraints.</li>
 <li>Signatures support inheritance – child fields merge with parent
 fields.</li>
-<li>Extra keyword arguments on fields are stored in
-<code>field.metadata</code>.</li>
+<li>Extra keyword arguments on fields are stored under the field’s
+<code>"metadata"</code> key.</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p><a href="02_delegate.html">Chapter 2: Delegate</a> – Use Delegate, the

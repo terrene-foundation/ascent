@@ -38,9 +38,9 @@ to fully customized), and understand the single-shot execution strategy
 that underpins interactive agents.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
-<li>Python 3.10+ installed</li>
-<li>Kailash Kaizen installed
-(<code>pip install kailash-kaizen</code>)</li>
+<li>Python 3.11+ installed</li>
+<li>Kaizen Agents installed (<code>pip install kaizen-agents</code>;
+this also installs Kailash Kaizen)</li>
 <li>Completion of Chapter 1 (Delegate with Tools &amp; Events)</li>
 <li>Understanding of the BaseAgent class hierarchy</li>
 </ul>
@@ -166,18 +166,16 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents.specialized.simple_qa <span class="im">import</span> (</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    SimpleQAAgent,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    SimpleQAConfig,</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    QASignature,</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.core.base_agent <span class="im">import</span> BaseAgent</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.signatures <span class="im">import</span> InputField, OutputField, Signature</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;claude-sonnet-4-20250514&quot;</span>)</span></code></pre></div>
-<p>SimpleQAAgent lives in
-<code>kaizen_agents.agents.specialized.simple_qa</code>. It extends
-<code>BaseAgent</code> from the core Kaizen framework. The
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents <span class="im">import</span> SimpleQAAgent</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents.specialized.simple_qa <span class="im">import</span> QASignature, SimpleQAConfig</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.core.base_agent <span class="im">import</span> BaseAgent</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;offline-demo&quot; is only a label for when no model is configured.</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;offline-demo&quot;</span>)</span></code></pre></div>
+<p>SimpleQAAgent is imported from <code>kaizen_agents.agents</code>. Its
+config and signature live in
+<code>kaizen_agents.agents.specialized.simple_qa</code>. The agent
+extends <code>BaseAgent</code> from the core Kaizen framework. The
 <code>QASignature</code> defines the structured I/O contract.</p>
 <h3 id="qasignature-structured-io">QASignature – Structured I/O</h3>
 <div class="sourceCode" id="cb2"><pre
@@ -189,18 +187,19 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;confidence&quot;</span> <span class="kw">in</span> QASignature._signature_outputs</span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;reasoning&quot;</span> <span class="kw">in</span> QASignature._signature_outputs</span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="co"># context has a default (optional), question does not (required)</span></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>context_field <span class="op">=</span> QASignature._signature_inputs[<span class="st">&quot;context&quot;</span>]</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> context_field.required <span class="kw">is</span> <span class="va">False</span>, <span class="st">&quot;Context is optional&quot;</span></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>question_field <span class="op">=</span> QASignature._signature_inputs[<span class="st">&quot;question&quot;</span>]</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> question_field.required <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;Question is required&quot;</span></span></code></pre></div>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Each field is stored as a dictionary. context has a default, so it is</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># optional. question has no default, so it is required.</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>context_field <span class="op">=</span> QASignature._signature_inputs[<span class="st">&quot;context&quot;</span>]</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> context_field[<span class="st">&quot;required&quot;</span>] <span class="kw">is</span> <span class="va">False</span>, <span class="st">&quot;Context is optional&quot;</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>question_field <span class="op">=</span> QASignature._signature_inputs[<span class="st">&quot;question&quot;</span>]</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> question_field[<span class="st">&quot;required&quot;</span>] <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;Question is required&quot;</span></span></code></pre></div>
 <p><code>QASignature</code> defines two inputs (<code>question</code> is
 required, <code>context</code> is optional) and three outputs
 (<code>answer</code>, <code>confidence</code>, <code>reasoning</code>).
-The LLM fills in the output fields based on the input fields. The
-<code>required</code> flag on each field controls whether the agent
-validates its presence before calling the LLM.</p>
+The LLM fills in the output fields based on the input fields. Each field
+is stored as a dictionary. Its <code>required</code> entry says whether
+the field must be given.</p>
 <h3 id="simpleqaconfig-sensible-defaults">SimpleQAConfig – Sensible
 Defaults</h3>
 <div class="sourceCode" id="cb3"><pre
@@ -233,10 +232,11 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(agent, SimpleQAAgent)</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(agent, BaseAgent), <span class="st">&quot;SimpleQAAgent extends BaseAgent&quot;</span></span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent.qa_config <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
-<p>With just a provider, SimpleQAAgent works immediately. It reads
-<code>KAIZEN_*</code> environment variables or falls back to defaults.
-This is the zero-config pattern – no boilerplate required to get
-started.</p>
+<p>Every argument is optional. Settings you leave out come from
+<code>KAIZEN_*</code> environment variables, or from the defaults. Here
+we set only the provider: <code>"mock"</code> is an offline provider, so
+no API key is needed. For real use, also set the model yourself, because
+the default is an older OpenAI model.</p>
 <h3 id="progressive-configuration-via-constructor">Progressive
 Configuration via Constructor</h3>
 <div class="sourceCode" id="cb5"><pre
@@ -374,7 +374,9 @@ tools</td>
 <code>run(question="")</code> and verify the error response contains
 <code>"INVALID_INPUT"</code> with zero confidence.</li>
 <li>Compare the <code>QASignature</code> fields with those of a custom
-<code>Signature</code> you define. Create a new signature with
+<code>Signature</code> you define. Import <code>Signature</code>,
+<code>InputField</code> and <code>OutputField</code> from
+<code>kaizen</code>. Create a new signature with
 <code>InputField(description="...")</code> and
 <code>OutputField(description="...")</code> and verify that
 <code>_signature_inputs</code> and <code>_signature_outputs</code> are

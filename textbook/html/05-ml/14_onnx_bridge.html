@@ -40,10 +40,10 @@ ONNX support an optional optimization rather than a hard
 requirement.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
-<li>Python 3.10+ installed</li>
+<li>Python 3.11+ installed</li>
 <li>Kailash ML installed (<code>pip install kailash-ml</code>)</li>
-<li>Optional: <code>skl2onnx</code> and <code>onnxruntime</code> for
-full export and validation</li>
+<li><code>skl2onnx</code> and <code>onnxruntime</code>, which are
+installed with kailash-ml</li>
 <li>Completed <a href="13_inference_server.html">Chapter 13:
 InferenceServer</a></li>
 <li>Familiarity with sklearn model training</li>
@@ -51,19 +51,26 @@ InferenceServer</a></li>
 <h2 id="concepts">Concepts</h2>
 <h3 id="concept-1-pre-flight-compatibility-check">Concept 1: Pre-Flight
 Compatibility Check</h3>
-<p>Before exporting, <code>check_compatibility()</code> verifies whether
-a model can be converted to ONNX. It returns an
+<p>Before exporting, <code>check_compatibility()</code> looks up whether
+a converter exists for this kind of model. It returns an
 <code>OnnxCompatibility</code> object with a <code>compatible</code>
-flag, a <code>confidence</code> level (“guaranteed”, “likely”,
-“unsupported”), the framework name, and the model type. This avoids
-wasted export attempts on unsupported models.</p>
+flag, a <code>confidence</code> level (“guaranteed”, “best_effort”,
+“unsupported”), the framework name, and the model type.</p>
+<blockquote>
+<p><strong>“guaranteed” is not a test:</strong> This is a quick lookup
+by framework name. It does not try your model, and it answers
+<code>compatible=True</code> for almost everything. For example, it
+calls xgboost models compatible, but <code>export()</code> in kailash-ml
+0.9.0 handles only the sklearn and lightgbm frameworks. Only
+<code>validate()</code> tells you that a file gives the right
+answers.</p>
+</blockquote>
 <ul>
-<li><strong>What</strong>: A pre-export check that determines if a model
-can be converted to ONNX</li>
+<li><strong>What</strong>: A quick pre-export lookup</li>
 <li><strong>Why</strong>: Not all model types support ONNX export;
 checking first saves time and provides clear diagnostics</li>
-<li><strong>How</strong>: Maps the model’s class name against a registry
-of known-compatible sklearn types</li>
+<li><strong>How</strong>: Looks up the framework name in a built-in
+table</li>
 <li><strong>When</strong>: Before calling <code>export()</code>,
 especially when handling models of unknown type</li>
 </ul>
@@ -78,21 +85,26 @@ optimization path.</p>
 <ul>
 <li><strong>What</strong>: An export method that returns a result object
 rather than raising on failure</li>
-<li><strong>Why</strong>: ONNX export depends on optional libraries
-(<code>skl2onnx</code>); missing dependencies should not crash the
-application</li>
+<li><strong>Why</strong>: Not every model can be converted; a failed
+export should not crash the application</li>
 <li><strong>How</strong>: Internally catches all export errors and wraps
 them in the result object</li>
 <li><strong>When</strong>: Always – even with guaranteed compatibility,
-export can fail due to missing libraries</li>
+export can fail for your model</li>
 </ul>
 <h3 id="concept-3-numerical-validation">Concept 3: Numerical
 Validation</h3>
 <p>After export, <code>validate()</code> compares native sklearn
 predictions against ONNX runtime predictions on the same input data. It
 reports <code>max_diff</code>, <code>mean_diff</code>, and whether the
-differences fall within a specified tolerance. This catches numerical
-precision issues that could affect production predictions.</p>
+differences fall within a specified tolerance. This catches files that
+give wrong answers.</p>
+<p>A successful export only means that a file was written. For a
+classifier, <code>validate()</code> compares the predicted labels, not
+the probabilities. Labels must be numbers: with text labels such as
+<code>"yes"</code>, validation reports <code>valid=False</code>. Use
+rows that look like your real data, and validate again after you upgrade
+<code>onnxruntime</code> or <code>skl2onnx</code>.</p>
 <ul>
 <li><strong>What</strong>: A post-export check that verifies ONNX
 predictions match native predictions</li>
@@ -105,8 +117,8 @@ deploying the ONNX model</li>
 </ul>
 <h3 id="concept-4-feature-detection">Concept 4: Feature Detection</h3>
 <p>OnnxBridge can determine the number of input features from three
-sources (in priority order): an explicit <code>schema</code> parameter,
-an explicit <code>n_features</code> parameter, or the model’s
+sources (in priority order): an explicit <code>n_features</code>
+parameter, an explicit <code>schema</code> parameter, or the model’s
 <code>n_features_in_</code> attribute (set by sklearn after fitting). If
 none are available, export fails with a clear error.</p>
 <ul>
@@ -114,9 +126,9 @@ none are available, export fails with a clear error.</p>
 for ONNX graph construction</li>
 <li><strong>Why</strong>: ONNX requires fixed input dimensions at export
 time</li>
-<li><strong>How</strong>: Checks
-<code>schema.input_schema.features</code>, then <code>n_features</code>,
-then <code>model.n_features_in_</code></li>
+<li><strong>How</strong>: Checks <code>n_features</code>, then
+<code>schema.input_schema.features</code>, then
+<code>model.n_features_in_</code></li>
 <li><strong>When</strong>: During <code>export()</code> – you can omit
 explicit dimensions if the model has been fitted</li>
 </ul>
@@ -254,70 +266,72 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-84"><a href="#cb1-84" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-85"><a href="#cb1-85" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">isinstance</span>(result, OnnxExportResult)</span>
 <span id="cb1-86"><a href="#cb1-86" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-87"><a href="#cb1-87" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> result.success:</span>
-<span id="cb1-88"><a href="#cb1-88" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> result.onnx_path <span class="op">==</span> output_path</span>
-<span id="cb1-89"><a href="#cb1-89" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> output_path.exists()</span>
-<span id="cb1-90"><a href="#cb1-90" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> result.model_size_bytes <span class="op">&gt;</span> <span class="dv">0</span></span>
+<span id="cb1-87"><a href="#cb1-87" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> result.success <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb1-88"><a href="#cb1-88" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> result.onnx_path <span class="op">==</span> output_path</span>
+<span id="cb1-89"><a href="#cb1-89" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> output_path.exists()</span>
+<span id="cb1-90"><a href="#cb1-90" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> result.model_size_bytes <span class="op">&gt;</span> <span class="dv">0</span></span>
 <span id="cb1-91"><a href="#cb1-91" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-92"><a href="#cb1-92" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 5. validate() — numerical correctness ──────────────</span></span>
-<span id="cb1-93"><a href="#cb1-93" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-94"><a href="#cb1-94" aria-hidden="true" tabindex="-1"></a>        validation <span class="op">=</span> bridge.validate(</span>
-<span id="cb1-95"><a href="#cb1-95" aria-hidden="true" tabindex="-1"></a>            rf, output_path, X_train, tolerance<span class="op">=</span><span class="fl">1e-4</span>,</span>
-<span id="cb1-96"><a href="#cb1-96" aria-hidden="true" tabindex="-1"></a>        )</span>
-<span id="cb1-97"><a href="#cb1-97" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-98"><a href="#cb1-98" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">isinstance</span>(validation, OnnxValidationResult)</span>
-<span id="cb1-99"><a href="#cb1-99" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> validation.valid:</span>
-<span id="cb1-100"><a href="#cb1-100" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> validation.max_diff <span class="op">&lt;=</span> <span class="fl">1e-4</span></span>
-<span id="cb1-101"><a href="#cb1-101" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-102"><a href="#cb1-102" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
-<span id="cb1-103"><a href="#cb1-103" aria-hidden="true" tabindex="-1"></a>        <span class="co"># skl2onnx not installed — export gracefully skipped</span></span>
-<span id="cb1-104"><a href="#cb1-104" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> result.error_message <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb1-105"><a href="#cb1-105" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-106"><a href="#cb1-106" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 6. export() — infer n_features from model ──────────────────────</span></span>
+<span id="cb1-92"><a href="#cb1-92" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ── 5. validate() — numerical correctness ──────────────────</span></span>
+<span id="cb1-93"><a href="#cb1-93" aria-hidden="true" tabindex="-1"></a>    <span class="co"># A successful export only means that a file was written.</span></span>
+<span id="cb1-94"><a href="#cb1-94" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-95"><a href="#cb1-95" aria-hidden="true" tabindex="-1"></a>    validation <span class="op">=</span> bridge.validate(</span>
+<span id="cb1-96"><a href="#cb1-96" aria-hidden="true" tabindex="-1"></a>        rf, output_path, X_train, tolerance<span class="op">=</span><span class="fl">1e-4</span>,</span>
+<span id="cb1-97"><a href="#cb1-97" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb1-98"><a href="#cb1-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-99"><a href="#cb1-99" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">isinstance</span>(validation, OnnxValidationResult)</span>
+<span id="cb1-100"><a href="#cb1-100" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> validation.valid <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb1-101"><a href="#cb1-101" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> validation.max_diff <span class="op">&lt;=</span> <span class="fl">1e-4</span></span>
+<span id="cb1-102"><a href="#cb1-102" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-103"><a href="#cb1-103" aria-hidden="true" tabindex="-1"></a>    <span class="co"># validate() catches a wrong file: the ridge model does not match</span></span>
+<span id="cb1-104"><a href="#cb1-104" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the classifier&#39;s file</span></span>
+<span id="cb1-105"><a href="#cb1-105" aria-hidden="true" tabindex="-1"></a>    mismatch <span class="op">=</span> bridge.validate(ridge, output_path, X_train)</span>
+<span id="cb1-106"><a href="#cb1-106" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> mismatch.valid <span class="kw">is</span> <span class="va">False</span></span>
 <span id="cb1-107"><a href="#cb1-107" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-108"><a href="#cb1-108" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> tmpdir:</span>
-<span id="cb1-109"><a href="#cb1-109" aria-hidden="true" tabindex="-1"></a>    auto_result <span class="op">=</span> bridge.export(</span>
-<span id="cb1-110"><a href="#cb1-110" aria-hidden="true" tabindex="-1"></a>        rf, <span class="st">&quot;sklearn&quot;</span>, output_path<span class="op">=</span>Path(tmpdir) <span class="op">/</span> <span class="st">&quot;auto.onnx&quot;</span>,</span>
-<span id="cb1-111"><a href="#cb1-111" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb1-112"><a href="#cb1-112" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">isinstance</span>(auto_result, OnnxExportResult)</span>
-<span id="cb1-113"><a href="#cb1-113" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-114"><a href="#cb1-114" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 7. export() — unsupported framework ─────────────────────────────</span></span>
+<span id="cb1-108"><a href="#cb1-108" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 6. export() — infer n_features from model ──────────────────────</span></span>
+<span id="cb1-109"><a href="#cb1-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-110"><a href="#cb1-110" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> tmpdir:</span>
+<span id="cb1-111"><a href="#cb1-111" aria-hidden="true" tabindex="-1"></a>    auto_result <span class="op">=</span> bridge.export(</span>
+<span id="cb1-112"><a href="#cb1-112" aria-hidden="true" tabindex="-1"></a>        rf, <span class="st">&quot;sklearn&quot;</span>, output_path<span class="op">=</span>Path(tmpdir) <span class="op">/</span> <span class="st">&quot;auto.onnx&quot;</span>,</span>
+<span id="cb1-113"><a href="#cb1-113" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb1-114"><a href="#cb1-114" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> auto_result.success <span class="kw">is</span> <span class="va">True</span></span>
 <span id="cb1-115"><a href="#cb1-115" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-116"><a href="#cb1-116" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> tmpdir:</span>
-<span id="cb1-117"><a href="#cb1-117" aria-hidden="true" tabindex="-1"></a>    unsupported_result <span class="op">=</span> bridge.export(</span>
-<span id="cb1-118"><a href="#cb1-118" aria-hidden="true" tabindex="-1"></a>        rf, <span class="st">&quot;unknown_framework&quot;</span>,</span>
-<span id="cb1-119"><a href="#cb1-119" aria-hidden="true" tabindex="-1"></a>        output_path<span class="op">=</span>Path(tmpdir) <span class="op">/</span> <span class="st">&quot;unsupported.onnx&quot;</span>,</span>
-<span id="cb1-120"><a href="#cb1-120" aria-hidden="true" tabindex="-1"></a>        n_features<span class="op">=</span><span class="dv">3</span>,</span>
-<span id="cb1-121"><a href="#cb1-121" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb1-122"><a href="#cb1-122" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> unsupported_result.success <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb1-123"><a href="#cb1-123" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> unsupported_result.onnx_status <span class="op">==</span> <span class="st">&quot;skipped&quot;</span></span>
-<span id="cb1-124"><a href="#cb1-124" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-125"><a href="#cb1-125" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 8. export() — cannot determine features ─────────────────────────</span></span>
+<span id="cb1-116"><a href="#cb1-116" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 7. export() — unsupported framework ─────────────────────────────</span></span>
+<span id="cb1-117"><a href="#cb1-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-118"><a href="#cb1-118" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> tmpdir:</span>
+<span id="cb1-119"><a href="#cb1-119" aria-hidden="true" tabindex="-1"></a>    unsupported_result <span class="op">=</span> bridge.export(</span>
+<span id="cb1-120"><a href="#cb1-120" aria-hidden="true" tabindex="-1"></a>        rf, <span class="st">&quot;unknown_framework&quot;</span>,</span>
+<span id="cb1-121"><a href="#cb1-121" aria-hidden="true" tabindex="-1"></a>        output_path<span class="op">=</span>Path(tmpdir) <span class="op">/</span> <span class="st">&quot;unsupported.onnx&quot;</span>,</span>
+<span id="cb1-122"><a href="#cb1-122" aria-hidden="true" tabindex="-1"></a>        n_features<span class="op">=</span><span class="dv">3</span>,</span>
+<span id="cb1-123"><a href="#cb1-123" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb1-124"><a href="#cb1-124" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> unsupported_result.success <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb1-125"><a href="#cb1-125" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> unsupported_result.onnx_status <span class="op">==</span> <span class="st">&quot;skipped&quot;</span></span>
 <span id="cb1-126"><a href="#cb1-126" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-127"><a href="#cb1-127" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> BareModel:</span>
-<span id="cb1-128"><a href="#cb1-128" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Model without n_features_in_ attribute.&quot;&quot;&quot;</span></span>
-<span id="cb1-129"><a href="#cb1-129" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span></span>
-<span id="cb1-130"><a href="#cb1-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-131"><a href="#cb1-131" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> tmpdir:</span>
-<span id="cb1-132"><a href="#cb1-132" aria-hidden="true" tabindex="-1"></a>    bare_result <span class="op">=</span> bridge.export(</span>
-<span id="cb1-133"><a href="#cb1-133" aria-hidden="true" tabindex="-1"></a>        BareModel(), <span class="st">&quot;sklearn&quot;</span>,</span>
-<span id="cb1-134"><a href="#cb1-134" aria-hidden="true" tabindex="-1"></a>        output_path<span class="op">=</span>Path(tmpdir) <span class="op">/</span> <span class="st">&quot;bare.onnx&quot;</span>,</span>
-<span id="cb1-135"><a href="#cb1-135" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb1-136"><a href="#cb1-136" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> bare_result.success <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb1-137"><a href="#cb1-137" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;features&quot;</span> <span class="kw">in</span> bare_result.error_message.lower()</span>
-<span id="cb1-138"><a href="#cb1-138" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-139"><a href="#cb1-139" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 9. export() returns result, never raises ─────────────────────────</span></span>
+<span id="cb1-127"><a href="#cb1-127" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 8. export() — cannot determine features ─────────────────────────</span></span>
+<span id="cb1-128"><a href="#cb1-128" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-129"><a href="#cb1-129" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> BareModel:</span>
+<span id="cb1-130"><a href="#cb1-130" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Model without n_features_in_ attribute.&quot;&quot;&quot;</span></span>
+<span id="cb1-131"><a href="#cb1-131" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span></span>
+<span id="cb1-132"><a href="#cb1-132" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-133"><a href="#cb1-133" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> tmpdir:</span>
+<span id="cb1-134"><a href="#cb1-134" aria-hidden="true" tabindex="-1"></a>    bare_result <span class="op">=</span> bridge.export(</span>
+<span id="cb1-135"><a href="#cb1-135" aria-hidden="true" tabindex="-1"></a>        BareModel(), <span class="st">&quot;sklearn&quot;</span>,</span>
+<span id="cb1-136"><a href="#cb1-136" aria-hidden="true" tabindex="-1"></a>        output_path<span class="op">=</span>Path(tmpdir) <span class="op">/</span> <span class="st">&quot;bare.onnx&quot;</span>,</span>
+<span id="cb1-137"><a href="#cb1-137" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb1-138"><a href="#cb1-138" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> bare_result.success <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb1-139"><a href="#cb1-139" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;features&quot;</span> <span class="kw">in</span> bare_result.error_message.lower()</span>
 <span id="cb1-140"><a href="#cb1-140" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-141"><a href="#cb1-141" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> tmpdir:</span>
-<span id="cb1-142"><a href="#cb1-142" aria-hidden="true" tabindex="-1"></a>    bad_result <span class="op">=</span> bridge.export(</span>
-<span id="cb1-143"><a href="#cb1-143" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;not_a_model&quot;</span>, <span class="st">&quot;sklearn&quot;</span>,</span>
-<span id="cb1-144"><a href="#cb1-144" aria-hidden="true" tabindex="-1"></a>        n_features<span class="op">=</span><span class="dv">3</span>,</span>
-<span id="cb1-145"><a href="#cb1-145" aria-hidden="true" tabindex="-1"></a>        output_path<span class="op">=</span>Path(tmpdir) <span class="op">/</span> <span class="st">&quot;bad.onnx&quot;</span>,</span>
-<span id="cb1-146"><a href="#cb1-146" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb1-147"><a href="#cb1-147" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">isinstance</span>(bad_result, OnnxExportResult)</span>
-<span id="cb1-148"><a href="#cb1-148" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> bad_result.success <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb1-149"><a href="#cb1-149" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-150"><a href="#cb1-150" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;PASS: 05-ml/14_onnx_bridge&quot;</span>)</span></code></pre></div>
+<span id="cb1-141"><a href="#cb1-141" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 9. export() returns result, never raises ─────────────────────────</span></span>
+<span id="cb1-142"><a href="#cb1-142" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-143"><a href="#cb1-143" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> tmpdir:</span>
+<span id="cb1-144"><a href="#cb1-144" aria-hidden="true" tabindex="-1"></a>    bad_result <span class="op">=</span> bridge.export(</span>
+<span id="cb1-145"><a href="#cb1-145" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;not_a_model&quot;</span>, <span class="st">&quot;sklearn&quot;</span>,</span>
+<span id="cb1-146"><a href="#cb1-146" aria-hidden="true" tabindex="-1"></a>        n_features<span class="op">=</span><span class="dv">3</span>,</span>
+<span id="cb1-147"><a href="#cb1-147" aria-hidden="true" tabindex="-1"></a>        output_path<span class="op">=</span>Path(tmpdir) <span class="op">/</span> <span class="st">&quot;bad.onnx&quot;</span>,</span>
+<span id="cb1-148"><a href="#cb1-148" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb1-149"><a href="#cb1-149" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">isinstance</span>(bad_result, OnnxExportResult)</span>
+<span id="cb1-150"><a href="#cb1-150" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> bad_result.success <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb1-151"><a href="#cb1-151" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-152"><a href="#cb1-152" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;PASS: 05-ml/14_onnx_bridge&quot;</span>)</span></code></pre></div>
 <h3 id="step-by-step-explanation">Step-by-Step Explanation</h3>
 <ol type="1">
 <li><p><strong>Bridge creation</strong>: <code>OnnxBridge()</code> is
@@ -325,7 +339,7 @@ stateless – it does not hold any model references. Each method call is
 independent.</p></li>
 <li><p><strong>Model training</strong>: Four sklearn models
 (RandomForest, GradientBoosting, LogisticRegression, Ridge) are trained
-on the same data. All are compatible with ONNX export.</p></li>
+on the same data. All can be exported to ONNX.</p></li>
 <li><p><strong>Compatibility check</strong>:
 <code>check_compatibility(rf, "sklearn")</code> returns
 <code>compatible=True, confidence="guaranteed"</code> for RandomForest.
@@ -334,12 +348,12 @@ Unknown frameworks return
 <li><p><strong>Export with schema</strong>: <code>export()</code> takes
 the model, framework name, optional schema (for feature dimensions), and
 output path. The result includes success status, file size, and export
-time. If <code>skl2onnx</code> is not installed, export fails
-gracefully.</p></li>
+time. Always check <code>result.success</code>.</p></li>
 <li><p><strong>Numerical validation</strong>: <code>validate()</code>
 runs both native and ONNX predictions on the same data and compares
-them. <code>max_diff</code> and <code>mean_diff</code> quantify the
-precision loss. Validation requires <code>onnxruntime</code>.</p></li>
+them. <code>max_diff</code> and <code>mean_diff</code> show how far
+apart they are. The ridge model fails the check against the classifier’s
+file, as it should.</p></li>
 <li><p><strong>Automatic feature inference</strong>: Without a schema,
 OnnxBridge reads <code>model.n_features_in_</code> (set by sklearn
 during <code>.fit()</code>).</p></li>
@@ -377,16 +391,15 @@ object</td>
 </tr>
 <tr>
 <td>Skipping <code>check_compatibility()</code> before export</td>
-<td>Always check first for unknown model types</td>
-<td>Saves time and provides clear diagnostics for unsupported
-models</td>
+<td>Check first, then still export and validate</td>
+<td>It is a quick lookup, not a test of your model</td>
 </tr>
 <tr>
 <td>Not validating after export</td>
 <td>Always call <code>validate()</code> before deploying ONNX
 models</td>
-<td>ONNX conversion can introduce numerical differences that affect
-predictions</td>
+<td>A file can be written without an error and still give wrong
+answers</td>
 </tr>
 <tr>
 <td>Passing unfitted models</td>
@@ -402,32 +415,32 @@ parameters</td>
 validate both, and compare their <code>max_diff</code> values. Which
 model type has better numerical precision through ONNX
 conversion?</p></li>
-<li><p>Try exporting a model without <code>skl2onnx</code> installed (or
-simulate by checking the error path). Verify the result object contains
-a helpful error message.</p></li>
+<li><p>Export the random forest with the framework name
+<code>"xgboost"</code>. Compare what <code>check_compatibility()</code>
+and <code>export()</code> tell you.</p></li>
 <li><p>Create a wrapper function that attempts ONNX export, falls back
-to native serving if export fails, and logs the decision. This is the
-production pattern for optional ONNX acceleration.</p></li>
+to native serving if export or validation fails, and logs the decision.
+This is the production pattern for optional ONNX acceleration.</p></li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
 <li>OnnxBridge exports sklearn models to ONNX for cross-runtime
 serving</li>
-<li><code>check_compatibility()</code> verifies export feasibility
-before attempting conversion</li>
+<li><code>check_compatibility()</code> is a quick lookup; it does not
+test your model</li>
 <li><code>export()</code> is non-fatal – failures return a result
 object, never raise exceptions</li>
-<li><code>validate()</code> compares native vs ONNX predictions to catch
-numerical precision issues</li>
+<li><code>validate()</code> compares native vs ONNX predictions. Only
+use a file that passes</li>
 <li>Feature dimensions are inferred from schema, explicit
 <code>n_features</code>, or <code>model.n_features_in_</code></li>
-<li>ONNX support is an optional optimization – applications work without
-<code>skl2onnx</code> or <code>onnxruntime</code></li>
+<li>ONNX support is an optional optimization – you can always serve the
+original model</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
-<p><a href="15_ml_agents.html">Chapter 15: ML Agents</a> – Discover the 6
-ML Kaizen agents, the AgentInfusionProtocol double opt-in pattern, and
-the 5 mandatory guardrails.</p>
+<p><a href="15_ml_agents.html">Chapter 15: ML Agents</a> – Meet the 6 ML
+agent classes, see how an engine accepts an agent, and use the 5
+guardrail tools.</p>
 
   <footer>
     <p>Kailash SDK Textbook &mdash; Terrene Open Academy &mdash; Terrene Foundation</p>

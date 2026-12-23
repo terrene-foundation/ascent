@@ -2,7 +2,7 @@
 
 ## Overview
 
-Server-Sent Events (SSE) provide one-way real-time streaming from server to client over HTTP. Nexus uses SSE to stream EventBus events to browser dashboards, monitoring tools, and other clients. This chapter covers the `register_sse_endpoint()` function, the `EventBus` class, event publishing and subscription, and how SSE filtering works. SSE is the bridge between Nexus's internal event system and external consumers.
+Server-Sent Events (SSE) provide one-way real-time streaming from server to client over HTTP. Nexus uses SSE to stream EventBus events to browser dashboards, monitoring tools, and other clients. This chapter covers the `register_sse_endpoint()` function and its limits, the `EventBus` class, event publishing and subscription, and how SSE filtering works. SSE is the bridge between Nexus's internal event system and external consumers.
 
 ## Prerequisites
 
@@ -26,13 +26,15 @@ Nexus's `EventBus` is the source of all events. It uses a `janus.Queue` to bridg
 
 ### Why Is SSE Opt-In?
 
-SSE requires an active EventBus dispatch loop and adds an HTTP endpoint. Not every application needs real-time event streaming, so SSE is registered explicitly via `register_sse_endpoint(app)`.
+SSE adds an HTTP endpoint, and it needs a running EventBus. Not every application needs real-time event streaming, so you turn it on yourself.
+
+> **Known problems in this version:** `register_sse_endpoint(app)` adds `GET /events/stream`, but this route answers every request with a 422 error. Also, `app.start()` does not start the EventBus. Step 8 shows both problems, and a small route of your own that works.
 
 ## Key API
 
 | Method / Property                            | Parameters                                                      | Returns         | Description                                       |
 | -------------------------------------------- | --------------------------------------------------------------- | --------------- | ------------------------------------------------- |
-| `register_sse_endpoint(app)`                 | `app: Nexus`                                                    | `None`          | Add `GET /events/stream` to the HTTP transport    |
+| `register_sse_endpoint(app)`                 | `app: Nexus`                                                    | `None`          | Add `GET /events/stream` (answers 422: see Step 8) |
 | `EventBus.sse_url()`                         | --                                                              | `str`           | Returns the canonical SSE path `"/events/stream"` |
 | `EventBus(capacity)`                         | `capacity: int = 256`                                           | `EventBus`      | Create a bounded event bus                        |
 | `bus.publish(event)`                         | `event: NexusEvent`                                             | `None`          | Publish an event (sync, thread-safe)              |
@@ -56,7 +58,7 @@ app = Nexus(api_port=8000, enable_durability=False)
 register_sse_endpoint(app)
 ```
 
-This adds `GET /events/stream` to the HTTP transport. The endpoint streams events from the EventBus in SSE format.
+This adds the route `GET /events/stream`. It should stream events from the EventBus in SSE format, but in this version it answers with a 422 error. Step 8 shows a route that works.
 
 ### Step 2: EventBus SSE URL
 
@@ -137,14 +139,107 @@ assert isinstance(history, list)
 history_filtered = bus.get_history(event_type="handler.called", limit=10)
 ```
 
-`get_history()` reads from the internal bounded deque with optional filters. The history is populated by the dispatch loop in production.
+`get_history()` reads from the internal bounded deque with optional filters. The dispatch loop fills the history, so it stays empty until `bus.start()` runs.
+
+### Step 8: Make the Stream Work
+
+First see the problem. This function asks the built-in route for its status code, inside this process:
+
+```python
+import httpx
+
+
+def answer_of_built_in_route() -> int:
+    """Ask GET /events/stream for its status code, without opening a port."""
+
+    async def run() -> int:
+        transport = httpx.ASGITransport(app=app.fastapi_app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://localhost"
+        ) as client:
+            response = await client.get("/events/stream")
+            return response.status_code
+
+    return asyncio.run(asyncio.wait_for(run(), timeout=10))
+
+
+assert answer_of_built_in_route() == 422  # An error, not a stream
+```
+
+So add your own route, and start the bus together with the server:
+
+```python
+from contextlib import asynccontextmanager
+
+from nexus.sse import _sse_generator
+from starlette.requests import Request
+from starlette.responses import StreamingResponse
+
+
+def add_live_events(app: Nexus, path: str = "/events/live") -> None:
+    """Add a working SSE route, and run the EventBus with the server."""
+
+    async def live_events(request: Request) -> StreamingResponse:
+        event_type = request.query_params.get("event_type")
+        stream = _sse_generator(app, event_type=event_type)
+        return StreamingResponse(stream, media_type="text/event-stream")
+
+    server = app.fastapi_app
+    server.add_api_route(path, live_events, methods=["GET"], response_model=None)
+
+    # The lifespan is the code that a server runs when it starts and stops
+    original_lifespan = server.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan_with_bus(server_app):
+        async with original_lifespan(server_app) as state:
+            await app._event_bus.start()
+            try:
+                yield state
+            finally:
+                await app._event_bus.stop()
+
+    server.router.lifespan_context = lifespan_with_bus
+```
+
+Call `add_live_events(app)` before `app.start()`. Clients then connect to `GET /events/live`, or to `GET /events/live?event_type=handler.called` for one type of event.
+
+This check runs the startup steps of an app without opening a port. Without `add_live_events()`, the event is not delivered:
+
+```python
+def events_delivered(live: bool) -> int:
+    """Run an app's startup steps, publish one event, count what arrives."""
+    demo = Nexus(enable_durability=False)
+    if live:
+        add_live_events(demo)
+        assert "/events/live" in [route.path for route in demo.fastapi_app.routes]
+
+    async def run() -> int:
+        inbox = demo._event_bus.subscribe()  # The SSE generator does the same
+        server = demo.fastapi_app
+        async with server.router.lifespan_context(server):
+            demo._event_bus.publish(event)
+            await asyncio.sleep(0.2)
+        return inbox.qsize()
+
+    return asyncio.run(run())
+
+
+assert events_delivered(live=False) == 0
+assert events_delivered(live=True) == 1
+```
+
+> **Security warning:** everyone who can reach the port can read this stream. Before you publish private data, add a login check (Chapter 6).
+
+> **In a notebook:** `asyncio.run()` fails there, because a notebook already runs an event loop. Run this step as a `.py` file.
 
 ## Common Mistakes
 
 | Mistake                                         | Problem                                                         | Fix                                                      |
 | ----------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------- |
 | Expecting history before `bus.start()`          | Events are in the janus queue, not history, until dispatch runs | Run the dispatch loop or check the queue directly        |
-| Forgetting to call `register_sse_endpoint(app)` | No SSE endpoint is created                                      | SSE is opt-in; register explicitly                       |
+| Relying on `register_sse_endpoint(app)`         | `/events/stream` answers 422                                    | Add your own route, as in Step 8                         |
+| Not starting the EventBus                       | Clients connect but get no events                               | Start it with the server, as in Step 8                   |
 | Not handling SSE keepalives                     | Client may disconnect after 15s silence                         | The SSE generator sends keepalive comments automatically |
 | Creating EventBus with very small capacity      | Events evicted before consumers read them                       | Use capacity >= 256 for production                       |
 
@@ -158,12 +253,13 @@ history_filtered = bus.get_history(event_type="handler.called", limit=10)
 
 ## Key Takeaways
 
-- `register_sse_endpoint(app)` adds `GET /events/stream` for real-time event streaming.
+- `register_sse_endpoint(app)` adds `GET /events/stream`, but in this version the route answers 422. Add your own route.
+- `app.start()` does not start the EventBus. Start it with the server.
 - `EventBus.sse_url()` returns the canonical SSE path `"/events/stream"`.
 - Events are published via `bus.publish()` (sync, thread-safe).
 - SSE format: `data: {json}\n\n` with 15-second keepalive comments.
 - Optional `?event_type=` query parameter enables server-side filtering.
-- EventBus stores bounded history (default 256 events) with LRU eviction.
+- EventBus stores bounded history (default 256 events) and drops the oldest first.
 
 ## Next Chapter
 

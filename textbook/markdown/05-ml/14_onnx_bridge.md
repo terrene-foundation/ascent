@@ -6,9 +6,9 @@
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash ML installed (`pip install kailash-ml`)
-- Optional: `skl2onnx` and `onnxruntime` for full export and validation
+- `skl2onnx` and `onnxruntime`, which are installed with kailash-ml
 - Completed [Chapter 13: InferenceServer](13_inference_server.md)
 - Familiarity with sklearn model training
 
@@ -16,11 +16,13 @@
 
 ### Concept 1: Pre-Flight Compatibility Check
 
-Before exporting, `check_compatibility()` verifies whether a model can be converted to ONNX. It returns an `OnnxCompatibility` object with a `compatible` flag, a `confidence` level ("guaranteed", "likely", "unsupported"), the framework name, and the model type. This avoids wasted export attempts on unsupported models.
+Before exporting, `check_compatibility()` looks up whether a converter exists for this kind of model. It returns an `OnnxCompatibility` object with a `compatible` flag, a `confidence` level ("guaranteed", "best_effort", "unsupported"), the framework name, and the model type.
 
-- **What**: A pre-export check that determines if a model can be converted to ONNX
+> **"guaranteed" is not a test:** This is a quick lookup by framework name. It does not try your model, and it answers `compatible=True` for almost everything. For example, it calls xgboost models compatible, but `export()` in kailash-ml 0.9.0 handles only the sklearn and lightgbm frameworks. Only `validate()` tells you that a file gives the right answers.
+
+- **What**: A quick pre-export lookup
 - **Why**: Not all model types support ONNX export; checking first saves time and provides clear diagnostics
-- **How**: Maps the model's class name against a registry of known-compatible sklearn types
+- **How**: Looks up the framework name in a built-in table
 - **When**: Before calling `export()`, especially when handling models of unknown type
 
 ### Concept 2: Non-Fatal Export
@@ -28,13 +30,15 @@ Before exporting, `check_compatibility()` verifies whether a model can be conver
 `export()` returns an `OnnxExportResult` with `success`, `onnx_status`, `onnx_path`, `model_size_bytes`, `export_time_seconds`, and `error_message`. On failure, `success` is `False` and `error_message` explains why. The method never raises exceptions -- this makes ONNX support a graceful optimization path.
 
 - **What**: An export method that returns a result object rather than raising on failure
-- **Why**: ONNX export depends on optional libraries (`skl2onnx`); missing dependencies should not crash the application
+- **Why**: Not every model can be converted; a failed export should not crash the application
 - **How**: Internally catches all export errors and wraps them in the result object
-- **When**: Always -- even with guaranteed compatibility, export can fail due to missing libraries
+- **When**: Always -- even with guaranteed compatibility, export can fail for your model
 
 ### Concept 3: Numerical Validation
 
-After export, `validate()` compares native sklearn predictions against ONNX runtime predictions on the same input data. It reports `max_diff`, `mean_diff`, and whether the differences fall within a specified tolerance. This catches numerical precision issues that could affect production predictions.
+After export, `validate()` compares native sklearn predictions against ONNX runtime predictions on the same input data. It reports `max_diff`, `mean_diff`, and whether the differences fall within a specified tolerance. This catches files that give wrong answers.
+
+A successful export only means that a file was written. For a classifier, `validate()` compares the predicted labels, not the probabilities. Labels must be numbers: with text labels such as `"yes"`, validation reports `valid=False`. Use rows that look like your real data, and validate again after you upgrade `onnxruntime` or `skl2onnx`.
 
 - **What**: A post-export check that verifies ONNX predictions match native predictions
 - **Why**: ONNX conversion can introduce numerical differences due to floating-point representation
@@ -43,11 +47,11 @@ After export, `validate()` compares native sklearn predictions against ONNX runt
 
 ### Concept 4: Feature Detection
 
-OnnxBridge can determine the number of input features from three sources (in priority order): an explicit `schema` parameter, an explicit `n_features` parameter, or the model's `n_features_in_` attribute (set by sklearn after fitting). If none are available, export fails with a clear error.
+OnnxBridge can determine the number of input features from three sources (in priority order): an explicit `n_features` parameter, an explicit `schema` parameter, or the model's `n_features_in_` attribute (set by sklearn after fitting). If none are available, export fails with a clear error.
 
 - **What**: Automatic inference of model input dimensions for ONNX graph construction
 - **Why**: ONNX requires fixed input dimensions at export time
-- **How**: Checks `schema.input_schema.features`, then `n_features`, then `model.n_features_in_`
+- **How**: Checks `n_features`, then `schema.input_schema.features`, then `model.n_features_in_`
 - **When**: During `export()` -- you can omit explicit dimensions if the model has been fitted
 
 ## Key API
@@ -148,24 +152,26 @@ with tempfile.TemporaryDirectory() as tmpdir:
 
     assert isinstance(result, OnnxExportResult)
 
-    if result.success:
-        assert result.onnx_path == output_path
-        assert output_path.exists()
-        assert result.model_size_bytes > 0
+    assert result.success is True
+    assert result.onnx_path == output_path
+    assert output_path.exists()
+    assert result.model_size_bytes > 0
 
-        # ── 5. validate() — numerical correctness ──────────────
+    # ── 5. validate() — numerical correctness ──────────────────
+    # A successful export only means that a file was written.
 
-        validation = bridge.validate(
-            rf, output_path, X_train, tolerance=1e-4,
-        )
+    validation = bridge.validate(
+        rf, output_path, X_train, tolerance=1e-4,
+    )
 
-        assert isinstance(validation, OnnxValidationResult)
-        if validation.valid:
-            assert validation.max_diff <= 1e-4
+    assert isinstance(validation, OnnxValidationResult)
+    assert validation.valid is True
+    assert validation.max_diff <= 1e-4
 
-    else:
-        # skl2onnx not installed — export gracefully skipped
-        assert result.error_message is not None
+    # validate() catches a wrong file: the ridge model does not match
+    # the classifier's file
+    mismatch = bridge.validate(ridge, output_path, X_train)
+    assert mismatch.valid is False
 
 # ── 6. export() — infer n_features from model ──────────────────────
 
@@ -173,7 +179,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
     auto_result = bridge.export(
         rf, "sklearn", output_path=Path(tmpdir) / "auto.onnx",
     )
-    assert isinstance(auto_result, OnnxExportResult)
+    assert auto_result.success is True
 
 # ── 7. export() — unsupported framework ─────────────────────────────
 
@@ -218,13 +224,13 @@ print("PASS: 05-ml/14_onnx_bridge")
 
 1. **Bridge creation**: `OnnxBridge()` is stateless -- it does not hold any model references. Each method call is independent.
 
-2. **Model training**: Four sklearn models (RandomForest, GradientBoosting, LogisticRegression, Ridge) are trained on the same data. All are compatible with ONNX export.
+2. **Model training**: Four sklearn models (RandomForest, GradientBoosting, LogisticRegression, Ridge) are trained on the same data. All can be exported to ONNX.
 
 3. **Compatibility check**: `check_compatibility(rf, "sklearn")` returns `compatible=True, confidence="guaranteed"` for RandomForest. Unknown frameworks return `compatible=False, confidence="unsupported"`.
 
-4. **Export with schema**: `export()` takes the model, framework name, optional schema (for feature dimensions), and output path. The result includes success status, file size, and export time. If `skl2onnx` is not installed, export fails gracefully.
+4. **Export with schema**: `export()` takes the model, framework name, optional schema (for feature dimensions), and output path. The result includes success status, file size, and export time. Always check `result.success`.
 
-5. **Numerical validation**: `validate()` runs both native and ONNX predictions on the same data and compares them. `max_diff` and `mean_diff` quantify the precision loss. Validation requires `onnxruntime`.
+5. **Numerical validation**: `validate()` runs both native and ONNX predictions on the same data and compares them. `max_diff` and `mean_diff` show how far apart they are. The ridge model fails the check against the classifier's file, as it should.
 
 6. **Automatic feature inference**: Without a schema, OnnxBridge reads `model.n_features_in_` (set by sklearn during `.fit()`).
 
@@ -239,27 +245,27 @@ print("PASS: 05-ml/14_onnx_bridge")
 | Mistake                                        | Correct Pattern                                       | Why                                                                         |
 | ---------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------- |
 | Expecting `export()` to raise on failure       | Check `result.success` and `result.error_message`     | Export is non-fatal by design; failures are reported in the result object   |
-| Skipping `check_compatibility()` before export | Always check first for unknown model types            | Saves time and provides clear diagnostics for unsupported models            |
-| Not validating after export                    | Always call `validate()` before deploying ONNX models | ONNX conversion can introduce numerical differences that affect predictions |
+| Skipping `check_compatibility()` before export | Check first, then still export and validate           | It is a quick lookup, not a test of your model                              |
+| Not validating after export                    | Always call `validate()` before deploying ONNX models | A file can be written without an error and still give wrong answers         |
 | Passing unfitted models                        | Call `model.fit()` before export                      | Unfitted models lack `n_features_in_` and trained parameters                |
 
 ## Exercises
 
 1. Train a RandomForest and a Ridge model. Export both to ONNX, validate both, and compare their `max_diff` values. Which model type has better numerical precision through ONNX conversion?
 
-2. Try exporting a model without `skl2onnx` installed (or simulate by checking the error path). Verify the result object contains a helpful error message.
+2. Export the random forest with the framework name `"xgboost"`. Compare what `check_compatibility()` and `export()` tell you.
 
-3. Create a wrapper function that attempts ONNX export, falls back to native serving if export fails, and logs the decision. This is the production pattern for optional ONNX acceleration.
+3. Create a wrapper function that attempts ONNX export, falls back to native serving if export or validation fails, and logs the decision. This is the production pattern for optional ONNX acceleration.
 
 ## Key Takeaways
 
 - OnnxBridge exports sklearn models to ONNX for cross-runtime serving
-- `check_compatibility()` verifies export feasibility before attempting conversion
+- `check_compatibility()` is a quick lookup; it does not test your model
 - `export()` is non-fatal -- failures return a result object, never raise exceptions
-- `validate()` compares native vs ONNX predictions to catch numerical precision issues
+- `validate()` compares native vs ONNX predictions. Only use a file that passes
 - Feature dimensions are inferred from schema, explicit `n_features`, or `model.n_features_in_`
-- ONNX support is an optional optimization -- applications work without `skl2onnx` or `onnxruntime`
+- ONNX support is an optional optimization -- you can always serve the original model
 
 ## Next Chapter
 
-[Chapter 15: ML Agents](15_ml_agents.md) -- Discover the 6 ML Kaizen agents, the AgentInfusionProtocol double opt-in pattern, and the 5 mandatory guardrails.
+[Chapter 15: ML Agents](15_ml_agents.md) -- Meet the 6 ML agent classes, see how an engine accepts an agent, and use the 5 guardrail tools.

@@ -32,11 +32,11 @@
 <h2 id="overview">Overview</h2>
 <p>The MCP (Model Context Protocol) transport enables AI agents to
 interact with Nexus handlers as MCP tools. When registered, each handler
-becomes an MCP tool that agents like Claude can invoke directly. This
-chapter covers <code>MCPTransport</code> configuration, the tool naming
-convention, the background thread architecture, and how to add MCP
-support to a Nexus application. MCP is the bridge between your workflows
-and the AI agent ecosystem.</p>
+becomes an MCP tool that agents can invoke directly. This chapter covers
+<code>MCPTransport</code> configuration, the tool naming convention, the
+background thread architecture, what a Nexus application really offers
+to agents, and how to offer a tool that works. MCP is the bridge between
+your code and the AI agent ecosystem.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Completed Chapters 1-2 (Nexus basics, HTTP transport)</li>
@@ -46,8 +46,8 @@ and the AI agent ecosystem.</p>
 <h2 id="concepts">Concepts</h2>
 <h3 id="what-is-mcp-transport">What Is MCP Transport?</h3>
 <p>MCPTransport registers Nexus handlers as MCP tools via FastMCP. AI
-agents (Claude, GPT, etc.) can call these tools over the MCP protocol,
-enabling them to use your workflows as capabilities.</p>
+agents can call these tools over the MCP protocol, enabling them to use
+your workflows as capabilities.</p>
 <h3 id="tool-naming-convention">Tool Naming Convention</h3>
 <p>When a handler named <code>"greet"</code> is registered, MCPTransport
 creates an MCP tool named <code>"{namespace}_{handler_name}"</code>.
@@ -59,7 +59,7 @@ Architecture</h3>
 <p>MCPTransport runs the FastMCP server in a <strong>daemon
 thread</strong> with its own asyncio event loop. This is necessary
 because the main thread is blocked by uvicorn (HTTP), so MCP needs its
-own loop. The lifecycle is:</p>
+own loop. When you call these methods:</p>
 <ol type="1">
 <li><code>start()</code> – creates FastMCP, registers tools, spawns
 daemon thread</li>
@@ -67,19 +67,33 @@ daemon thread</li>
 timeout)</li>
 </ol>
 <p>The daemon flag ensures the thread dies with the process.</p>
-<h3 id="why-is-mcp-opt-in">Why Is MCP Opt-In?</h3>
-<p>Unlike HTTP (always present), MCP is opt-in via
-<code>app.add_transport(MCPTransport(...))</code>. This is because MCP
-requires FastMCP as a dependency and adds a background thread – overhead
-that not every application needs.</p>
+<h3 id="what-works-in-this-version">What Works in This Version</h3>
+<p>In this version, a Nexus app does <strong>not</strong> offer your
+handlers to agents by itself:</p>
+<ul>
+<li><code>app.start()</code> runs only the HTTP server. The log line
+“MCP Tool: workflow_greet” is misleading.</li>
+<li><code>app.add_transport(MCPTransport(...))</code> only puts the
+transport in a list inside Nexus. <code>app.start()</code> does not
+start it, a new handler is not passed on to it, and
+<code>app.stop()</code> does not stop it.</li>
+<li>The option <code>enable_http_transport=True</code> makes Nexus
+create an MCP server, but that server offers no tools.</li>
+</ul>
+<p>To use an <code>MCPTransport</code>, your own code must call its
+<code>start()</code> and <code>stop()</code>. It also needs the separate
+<code>fastmcp</code> package. If <code>fastmcp</code> is missing,
+<code>start()</code> only writes a log message and the transport does
+not run, so check <code>mcp.is_running</code>.</p>
+<p>To offer a tool to agents, use <code>MCPServer</code> from the
+<code>kailash-mcp</code> package. Step 6 shows how.</p>
 <h2 id="key-api">Key API</h2>
 <table>
 <colgroup>
-<col style="width: 17%" />
-<col style="width: 37%" />
-<col style="width: 6%" />
 <col style="width: 21%" />
-<col style="width: 16%" />
+<col style="width: 45%" />
+<col style="width: 9%" />
+<col style="width: 23%" />
 </colgroup>
 <thead>
 <tr>
@@ -87,7 +101,6 @@ that not every application needs.</p>
 <th>Parameters</th>
 <th>Returns</th>
 <th>Description</th>
-<th></th>
 </tr>
 </thead>
 <tbody>
@@ -98,70 +111,72 @@ that not every application needs.</p>
 <code>server_name: str = "kailash-nexus"</code></td>
 <td><code>MCPTransport</code></td>
 <td>Create an MCP transport</td>
-<td></td>
 </tr>
 <tr>
 <td><code>mcp.name</code></td>
 <td>–</td>
 <td><code>str</code></td>
 <td>Always returns <code>"mcp"</code></td>
-<td></td>
 </tr>
 <tr>
 <td><code>mcp.port</code></td>
 <td>–</td>
 <td><code>int</code></td>
 <td>WebSocket port for MCP server</td>
-<td></td>
 </tr>
 <tr>
 <td><code>mcp.is_running</code></td>
 <td>–</td>
 <td><code>bool</code></td>
 <td>Whether the transport is active</td>
-<td></td>
 </tr>
 <tr>
 <td><code>mcp._namespace</code></td>
 <td>–</td>
 <td><code>str</code></td>
 <td>Tool name prefix</td>
-<td></td>
 </tr>
 <tr>
 <td><code>mcp._server</code></td>
 <td>–</td>
-<td><code>FastMCP       | None</code></td>
+<td><code>FastMCP \| None</code></td>
 <td>The underlying FastMCP server</td>
-<td></td>
 </tr>
 <tr>
 <td><code>mcp._thread</code></td>
 <td>–</td>
-<td><code>Thread        | None</code></td>
+<td><code>Thread \| None</code></td>
 <td>The daemon thread (None before start)</td>
-<td></td>
 </tr>
 <tr>
 <td><code>mcp.health_check()</code></td>
 <td>–</td>
 <td><code>dict</code></td>
 <td>Transport health status</td>
-<td></td>
 </tr>
 <tr>
 <td><code>mcp.on_handler_registered(handler_def)</code></td>
 <td><code>handler_def: HandlerDef</code></td>
 <td><code>None</code></td>
-<td>Hot-register a new MCP tool at runtime</td>
-<td></td>
+<td>Add one MCP tool; Nexus does not call it</td>
 </tr>
 <tr>
 <td><code>app.add_transport(transport)</code></td>
 <td><code>transport: Transport</code></td>
-<td><code>None</code></td>
-<td>Add a transport to Nexus for lifecycle management</td>
-<td></td>
+<td><code>Nexus</code></td>
+<td>List a transport in Nexus; does not start it</td>
+</tr>
+<tr>
+<td><code>MCPServer(name)</code></td>
+<td><code>name: str</code></td>
+<td><code>MCPServer</code></td>
+<td>An MCP server from <code>kailash-mcp</code> that works</td>
+</tr>
+<tr>
+<td><code>@server.tool()</code></td>
+<td>–</td>
+<td>decorator</td>
+<td>Offer a function to agents as a tool</td>
 </tr>
 </tbody>
 </table>
@@ -205,42 +220,119 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <p>The defaults produce MCP tools like
 <code>"nexus_handler_name"</code>.</p>
 <h3 id="step-4-add-to-nexus">Step 4: Add to Nexus</h3>
+<p>To see what Nexus does with an added transport, use an
+<code>MCPTransport</code> that notes each call it gets:</p>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus <span class="im">import</span> Nexus</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Nexus(api_port<span class="op">=</span><span class="dv">8000</span>, enable_durability<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>custom_mcp <span class="op">=</span> MCPTransport(port<span class="op">=</span><span class="dv">5001</span>, namespace<span class="op">=</span><span class="st">&quot;tutorial&quot;</span>)</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>app.add_transport(custom_mcp)</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> custom_mcp <span class="kw">in</span> app._transports</span></code></pre></div>
-<p><code>add_transport()</code> registers the MCP transport for
-lifecycle management. When <code>Nexus.start()</code> is called, it
-calls <code>transport.start(registry)</code> on all transports,
-including MCP.</p>
-<h3 id="step-5-hot-registration">Step 5: Hot-Registration</h3>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus <span class="im">import</span> Nexus</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> RecordingMCPTransport(MCPTransport):</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;An MCPTransport that notes each call it gets from Nexus.&quot;&quot;&quot;</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, <span class="op">**</span>kwargs) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">super</span>().<span class="fu">__init__</span>(<span class="op">**</span>kwargs)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.calls: <span class="bu">list</span>[<span class="bu">str</span>] <span class="op">=</span> []</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> start(<span class="va">self</span>, registry) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.calls.append(<span class="st">&quot;start&quot;</span>)</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> stop(<span class="va">self</span>) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.calls.append(<span class="st">&quot;stop&quot;</span>)</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> on_handler_registered(<span class="va">self</span>, handler_def) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.calls.append(<span class="st">&quot;on_handler_registered&quot;</span>)</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Nexus(api_port<span class="op">=</span><span class="dv">8000</span>, enable_durability<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>custom_mcp <span class="op">=</span> RecordingMCPTransport(port<span class="op">=</span><span class="dv">5001</span>, namespace<span class="op">=</span><span class="st">&quot;tutorial&quot;</span>)</span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> app.add_transport(custom_mcp)</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result <span class="kw">is</span> app  <span class="co"># add_transport() returns the app, so calls can be chained</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> custom_mcp <span class="kw">in</span> app._transports</span></code></pre></div>
+<h3 id="step-5-see-what-app.start-really-starts">Step 5: See What
+<code>app.start()</code> Really Starts</h3>
+<p>Register a handler:</p>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus.registry <span class="im">import</span> HandlerDef</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>example_def <span class="op">=</span> HandlerDef(name<span class="op">=</span><span class="st">&quot;example&quot;</span>, description<span class="op">=</span><span class="st">&quot;An example handler&quot;</span>)</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>custom_mcp.on_handler_registered(example_def)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="at">@app.handler</span>(<span class="st">&quot;greet&quot;</span>, description<span class="op">=</span><span class="st">&quot;Greet a user&quot;</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> greet(name: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">&quot;message&quot;</span>: <span class="ss">f&quot;Hello, </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">!&quot;</span>}</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> custom_mcp._server <span class="kw">is</span> <span class="va">None</span>  <span class="co"># No-op before start()</span></span></code></pre></div>
-<p><code>on_handler_registered()</code> is called automatically when new
-handlers are added. If the server is already running, it hot-registers
-the new tool. Before <code>start()</code>, it is a safe no-op.</p>
-<h3 id="step-6-health-check">Step 6: Health Check</h3>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> custom_mcp.calls <span class="op">==</span> []  <span class="co"># The added transport was not told</span></span></code></pre></div>
+<p>Now call <code>app.start()</code>. Normally it opens a port and
+waits. Here we replace the function that opens the port, so that it only
+writes down its name:</p>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>health <span class="op">=</span> mcp.health_check()</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> health[<span class="st">&quot;transport&quot;</span>] <span class="op">==</span> <span class="st">&quot;mcp&quot;</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> health[<span class="st">&quot;running&quot;</span>] <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> health[<span class="st">&quot;port&quot;</span>] <span class="op">==</span> <span class="dv">4001</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> health[<span class="st">&quot;server&quot;</span>] <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>servers_started: <span class="bu">list</span>[<span class="bu">str</span>] <span class="op">=</span> []</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>app._http_transport.run_blocking <span class="op">=</span> <span class="kw">lambda</span> host: servers_started.append(<span class="st">&quot;HTTP&quot;</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>app.start()</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>app.stop()</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> servers_started <span class="op">==</span> [<span class="st">&quot;HTTP&quot;</span>]</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> app._mcp_server <span class="kw">is</span> <span class="va">None</span>  <span class="co"># Nexus made no MCP server</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> custom_mcp.calls <span class="op">==</span> []  <span class="co"># Never started, and never stopped</span></span></code></pre></div>
+<p><code>app.start()</code> started the HTTP server and nothing else.
+The option <code>enable_http_transport=True</code> does not help. It
+creates an MCP server, but the server offers no tools:</p>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>option_app <span class="op">=</span> Nexus(enable_durability<span class="op">=</span><span class="va">False</span>, enable_http_transport<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="at">@option_app.handler</span>(<span class="st">&quot;greet&quot;</span>, description<span class="op">=</span><span class="st">&quot;Greet a user&quot;</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> greet_again(name: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">&quot;message&quot;</span>: <span class="ss">f&quot;Hello, </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">!&quot;</span>}</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> asyncio.run(option_app._mcp_server._mcp.list_tools()) <span class="op">==</span> []</span></code></pre></div>
+<h3 id="step-6-offer-a-tool-to-agents-with-mcpserver">Step 6: Offer a
+Tool to Agents with MCPServer</h3>
+<p>The <code>kailash-mcp</code> package has an MCP server that works.
+Named arguments work as you expect:</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_mcp <span class="im">import</span> MCPServer</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>tool_server <span class="op">=</span> MCPServer(<span class="st">&quot;greeter&quot;</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="at">@tool_server.tool</span>()</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> greet_user(name: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Greet a user.&quot;&quot;&quot;</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">&quot;message&quot;</span>: <span class="ss">f&quot;Hello, </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">!&quot;</span>}</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Ask the server the way an agent does: list the tools, then call one</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>tools <span class="op">=</span> asyncio.run(tool_server._mcp.list_tools())</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> [tool.name <span class="cf">for</span> tool <span class="kw">in</span> tools] <span class="op">==</span> [<span class="st">&quot;greet_user&quot;</span>]</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">list</span>(tools[<span class="dv">0</span>].inputSchema[<span class="st">&quot;properties&quot;</span>]) <span class="op">==</span> [<span class="st">&quot;name&quot;</span>]</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>reply <span class="op">=</span> asyncio.run(tool_server._mcp.call_tool(<span class="st">&quot;greet_user&quot;</span>, {<span class="st">&quot;name&quot;</span>: <span class="st">&quot;Ada&quot;</span>}))</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;Hello, Ada!&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(reply)</span></code></pre></div>
+<p>To use it, put the server in its own file and end the file with
+<code>tool_server.run()</code>. The agent’s program starts that file and
+talks to it through standard input and output. No network port is
+opened.</p>
+<blockquote>
+<p><strong>In a notebook:</strong> <code>asyncio.run()</code> fails
+there, because a notebook already runs an event loop. Write
+<code>await</code> in front of the call instead, for example
+<code>tools = await tool_server._mcp.list_tools()</code>.</p>
+</blockquote>
+<h3 id="step-7-health-check">Step 7: Health Check</h3>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>health <span class="op">=</span> mcp.health_check()</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> health[<span class="st">&quot;transport&quot;</span>] <span class="op">==</span> <span class="st">&quot;mcp&quot;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> health[<span class="st">&quot;running&quot;</span>] <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> health[<span class="st">&quot;port&quot;</span>] <span class="op">==</span> <span class="dv">4001</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> health[<span class="st">&quot;server&quot;</span>] <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
-<col style="width: 40%" />
-<col style="width: 18%" />
+<col style="width: 34%" />
+<col style="width: 25%" />
 <col style="width: 40%" />
 </colgroup>
 <thead>
@@ -252,10 +344,16 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 </thead>
 <tbody>
 <tr>
-<td>Expecting Nexus to include MCP by default</td>
-<td>MCP is opt-in</td>
-<td>Explicitly call
-<code>app.add_transport(MCPTransport(...))</code></td>
+<td>Expecting agents to see your Nexus handlers</td>
+<td><code>app.start()</code> runs only the HTTP server</td>
+<td>Offer the tool with <code>MCPServer</code> from
+<code>kailash-mcp</code></td>
+</tr>
+<tr>
+<td>Expecting <code>app.start()</code> to start an added transport</td>
+<td><code>add_transport()</code> only lists it</td>
+<td>Start the transport in your own code, and check
+<code>mcp.is_running</code></td>
 </tr>
 <tr>
 <td>Using the same namespace for multiple instances</td>
@@ -270,7 +368,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <tr>
 <td>Using the same port for HTTP and MCP</td>
 <td>Port conflict</td>
-<td>Use different ports (e.g., 8000 for HTTP, 3001 for MCP)</td>
+<td>Use different ports (e.g., 8000 for HTTP, 5001 for
+<code>MCPTransport</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -287,9 +386,10 @@ would be for a handler called <code>"process"</code>.</p></li>
 dictionaries. What keys are shared? What keys are unique to each
 transport type?</p></li>
 <li><p><strong>Multi-Transport Nexus</strong>: Create a Nexus instance
-and add two MCPTransport instances with different ports and namespaces.
-Verify both are in <code>app._transports</code>. Discuss when you would
-use multiple MCP transports.</p></li>
+and add two <code>RecordingMCPTransport</code> instances from Step 4
+with different ports and namespaces. Register a handler. Verify that
+both are in <code>app._transports</code>, and that neither got a
+call.</p></li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
@@ -298,12 +398,16 @@ use multiple MCP transports.</p></li>
 <code>"{namespace}_{handler_name}"</code> to avoid collisions.</li>
 <li>The transport runs in a background daemon thread with its own event
 loop.</li>
-<li>MCP is added to Nexus via
-<code>app.add_transport(MCPTransport(...))</code> – it is opt-in.</li>
+<li><code>app.add_transport()</code> lists a transport, but
+<code>app.start()</code> does not start it.</li>
+<li>In this version, <code>app.start()</code> runs only the HTTP server,
+so agents cannot reach your handlers.</li>
+<li>To offer a tool to agents, use <code>MCPServer</code> from
+<code>kailash-mcp</code>.</li>
 <li><code>health_check()</code> reports transport status for
 monitoring.</li>
-<li>Hot-registration via <code>on_handler_registered()</code> supports
-adding tools at runtime.</li>
+<li><code>on_handler_registered()</code> adds one tool to a running
+transport, but Nexus does not call it for you.</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p><a href="04_sse_transport.html">Chapter 4: SSE Transport</a> –

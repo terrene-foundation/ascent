@@ -54,7 +54,7 @@ Use D/T/R addressing whenever you need to:
 | `Address.ancestors()`                  | All proper prefixes of the address               |
 | `Address.is_prefix_of(other)`          | Strict prefix check                              |
 | `Address.is_ancestor_of(other)`        | Reflexive prefix check (includes self)           |
-| `Address.lowest_common_ancestor(a, b)` | Deepest shared prefix of two addresses           |
+| `Address.lowest_common_ancestor(a, b)` | Deepest role that both addresses report to       |
 
 ## Code Walkthrough
 
@@ -153,7 +153,7 @@ assert prefix.is_ancestor_of(prefix)
 
 ### Step 7: Lowest Common Ancestor
 
-Find the deepest shared prefix between two addresses:
+Find the deepest role that both addresses report to:
 
 ```python
 addr_a = Address.parse("D1-R1-D2-R1-T1-R1")
@@ -191,18 +191,24 @@ try:
     Address.parse("D1")
 except GrammarError:
     pass  # D1 has no trailing Role
+else:
+    raise AssertionError("D1 was accepted")
 
 # Two departments in a row
 try:
     Address.parse("D1-D2-R1")
 except GrammarError:
     pass  # D1 not followed by R
+else:
+    raise AssertionError("D1-D2-R1 was accepted")
 
 # Invalid type character
 try:
     AddressSegment.parse("X1")
 except AddressError:
     pass  # 'X' is not D, T, or R
+else:
+    raise AssertionError("X1 was accepted")
 ```
 
 ## Common Mistakes

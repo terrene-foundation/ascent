@@ -69,6 +69,9 @@ ridge = Ridge(alpha=1.0)
 ridge.fit(X_train, y_reg)
 
 # ── 3. check_compatibility() — pre-flight check ─────────────────────
+# This is a quick lookup by framework name.  "guaranteed" means a converter
+# exists for this kind of model.  It does not test your model, so you still
+# need validate() in step 5.
 
 rf_compat = bridge.check_compatibility(rf, "sklearn")
 assert isinstance(rf_compat, OnnxCompatibility)
@@ -82,6 +85,14 @@ assert gb_compat.compatible is True
 
 lr_compat = bridge.check_compatibility(lr, "sklearn")
 assert lr_compat.compatible is True
+
+# "Compatible" does not mean that export() can do it.  In kailash-ml 0.9.0,
+# export() handles only the sklearn and lightgbm frameworks.
+xgb_compat = bridge.check_compatibility(rf, "xgboost")
+assert xgb_compat.compatible is True
+xgb_result = bridge.export(rf, "xgboost")
+assert xgb_result.success is False
+assert "not implemented" in xgb_result.error_message
 
 # Unknown framework
 unknown_compat = bridge.check_compatibility(rf, "unknown_framework")
@@ -117,53 +128,47 @@ with tempfile.TemporaryDirectory() as tmpdir:
 
     assert isinstance(result, OnnxExportResult)
 
-    # Export may succeed or be skipped depending on skl2onnx availability
-    if result.success:
-        assert result.onnx_status == "success"
-        assert result.onnx_path == output_path
-        assert output_path.exists()
-        assert result.model_size_bytes is not None
-        assert result.model_size_bytes > 0
-        assert result.export_time_seconds > 0
-        assert result.error_message is None
+    # skl2onnx and onnxruntime are installed with kailash-ml
+    assert result.success is True
+    assert result.onnx_status == "success"
+    assert result.onnx_path == output_path
+    assert output_path.exists()
+    assert result.model_size_bytes == output_path.stat().st_size
+    assert result.export_time_seconds > 0
+    assert result.error_message is None
 
-        # ── 5. validate() — numerical correctness ───────────────────
-        # Compares native sklearn predictions with ONNX runtime predictions.
+    # ── 5. validate() — numerical correctness ───────────────────────
+    # A successful export only means that a file was written.  It does not
+    # mean the file gives the right answers.  validate() runs the original
+    # model and the ONNX file on the same rows and compares the predictions.
+    # For a classifier it compares the labels, not the probabilities.
 
-        validation = bridge.validate(
-            rf,
-            output_path,
-            X_train,
-            tolerance=1e-4,
-        )
+    validation = bridge.validate(rf, output_path, X_train, tolerance=1e-4)
 
-        assert isinstance(validation, OnnxValidationResult)
-        if validation.valid:
-            assert validation.max_diff <= 1e-4
-            assert validation.mean_diff <= 1e-4
-            assert validation.n_samples > 0
-        # If onnxruntime not installed, valid=False with notes
+    assert isinstance(validation, OnnxValidationResult)
+    assert validation.valid is True
+    assert validation.max_diff <= 1e-4
+    assert validation.mean_diff <= 1e-4
+    assert validation.n_samples == 8
 
-        # ── 6. Export other sklearn models ───────────────────────────
+    # validate() catches a wrong file.  Here we compare the ridge model with
+    # the classifier's file.
+    mismatch = bridge.validate(ridge, output_path, X_train)
+    assert mismatch.valid is False
+    assert mismatch.max_diff > 1e-4
+    assert mismatch.notes is not None
 
-        gb_path = Path(tmpdir) / "gb_model.onnx"
-        gb_result = bridge.export(gb, "sklearn", schema=schema, output_path=gb_path)
-        assert isinstance(gb_result, OnnxExportResult)
+    # ── 6. Export other sklearn models, and validate each one ────────
+    # Validate again after you upgrade onnxruntime or skl2onnx, too.
 
-        lr_path = Path(tmpdir) / "lr_model.onnx"
-        lr_result = bridge.export(lr, "sklearn", schema=schema, output_path=lr_path)
-        assert isinstance(lr_result, OnnxExportResult)
-
-        ridge_path = Path(tmpdir) / "ridge_model.onnx"
-        ridge_result = bridge.export(
-            ridge, "sklearn", schema=schema, output_path=ridge_path
-        )
-        assert isinstance(ridge_result, OnnxExportResult)
-
-    else:
-        # skl2onnx not installed — export is gracefully skipped
-        assert result.onnx_status in ("failed", "skipped")
-        assert result.error_message is not None
+    for name, model in (("gb", gb), ("lr", lr), ("ridge", ridge)):
+        path = Path(tmpdir) / f"{name}_model.onnx"
+        exported = bridge.export(model, "sklearn", schema=schema, output_path=path)
+        assert isinstance(exported, OnnxExportResult)
+        assert exported.success is True
+        # Ridge predicts numbers up to 45, so allow a slightly larger gap
+        checked = bridge.validate(model, path, X_train, tolerance=1e-3)
+        assert checked.valid is True
 
 # ── 7. export() — infer n_features from model ────────────────────────
 
@@ -178,7 +183,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
     )
 
     assert isinstance(auto_result, OnnxExportResult)
-    # Should succeed (model has n_features_in_ = 3)
+    assert auto_result.success is True  # model has n_features_in_ = 3
 
 # ── 8. export() — unsupported framework ──────────────────────────────
 
@@ -226,10 +231,11 @@ with tempfile.TemporaryDirectory() as tmpdir:
     )
 
     assert isinstance(explicit_result, OnnxExportResult)
+    assert explicit_result.success is True
 
 # ── 11. export() returns result, never raises ─────────────────────────
 # On failure, export() returns OnnxExportResult with success=False.
-# It does not raise exceptions.  This makes ONNX export non-fatal.
+# It does not raise exceptions, so always check result.success yourself.
 
 with tempfile.TemporaryDirectory() as tmpdir:
     # Even with bad parameters, export returns a result

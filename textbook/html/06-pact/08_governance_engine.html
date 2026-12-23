@@ -99,6 +99,13 @@ and returns BLOCKED on any exception</li>
 <li><strong>When</strong>: Automatically applied to every governance
 decision</li>
 </ul>
+<blockquote>
+<p><strong>Security warning:</strong> fail-closed covers errors, not
+missing rules. If a role has no envelope, nothing restricts it and
+<code>verify_action()</code> approves every action. This is also true
+for an address that does not exist in the organization. The walkthrough
+shows how to guard against this.</p>
+</blockquote>
 <h3 id="concept-4-thread-safety">Concept 4: Thread Safety</h3>
 <p>All public methods on GovernanceEngine acquire an internal
 <code>threading.Lock</code>. This means multiple threads can safely call
@@ -158,6 +165,18 @@ decision</li>
 <td><code>role_address</code>, <code>posture</code></td>
 <td><code>GovernanceContext</code></td>
 <td>Create frozen context for agents</td>
+</tr>
+<tr>
+<td><code>get_org()</code></td>
+<td>–</td>
+<td><code>CompiledOrg</code></td>
+<td>Read the compiled organization</td>
+</tr>
+<tr>
+<td><code>get_node()</code></td>
+<td><code>address</code></td>
+<td><code>OrgNode</code> or <code>None</code></td>
+<td>Check that an address exists</td>
 </tr>
 </tbody>
 </table>
@@ -223,8 +242,8 @@ GovernanceEngine</h3>
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>engine <span class="op">=</span> GovernanceEngine(org_def)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># The engine compiled the org internally</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> engine._compiled_org.org_id <span class="op">==</span> <span class="st">&quot;engine-demo&quot;</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;D1-R1&quot;</span> <span class="kw">in</span> engine._compiled_org.nodes</span></code></pre></div>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> engine.get_org().org_id <span class="op">==</span> <span class="st">&quot;engine-demo&quot;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;D1-R1&quot;</span> <span class="kw">in</span> engine.get_org().nodes</span></code></pre></div>
 <p>Pass an <code>OrgDefinition</code> and the engine compiles it
 internally. You can also pass a pre-compiled <code>CompiledOrg</code> to
 skip recompilation.</p>
@@ -303,9 +322,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <p>Notice the monotonic tightening: the VP can approve, but the Lead
-cannot. The VP can spend $100K, the Lead only $10K. The
-<code>defining_role_address</code> records who set the envelope – the
-Board defines the VP’s, the VP defines the Lead’s.</p>
+cannot. The VP can spend up to $100K on one action, the Lead only $10K.
+The <code>defining_role_address</code> records who set the envelope –
+the Board defines the VP’s, the VP defines the Lead’s.</p>
 <h3 id="verify_action-allowed-action">verify_action() – Allowed
 Action</h3>
 <div class="sourceCode" id="cb6"><pre
@@ -337,10 +356,30 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;provision&quot;</span>,</span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;cost&quot;</span>: <span class="fl">100.0</span>},</span>
 <span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> low_cost_verdict.allowed <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> low_cost_verdict.allowed <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Above requires_approval_above_usd (5000) the action waits for a human</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>held_verdict <span class="op">=</span> engine.verify_action(<span class="st">&quot;D1-R1-T1-R1&quot;</span>, <span class="st">&quot;provision&quot;</span>, {<span class="st">&quot;cost&quot;</span>: <span class="fl">6000.0</span>})</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> held_verdict.level <span class="op">==</span> <span class="st">&quot;held&quot;</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> held_verdict.allowed <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> held_verdict.is_blocked <span class="kw">is</span> <span class="va">False</span>  <span class="co"># So check allowed, not is_blocked</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Above max_spend_usd (10000) the action is blocked</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>over_verdict <span class="op">=</span> engine.verify_action(<span class="st">&quot;D1-R1-T1-R1&quot;</span>, <span class="st">&quot;provision&quot;</span>, {<span class="st">&quot;cost&quot;</span>: <span class="fl">20000.0</span>})</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> over_verdict.level <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span></code></pre></div>
 <p>Passing a <code>cost</code> in the context dict triggers financial
-envelope checks. $100 is within the Lead’s $10K budget, so it is
-approved.</p>
+envelope checks. $100 is within the Lead’s $10K limit for one action, so
+it is approved. $6,000 is held: a person must approve it first, so your
+code must not run it yet. Always decide with
+<code>verdict.allowed</code>. <code>is_blocked</code> is
+<code>False</code> for a held action.</p>
+<blockquote>
+<p><strong>Not a budget:</strong> <code>max_spend_usd</code> and
+<code>requires_approval_above_usd</code> apply to each action. The
+engine keeps no running total, so many small actions can together cost
+far more than the limit. Record the total in your own accounts, and
+refuse an action when the total would go over your budget.</p>
+</blockquote>
 <h3 id="check_access-knowledge-access">check_access() – Knowledge
 Access</h3>
 <div class="sourceCode" id="cb9"><pre
@@ -353,7 +392,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a hr
 <span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> engine.check_access(</span>
 <span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1-R1&quot;</span>,</span>
 <span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    knowledge_item<span class="op">=</span>ops_doc,</span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED,</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS,</span>
 <span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">True</span>  <span class="co"># SRE is in the same team</span></span></code></pre></div>
@@ -369,7 +408,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a h
 <span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>secret_decision <span class="op">=</span> engine.check_access(</span>
 <span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1-R1&quot;</span>,</span>
 <span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    knowledge_item<span class="op">=</span>secret_doc,</span>
-<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED,</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS,</span>
 <span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> secret_decision.allowed <span class="kw">is</span> <span class="va">False</span></span>
@@ -386,27 +425,44 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a h
 <p>Verdicts serialize to dictionaries for logging and audit trails.</p>
 <h3 id="thread-safety">Thread Safety</h3>
 <div class="sourceCode" id="cb12"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> threading</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> concurrent.futures <span class="im">import</span> ThreadPoolExecutor</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(engine._lock, threading.Lock)</span></code></pre></div>
-<p>The engine uses a <code>threading.Lock</code> to ensure all public
-methods are thread-safe.</p>
-<h3 id="fail-closed-behavior">Fail-Closed Behavior</h3>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> ThreadPoolExecutor(max_workers<span class="op">=</span><span class="dv">8</span>) <span class="im">as</span> pool:</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    parallel <span class="op">=</span> <span class="bu">list</span>(</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>        pool.<span class="bu">map</span>(<span class="kw">lambda</span> _: engine.verify_action(<span class="st">&quot;D1-R1-T1-R1&quot;</span>, <span class="st">&quot;deploy&quot;</span>), <span class="bu">range</span>(<span class="dv">50</span>))</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(parallel) <span class="op">==</span> <span class="dv">50</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">all</span>(v.level <span class="op">==</span> <span class="st">&quot;auto_approved&quot;</span> <span class="cf">for</span> v <span class="kw">in</span> parallel)</span></code></pre></div>
+<p>The engine uses a lock, so many threads can share one engine.</p>
+<h3 id="bad-input-is-blocked-but-a-missing-envelope-is-not">Bad Input Is
+Blocked, but a Missing Envelope Is Not</h3>
 <div class="sourceCode" id="cb13"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>unknown_verdict <span class="op">=</span> engine.verify_action(<span class="st">&quot;D99-R99&quot;</span>, <span class="st">&quot;some_action&quot;</span>)</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(unknown_verdict, GovernanceVerdict)</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> unknown_verdict.level <span class="kw">in</span> (<span class="st">&quot;auto_approved&quot;</span>, <span class="st">&quot;blocked&quot;</span>, <span class="st">&quot;flagged&quot;</span>, <span class="st">&quot;held&quot;</span>)</span></code></pre></div>
-<p>Even for unknown roles, <code>verify_action()</code> returns a valid
-verdict rather than raising an exception.</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A cost that is not a real number cannot be compared with a limit</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>nan_verdict <span class="op">=</span> engine.verify_action(<span class="st">&quot;D1-R1-T1-R1&quot;</span>, <span class="st">&quot;provision&quot;</span>, {<span class="st">&quot;cost&quot;</span>: <span class="bu">float</span>(<span class="st">&quot;nan&quot;</span>)})</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> nan_verdict.level <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Watch out: this address does not exist, and the action is approved</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>unknown_verdict <span class="op">=</span> engine.verify_action(<span class="st">&quot;D99-R99&quot;</span>, <span class="st">&quot;some_action&quot;</span>)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> unknown_verdict.level <span class="op">==</span> <span class="st">&quot;auto_approved&quot;</span></span></code></pre></div>
+<p>No envelope means no limits. So do two things. Give every role an
+envelope, and check that the address exists before you ask for a
+verdict:</p>
+<div class="sourceCode" id="cb14"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> engine.get_node(<span class="st">&quot;D99-R99&quot;</span>) <span class="kw">is</span> <span class="va">None</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> engine.get_node(<span class="st">&quot;D1-R1-T1-R1&quot;</span>) <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
 <li>Create an OrgDefinition with two departments (Engineering and
 Finance), each with one team and two roles. Set different clearance
 levels and envelopes for each role. Verify that actions allowed in
 Engineering are blocked in Finance.</li>
-<li>Test the fail-closed behavior: call <code>verify_action()</code>
-with an address that does not exist in the org. What verdict level do
-you get? Why is this the safe default?</li>
+<li>Write a function <code>safe_verify(engine, address, action)</code>.
+It must refuse an address that does not exist, and a role without an
+envelope (<code>engine.compute_envelope(address)</code> returns
+<code>None</code>). Otherwise it returns the verdict of
+<code>verify_action()</code>. Test it with <code>"D99-R99"</code>. Why
+is <code>verify_action()</code> alone not enough?</li>
 <li>Use <code>check_access()</code> to test whether a
 CONFIDENTIAL-cleared role can access a RESTRICTED document (should
 succeed) and a SECRET document (should fail). Verify the
@@ -422,6 +478,11 @@ gradient checks into one call</li>
 clearance, ownership, and posture</li>
 <li>Both decision APIs are fail-closed: exceptions produce BLOCKED/DENY
 verdicts</li>
+<li>A role without an envelope has no limits, and an unknown address is
+approved. Check both yourself</li>
+<li>Spending limits apply to each action. Keep the total yourself</li>
+<li>Run an action only when <code>verdict.allowed</code> is
+<code>True</code>. A held action is not blocked, but it must wait</li>
 <li>All public methods acquire a lock for thread safety</li>
 <li>Verdicts serialize to dictionaries for audit trails</li>
 <li>The engine accepts either OrgDefinition (compiles internally) or

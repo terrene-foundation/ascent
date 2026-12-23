@@ -39,7 +39,7 @@ the training run. This chapter teaches you how to create, validate, and
 inspect alignment configurations for all 12 built-in methods.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
-<li>Python 3.10+ installed</li>
+<li>Python 3.11+ installed</li>
 <li>Kailash Align installed
 (<code>pip install kailash-align</code>)</li>
 <li>Familiarity with LLM fine-tuning concepts (SFT, DPO, LoRA)</li>
@@ -89,7 +89,8 @@ for you. This auto-creation means you only need to override the
 parameters you care about.</p>
 <h3 id="concept-4-validation">Concept 4: Validation</h3>
 <p><code>validate()</code> returns a list of warning strings. An empty
-list means the config is ready for training. Warnings flag missing but
+list means the config is complete. It does not test whether your
+installed TRL version can run the method. Warnings flag missing but
 recommended settings – for example, GRPO without
 <code>reward_funcs</code> produces a warning because GRPO requires
 reward functions to score completions.</p>
@@ -152,20 +153,22 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_align.method_registry <span class="im">import</span> METHOD_REGISTRY</span></code></pre></div>
 <p>We import the core config classes and the method registry.
 <code>load_dotenv()</code> loads environment variables so we can use
-<code>DEFAULT_LLM_MODEL</code> for the base model.</p>
+<code>SFT_BASE_MODEL</code> for the base model.</p>
 <h3 id="creating-a-basic-config">Creating a Basic Config</h3>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>model_id <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;meta-llama/Llama-3.1-8B&quot;</span>)</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>config <span class="op">=</span> AlignmentConfig(</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">&quot;sft&quot;</span>,</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    base_model_id<span class="op">=</span>model_id,</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.method <span class="op">==</span> <span class="st">&quot;sft&quot;</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.base_model_id <span class="op">==</span> model_id</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(config.lora, LoRAConfig), <span class="st">&quot;LoRA config auto-populated&quot;</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(config.sft, SFTConfig), <span class="st">&quot;SFT config auto-populated&quot;</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Fine-tuning needs a Hugging Face model id, so this is not the same setting</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>model_id <span class="op">=</span> os.environ.get(<span class="st">&quot;SFT_BASE_MODEL&quot;</span>, <span class="st">&quot;TinyLlama/TinyLlama-1.1B-Chat-v1.0&quot;</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>config <span class="op">=</span> AlignmentConfig(</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">&quot;sft&quot;</span>,</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    base_model_id<span class="op">=</span>model_id,</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.method <span class="op">==</span> <span class="st">&quot;sft&quot;</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.base_model_id <span class="op">==</span> model_id</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(config.lora, LoRAConfig), <span class="st">&quot;LoRA config auto-populated&quot;</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(config.sft, SFTConfig), <span class="st">&quot;SFT config auto-populated&quot;</span></span></code></pre></div>
 <p>Even though we only specified <code>method</code> and
 <code>base_model_id</code>, the config automatically creates default
 <code>LoRAConfig</code> and <code>SFTConfig</code> instances. This is
@@ -199,8 +202,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    cfg <span class="op">=</span> AlignmentConfig(method<span class="op">=</span>method_name, base_model_id<span class="op">=</span>model_id)</span>
 <span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> cfg.method <span class="op">==</span> method_name</span></code></pre></div>
 <p>All registered methods produce valid configs. The registry contains
-at least 11 methods including SFT, DPO, KTO, ORPO, GRPO, RLOO, and
-OnlineDPO.</p>
+12 methods including SFT, DPO, KTO, ORPO, GRPO, RLOO, and OnlineDPO. A
+valid config does not mean that the method can train: see the last
+section of this walkthrough.</p>
 <h3 id="the-sft_then_dpo-combo-method">The sft_then_dpo Combo
 Method</h3>
 <div class="sourceCode" id="cb6"><pre
@@ -245,7 +249,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a hr
 <span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> dpo_sub <span class="kw">is</span> cfg.dpo</span>
 <span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> dpo_sub.beta <span class="op">==</span> <span class="fl">0.2</span></span>
 <span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="co"># For unknown methods, falls back to SFT config</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Methods without their own config class fall back to the SFT config</span></span>
 <span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>sft_fallback <span class="op">=</span> cfg.get_method_config(<span class="st">&quot;cpo&quot;</span>)</span>
 <span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> sft_fallback <span class="kw">is</span> cfg.sft, <span class="st">&quot;Experimental methods fall back to SFT config&quot;</span></span></code></pre></div>
 <p><code>get_method_config()</code> returns the sub-config for the given
@@ -267,6 +271,42 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a h
 store checkpoints), <code>local_files_only</code> (skip HuggingFace Hub
 downloads), and <code>base_model_revision</code> (pin a specific model
 commit).</p>
+<h3 id="a-valid-config-does-not-mean-that-training-works">A Valid Config
+Does Not Mean That Training Works</h3>
+<p>Kailash Align hands the training itself to the TRL library. Two
+things go wrong with the versions of this textbook (kailash-align 0.3
+and TRL 1.0):</p>
+<ol type="1">
+<li>Seven methods (<code>orpo</code>, <code>online_dpo</code>,
+<code>xpo</code>, <code>nash_md</code>, <code>cpo</code>,
+<code>bco</code>, <code>ppo</code>) have no trainer in the main
+<code>trl</code> package.</li>
+<li>For the other five, kailash-align passes a setting that TRL 1.0 does
+not know. <code>AlignmentPipeline.train()</code> then stops with a
+<code>TypeError</code>.</li>
+</ol>
+<p>So use this chapter to learn the settings, and do not plan a real
+training run with these two versions together. This check shows both
+problems. If it fails one day, your versions have changed, and training
+may work:</p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> trl</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>can_import_trainer <span class="op">=</span> {</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    name</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name, method <span class="kw">in</span> METHOD_REGISTRY.items()</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">hasattr</span>(trl, method.trainer_class_name)</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> can_import_trainer <span class="op">==</span> {<span class="st">&quot;sft&quot;</span>, <span class="st">&quot;dpo&quot;</span>, <span class="st">&quot;kto&quot;</span>, <span class="st">&quot;grpo&quot;</span>, <span class="st">&quot;rloo&quot;</span>}</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> method_name <span class="kw">in</span> <span class="bu">sorted</span>(can_import_trainer):</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    cfg <span class="op">=</span> AlignmentConfig(method<span class="op">=</span>method_name, base_model_id<span class="op">=</span>model_id)</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>        <span class="co"># AlignmentPipeline.train() makes this call before it trains</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>        cfg.get_method_config(method_name).to_trl_config(output_dir<span class="op">=</span><span class="st">&quot;unused&quot;</span>)</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="va">False</span>, <span class="ss">f&quot;</span><span class="sc">{</span>method_name<span class="sc">}</span><span class="ss"> can train now&quot;</span></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">TypeError</span> <span class="im">as</span> e:</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="st">&quot;unexpected keyword argument&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e)</span></code></pre></div>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
 <li>Create an AlignmentConfig for the <code>"kto"</code> method and
@@ -290,6 +330,8 @@ a registered method name or <code>sft_then_dpo</code></li>
 sensible defaults</li>
 <li><code>validate()</code> returns warnings without raising errors,
 enabling incremental config building</li>
+<li>A valid config can still fail in training. Check that kailash-align
+and TRL work together first</li>
 <li><code>get_method_config()</code> dispatches to the right sub-config,
 with SFT as the fallback</li>
 </ul>

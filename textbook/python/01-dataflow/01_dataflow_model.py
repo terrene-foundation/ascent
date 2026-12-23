@@ -13,7 +13,10 @@
 # Run: uv run python textbook/python/01-dataflow/01_dataflow_model.py
 # ════════════════════════════════════════════════════════════════════════
 """
-from __future__ import annotations
+
+# Do not add "from __future__ import annotations" to a file with DataFlow
+# models. It turns every field type into text, and then this version of
+# DataFlow cannot save records (see section 7).
 
 import asyncio
 import os
@@ -24,9 +27,12 @@ from dataflow import DataFlow
 # ── 1. Create a DataFlow instance ───────────────────────────────────
 # DataFlow connects to a database. SQLite is simplest for tutorials.
 # In production, use PostgreSQL via DATABASE_URL environment variable.
+# cache_enabled=False always reads the real data. The next tutorial,
+# 02_express_crud.py, shows why this matters.
 
-db_path = os.path.join(tempfile.gettempdir(), "textbook_dataflow_01.db")
-db = DataFlow(database_url=f"sqlite:///{db_path}")
+tmp_dir = tempfile.TemporaryDirectory()
+db_path = os.path.join(tmp_dir.name, "textbook_dataflow_01.db")
+db = DataFlow(database_url=f"sqlite:///{db_path}", cache_enabled=False)
 
 # ── 2. Define a model with @db.model ───────────────────────────────
 # The decorator registers the class, creates CRUD nodes, and maps
@@ -86,17 +92,24 @@ assert len(all_models) >= 3, "Three models registered"
 assert "Customer" in all_models
 assert "Order" in all_models
 
-# ── 4. Initialize — create tables in the database ──────────────────
-# initialize() is async — it creates tables, runs migrations,
-# and sets up the connection pool.
+# ── 4. Initialize the database ─────────────────────────────────────
+# initialize() is async. It creates a table for every model.
+#
+# On SQLite, this version of initialize() logs "Database connection
+# validation failed" and returns False, even when the database works. So do
+# not rely on the return value there. Save a record and read it back.
 
 
 async def main():
-    success = await db.initialize()
-    assert success, "DataFlow initialization should succeed"
+    await db.initialize()
 
-    # After initialize, tables exist and CRUD is available
-    print(f"DataFlow initialized with {len(all_models)} models")
+    # "id" is not declared in Customer, so the database assigns a number
+    await db.express.create("Customer", {"email": "ann@example.com", "name": "Ann"})
+    customers = await db.express.list("Customer")
+    assert len(customers) == 1, "The database works"
+    assert customers[0]["name"] == "Ann"
+    assert customers[0]["tier"] == "free", "Default value applied"
+    print(f"DataFlow is ready with {len(all_models)} models")
 
     # ── 5. Table name mapping ───────────────────────────────────────
     # By default, class names are converted to snake_case table names:
@@ -106,14 +119,14 @@ async def main():
     # Override with __tablename__ class attribute if needed.
 
     # Cleanup
-    await db.stop()
+    await db.close_async()
 
 
 asyncio.run(main())
 
 # ── 6. Edge case: custom table name ────────────────────────────────
 
-db2 = DataFlow(database_url=f"sqlite:///{db_path}")
+db2 = DataFlow(database_url=f"sqlite:///{db_path}", cache_enabled=False)
 
 
 @db2.model
@@ -127,10 +140,29 @@ class AuditLog:
 model_info = db2._models.get("AuditLog", {})
 assert model_info.get("table_name") == "custom_audit_logs"
 
-# Cleanup temp file
-try:
-    os.unlink(db_path)
-except OSError:
-    pass
+# ── 7. Edge case: field types written as text ──────────────────────
+# "str" in quotes is text, not a type. "from __future__ import annotations"
+# does the same to every field, without showing it. create() then fails. It
+# does not raise an error: it returns a dictionary with "success": False.
+
+
+@db2.model
+class TextTypes:
+    id: "str"
+    name: "str"
+
+
+async def try_text_types():
+    result = await db2.express.create("TextTypes", {"id": "t1", "name": "Ann"})
+    await db2.close_async()
+    return result
+
+
+failed = asyncio.run(try_text_types())
+assert failed["success"] is False, "Nothing was saved"
+print("Field types written as text: create() failed")
+
+# Cleanup: remove the temporary folder
+tmp_dir.cleanup()
 
 print("PASS: 01-dataflow/01_dataflow_model")

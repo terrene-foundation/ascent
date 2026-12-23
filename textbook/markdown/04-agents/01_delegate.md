@@ -6,9 +6,9 @@ The **Delegate** is the primary entry point for building autonomous AI agents in
 
 ## Prerequisites
 
-- Python 3.10+ installed
-- Kailash Kaizen installed (`pip install kailash-kaizen`)
-- A `.env` file with `DEFAULT_LLM_MODEL` configured (see `rules/env-models.md`)
+- Python 3.11+ installed
+- Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
+- No API key is needed. For the optional live run at the end, put `DEFAULT_LLM_MODEL` and your provider's API key in a `.env` file
 - Familiarity with async/await in Python
 
 ## Concepts
@@ -26,7 +26,7 @@ ToolRegistry holds the tools a Delegate can call during execution. Each tool has
 
 ToolDef is the dataclass that holds a single tool's metadata (name, description, parameters). It can convert itself to the OpenAI function-calling format via `.to_openai_format()`. While ToolRegistry manages collections of tools, ToolDef represents one individual tool definition.
 
-- **What**: A frozen dataclass representing a single tool's schema
+- **What**: A dataclass representing a single tool's schema
 - **Why**: Separates tool metadata from execution, allowing introspection and serialization
 - **How**: Create with `ToolDef(name=..., description=..., parameters=...)` and call `.to_openai_format()`
 - **When**: Use ToolDef when you need to inspect or serialize individual tool definitions outside of a registry
@@ -42,12 +42,12 @@ When the Delegate runs, it yields a stream of typed events. Consumers match on e
 
 ### Concept 4: Budget Tracking
 
-The Delegate tracks LLM token costs against a configurable USD budget. Each LLM turn (not each tool call) incurs token cost. When the budget is exhausted, a `BudgetExhausted` event is emitted and execution stops gracefully.
+The Delegate tracks LLM token costs against a configurable USD budget. Each LLM turn (not each tool call) incurs token cost. The cost is an estimate, and it is added only when a run has finished. If the budget is used up, the next run emits a `BudgetExhausted` event and stops before calling the model. The budget does not stop a run that has already started; `max_turns` limits that.
 
-- **What**: Per-session financial constraint on LLM usage
-- **Why**: Prevents runaway costs from autonomous agents that make many LLM calls
-- **How**: Set `budget_usd=5.0` in the Delegate constructor; check `consumed_usd` and `budget_remaining` at any time
-- **When**: Always set a budget for autonomous agents -- it is the primary safety guard against infinite loops
+- **What**: A spending limit that is checked before each run
+- **Why**: Stops a Delegate from starting new runs after its budget is spent
+- **How**: Set `budget_usd=5.0` and `max_turns=5` in the Delegate constructor; check `consumed_usd` and `budget_remaining` at any time
+- **When**: Always set both for autonomous agents. A single run can go over the budget, so `max_turns` is what ends a loop
 
 ### Key API
 
@@ -60,7 +60,7 @@ The Delegate tracks LLM token costs against a configurable USD budget. Each LLM 
 | `registry.get_openai_tools()` | --                                                                             | `list[dict]`                   | Convert all tools to OpenAI wire format   |
 | `ToolDef()`                   | `name: str`, `description: str`, `parameters: dict`                            | `ToolDef`                      | Create a single tool definition           |
 | `ToolDef.to_openai_format()`  | --                                                                             | `dict`                         | Convert to OpenAI function-calling format |
-| `Delegate()`                  | `model: str`, `tools: ToolRegistry`, `system_prompt: str`, `budget_usd: float` | `Delegate`                     | Create a Delegate with tools and budget   |
+| `Delegate()`                  | `model: str`, `adapter`, `tools: ToolRegistry`, `system_prompt: str`, `max_turns: int`, `budget_usd: float` | `Delegate` | Create a Delegate with tools and limits |
 | `delegate.run()`              | `prompt: str`                                                                  | `AsyncIterator[DelegateEvent]` | Execute and stream events                 |
 
 ## Code Walkthrough
@@ -70,6 +70,8 @@ The Delegate tracks LLM token costs against a configurable USD budget. Each LLM 
 ```python
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 
 from dotenv import load_dotenv
@@ -77,18 +79,20 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from kaizen_agents import Delegate
-from kaizen_agents.delegate.loop import ToolRegistry, ToolDef
-from kaizen_agents.delegate.events import (
-    DelegateEvent,
-    TextDelta,
-    ToolCallStart,
-    ToolCallEnd,
-    TurnComplete,
+from kaizen_agents.delegate import (
     BudgetExhausted,
+    DelegateEvent,
     ErrorEvent,
+    TextDelta,
+    ToolCallEnd,
+    ToolCallStart,
+    TurnComplete,
 )
+from kaizen_agents.delegate.adapters import StreamEvent, get_adapter_for_model
+from kaizen_agents.delegate.loop import ToolDef, ToolRegistry
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
+# "offline-demo" is only a label for when no model is configured.
+model = os.environ.get("DEFAULT_LLM_MODEL", "offline-demo")
 ```
 
 The imports pull in the Delegate itself, the tool registration system, and the complete event hierarchy. The model is read from environment variables -- never hardcoded.
@@ -102,10 +106,16 @@ assert isinstance(registry, ToolRegistry)
 assert len(registry.tool_names) == 0, "Fresh registry is empty"
 
 
-# Define an async executor function (tools are always async)
+# Define an async executor function (tools are always async).
+# To keep this tutorial self-contained, our "files" live in a dictionary.
+FILES = {"app.py": "print('hello')"}
+
+
 async def read_file_executor(path: str) -> str:
-    """Read a file and return its contents."""
-    return f"Contents of {path}"
+    """Return the contents of a file."""
+    if path not in FILES:
+        raise FileNotFoundError(path)
+    return FILES[path]
 
 
 # Register the tool with name, description, schema, and executor
@@ -133,8 +143,9 @@ A fresh `ToolRegistry` starts empty. Each tool registration requires four things
 
 ```python
 async def search_executor(query: str, max_results: int = 5) -> str:
-    """Search for information."""
-    return f"Results for '{query}' (max {max_results})"
+    """Return the names of files that contain the query."""
+    hits = [name for name, text in FILES.items() if query in text]
+    return ", ".join(hits[:max_results]) or "no matches"
 
 
 registry.register(
@@ -203,8 +214,42 @@ assert openai_format["function"]["name"] == "write_file"
 ### Delegate with Tool Registry
 
 ```python
+class ScriptedAdapter:
+    """Replays fixed replies in order. It stands in for a real model."""
+
+    def __init__(self, replies: list) -> None:
+        self.replies = list(replies)
+        self.messages: list[dict] = []  # What the model was last sent
+
+    async def stream_chat(self, messages, tools=None, **options):
+        self.messages = list(messages)
+        reply = self.replies.pop(0)
+        usage = {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}
+        if isinstance(reply, str):  # A text answer
+            yield StreamEvent(event_type="text_delta", content=reply, delta_text=reply)
+            yield StreamEvent(event_type="done", content=reply, usage=usage)
+        else:  # A tool call: (call_id, tool name, arguments)
+            call_id, name, arguments = reply
+            call = {
+                "id": call_id,
+                "type": "function",
+                "function": {"name": name, "arguments": json.dumps(arguments)},
+            }
+            yield StreamEvent(event_type="tool_call_start", tool_calls=[call])
+            yield StreamEvent(event_type="done", tool_calls=[call], usage=usage)
+
+
+adapter = ScriptedAdapter(
+    [
+        ("call_001", "read_file", {"path": "app.py"}),
+        ("call_002", "read_file", {"path": "missing.py"}),
+        "app.py prints hello. missing.py does not exist.",
+    ]
+)
+
 delegate_with_tools = Delegate(
     model=model,
+    adapter=adapter,
     tools=registry,
     system_prompt="You are a code reviewer. Use the available tools.",
     budget_usd=5.0,
@@ -213,9 +258,10 @@ delegate_with_tools = Delegate(
 assert delegate_with_tools.tool_registry is registry
 assert delegate_with_tools.tool_registry.has_tool("read_file")
 assert delegate_with_tools.tool_registry.has_tool("search")
+assert delegate_with_tools.budget_remaining == 5.0
 ```
 
-Pass a pre-built `ToolRegistry` to the Delegate constructor. The Delegate's AgentLoop uses these tools during its TAOD (Think-Act-Observe-Decide) loop: the model decides which tool to call, the loop executes it, and the result is fed back to the model.
+Pass a `ToolRegistry`, not a list of tool names: a list of names adds no tools. A Delegate reaches its model through an **adapter**. This one replays fixed replies, so the page needs no network and no API key. The Delegate's AgentLoop uses these tools during its TAOD (Think-Act-Observe-Decide) loop: the model decides which tool to call, the loop executes it, and the result is fed back to the model.
 
 ### Event Type System
 
@@ -266,50 +312,98 @@ All events carry an `event_type` discriminator and a monotonic `timestamp`.
 ### Event Stream Consumption Pattern
 
 ```python
-# The standard pattern for consuming Delegate events:
-#
-#   async for event in delegate.run("prompt"):
-#       match event:
-#           case TextDelta(text=t):
-#               print(t, end="")
-#           case ToolCallStart(name=n):
-#               show_spinner(n)
-#           case ToolCallEnd(name=n, result=r):
-#               hide_spinner(n)
-#           case TurnComplete(text=t, usage=u):
-#               print(f"\nTokens: {u}")
-#           case BudgetExhausted():
-#               print("Budget exceeded")
-#           case ErrorEvent(error=e):
-#               print(f"Error: {e}")
+async def review(agent: Delegate, prompt: str) -> list[DelegateEvent]:
+    """Show each event of a run and return them all."""
+    events = []
+    async for event in agent.run(prompt):
+        events.append(event)
+        match event:
+            case TextDelta(text=text):
+                print(text, end="")
+            case ToolCallStart(name=name):
+                print(f"[tool {name}]")
+            case ToolCallEnd(result=result):
+                print(f"[result {result}]")
+            case TurnComplete(usage=usage):
+                print(f"\nTokens: {usage['total_tokens']}")
+            case BudgetExhausted():
+                print("Budget exceeded")
+            case ErrorEvent(error=error):
+                print(f"Error: {error}")
+    return events
+
+
+print("The next run asks for a missing file on purpose, so an error is logged.")
+events = asyncio.run(review(delegate_with_tools, "Review app.py and missing.py"))
+
+assert [e.event_type for e in events] == [
+    "tool_call_start",
+    "tool_call_end",
+    "tool_call_start",
+    "tool_call_end",
+    "text_delta",
+    "turn_complete",
+]
+
+first_end = events[1]
+assert first_end.call_id == "call_001"
+assert first_end.result == "print('hello')", "The tool's return value"
 ```
 
-This is the canonical pattern for consuming Delegate output. Python's structural pattern matching provides exhaustive, type-safe event handling.
+This is the same code you use with a real model. The run asks for a missing file on purpose, so an error is logged. `asyncio.run()` works in a script. In a Jupyter notebook, write `events = await review(...)` instead.
 
 ### Tool Execution Error Handling
 
 ```python
-tce_err = ToolCallEnd(
-    call_id="call_002",
-    name="read_file",
-    result="",
-    error="FileNotFoundError: /nonexistent.py",
-)
-assert tce_err.error != "", "Error field populated on failure"
-assert tce_err.result == "", "No result on failure"
+failed_end = events[3]
+assert failed_end.error == ""
+assert json.loads(failed_end.result) == {
+    "error": "Tool 'read_file' failed with FileNotFoundError"
+}
+
+# The model received that same text as a "tool" message
+assert adapter.messages[-1]["role"] == "tool"
+assert adapter.messages[-1]["content"] == failed_end.result
 ```
 
-When a tool call fails, `ToolCallEnd` carries the error message in its `error` field. The `result` field is empty on failure. The model receives this error and can decide to retry, try a different approach, or report the failure.
+An exception inside a tool does not stop the run. The Delegate turns it into a small JSON error in the `result` field, and the model receives that text. The model can then retry, try a different approach, or report the failure. The separate `error` field is filled only when the execution itself was interrupted, so also look for an `"error"` key in the result.
 
 ### Budget Tracking
 
 ```python
+assert events[-1].usage["total_tokens"] == 3 * 120
 assert delegate_with_tools.budget_usd == 5.0
-assert delegate_with_tools.consumed_usd == 0.0
-assert delegate_with_tools.budget_remaining == 5.0
+assert 0.0 < delegate_with_tools.consumed_usd < 5.0
+assert delegate_with_tools.budget_remaining < 5.0
 ```
 
-Budget tracking applies to the full session including tool calls. Each LLM turn (not each tool call) incurs token cost. Before any execution, `consumed_usd` is zero and `budget_remaining` equals the full budget.
+This run called the model three times: two tool requests and one answer. Running a tool uses no tokens itself. The cost is added when the whole run has finished.
+
+### The Same Delegate with a Real Model
+
+```python
+live_model = os.environ.get("DEFAULT_LLM_MODEL", "")
+key_names = ["OPENAI_API_KEY"]
+if live_model.startswith("claude-"):
+    key_names = ["ANTHROPIC_API_KEY"]
+elif live_model.startswith("gemini-"):
+    key_names = ["GOOGLE_API_KEY", "GEMINI_API_KEY"]
+
+if live_model and any(os.environ.get(name) for name in key_names):
+    live = Delegate(
+        model=live_model,
+        adapter=get_adapter_for_model(live_model),
+        tools=registry,
+        system_prompt="You are a code reviewer. Use the available tools.",
+        max_turns=5,
+        budget_usd=0.10,
+    )
+    asyncio.run(review(live, "In one sentence, what does app.py do?"))
+else:
+    print("Live call skipped: set DEFAULT_LLM_MODEL and its API key in .env to try it.")
+```
+
+`get_adapter_for_model()` picks the provider from the model name and reads its API key from the environment. Always pass the adapter: without one, Delegate uses the OpenAI adapter for every model name. Claude and Gemini models also need an extra package: `anthropic` or `google-generativeai`.
 
 ## Common Mistakes
 
@@ -317,8 +411,8 @@ Budget tracking applies to the full session including tool calls. Each LLM turn 
 | ------------------------------------ | ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Synchronous tool executor            | `async def executor(...):`                      | All tool executors must be async because they typically involve I/O operations            |
 | Missing JSON Schema `required` array | `"required": ["path"]` in parameters            | Without `required`, the model may omit mandatory parameters, causing runtime errors       |
-| Ignoring `ToolCallEnd.error`         | Check `if tce.error:` before using `tce.result` | Failed tool calls have empty results -- using them silently produces wrong answers        |
-| No budget set on autonomous agents   | `Delegate(model=model, budget_usd=5.0)`         | Without a budget, a reasoning loop can make unlimited LLM calls and incur unbounded costs |
+| Checking only `ToolCallEnd.error`    | Also look for an `"error"` key in `tce.result` | A tool that raises an exception leaves `error` empty and puts the message in `result`     |
+| Relying on the budget alone          | Set `max_turns` as well as `budget_usd`         | The budget is checked before a run, so one long run can spend more than the budget        |
 
 ## Exercises
 
@@ -333,7 +427,7 @@ Budget tracking applies to the full session including tool calls. Each LLM turn 
 - `get_openai_tools()` converts registered tools to the LLM wire format
 - `Delegate.run()` yields typed events -- use pattern matching for clean consumption
 - Six event types cover the full lifecycle: text streaming, tool calls, completion, budget, and errors
-- Always set `budget_usd` on autonomous agents to prevent runaway costs
+- Set both `max_turns` (limits one run) and `budget_usd` (blocks new runs once it is spent)
 
 ## Next Chapter
 

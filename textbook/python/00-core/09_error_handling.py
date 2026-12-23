@@ -16,6 +16,7 @@
 # Run: uv run python textbook/python/00-core/09_error_handling.py
 # ════════════════════════════════════════════════════════════════════════
 """
+
 from __future__ import annotations
 
 from kailash import LocalRuntime, WorkflowBuilder
@@ -33,6 +34,16 @@ from kailash.sdk_exceptions import (
     WorkflowExecutionError,
     WorkflowValidationError,
 )
+from kailash.security import SecurityConfig, set_security_config
+
+# ── Setup: memory limit ─────────────────────────────────────────────
+# PythonCodeNode limits memory to 512 MB by default. On Linux the limit
+# covers the whole Python program, and the libraries the SDK loads can
+# need more than that. Then a node fails, even if its code is tiny. Set a
+# higher limit once, before you run a workflow. Do not remove the limit:
+# it stops code that uses too much memory.
+
+set_security_config(SecurityConfig(memory_limit=16 * 1024**3))  # 16 GB
 
 # ── 1. Exception hierarchy ─────────────────────────────────────────
 # All Kailash exceptions inherit from KailashException, enabling
@@ -146,8 +157,9 @@ except NodeConfigurationError as e:
     print(f"Ambiguous config caught: {e}")
 
 # ── 5. Catch-all pattern with KailashException ─────────────────────
-# For production code, catch KailashException at the top level to
-# ensure no SDK error goes unhandled.
+# For production code, catch KailashException at the top level. It catches
+# every error that the SDK raises. Some failures are not raised, so you
+# must check the results as well (see section 6).
 
 errors_caught = []
 
@@ -182,6 +194,10 @@ for scenario, error_type, msg in errors_caught:
 # For detailed diagnostics, catch specific exceptions first, then
 # fall back to the base class. Python's exception matching is
 # order-dependent — put specific catches before general ones.
+#
+# If a node fails and no other node uses its output, execute() does not
+# raise. That node's result has "failed": True and an "error" text instead.
+# An except block alone would miss it, so we look at the results too.
 
 
 def safe_build_and_run(builder: WorkflowBuilder, name: str) -> dict | str:
@@ -190,6 +206,9 @@ def safe_build_and_run(builder: WorkflowBuilder, name: str) -> dict | str:
         workflow = builder.build(name=name)
         with LocalRuntime() as rt:
             results, run_id = rt.execute(workflow)
+        for node_id, output in results.items():
+            if output.get("failed"):
+                return f"NODE_FAILED ({node_id}): {output['error']}"
         return results
     except WorkflowValidationError as e:
         return f"BUILD_ERROR: {e}"
@@ -211,6 +230,30 @@ valid_builder.add_node(
 result = safe_build_and_run(valid_builder, "safe-test")
 assert isinstance(result, dict), "Valid workflow returns results dict"
 print(f"Safe build succeeded: {result}")
+
+# A node that fails, with no other node after it: nothing is raised
+failing_builder = WorkflowBuilder()
+failing_builder.add_node(
+    "PythonCodeNode", "divide", {"code": "output = 1 / 0", "output_type": "float"}
+)
+with LocalRuntime() as rt:
+    quiet_results, _ = rt.execute(failing_builder.build(name="quiet-failure"))
+assert quiet_results["divide"]["failed"] is True, "No exception, only this mark"
+
+result = safe_build_and_run(failing_builder, "failing-test")
+assert result.startswith("NODE_FAILED (divide)"), "Our check found it"
+print("A failed last node was found in the results")
+
+# If another node needs the output, execute() raises RuntimeExecutionError
+failing_builder.add_node(
+    "PythonCodeNode",
+    "after",
+    {"code": "output = data + 1", "inputs": {"data": "float"}, "output_type": "float"},
+)
+failing_builder.connect("divide", "after", mapping={"output": "data"})
+result = safe_build_and_run(failing_builder, "failing-chain")
+assert result.startswith("SDK_ERROR (RuntimeExecutionError)")
+print("A failed node with a follow-up raised an error")
 
 # ── 7. Legacy compatibility names ──────────────────────────────────
 # The SDK provides legacy aliases for backward compatibility.
@@ -250,8 +293,9 @@ print(f"RetryExhaustedException: {retry_error}")
 # 3. Never catch bare Exception in production — it hides non-SDK bugs
 # 4. Check error messages — they include actionable suggestions
 # 5. WorkflowValidationError fires at build time, not execution time
-# 6. NodeExecutionError fires during runtime node processing
-# 7. ConnectionError fires when wiring nodes incorrectly
-# 8. SafetyViolationError fires when code uses blocked operations
+# 6. execute() raises RuntimeExecutionError when a node with followers fails
+# 7. Check the results for "failed": a failed last node raises nothing
+# 8. ConnectionError fires when wiring nodes incorrectly
+# 9. A code node that imports a blocked module fails like any other node
 
 print("PASS: 00-core/09_error_handling")

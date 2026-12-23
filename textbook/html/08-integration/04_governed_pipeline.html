@@ -35,11 +35,11 @@ Pipeline</h1>
 <p>In production, AI agents must operate within governance boundaries.
 <strong>PACT</strong> (the governance framework) wraps Kaizen agents
 with clearance checks, budget limits, and action restrictions. The
-pattern is: compile an organization structure, create a frozen
-GovernanceContext, and hand it to a GovernedSupervisor that enforces
-constraints on every agent action. This chapter teaches the governance +
-agent integration pattern and how all eight Kailash packages combine in
-a governed ML platform.</p>
+pattern is: describe the organization to a GovernanceEngine, set one
+role’s clearance and envelope, and run every tool through a
+PactGovernedAgent, which asks the engine first. A GovernedSupervisor
+then runs the work and tracks the budget. This chapter builds a small
+pipeline that you can run without an API key.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li><a href="03_agent_with_tools.html">Chapter 3: Agent with ML
@@ -50,19 +50,20 @@ addressing, clearance, envelopes)</li>
 <h2 id="concepts">Concepts</h2>
 <h3 id="concept-1-the-governance-agent-pattern">Concept 1: The
 Governance + Agent Pattern</h3>
-<p>The production pattern chains three components:</p>
-<pre><code>GovernanceEngine.compile_org(org_yaml)
-    -&gt; GovernanceContext (frozen, immutable)
-        -&gt; PactGovernedAgent(agent, context)
-            -&gt; Agent can only act within its envelope</code></pre>
+<p>Four parts work together:</p>
+<pre><code>GovernanceEngine      holds the organization, clearances and envelopes
+GovernanceContext     a read-only copy of one role&#39;s limits
+PactGovernedAgent     checks every tool call with the engine first
+GovernedSupervisor    runs the work and tracks the budget</code></pre>
 <ul>
-<li><strong>What</strong>: A three-layer pattern that wraps agent
-autonomy with organizational constraints</li>
+<li><strong>What</strong>: A pattern that puts an agent inside limits
+that people set</li>
 <li><strong>Why</strong>: Without governance, agents can access data
 above their clearance, exceed budgets, and modify their own
 constraints</li>
-<li><strong>How</strong>: Compile an org, create a frozen context, pass
-it to the governed agent or supervisor</li>
+<li><strong>How</strong>: Create the engine, set the role’s clearance
+and envelope, and register each tool with a
+<code>PactGovernedAgent</code></li>
 <li><strong>When</strong>: Every production agent deployment</li>
 </ul>
 <h3 id="concept-2-governancecontext-is-frozen">Concept 2:
@@ -83,24 +84,30 @@ on themselves</li>
 <li><strong>When</strong>: Before handing any governance information to
 an agent</li>
 </ul>
-<h3 id="concept-3-governedsupervisor">Concept 3: GovernedSupervisor</h3>
-<p>GovernedSupervisor wraps a multi-agent pipeline with governance.
-Before each agent action, it checks clearance. It tracks cost against
-budget. It enforces monotonic tightening on child agent envelopes
-(children can never have more authority than their parent). And it
-creates an audit trail of all decisions.</p>
+<h3 id="concept-3-pactgovernedagent-and-governedsupervisor">Concept 3:
+PactGovernedAgent and GovernedSupervisor</h3>
+<p><code>PactGovernedAgent</code> asks the engine
+<strong>before</strong> a tool runs. There are three answers: the tool
+runs, the action is held for a person
+(<code>GovernanceHeldError</code>), or it is blocked
+(<code>GovernanceBlockedError</code>). A tool that nobody registered is
+blocked too.</p>
+<p><code>GovernedSupervisor</code> runs a piece of work with its own
+budget, tool list and data clearance, and keeps an audit trail. It does
+not read the limits in your <code>GovernanceEngine</code>. So call the
+tools through the <code>PactGovernedAgent</code>, as Step 7 does.</p>
 <h3 id="concept-4-dtr-addressing">Concept 4: D/T/R Addressing</h3>
 <p>PACT uses Department/Team/Role addressing to locate entities in the
-organizational hierarchy. Addresses like <code>D1-R1-T1-R1</code>
-identify specific positions. The <code>Address</code> class parses and
-validates these strings.</p>
+organizational hierarchy. Every D and T is followed by the R that heads
+it. Addresses like <code>D1-R1-T1-R1</code> identify specific positions.
+The <code>Address</code> class parses and validates these strings.</p>
 <h3 id="key-api">Key API</h3>
 <table>
 <colgroup>
-<col style="width: 17%" />
-<col style="width: 34%" />
 <col style="width: 16%" />
-<col style="width: 32%" />
+<col style="width: 38%" />
+<col style="width: 15%" />
+<col style="width: 30%" />
 </colgroup>
 <thead>
 <tr>
@@ -118,117 +125,294 @@ validates these strings.</p>
 <td>Parse a D/T/R address string</td>
 </tr>
 <tr>
+<td><code>address.depth</code></td>
+<td>–</td>
+<td><code>int</code></td>
+<td>Number of parts (a property, no brackets)</td>
+</tr>
+<tr>
 <td><code>GovernanceEngine()</code></td>
 <td><code>org_def</code> or <code>compiled_org</code></td>
 <td><code>GovernanceEngine</code></td>
 <td>Create the governance decision engine</td>
 </tr>
 <tr>
-<td><code>engine.get_context()</code></td>
-<td><code>role_address</code>, <code>posture</code></td>
+<td><code>PactGovernedAgent()</code></td>
+<td><code>engine</code>, <code>role_address</code>,
+<code>posture</code></td>
+<td><code>PactGovernedAgent</code></td>
+<td>Check every tool call before it runs</td>
+</tr>
+<tr>
+<td><code>agent.register_tool()</code></td>
+<td><code>action_name</code>, <code>cost</code></td>
+<td><code>None</code></td>
+<td>Allow a tool to be checked and run</td>
+</tr>
+<tr>
+<td><code>agent.execute_tool()</code></td>
+<td><code>action_name</code>, <code>_tool_fn</code></td>
+<td>tool result</td>
+<td>Ask the engine, then run the tool</td>
+</tr>
+<tr>
+<td><code>agent.context</code></td>
+<td>–</td>
 <td><code>GovernanceContext</code></td>
-<td>Create a frozen context for an agent</td>
+<td>The agent’s frozen limits</td>
 </tr>
 <tr>
 <td><code>GovernedSupervisor()</code></td>
-<td><code>model</code>, <code>budget_usd</code>,
-<code>governance_context</code></td>
+<td><code>model</code>, <code>budget_usd</code>, <code>tools</code>,
+<code>data_clearance</code></td>
 <td><code>GovernedSupervisor</code></td>
-<td>Create a governed multi-agent supervisor</td>
+<td>Run work with a budget and audit trail</td>
 </tr>
 </tbody>
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
+<h3 id="step-1-imports">Step 1: Imports</h3>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> __future__ <span class="im">import</span> annotations</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> Address</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>addr <span class="op">=</span> Address.parse(<span class="st">&quot;D1-R1-T1-R1&quot;</span>)</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> addr.depth() <span class="op">==</span> <span class="dv">4</span></span></code></pre></div>
-<p>The address <code>D1-R1-T1-R1</code> has depth 4: department 1, role
-1, team 1, role 1. This identifies a specific role within a specific
-team within a specific department.</p>
-<h3 id="organization-structure">Organization Structure</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> polars <span class="im">as</span> pl</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dotenv <span class="im">import</span> load_dotenv</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust <span class="im">import</span> ConfidentialityLevel, TrustPosture</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> (</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    Address,</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    GovernanceBlockedError,</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    GovernanceEngine,</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    GovernanceHeldError,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    KnowledgeItem,</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    PactGovernedAgent,</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    RoleClearance,</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    RoleDefinition,</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    RoleEnvelope,</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    VettingStatus,</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact.config <span class="im">import</span> (</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    ConstraintEnvelopeConfig,</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>    DepartmentConfig,</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>    FinancialConstraintConfig,</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>    OperationalConstraintConfig,</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>    OrgDefinition,</span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>    TeamConfig,</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> DataExplorer</span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents <span class="im">import</span> GovernedSupervisor</span></code></pre></div>
+<h3 id="step-2-describe-the-organization">Step 2: Describe the
+Organization</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># PACT uses D/T/R (Department/Team/Role) addressing:</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># org:</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   departments:</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co">#     - name: &quot;Data Science&quot;</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co">#       teams:</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co">#         - name: &quot;ML Engineering&quot;</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co">#           roles:</span></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">#             - name: &quot;Senior ML Engineer&quot;</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="co">#               clearance: SECRET</span></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co">#               envelope:</span></span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="co">#                 max_cost_usd: 50.0</span></span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="co">#                 allowed_tools: [DataExplorer, TrainingPipeline, ModelRegistry]</span></span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Address: D1-T1-R1 (first dept, first team, first role)</span></span></code></pre></div>
-<p>Each role has a clearance level and a constraint envelope that limits
-what it can do and spend.</p>
-<h3 id="frozen-governancecontext">Frozen GovernanceContext</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>org <span class="op">=</span> OrgDefinition(</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    org_id<span class="op">=</span><span class="st">&quot;ml-platform&quot;</span>,</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;ML Platform&quot;</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    departments<span class="op">=</span>[DepartmentConfig(department_id<span class="op">=</span><span class="st">&quot;data-science&quot;</span>, name<span class="op">=</span><span class="st">&quot;Data Science&quot;</span>)],</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    teams<span class="op">=</span>[TeamConfig(<span class="bu">id</span><span class="op">=</span><span class="st">&quot;ml-eng&quot;</span>, name<span class="op">=</span><span class="st">&quot;ML Engineering&quot;</span>, workspace<span class="op">=</span><span class="st">&quot;ws&quot;</span>)],</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    roles<span class="op">=</span>[</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        RoleDefinition(</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>            role_id<span class="op">=</span><span class="st">&quot;head-ds&quot;</span>,</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>            name<span class="op">=</span><span class="st">&quot;Head of Data Science&quot;</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>            is_primary_for_unit<span class="op">=</span><span class="st">&quot;data-science&quot;</span>,</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        RoleDefinition(</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>            role_id<span class="op">=</span><span class="st">&quot;ml-agent&quot;</span>,</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>            name<span class="op">=</span><span class="st">&quot;Senior ML Engineer (agent)&quot;</span>,</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>            reports_to_role_id<span class="op">=</span><span class="st">&quot;head-ds&quot;</span>,</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>            is_primary_for_unit<span class="op">=</span><span class="st">&quot;ml-eng&quot;</span>,</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>engine <span class="op">=</span> GovernanceEngine(org)</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>AGENT <span class="op">=</span> <span class="st">&quot;D1-R1-T1-R1&quot;</span>  <span class="co"># Department 1, its head, team 1, its head</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>addr <span class="op">=</span> Address.parse(AGENT)</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> addr.depth <span class="op">==</span> <span class="dv">4</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> engine.get_node(AGENT).name <span class="op">==</span> <span class="st">&quot;Senior ML Engineer (agent)&quot;</span></span></code></pre></div>
+<h3 id="step-3-set-the-agents-clearance-and-envelope">Step 3: Set the
+Agent’s Clearance and Envelope</h3>
+<p>The envelope controls actions and money. Here training costs above 20
+USD need a person’s approval.</p>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># GovernanceContext is frozen at creation -- agents cannot modify it.</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co"># This is the anti-self-modification defense.</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co"># from kailash.trust.pact import GovernanceContext, GovernanceEngine</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># engine = GovernanceEngine()</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co"># compiled = engine.compile_org(org_definition)</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="co"># context = GovernanceContext(compiled_org=compiled, agent_address=addr)</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co"># context.envelope is immutable</span></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># context.clearance is immutable</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Attempting to modify raises GovernanceBlockedError</span></span></code></pre></div>
-<p>The frozen context prevents:</p>
-<ul>
-<li>Agents accessing data above their clearance level</li>
-<li>Agents exceeding their budget or time constraints</li>
-<li>Agents modifying their own governance context</li>
-</ul>
-<h3 id="governedsupervisor-pattern">GovernedSupervisor Pattern</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>engine.grant_clearance(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    AGENT,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    RoleClearance(</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        role_address<span class="op">=</span>AGENT,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        max_clearance<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        vetting_status<span class="op">=</span>VettingStatus.ACTIVE,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>engine.set_role_envelope(</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    RoleEnvelope(</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;re-ml-agent&quot;</span>,</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>        defining_role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>,  <span class="co"># The head of the department decides</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>        target_role_address<span class="op">=</span>AGENT,</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>        envelope<span class="op">=</span>ConstraintEnvelopeConfig(</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>            <span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-ml-agent&quot;</span>,</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>            confidentiality_clearance<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>            financial<span class="op">=</span>FinancialConstraintConfig(</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>                max_spend_usd<span class="op">=</span><span class="fl">50.0</span>,</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>                requires_approval_above_usd<span class="op">=</span><span class="fl">20.0</span>,</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>            ),</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>            operational<span class="op">=</span>OperationalConstraintConfig(</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>                allowed_actions<span class="op">=</span>[<span class="st">&quot;profile_data&quot;</span>, <span class="st">&quot;train_model&quot;</span>],</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>                blocked_actions<span class="op">=</span>[<span class="st">&quot;delete_model&quot;</span>],</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>            ),</span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<h3 id="step-4-register-the-tools">Step 4: Register the Tools</h3>
+<p>Give each tool its expected cost in USD. The engine compares that
+cost with the envelope before the tool runs.</p>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># GovernedSupervisor wraps a multi-agent pipeline with governance:</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co"># from kaizen_agents import GovernedSupervisor</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co"># supervisor = GovernedSupervisor(</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co">#     model=os.environ[&quot;DEFAULT_LLM_MODEL&quot;],</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co">#     budget_usd=10.0,</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">#     governance_context=context,</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co"># )</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co"># result = await supervisor.run(&quot;Analyze and retrain the credit model&quot;)</span></span></code></pre></div>
-<p>The supervisor performs four governance functions at runtime:</p>
-<ol type="1">
-<li><strong>Clearance check</strong> before each agent action</li>
-<li><strong>Cost tracking</strong> against the budget</li>
-<li><strong>Monotonic tightening</strong> on child agent envelopes
-(children never get more authority)</li>
-<li><strong>Audit trail</strong> of all decisions</li>
-</ol>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>agent <span class="op">=</span> PactGovernedAgent(engine, AGENT, posture<span class="op">=</span>TrustPosture.SUPERVISED)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>agent.register_tool(<span class="st">&quot;profile_data&quot;</span>, cost<span class="op">=</span><span class="fl">0.10</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>agent.register_tool(<span class="st">&quot;train_model&quot;</span>, cost<span class="op">=</span><span class="fl">30.0</span>)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>agent.register_tool(<span class="st">&quot;delete_model&quot;</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co"># agent.context is a GovernanceContext. It is frozen: the agent can read</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># its limits but cannot change them.</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>context <span class="op">=</span> agent.context</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> context.allowed_actions <span class="op">==</span> <span class="bu">frozenset</span>({<span class="st">&quot;profile_data&quot;</span>, <span class="st">&quot;train_model&quot;</span>})</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> context.effective_clearance_level <span class="op">==</span> ConfidentialityLevel.CONFIDENTIAL</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    context.posture <span class="op">=</span> TrustPosture.AUTONOMOUS  <span class="co"># type: ignore[misc]</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Should raise FrozenInstanceError&quot;</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">AttributeError</span>:</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Expected: an agent cannot raise its own posture</span></span></code></pre></div>
+<h3 id="step-5-run-wait-or-stop">Step 5: Run, Wait or Stop</h3>
+<p>Each stand-in tool only records its own call. So at the end we can
+see which tools really ran.</p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>calls: <span class="bu">list</span>[<span class="bu">str</span>] <span class="op">=</span> []</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tool(name: <span class="bu">str</span>):</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Return a stand-in tool that records its own call.&quot;&quot;&quot;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="kw">lambda</span>: calls.append(name)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Allowed: in the envelope and cheap.</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>agent.execute_tool(<span class="st">&quot;profile_data&quot;</span>, _tool_fn<span class="op">=</span>tool(<span class="st">&quot;profile_data&quot;</span>))</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Held: allowed, but 30 USD is above the approval limit of 20 USD.</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    agent.execute_tool(<span class="st">&quot;train_model&quot;</span>, _tool_fn<span class="op">=</span>tool(<span class="st">&quot;train_model&quot;</span>))</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Should raise GovernanceHeldError&quot;</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> GovernanceHeldError <span class="im">as</span> e:</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> e.verdict.level <span class="op">==</span> <span class="st">&quot;held&quot;</span>  <span class="co"># A person must approve this</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Blocked: the envelope forbids it.</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    agent.execute_tool(<span class="st">&quot;delete_model&quot;</span>, _tool_fn<span class="op">=</span>tool(<span class="st">&quot;delete_model&quot;</span>))</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Should raise GovernanceBlockedError&quot;</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> GovernanceBlockedError <span class="im">as</span> e:</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> e.verdict.level <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="co"># Blocked: nobody registered this tool, so the default answer is no.</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>    agent.execute_tool(<span class="st">&quot;send_email&quot;</span>, _tool_fn<span class="op">=</span>tool(<span class="st">&quot;send_email&quot;</span>))</span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Should raise GovernanceBlockedError&quot;</span></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> GovernanceBlockedError <span class="im">as</span> e:</span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;not governance-registered&quot;</span> <span class="kw">in</span> e.verdict.reason</span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> calls <span class="op">==</span> [<span class="st">&quot;profile_data&quot;</span>], <span class="st">&quot;Held and blocked tools never ran&quot;</span></span></code></pre></div>
+<h3 id="step-6-check-access-to-the-data">Step 6: Check Access to the
+Data</h3>
+<p>The envelope controls actions. The clearance controls data, and you
+must ask for it separately with <code>check_access()</code>.</p>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>credit_data <span class="op">=</span> KnowledgeItem(</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;credit-applications&quot;</span>,</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1&quot;</span>,</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>board_plan <span class="op">=</span> KnowledgeItem(</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;board-plan&quot;</span>,</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.SECRET,</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1&quot;</span>,</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> engine.check_access(AGENT, credit_data, context.posture).allowed <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>denied <span class="op">=</span> engine.check_access(AGENT, board_plan, context.posture)</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> denied.allowed <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> denied.step_failed <span class="op">==</span> <span class="dv">2</span>  <span class="co"># SECRET is above the agent&#39;s clearance</span></span></code></pre></div>
+<h3 id="step-7-run-the-work-and-track-the-budget">Step 7: Run the Work
+and Track the Budget</h3>
+<p>The supervisor calls <code>execute_node</code> to do the work. Ours
+checks the data, then profiles it with a kailash-ml engine through the
+governed agent. No model is called, so this needs no API key. In a full
+agent, a model would choose which tool to use at this point.</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>applications <span class="op">=</span> pl.DataFrame(</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    {</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;income&quot;</span>: [<span class="fl">52_000.0</span>, <span class="fl">61_000.0</span>, <span class="va">None</span>, <span class="fl">48_000.0</span>],</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;defaulted&quot;</span>: [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>],</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> execute_node(spec, inputs) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> engine.check_access(AGENT, credit_data, context.posture).allowed:</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">PermissionError</span>(credit_data.item_id)</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    profile <span class="op">=</span> <span class="cf">await</span> agent.execute_tool(</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;profile_data&quot;</span>, _tool_fn<span class="op">=</span><span class="kw">lambda</span>: DataExplorer().profile(applications)</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;result&quot;</span>: {<span class="st">&quot;rows&quot;</span>: profile.n_rows, <span class="st">&quot;missing&quot;</span>: profile.columns[<span class="dv">0</span>].null_count},</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;cost&quot;</span>: <span class="fl">0.10</span>,</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>supervisor <span class="op">=</span> GovernedSupervisor(</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Only a label here, because execute_node calls no model.</span></span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span>os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>) <span class="kw">or</span> <span class="st">&quot;offline-demo&quot;</span>,</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>    budget_usd<span class="op">=</span><span class="fl">1.0</span>,</span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>    tools<span class="op">=</span>[<span class="st">&quot;profile_data&quot;</span>],</span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>    data_clearance<span class="op">=</span><span class="st">&quot;confidential&quot;</span>,</span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> asyncio.run(</span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>    supervisor.run(<span class="st">&quot;Profile the credit applications&quot;</span>, execute_node<span class="op">=</span>execute_node)</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.success <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">list</span>(result.results.values()) <span class="op">==</span> [{<span class="st">&quot;rows&quot;</span>: <span class="dv">4</span>, <span class="st">&quot;missing&quot;</span>: <span class="dv">1</span>}]</span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">abs</span>(result.budget_consumed <span class="op">-</span> <span class="fl">0.10</span>) <span class="op">&lt;</span> <span class="fl">1e-9</span></span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.budget_allocated <span class="op">==</span> <span class="fl">1.0</span></span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(result.audit_trail) <span class="op">&gt;</span> <span class="dv">0</span>  <span class="co"># A record of what happened</span></span></code></pre></div>
+<blockquote>
+<p><strong>In a notebook:</strong> <code>asyncio.run()</code> fails
+there, because a notebook already runs an event loop. Write
+<code>result = await supervisor.run(...)</code> instead.</p>
+</blockquote>
 <h3 id="the-full-platform-all-eight-packages">The Full Platform: All
 Eight Packages</h3>
-<div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># All 8 packages working together:</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash (core)      -&gt; Workflow orchestration</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-ml          -&gt; ML engines (training, inference, drift)</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-dataflow    -&gt; Database persistence</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-nexus       -&gt; Multi-channel deployment</span></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-kaizen      -&gt; Agent framework (signatures, LLM)</span></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   kaizen-agents       -&gt; Specialized agents (ReAct, RAG, etc.)</span></span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-pact        -&gt; Governance (D/T/R, clearance, envelopes)</span></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-align       -&gt; LLM fine-tuning</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># All 8 packages working together:</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash (core)      -&gt; Workflow orchestration</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-ml          -&gt; ML engines (training, inference, drift)</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-dataflow    -&gt; Database persistence</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-nexus       -&gt; HTTP deployment</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-kaizen      -&gt; Agent framework (signatures, LLM)</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   kaizen-agents       -&gt; Specialized agents (ReAct, RAG, etc.)</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-pact        -&gt; Governance (D/T/R, clearance, envelopes)</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="co">#   kailash-align       -&gt; LLM fine-tuning</span></span></code></pre></div>
 <p>This is the capstone integration: a governed ML platform where agents
 train models, serve predictions, and operate within organizational
-constraints – all through Kailash frameworks.</p>
+constraints.</p>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
-<li>Create an Address for “Department 2, Team 3, Role 1” and verify its
-depth. How would you use this address to create a
-GovernanceContext?</li>
+<li><code>Address.parse("D2-T3-R1")</code> raises an error. Why? Write
+the correct address for the head of team 3 in department 2, and verify
+its depth. Which engine method gives you the GovernanceContext for an
+address?</li>
 <li>Why do agents receive GovernanceContext instead of GovernanceEngine?
 List three things an agent could do if it had engine access that the
 frozen context prevents.</li>
@@ -243,12 +427,12 @@ levels and budget limits. Describe the org structure and envelopes.</li>
 constraints</li>
 <li>Agents receive frozen GovernanceContext, never GovernanceEngine
 (anti-self-modification)</li>
-<li>GovernedSupervisor enforces governance on every agent action with
-audit trails</li>
+<li>PactGovernedAgent asks the engine before each tool runs: run, hold
+or block</li>
+<li>GovernedSupervisor tracks the budget and keeps an audit trail. It
+does not read your GovernanceEngine</li>
 <li>D/T/R addressing identifies roles in the organizational
 hierarchy</li>
-<li>Monotonic tightening ensures child agents never exceed parent
-authority</li>
 <li>All eight Kailash packages combine into a governed ML platform</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>

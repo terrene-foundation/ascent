@@ -231,7 +231,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_align.exceptions <span class="im">import</span> ServingError</span>
 <span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_align.serving <span class="im">import</span> QUANTIZATION_TYPES, SUPPORTED_ARCHITECTURES</span>
 <span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>model_id <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;meta-llama/Llama-3.1-8B&quot;</span>)</span></code></pre></div>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="co"># Fine-tuning needs a Hugging Face model id, so this is not the same setting</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="co"># as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>model_id <span class="op">=</span> os.environ.get(<span class="st">&quot;SFT_BASE_MODEL&quot;</span>, <span class="st">&quot;TinyLlama/TinyLlama-1.1B-Chat-v1.0&quot;</span>)</span></code></pre></div>
 <h3 id="servingconfig-defaults">ServingConfig Defaults</h3>
 <div class="sourceCode" id="cb2"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>default_serving <span class="op">=</span> ServingConfig()</span>

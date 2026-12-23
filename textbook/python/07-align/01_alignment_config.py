@@ -26,7 +26,9 @@ from kailash_align.method_registry import METHOD_REGISTRY
 
 # ── 1. Default AlignmentConfig requires a base_model_id ─────────────
 
-model_id = os.environ.get("DEFAULT_LLM_MODEL", "meta-llama/Llama-3.1-8B")
+# Fine-tuning needs a Hugging Face model id, so this is not the same setting
+# as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.
+model_id = os.environ.get("SFT_BASE_MODEL", "TinyLlama/TinyLlama-1.1B-Chat-v1.0")
 
 config = AlignmentConfig(
     method="sft",
@@ -55,7 +57,8 @@ except ValueError:
     pass  # Expected: unknown training method
 
 # ── 4. All registered methods are accepted ──────────────────────────
-# METHOD_REGISTRY contains all 12 built-in methods.
+# METHOD_REGISTRY contains all 12 built-in methods. A config accepts every
+# one of them. That does not mean that every method can train: see section 12.
 
 registered_methods = sorted(METHOD_REGISTRY.keys())
 assert (
@@ -117,7 +120,7 @@ dpo_sub = cfg.get_method_config("dpo")
 assert dpo_sub is cfg.dpo
 assert dpo_sub.beta == 0.2
 
-# For unknown methods, falls back to SFT config
+# Methods without their own config class fall back to the SFT config
 sft_fallback = cfg.get_method_config("cpo")
 assert sft_fallback is cfg.sft, "Experimental methods fall back to SFT config"
 
@@ -142,5 +145,34 @@ config_opts = AlignmentConfig(
 assert config_opts.experiment_dir == "/tmp/my-experiment"
 assert config_opts.local_files_only is True
 assert config_opts.base_model_revision == "abc123"
+
+# ── 12. A valid config does not mean that training works ────────────
+# kailash-align hands the training itself to the TRL library. Two things go
+# wrong with the versions of this textbook (kailash-align 0.3 and TRL 1.0):
+#
+# 1. Seven methods have no trainer in the main trl package.
+# 2. For the other five, kailash-align passes a setting that TRL 1.0 does
+#    not know. AlignmentPipeline.train() then stops with a TypeError.
+#
+# So use this chapter to learn the settings, and do not plan a real training
+# run with these two versions together.
+
+import trl
+
+can_import_trainer = {
+    name
+    for name, method in METHOD_REGISTRY.items()
+    if hasattr(trl, method.trainer_class_name)
+}
+assert can_import_trainer == {"sft", "dpo", "kto", "grpo", "rloo"}
+
+for method_name in sorted(can_import_trainer):
+    cfg = AlignmentConfig(method=method_name, base_model_id=model_id)
+    try:
+        # AlignmentPipeline.train() makes this call before it trains
+        cfg.get_method_config(method_name).to_trl_config(output_dir="unused")
+        assert False, f"{method_name} can train now, so update this section"
+    except TypeError as e:
+        assert "unexpected keyword argument" in str(e)
 
 print("PASS: 07-align/01_alignment_config")

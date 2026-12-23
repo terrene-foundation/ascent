@@ -49,12 +49,12 @@ print("2/8 kailash-ml: 13 engines loaded")
 
 from dataflow import DataFlow
 
-db = DataFlow(database_url="sqlite:///")
+db = DataFlow(database_url="sqlite:///:memory:")
 assert isinstance(db, DataFlow)
 print("3/8 kailash-dataflow: DataFlow")
 
 # ── 4. Package 4: kailash-nexus ────────────────────────────────────
-# Multi-channel deployment (API + CLI + MCP).
+# Deployment of workflows as an HTTP API.
 
 from nexus import Nexus
 
@@ -91,7 +91,7 @@ from kailash.trust.pact import (
 )
 
 addr = Address.parse("D1-R1")
-assert addr.depth() == 2
+assert addr.depth == 2
 print("7/8 kailash-pact: Address, GovernanceEngine, compile_org")
 
 # ── 8. Package 8: kailash-align ────────────────────────────────────
@@ -113,7 +113,7 @@ print("All 8 Kailash packages imported and validated:")
 print("  1. kailash       — Workflow orchestration")
 print("  2. kailash-ml    — 13 ML engines")
 print("  3. kailash-dataflow — Database operations")
-print("  4. kailash-nexus — Multi-channel deployment")
+print("  4. kailash-nexus — HTTP deployment")
 print("  5. kailash-kaizen — Agent framework")
 print("  6. kaizen-agents — Specialized agents")
 print("  7. kailash-pact  — Governance")

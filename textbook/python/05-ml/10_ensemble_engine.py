@@ -45,7 +45,9 @@ df = pl.DataFrame(
 assert isinstance(df, pl.DataFrame)
 
 # ── 2. Train base models (sklearn) ──────────────────────────────────
-# EnsembleEngine takes pre-fitted sklearn-compatible estimators.
+# blend() and stack() need estimators that are already fitted: they score
+# each one and report the result in component_contributions.  They then fit
+# fresh copies on their own training split to build the ensemble.
 
 import numpy as np
 
@@ -88,7 +90,11 @@ assert "accuracy" in blend_result.metrics
 assert len(blend_result.weights) == 3
 assert blend_result.ensemble_model is not None
 
-# Component contributions show per-model metrics
+# Component contributions show the metrics of each model you passed in.
+# Read them with care: we fitted rf, gb and lr on every row, so they have
+# already seen the test rows and their scores look too good.  The scores in
+# blend_result.metrics are fair, because the ensemble was fitted on the
+# training split only.
 assert len(blend_result.component_contributions) == 3
 for contrib in blend_result.component_contributions:
     assert "model_index" in contrib
@@ -208,7 +214,8 @@ rfr.fit(X_reg, y_reg)
 dtr = DecisionTreeRegressor(random_state=42)
 dtr.fit(X_reg, y_reg)
 
-# blend auto-detects regression (many unique target values)
+# blend auto-detects regression: more than 20 different target values means
+# regression, 20 or fewer means classification.
 reg_blend = engine.blend(
     models=[rfr],
     data=regression_df,
@@ -218,8 +225,16 @@ reg_blend = engine.blend(
     seed=42,
 )
 assert isinstance(reg_blend, BlendResult)
-# Regression metrics include r2, rmse, etc.
+# Regression runs report regression metrics, and no accuracy
 assert any(m in reg_blend.metrics for m in ["r2", "rmse", "mae"])
+assert "accuracy" not in reg_blend.metrics
+
+# The same data with only 20 different prices is read as 20 classes
+few_prices = regression_df.with_columns(
+    pl.Series("price", [float(i % 20) for i in range(100)])
+)
+few_bag = engine.bag(DecisionTreeClassifier(random_state=42), few_prices, "price")
+assert "accuracy" in few_bag.metrics
 
 # bag works for regression too
 reg_bag = engine.bag(

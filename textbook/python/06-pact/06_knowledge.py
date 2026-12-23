@@ -1,16 +1,17 @@
 # Copyright 2026 Terrene Foundation
 # SPDX-License-Identifier: Apache-2.0
 """
-# ══════════════════════��═════════════════════════════════════════════════
+# ════════════════════════════════════════════════════════════════════════
 # Kailash SDK Textbook — PACT / Knowledge Items & Share Policies
-# ════════════════════��═══════════════════════════════════════════════════
+# ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Create and classify knowledge items with compartments
 # LEVEL: Advanced
 # PARITY: Python-only — KSP integration is Python-specific
-# VALIDATES: KnowledgeItem, KnowledgeSharePolicy
+# VALIDATES: KnowledgeItem, KnowledgeSharePolicy, can_access() step 4d
+#            (which KSP limits are checked, and which are not)
 #
 # Run: uv run python textbook/python/06-pact/06_knowledge.py
-# ══════════���════════════════��════════════════════════════════════════════
+# ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from kailash.trust.pact import (
     AccessDecision,
     KnowledgeItem,
     KnowledgeSharePolicy,
+    PactBridge,
     RoleClearance,
     RoleDefinition,
     VettingStatus,
@@ -29,9 +31,7 @@ from kailash.trust.pact import (
 )
 from kailash.trust.pact.config import DepartmentConfig, OrgDefinition, TeamConfig
 
-TrustPostureLevel = TrustPosture
-
-# ── 1. Create a KnowledgeItem ───────���────────────────────────────────
+# ── 1. Create a KnowledgeItem ────────────────────────────────────────
 # KnowledgeItem is the target object in access decisions. It carries a
 # classification level, owning unit, and optional compartments.
 
@@ -47,7 +47,7 @@ assert public_doc.classification == ConfidentialityLevel.PUBLIC
 assert public_doc.owning_unit_address == "D1"
 assert len(public_doc.compartments) == 0
 
-# ── 2. KnowledgeItem is frozen ───────���───────────────────────────────
+# ── 2. KnowledgeItem is frozen ───────────────────────────────────────
 
 try:
     public_doc.classification = ConfidentialityLevel.SECRET  # type: ignore[misc]
@@ -55,7 +55,7 @@ try:
 except AttributeError:
     pass  # Expected: frozen=True prevents mutation
 
-# ��─ 3. Classified items with compartments ──────��─────────────────────
+# ── 3. Classified items with compartments ────────────────────────────
 
 secret_investigation = KnowledgeItem(
     item_id="case-2026-001",
@@ -123,7 +123,7 @@ assert ksp.max_classification == ConfidentialityLevel.RESTRICTED
 assert ksp.active is True
 assert ksp.expires_at is None  # No expiry
 
-# ── 6. KSP is frozen ────────���───────────────────────────────────────
+# ── 6. KSP is frozen ─────────────────────────────────────────────────
 
 try:
     ksp.active = False  # type: ignore[misc]
@@ -132,7 +132,9 @@ except AttributeError:
     pass  # Expected: frozen=True
 
 # ── 7. KSP with compartment restrictions ────────────────────────────
-# Compartments on a KSP restrict which compartments can be shared.
+# A KSP can record which compartments it is meant to share. In this
+# version it is only a record: the access check does not read it.
+# Section 11 shows what happens, and what to do instead.
 
 compartmented_ksp = KnowledgeSharePolicy(
     id="ksp-compliance-share",
@@ -160,7 +162,7 @@ expiring_ksp = KnowledgeSharePolicy(
 
 assert expiring_ksp.expires_at is not None
 
-# ── 9. KSP in action — cross-department access ─────���────────────────
+# ── 9. KSP in action — cross-department access ───────────────────────
 # Build a small org to demonstrate KSP-granted access.
 
 org_def = OrgDefinition(
@@ -197,11 +199,12 @@ eng_memo = KnowledgeItem(
     owning_unit_address="D1",  # Owned by Engineering
 )
 
-# Without KSP: Finance analyst cannot access Engineering data
+# Without KSP: Finance analyst cannot access Engineering data.
+# No path exists at all, so step 5 denies.
 without_ksp = can_access(
     role_address="D2-R1-R1",
     knowledge_item=eng_memo,
-    posture=TrustPosture.DELEGATED,
+    posture=TrustPosture.AUTONOMOUS,
     compiled_org=compiled,
     clearances=clearances,
     ksps=[],
@@ -224,7 +227,7 @@ cross_dept_ksp = KnowledgeSharePolicy(
 with_ksp = can_access(
     role_address="D2-R1-R1",
     knowledge_item=eng_memo,
-    posture=TrustPosture.DELEGATED,
+    posture=TrustPosture.AUTONOMOUS,
     compiled_org=compiled,
     clearances=clearances,
     ksps=[cross_dept_ksp],
@@ -254,11 +257,12 @@ clearances_upgraded = {
     ),
 }
 
-# KSP only allows RESTRICTED, so CONFIDENTIAL item is blocked
+# This KSP only allows RESTRICTED items, so it does not help here. No other
+# path exists, so step 5 denies.
 capped = can_access(
     role_address="D2-R1-R1",
     knowledge_item=confidential_eng_doc,
-    posture=TrustPosture.DELEGATED,
+    posture=TrustPosture.AUTONOMOUS,
     compiled_org=compiled,
     clearances=clearances_upgraded,
     ksps=[cross_dept_ksp],  # max_classification=RESTRICTED
@@ -268,7 +272,92 @@ capped = can_access(
 assert capped.allowed is False
 assert capped.step_failed == 5  # No access path (KSP cap exceeded)
 
-# ── 11. Owning unit semantics ───────────────────────────────────────
+# The cap limits this KSP only. It does not forbid the item. A bridge links
+# two roles (see 07_bridges.py), and it is checked after the KSPs. If one
+# path allows the request, the answer is ALLOW.
+
+bridge = PactBridge(
+    id="bridge-analyst-cto",
+    role_a_address="D2-R1-R1",  # Financial Analyst
+    role_b_address="D1-R1",  # CTO
+    bridge_type="standing",
+    max_classification=ConfidentialityLevel.CONFIDENTIAL,
+)
+
+ksp_and_bridge = can_access(
+    role_address="D2-R1-R1",
+    knowledge_item=confidential_eng_doc,
+    posture=TrustPosture.AUTONOMOUS,
+    compiled_org=compiled,
+    clearances=clearances_upgraded,
+    ksps=[cross_dept_ksp],
+    bridges=[bridge],
+)
+assert ksp_and_bridge.allowed is True
+assert ksp_and_bridge.audit_details["step"] == "4e"
+
+# ── 11. KSP compartments are NOT checked in this version ────────────
+# The analyst has CONFIDENTIAL clearance but holds no compartments. The
+# item below is CONFIDENTIAL, so step 3 does not check compartments. (It
+# does for SECRET and TOP_SECRET items.) You may expect the KSP to protect
+# the item. It does not.
+
+
+def ask(
+    level: ConfidentialityLevel, ksp_compartments: set[str], **extra
+) -> AccessDecision:
+    """The analyst, posture AUTONOMOUS, asks for an AML report."""
+    report = KnowledgeItem(
+        item_id="aml-report",
+        classification=level,
+        owning_unit_address="D1",
+        compartments=frozenset({"aml-cases"}),
+    )
+    policy = KnowledgeSharePolicy(
+        id="ksp-compartments",
+        source_unit_address="D1",
+        target_unit_address="D2",
+        max_classification=level,
+        compartments=frozenset(ksp_compartments),
+    )
+    clearance = RoleClearance(
+        role_address="D2-R1-R1",
+        max_clearance=level,
+        vetting_status=VettingStatus.ACTIVE,
+        **extra,
+    )
+    return can_access(
+        role_address="D2-R1-R1",
+        knowledge_item=report,
+        posture=TrustPosture.AUTONOMOUS,
+        compiled_org=compiled,
+        clearances={"D2-R1-R1": clearance},
+        ksps=[policy],
+        bridges=[],
+    )
+
+
+CONFIDENTIAL = ConfidentialityLevel.CONFIDENTIAL
+SECRET = ConfidentialityLevel.SECRET
+
+# The KSP lists other compartments only, or none at all. Danger: the item
+# is shared in both cases.
+assert ask(CONFIDENTIAL, {"compliance-reports"}).allowed is True
+assert ask(CONFIDENTIAL, set()).allowed is True
+
+# Compartments work when the item is SECRET or TOP_SECRET. Step 3 then
+# checks what the ROLE holds, before any KSP is read.
+refused = ask(SECRET, {"aml-cases"})
+assert refused.allowed is False
+assert refused.step_failed == 3
+assert ask(SECRET, set(), compartments=frozenset({"aml-cases"})).allowed is True
+
+# So classify an item as SECRET or TOP_SECRET if it must stay inside a
+# compartment. The limits a KSP really applies are its two units,
+# max_classification, active and expires_at. If you leave out expires_at,
+# the KSP never expires.
+
+# ── 12. Owning unit semantics ───────────────────────────────────────
 # The owning_unit_address determines containment. It should be a D or T
 # prefix, not a role address.
 

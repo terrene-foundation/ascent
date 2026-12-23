@@ -6,8 +6,8 @@ The **Pipeline** abstraction composes multiple agents into coordinated multi-age
 
 ## Prerequisites
 
-- Python 3.10+ installed
-- Kailash Kaizen installed (`pip install kailash-kaizen`)
+- Python 3.11+ installed
+- Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-7 (all individual agent types and GovernedSupervisor)
 - Understanding of `BaseAgent` and the agent lifecycle
 
@@ -46,7 +46,7 @@ The **Pipeline** abstraction composes multiple agents into coordinated multi-age
 
 - **What**: Static methods like `Pipeline.sequential()`, `Pipeline.router()`, `Pipeline.parallel()`, etc.
 - **Why**: Factory methods encode proven coordination patterns -- you select the pattern, not the implementation
-- **How**: Call the factory with a list of agents and pattern-specific parameters
+- **How**: Call the factory with a list of agents. Some options have no effect in this version; the walkthrough says which
 - **When**: Choose the pattern that matches your coordination need (see the pattern summary table below)
 
 ### Key API
@@ -60,11 +60,11 @@ The **Pipeline** abstraction composes multiple agents into coordinated multi-age
 | `Pipeline.router()`            | `agents: list`, `routing_strategy: str`          | `Pipeline`           | Intelligent request routing               |
 | `Pipeline.parallel()`          | `agents: list`, `aggregator`, `max_workers`, ... | `Pipeline`           | Concurrent execution                      |
 | `Pipeline.ensemble()`          | `agents: list`, `synthesizer`, `top_k`, ...      | `Pipeline`           | Multi-perspective synthesis               |
-| `Pipeline.supervisor_worker()` | `supervisor`, `workers`, `selection_mode`        | `Pipeline`           | Delegated task execution                  |
+| `Pipeline.supervisor_worker()` | `supervisor`, `workers`                          | `SupervisorWorkerPattern` | Delegated task execution             |
 | `Pipeline.blackboard()`        | `specialists`, `controller`, `max_iterations`    | `Pipeline`           | Iterative specialist collaboration        |
-| `Pipeline.consensus()`         | `agents: list`                                   | `Pipeline`           | Democratic voting                         |
-| `Pipeline.debate()`            | `agents: list`                                   | `Pipeline`           | Adversarial reasoning                     |
-| `Pipeline.handoff()`           | `agents: list`                                   | `Pipeline`           | Tier escalation                           |
+| `Pipeline.consensus()`         | `agents: list` (only its length is used)         | `ConsensusPattern`   | Democratic voting                         |
+| `Pipeline.debate()`            | `agents: list` (ignored)                         | `DebatePattern`      | Adversarial reasoning                     |
+| `Pipeline.handoff()`           | `agents: list` (only its length is used)         | `HandoffPattern`     | Tier escalation                           |
 | `SequentialPipeline`           | --                                               | `SequentialPipeline` | Concrete linear chain implementation      |
 
 ## Code Walkthrough
@@ -82,9 +82,10 @@ load_dotenv()
 
 from kaizen_agents.patterns.pipeline import Pipeline, SequentialPipeline
 from kaizen.core.base_agent import BaseAgent, BaseAgentConfig
-from kaizen.signatures import InputField, OutputField, Signature
+from kaizen import InputField, OutputField, Signature
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
+# "offline-demo" is only a label for when no model is configured.
+model = os.environ.get("DEFAULT_LLM_MODEL", "offline-demo")
 ```
 
 The Pipeline module provides the base class and `SequentialPipeline`. `BaseAgent`, `BaseAgentConfig`, and `Signature` are needed to create agents that participate in pipelines.
@@ -147,7 +148,7 @@ class StepAgent(BaseAgent):
     """Minimal agent that adds a step marker to input."""
 
     def __init__(self, step_name: str):
-        config = BaseAgentConfig(llm_provider="mock", model="mock")
+        config = BaseAgentConfig(llm_provider="mock", model=model)
 
         class StepSig(Signature):
             """Process a pipeline step."""
@@ -202,27 +203,65 @@ assert isinstance(seq_agent, BaseAgent)
 
 Sequential pipelines can also be converted to agents for nested composition.
 
-### Pipeline Factory Methods (Documentation Patterns)
+### More Factory Methods
 
-The remaining factory methods create advanced coordination patterns:
+**Pipeline.router()** -- Sends each request to one of the agents. The strategies are `"semantic"` (the default: it compares the task with what each agent says it can do, using a model, so it needs an API key), `"round-robin"` (takes the agents in turn) and `"random"`. Round-robin needs no model, so we can run it here:
 
-**Pipeline.router()** -- Routes requests to the best agent based on A2A capability matching. Strategies include `"semantic"` (A2A-based, recommended), `"round-robin"`, and `"random"`.
+```python
+router = Pipeline.router(
+    agents=[agent_a, agent_b, agent_c],
+    routing_strategy="round-robin",
+)
+routed = [router.run(task="Process", data="x")["result"] for _ in range(4)]
+assert routed == ["x -> extract", "x -> transform", "x -> load", "x -> extract"]
+```
 
-**Pipeline.parallel()** -- Executes all agents concurrently with optional custom aggregator, max workers, and timeout.
+**Pipeline.parallel()** -- Gives the same input to all agents at the same time, then combines the results. The aggregator is optional. Without it you get `{"results": [...]}`.
+
+```python
+def combine_results(results: list[dict]) -> dict:
+    """Join the separate results into one."""
+    return {"combined": sorted(r["result"] for r in results)}
+
+
+parallel_pipeline = Pipeline.parallel(
+    agents=[agent_a, agent_b, agent_c],
+    aggregator=combine_results,
+    max_workers=3,
+    timeout=30.0,
+)
+parallel_result = parallel_pipeline.run(data="x")
+assert parallel_result["combined"] == ["x -> extract", "x -> load", "x -> transform"]
+```
 
 **Pipeline.ensemble()** -- Selects top-k agents with best capability matches, executes them, then synthesizes perspectives into a unified result via a synthesizer agent.
 
-**Pipeline.supervisor_worker()** -- Supervisor delegates tasks to workers with A2A semantic matching. Workers execute independently and results are aggregated.
+**Pipeline.supervisor_worker()** -- The supervisor delegates tasks to workers, then combines the results. The supervisor must be a `SupervisorAgent` and the workers must be `WorkerAgent`s (see Chapter 10). The `selection_mode` argument is accepted but has no effect.
 
 **Pipeline.blackboard()** -- Maintains shared state, iteratively selects specialists based on evolving needs, and uses a controller to determine completion.
 
-**Pipeline.consensus()** -- Democratic voting where multiple agents propose and vote.
+**Pipeline.consensus()** -- One agent proposes, several agents vote, and an aggregator reports the decision.
 
 **Pipeline.debate()** -- Adversarial reasoning with proponent, opponent, and judge.
 
-**Pipeline.handoff()** -- Tier-based escalation where each agent handles one phase then hands off.
+**Pipeline.handoff()** -- Tier-based escalation. A task starts at tier 1. If that tier cannot handle it, the next tier gets it.
+
+**Important:** in this version of the SDK, `consensus()`, `debate()` and `handoff()` build their own agents. They do not use the agents you pass in:
+
+```python
+five_agents = [StepAgent(f"step_{i}") for i in range(5)]
+assert len(Pipeline.consensus(agents=five_agents).get_agents()) == 5 + 2
+assert len(Pipeline.handoff(agents=five_agents).get_agents()) == 5
+debate = Pipeline.debate(agents=five_agents, judge=five_agents[0])
+assert len(debate.get_agents()) == 3
+assert debate.judge is not five_agents[0], "Our judge was ignored"
+```
+
+Their other options (`threshold`, `voting_strategy`, `rounds`, `handoff_condition`) have no effect either. For example, `threshold=0.9` does not make a vote stricter. To configure these patterns, use the functions in Chapter 10.
 
 ### Pattern Summary
+
+The table counts all agents in the finished pattern. N is the number of agents, specialists, workers, voters or tiers.
 
 | Pattern             | Use Case                        | Agent Count |
 | ------------------- | ------------------------------- | ----------- |
@@ -230,11 +269,13 @@ The remaining factory methods create advanced coordination patterns:
 | `router`            | Best-agent selection            | N           |
 | `parallel`          | Concurrent independent tasks    | N           |
 | `ensemble`          | Multi-perspective synthesis     | N + 1       |
-| `supervisor_worker` | Delegated task management       | 1 + N       |
+| `supervisor_worker` | Delegated task management       | N + 1       |
 | `blackboard`        | Iterative specialist refinement | N + 1       |
-| `consensus`         | Democratic voting               | N           |
-| `debate`            | Adversarial argument evaluation | 2+          |
-| `handoff`           | Tier-based escalation           | N tiers     |
+| `consensus`         | Democratic voting               | N + 2       |
+| `debate`            | Adversarial argument evaluation | 3 (fixed)   |
+| `handoff`           | Tier-based escalation           | N           |
+
+`supervisor_worker` has only the supervisor as an extra agent here. `create_supervisor_worker_pattern()` in Chapter 10 also adds a coordinator, so there the count is N + 2.
 
 ## Common Mistakes
 

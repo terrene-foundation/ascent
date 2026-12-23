@@ -86,7 +86,9 @@ from kailash_align import (
 from kailash_align.exceptions import ServingError
 from kailash_align.serving import QUANTIZATION_TYPES, SUPPORTED_ARCHITECTURES
 
-model_id = os.environ.get("DEFAULT_LLM_MODEL", "meta-llama/Llama-3.1-8B")
+# Fine-tuning needs a Hugging Face model id, so this is not the same setting
+# as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.
+model_id = os.environ.get("SFT_BASE_MODEL", "TinyLlama/TinyLlama-1.1B-Chat-v1.0")
 ```
 
 ### ServingConfig Defaults

@@ -6,8 +6,8 @@ The **SimpleQAAgent** is a zero-config question-answering agent that works out o
 
 ## Prerequisites
 
-- Python 3.10+ installed
-- Kailash Kaizen installed (`pip install kailash-kaizen`)
+- Python 3.11+ installed
+- Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapter 1 (Delegate with Tools & Events)
 - Understanding of the BaseAgent class hierarchy
 
@@ -64,18 +64,15 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from kaizen_agents.agents.specialized.simple_qa import (
-    SimpleQAAgent,
-    SimpleQAConfig,
-    QASignature,
-)
+from kaizen_agents.agents import SimpleQAAgent
+from kaizen_agents.agents.specialized.simple_qa import QASignature, SimpleQAConfig
 from kaizen.core.base_agent import BaseAgent
-from kaizen.signatures import InputField, OutputField, Signature
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
+# "offline-demo" is only a label for when no model is configured.
+model = os.environ.get("DEFAULT_LLM_MODEL", "offline-demo")
 ```
 
-SimpleQAAgent lives in `kaizen_agents.agents.specialized.simple_qa`. It extends `BaseAgent` from the core Kaizen framework. The `QASignature` defines the structured I/O contract.
+SimpleQAAgent is imported from `kaizen_agents.agents`. Its config and signature live in `kaizen_agents.agents.specialized.simple_qa`. The agent extends `BaseAgent` from the core Kaizen framework. The `QASignature` defines the structured I/O contract.
 
 ### QASignature -- Structured I/O
 
@@ -88,15 +85,16 @@ assert "answer" in QASignature._signature_outputs
 assert "confidence" in QASignature._signature_outputs
 assert "reasoning" in QASignature._signature_outputs
 
-# context has a default (optional), question does not (required)
+# Each field is stored as a dictionary. context has a default, so it is
+# optional. question has no default, so it is required.
 context_field = QASignature._signature_inputs["context"]
-assert context_field.required is False, "Context is optional"
+assert context_field["required"] is False, "Context is optional"
 
 question_field = QASignature._signature_inputs["question"]
-assert question_field.required is True, "Question is required"
+assert question_field["required"] is True, "Question is required"
 ```
 
-`QASignature` defines two inputs (`question` is required, `context` is optional) and three outputs (`answer`, `confidence`, `reasoning`). The LLM fills in the output fields based on the input fields. The `required` flag on each field controls whether the agent validates its presence before calling the LLM.
+`QASignature` defines two inputs (`question` is required, `context` is optional) and three outputs (`answer`, `confidence`, `reasoning`). The LLM fills in the output fields based on the input fields. Each field is stored as a dictionary. Its `required` entry says whether the field must be given.
 
 ### SimpleQAConfig -- Sensible Defaults
 
@@ -132,7 +130,7 @@ assert isinstance(agent, BaseAgent), "SimpleQAAgent extends BaseAgent"
 assert agent.qa_config is not None
 ```
 
-With just a provider, SimpleQAAgent works immediately. It reads `KAIZEN_*` environment variables or falls back to defaults. This is the zero-config pattern -- no boilerplate required to get started.
+Every argument is optional. Settings you leave out come from `KAIZEN_*` environment variables, or from the defaults. Here we set only the provider: `"mock"` is an offline provider, so no API key is needed. For real use, also set the model yourself, because the default is an older OpenAI model.
 
 ### Progressive Configuration via Constructor
 
@@ -243,7 +241,7 @@ assert "question-answering" in SimpleQAAgent.metadata.tags
 ## Exercises
 
 1. Create a `SimpleQAAgent` with a custom config that sets `min_confidence_threshold=0.9`. Test it with `run(question="")` and verify the error response contains `"INVALID_INPUT"` with zero confidence.
-2. Compare the `QASignature` fields with those of a custom `Signature` you define. Create a new signature with `InputField(description="...")` and `OutputField(description="...")` and verify that `_signature_inputs` and `_signature_outputs` are populated correctly.
+2. Compare the `QASignature` fields with those of a custom `Signature` you define. Import `Signature`, `InputField` and `OutputField` from `kaizen`. Create a new signature with `InputField(description="...")` and `OutputField(description="...")` and verify that `_signature_inputs` and `_signature_outputs` are populated correctly.
 3. Create two agents -- one with `max_turns=5` (memory enabled) and one with default settings (memory disabled). What configuration differences do you observe in their `qa_config`?
 
 ## Key Takeaways

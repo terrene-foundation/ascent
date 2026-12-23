@@ -16,9 +16,20 @@
 # Run: uv run python textbook/python/00-core/08_value_types.py
 # ════════════════════════════════════════════════════════════════════════
 """
+
 from __future__ import annotations
 
 from kailash import LocalRuntime, WorkflowBuilder
+from kailash.security import SecurityConfig, set_security_config
+
+# ── Setup: memory limit ─────────────────────────────────────────────
+# PythonCodeNode limits memory to 512 MB by default. On Linux the limit
+# covers the whole Python program, and the libraries the SDK loads can
+# need more than that. Then a node fails, even if its code is tiny. Set a
+# higher limit once, before you run a workflow. Do not remove the limit:
+# it stops code that uses too much memory.
+
+set_security_config(SecurityConfig(memory_limit=16 * 1024**3))  # 16 GB
 
 # ── 1. Integer values ──────────────────────────────────────────────
 # Integers pass through PythonCodeNode and are preserved as int.
@@ -48,7 +59,8 @@ workflow = builder.build(name="int-types")
 with LocalRuntime() as rt:
     results, _ = rt.execute(workflow)
 
-int_out = results.get("int_check", {})
+int_out = results["int_check"]["output"]
+assert int_out == {"value": 42, "type_name": "int"}
 print(f"Integer: {int_out}")
 
 # ── 2. Float values ────────────────────────────────────────────────
@@ -80,7 +92,8 @@ workflow2 = builder2.build(name="float-types")
 with LocalRuntime() as rt:
     results2, _ = rt.execute(workflow2)
 
-float_out = results2.get("float_check", {})
+float_out = results2["float_check"]["output"]
+assert float_out == {"value": 3.14159, "type_name": "float"}
 print(f"Float: {float_out}")
 
 # ── 3. String values ───────────────────────────────────────────────
@@ -111,7 +124,8 @@ workflow3 = builder3.build(name="str-types")
 with LocalRuntime() as rt:
     results3, _ = rt.execute(workflow3)
 
-str_out = results3.get("str_transform", {})
+str_out = results3["str_transform"]["output"]
+assert str_out == {"original": "Kailash SDK", "length": 11, "upper": "KAILASH SDK"}
 print(f"String: {str_out}")
 
 # ── 4. Boolean values ──────────────────────────────────────────────
@@ -143,7 +157,8 @@ workflow4 = builder4.build(name="bool-types")
 with LocalRuntime() as rt:
     results4, _ = rt.execute(workflow4)
 
-bool_out = results4.get("bool_check", {})
+bool_out = results4["bool_check"]["output"]
+assert bool_out == {"value": True, "type_name": "bool", "negated": False}
 print(f"Boolean: {bool_out}")
 
 # ── 5. List values ─────────────────────────────────────────────────
@@ -180,7 +195,8 @@ workflow5 = builder5.build(name="list-types")
 with LocalRuntime() as rt:
     results5, _ = rt.execute(workflow5)
 
-list_out = results5.get("list_check", {})
+list_out = results5["list_check"]["output"]
+assert list_out["types"] == ["int", "str", "float", "bool", "NoneType"]
 print(f"List: {list_out}")
 
 # ── 6. Dict values ─────────────────────────────────────────────────
@@ -218,7 +234,9 @@ workflow6 = builder6.build(name="dict-types")
 with LocalRuntime() as rt:
     results6, _ = rt.execute(workflow6)
 
-dict_out = results6.get("dict_check", {})
+dict_out = results6["dict_check"]["output"]
+assert dict_out["name"] == "Alice"
+assert dict_out["keys"] == ["name", "scores", "active"]
 print(f"Dict: {dict_out}")
 
 # ── 7. None values ─────────────────────────────────────────────────
@@ -250,7 +268,8 @@ workflow7 = builder7.build(name="none-types")
 with LocalRuntime() as rt:
     results7, _ = rt.execute(workflow7)
 
-none_out = results7.get("none_check", {})
+none_out = results7["none_check"]["output"]
+assert none_out == {"is_none": True, "type_name": "NoneType"}
 print(f"None: {none_out}")
 
 # ── 8. Nested structures ──────────────────────────────────────────
@@ -297,7 +316,9 @@ workflow8 = builder8.build(name="nested-types")
 with LocalRuntime() as rt:
     results8, _ = rt.execute(workflow8)
 
-nested_out = results8.get("nested_check", {})
+nested_out = results8["nested_check"]["output"]
+assert nested_out["user_count"] == 2
+assert nested_out["all_tags"] == ["admin", "active", "user"]
 print(f"Nested: {nested_out}")
 
 # ── 9. Type coercion between nodes ────────────────────────────────
@@ -330,7 +351,8 @@ workflow9 = builder9.build(name="coercion-demo")
 with LocalRuntime() as rt:
     results9, _ = rt.execute(workflow9)
 
-coercion_out = results9.get("str_consumer", {})
+coercion_out = results9["str_consumer"]["output"]
+assert coercion_out == "The answer is 42"
 print(f"Type coercion: {coercion_out}")
 
 # ── 10. Result structure recap ─────────────────────────────────────

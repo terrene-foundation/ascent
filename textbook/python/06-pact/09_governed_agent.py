@@ -36,8 +36,6 @@ from kailash.trust.pact.config import (
     TeamConfig,
 )
 
-TrustPostureLevel = TrustPosture
-
 # ── Setup: Build org and engine ──────────────────────────────────────
 
 org_def = OrgDefinition(
@@ -94,6 +92,7 @@ engine.set_role_envelope(
             confidentiality_clearance=ConfidentialityLevel.RESTRICTED,
             financial=FinancialConstraintConfig(
                 max_spend_usd=100.0,
+                requires_approval_above_usd=50.0,
             ),
             operational=OperationalConstraintConfig(
                 allowed_actions=["read", "deploy", "rollback"],
@@ -121,7 +120,7 @@ assert ctx.org_id == "agent-demo"
 # frozen=True means no attribute can be mutated after creation.
 
 try:
-    ctx.posture = TrustPosture.DELEGATED  # type: ignore[misc]
+    ctx.posture = TrustPosture.AUTONOMOUS  # type: ignore[misc]
     assert False, "Should raise FrozenInstanceError"
 except AttributeError:
     pass  # Expected: frozen=True prevents mutation
@@ -150,7 +149,7 @@ assert ctx.clearance is not None
 assert ctx.clearance.max_clearance == ConfidentialityLevel.RESTRICTED
 
 # Effective clearance is posture-capped: min(RESTRICTED, SUPERVISED ceiling)
-# SUPERVISED ceiling = RESTRICTED, so effective = RESTRICTED
+# SUPERVISED ceiling = CONFIDENTIAL, so effective = RESTRICTED (role max)
 assert ctx.effective_clearance_level == ConfidentialityLevel.RESTRICTED
 
 # Compartments from clearance
@@ -158,24 +157,26 @@ assert "deployment-configs" in ctx.compartments
 
 # ── 5. Context at different posture levels ──────────────────────────
 
-delegated_ctx = engine.get_context(
+autonomous_ctx = engine.get_context(
     role_address="D1-R1-T1-R1-R1",
-    posture=TrustPosture.DELEGATED,
+    posture=TrustPosture.AUTONOMOUS,
 )
 
-# At DELEGATED, ceiling = TOP_SECRET, so effective = RESTRICTED (role max)
-assert delegated_ctx.effective_clearance_level == ConfidentialityLevel.RESTRICTED
+# At AUTONOMOUS, ceiling = TOP_SECRET, so effective = RESTRICTED (role max)
+assert autonomous_ctx.effective_clearance_level == ConfidentialityLevel.RESTRICTED
 
 pseudo_ctx = engine.get_context(
     role_address="D1-R1-T1-R1-R1",
-    posture=TrustPosture.PSEUDO_AGENT,
+    posture=TrustPosture.PSEUDO,
 )
 
-# At PSEUDO_AGENT, ceiling = PUBLIC, so effective = PUBLIC
+# At PSEUDO, ceiling = PUBLIC, so effective = PUBLIC
 assert pseudo_ctx.effective_clearance_level == ConfidentialityLevel.PUBLIC
 
 # ── 6. GovernanceContext CANNOT be pickled — security invariant ─────
-# Pickle deserialization would allow forged context injection.
+# Pickle is blocked. to_dict() and from_dict() still work (section 10), so
+# a context can be rebuilt with changed values. Never decide access from a
+# context that you did not get from engine.get_context().
 
 try:
     pickle.dumps(ctx)
@@ -191,6 +192,7 @@ def agent_perform_action(
     context: GovernanceContext,
     engine_ref: GovernanceEngine,
     action: str,
+    details: dict | None = None,
 ) -> str:
     """Simulate an agent checking governance before acting.
 
@@ -209,8 +211,9 @@ def agent_perform_action(
         )
 
     # Step 2: Full verification through engine (thread-safe, audited)
-    verdict = engine_ref.verify_action(context.role_address, action)
-    if verdict.is_blocked:
+    verdict = engine_ref.verify_action(context.role_address, action, details)
+    # "held" means a person must approve first, so it must not run either.
+    if not verdict.allowed:
         raise GovernanceBlockedError(verdict)
 
     return f"Action '{action}' executed successfully"
@@ -228,6 +231,16 @@ try:
 except GovernanceBlockedError as e:
     assert "delete_production" in str(e)
     assert e.verdict.level == "blocked"
+
+# Held action: a $75 deploy is above the $50 approval limit. It is not
+# "blocked", so a check of verdict.is_blocked would let it run.
+try:
+    agent_perform_action(ctx, engine, "deploy", {"cost": 75.0})
+    assert False, "Should raise GovernanceBlockedError"
+except GovernanceBlockedError as e:
+    assert e.verdict.level == "held"
+    assert e.verdict.is_blocked is False
+    assert e.verdict.allowed is False
 
 # ── 8. GovernanceBlockedError carries the verdict ───────────────────
 

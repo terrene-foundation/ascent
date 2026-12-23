@@ -54,7 +54,7 @@ from nexus.middleware.security_headers import (
     SecurityHeadersMiddleware,
 )
 
-app.add_middleware(
+result = app.add_middleware(
     SecurityHeadersMiddleware,
     config=SecurityHeadersConfig(
         frame_options="SAMEORIGIN",
@@ -64,11 +64,7 @@ app.add_middleware(
 )
 
 # add_middleware returns self for chaining
-result = app.add_middleware(
-    SecurityHeadersMiddleware,
-    config=SecurityHeadersConfig(),
-)
-assert result is app  # Chaining works
+assert result is app
 
 # ── 4. SecurityHeadersMiddleware ───────────────────────────────────
 # Adds standard security response headers:
@@ -101,7 +97,7 @@ app2 = Nexus(api_port=8001, enable_durability=False)
 app2.add_middleware(
     CSRFMiddleware,
     allowed_origins=["https://app.example.com"],
-    exempt_paths=["/webhooks/stripe", "/healthz"],
+    exempt_paths=["/webhooks/payments", "/healthz"],
 )
 
 # Verify it was added to the middleware stack
@@ -111,20 +107,52 @@ assert csrf_added
 # ── 6. ResponseCacheMiddleware ─────────────────────────────────────
 # TTL-based response cache with LRU eviction, ETag support, and
 # Cache-Control header parsing. Thread-safe for concurrent access.
+#
+# SECURITY: only GET and HEAD answers are cached. The cache finds a stored
+# answer by its method, path and query. It does not look at who is asking:
+# not the login, not the cookies, not the tenant. So cache only answers
+# that are the same for everyone.
 
 from nexus.middleware.cache import CacheConfig, ResponseCacheMiddleware
 
 cache_config = CacheConfig(
     default_ttl=300,  # 5-minute TTL
     max_entries=5000,  # LRU eviction threshold
-    no_cache_handlers={"create_user", "delete_user"},  # Exempt handlers
+    no_cache_handlers={"my_account", "my_orders"},  # Personal answers
 )
 
 assert cache_config.default_ttl == 300
 assert cache_config.max_entries == 5000
-assert "create_user" in cache_config.no_cache_handlers
+assert "my_account" in cache_config.no_cache_handlers
 
 app2.add_middleware(ResponseCacheMiddleware, config=cache_config)
+
+# no_cache_handlers is compared with the LAST part of the URL path only, so
+# it does not cover "/my_orders/123". The safer way is to mark each personal
+# answer with "Cache-Control: no-store". The cache then never keeps it.
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.testclient import TestClient
+
+
+def personal_page(request: Request) -> JSONResponse:
+    """Each person must see only their own name."""
+    return JSONResponse(
+        {"user": request.headers["x-user"]},
+        headers={"Cache-Control": "no-store"},  # Never keep a copy
+    )
+
+
+site = FastAPI()
+site.add_api_route("/account", personal_page)
+site.add_middleware(ResponseCacheMiddleware, config=CacheConfig())
+
+with TestClient(site) as client:
+    for user in ("ana", "ben"):
+        page = client.get("/account", headers={"x-user": user})
+        if page.json() != {"user": user}:
+            raise RuntimeError("One person received the page of another person")
 
 # ── 7. Middleware introspection ────────────────────────────────────
 # Nexus tracks all added middleware in a list of MiddlewareInfo objects.
@@ -148,9 +176,9 @@ assert "ResponseCacheMiddleware" in names
 app3 = Nexus(api_port=8002, enable_durability=False)
 
 (
-    app3.add_middleware(SecurityHeadersMiddleware, config=SecurityHeadersConfig())
+    app3.add_middleware(ResponseCacheMiddleware, config=CacheConfig())
     .add_middleware(CSRFMiddleware, allowed_origins=["https://example.com"])
-    .add_middleware(ResponseCacheMiddleware, config=CacheConfig())
+    .add_middleware(SecurityHeadersMiddleware, config=SecurityHeadersConfig())
 )
 
 assert len(app3.middleware) >= 3
@@ -163,16 +191,30 @@ assert len(app3.middleware) >= 3
 #   app.add_middleware(B)  # Middle
 #   app.add_middleware(C)  # Outermost (sees request first)
 #
-# For security, add SecurityHeaders BEFORE CSRF so that security
-# headers are always present even on CSRF-rejected requests.
-# Response caching should be the outermost to cache final responses.
+# When CSRF rejects a request, it answers 403 itself. Middleware closer
+# to the handler never sees that request. So add SecurityHeaders LAST:
+# as the outermost layer, it puts its headers on every response,
+# including the 403s.
+#
+# Add the cache FIRST. Next to the handler, it stores only the handler's
+# answer, and every request still passes the outer checks.
+#
+# The FastAPI app lists its middleware from outermost to innermost.
+
+stack = [m.cls.__name__ for m in app3.fastapi_app.user_middleware]
+assert stack[:3] == [
+    "SecurityHeadersMiddleware",  # Outermost: added last
+    "CSRFMiddleware",
+    "ResponseCacheMiddleware",  # Closest to the handler: added first
+]
 
 # ── 10. Key concepts ──────────────────────────────────────────────
 # - CORS: configured via Nexus constructor (recommended) or add_middleware
 # - add_middleware(Class, **kwargs): LIFO onion model
 # - SecurityHeadersMiddleware: secure-by-default response headers
 # - CSRFMiddleware: stateless Origin/Referer validation
-# - ResponseCacheMiddleware: TTL + LRU + ETag caching
+# - ResponseCacheMiddleware: TTL + LRU + ETag caching, only for answers
+#   that are the same for everyone
 # - app.middleware: list of MiddlewareInfo for introspection
 # - Method chaining: app.add_middleware(A).add_middleware(B)
 # - NOTE: We don't call app.start() because it blocks

@@ -6,8 +6,8 @@ The **ReActAgent** implements the Reason-Act-Observe pattern for autonomous mult
 
 ## Prerequisites
 
-- Python 3.10+ installed
-- Kailash Kaizen installed (`pip install kailash-kaizen`)
+- Python 3.11+ installed
+- Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-2 (Delegate, SimpleQA)
 - Understanding of `BaseAgent` and `AsyncSingleShotStrategy` (Chapter 2)
 
@@ -42,7 +42,7 @@ The ReAct agent uses a fixed vocabulary of action types: `TOOL_USE` (invoke a to
 
 ### Concept 4: Convergence Detection
 
-Convergence determines when the agent should stop iterating. Kaizen uses a two-tier system: **objective convergence** (ADR-013) checks the `tool_calls` field -- if empty, the agent has no more actions to take. **Subjective fallback** checks `action` and `confidence` when `tool_calls` is absent.
+Convergence determines when the agent should stop iterating. Kaizen uses a two-tier system: **objective convergence** checks the `tool_calls` field -- if empty, the agent has no more actions to take. **Subjective fallback** checks `action` and `confidence` when `tool_calls` is absent.
 
 - **What**: A decision function that returns True when the agent should stop and False when it should continue
 - **Why**: Without convergence detection, autonomous agents loop forever (or until budget exhaustion)
@@ -74,8 +74,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+from kaizen_agents.agents import ReActAgent
 from kaizen_agents.agents.specialized.react import (
-    ReActAgent,
     ReActConfig,
     ReActSignature,
     ActionType,
@@ -83,7 +83,8 @@ from kaizen_agents.agents.specialized.react import (
 from kaizen.core.base_agent import BaseAgent
 from kaizen.strategies.multi_cycle import MultiCycleStrategy
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
+# "offline-demo" is only a label for when no model is configured.
+model = os.environ.get("DEFAULT_LLM_MODEL", "offline-demo")
 ```
 
 The ReAct module provides four key exports: the agent class, its config, the signature, and the action type enum. `MultiCycleStrategy` is imported from the core strategies module to verify the agent uses it.
@@ -113,10 +114,10 @@ assert "confidence" in ReActSignature._signature_outputs
 assert "need_tool" in ReActSignature._signature_outputs
 assert (
     "tool_calls" in ReActSignature._signature_outputs
-), "ADR-013: tool_calls enables objective convergence detection"
+), "tool_calls enables objective convergence detection"
 ```
 
-The ReAct signature is richer than QASignature. Inputs include the task, context, available tools, and the history of previous actions. Outputs include the agent's thought process, chosen action, confidence level, and a `tool_calls` field that enables objective convergence detection (ADR-013).
+The ReAct signature is richer than QASignature. Inputs include the task, context, available tools, and the history of previous actions. Outputs include the agent's thought process, chosen action, confidence level, and a `tool_calls` field that enables objective convergence detection.
 
 ### ReActConfig
 
@@ -161,7 +162,7 @@ assert isinstance(
 
 The critical difference from SimpleQA: ReActAgent uses `MultiCycleStrategy`, not `AsyncSingleShotStrategy`. This strategy drives the iterative Reason-Act-Observe loop. The assertion confirms the correct strategy is in place.
 
-### Objective Convergence Detection (ADR-013)
+### Objective Convergence Detection
 
 ```python
 # Simulate: tool calls present -> continue
@@ -260,7 +261,7 @@ The return dict includes the final thought, action, confidence, and cycle usage 
 - ReAct agents iterate through Reason-Act-Observe cycles, unlike single-shot agents
 - `MultiCycleStrategy` drives the iterative loop with configurable cycle limits
 - `ActionType` provides a fixed vocabulary: `TOOL_USE`, `FINISH`, `CLARIFY`
-- Objective convergence (ADR-013) uses `tool_calls` -- empty means done, non-empty means continue
+- Objective convergence uses `tool_calls` -- empty means done, non-empty means continue
 - Subjective fallback uses `action` and `confidence` when `tool_calls` is unavailable
 - Input validation catches empty tasks before any LLM call, preserving budget
 

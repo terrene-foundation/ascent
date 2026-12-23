@@ -6,8 +6,8 @@ The **ChainOfThoughtAgent** decomposes complex problems into five explicit reaso
 
 ## Prerequisites
 
-- Python 3.10+ installed
-- Kailash Kaizen installed (`pip install kailash-kaizen`)
+- Python 3.11+ installed
+- Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-3 (Delegate, SimpleQA, ReAct)
 - Understanding of the difference between single-shot and multi-cycle strategies
 
@@ -33,7 +33,7 @@ CoT is a single-shot agent (like SimpleQA) that uses `AsyncSingleShotStrategy`. 
 
 ### Concept 3: Verification
 
-When `enable_verification=True`, the agent adds a `verified` boolean to the result. If confidence meets or exceeds the threshold, the answer is marked as verified. Below threshold, a warning is added. This provides a programmatic quality gate on CoT outputs.
+When `enable_verification=True`, the agent adds a `verified` boolean to the result. If confidence meets or exceeds the threshold, the answer is marked as verified. This only compares the model's own confidence score with a number. It does not check that the answer is right. Below threshold, a warning is added. This provides a programmatic quality gate on CoT outputs.
 
 - **What**: A post-processing step that compares confidence against the configured threshold
 - **Why**: Automated verification flags uncertain answers for human review without blocking the pipeline
@@ -72,14 +72,15 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+from kaizen_agents.agents import ChainOfThoughtAgent
 from kaizen_agents.agents.specialized.chain_of_thought import (
-    ChainOfThoughtAgent,
     ChainOfThoughtConfig,
     ChainOfThoughtSignature,
 )
 from kaizen.core.base_agent import BaseAgent
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
+# "offline-demo" is only a label for when no model is configured.
+model = os.environ.get("DEFAULT_LLM_MODEL", "offline-demo")
 ```
 
 ### ChainOfThoughtSignature -- Five-Step Structure
@@ -97,9 +98,13 @@ assert "step5" in ChainOfThoughtSignature._signature_outputs
 assert "final_answer" in ChainOfThoughtSignature._signature_outputs
 assert "confidence" in ChainOfThoughtSignature._signature_outputs
 
-# context is optional (has default)
+# Each field is stored as a dictionary. context has a default, so it is
+# optional. problem has no default, so it is required.
 context_field = ChainOfThoughtSignature._signature_inputs["context"]
-assert context_field.required is False
+assert context_field["required"] is False
+
+problem_field = ChainOfThoughtSignature._signature_inputs["problem"]
+assert problem_field["required"] is True
 ```
 
 Two inputs (`problem` required, `context` optional) and seven outputs (five steps, final answer, confidence). The five steps follow a fixed reasoning progression: understand, identify data, analyze, verify, formulate.
@@ -217,7 +222,7 @@ no_verify_agent = ChainOfThoughtAgent(
 assert no_verify_agent.cot_config.enable_verification is False
 ```
 
-Verification adds a programmatic quality gate. When disabled, the `verified` and `warning` fields are absent from the result.
+Verification adds a simple confidence check. When it is disabled, the `verified` field is absent. A low-confidence answer still gets a `warning`.
 
 ### CoT vs ReAct: When to Use Which
 
@@ -236,7 +241,7 @@ Verification adds a programmatic quality gate. When disabled, the `verified` and
 | Using CoT for tasks needing external data | Use ReActAgent with tools instead           | CoT cannot fetch data -- it reasons only from the prompt context           |
 | Ignoring the fallback parser              | Handle both JSON and text responses         | Some providers return freeform text -- the fallback prevents total failure |
 | Trusting `confidence` from text parsing   | Treat 0.5 default confidence as "uncertain" | Text-parsed confidence is a placeholder, not a model assessment            |
-| Disabling verification in production      | Keep `enable_verification=True`             | Without verification, low-confidence answers pass through unchecked        |
+| Treating `verified` as proof              | Check important answers another way         | `verified` only means the model reported enough confidence                 |
 
 ## Exercises
 

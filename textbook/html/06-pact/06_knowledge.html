@@ -51,15 +51,17 @@ needs access control. It carries:</p>
 TOP_SECRET)</li>
 <li>An <strong>owning unit</strong> (the department or team responsible
 for it)</li>
-<li>Optional <strong>compartments</strong> (need-to-know groups for
-SECRET+ items)</li>
+<li>Optional <strong>compartments</strong> (need-to-know groups; for
+SECRET and TOP_SECRET items the role must hold them all)</li>
 </ul>
 <h3 id="what-is-a-knowledge-share-policy">What is a Knowledge Share
 Policy?</h3>
 <p>A KSP is a directional sharing agreement: the source unit shares data
 <em>with</em> the target unit, up to a maximum classification level.
-KSPs enable Step 4d in the access algorithm – without them,
-cross-department access is denied.</p>
+KSPs are checked at Step 4d of the access algorithm. Without a KSP or a
+bridge (Chapter 7), cross-department access is denied at Step 5.</p>
+<p>A KSP can only open access. It cannot forbid it: if one KSP does not
+allow an item, another KSP or a bridge still can.</p>
 <h3 id="when-to-use-ksps-vs-bridges">When to Use KSPs vs Bridges</h3>
 <ul>
 <li><strong>KSPs</strong> share at the <em>unit</em> level – all roles
@@ -135,12 +137,11 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <p>The KSP is directional: Engineering shares <em>with</em> Finance, not
 the other way around.</p>
-<h3 id="step-3-ksp-with-compartment-restrictions">Step 3: KSP with
-Compartment Restrictions</h3>
-<p>KSPs can restrict which compartments are shareable:</p>
+<h3 id="step-3-ksp-with-compartments">Step 3: KSP with Compartments</h3>
+<p>A KSP can record which compartments it is meant to share:</p>
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>compartmented_ksp <span class="op">=</span> KnowledgeSharePolicy(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;ksp-compliance&quot;</span>,</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;ksp-compliance-share&quot;</span>,</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    source_unit_address<span class="op">=</span><span class="st">&quot;D1-R1-T1&quot;</span>,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    target_unit_address<span class="op">=</span><span class="st">&quot;D2&quot;</span>,</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    max_classification<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
@@ -148,6 +149,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    created_by_role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>,</span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    active<span class="op">=</span><span class="va">True</span>,</span>
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<blockquote>
+<p><strong>Security warning:</strong> in this version
+<code>compartments</code> on a KSP is only a record. The access check
+does not read it, so this KSP shares items from <strong>every</strong>
+compartment, up to its classification cap. Step 7 shows this, and what
+to do instead.</p>
+</blockquote>
 <h3 id="step-4-ksp-with-expiry">Step 4: KSP with Expiry</h3>
 <div class="sourceCode" id="cb4"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> UTC, datetime, timedelta</span>
@@ -163,30 +171,63 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <h3 id="step-5-ksp-in-action">Step 5: KSP in Action</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> can_access, compile_org, RoleClearance, VettingStatus</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust <span class="im">import</span> TrustPosture</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Without KSP: Finance analyst CANNOT access Engineering data</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>without_ksp <span class="op">=</span> can_access(</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_memo,</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> without_ksp.allowed <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="co"># With KSP: Finance analyst CAN access Engineering data</span></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>with_ksp <span class="op">=</span> can_access(</span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_memo,</span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[cross_dept_ksp], bridges<span class="op">=</span>[],</span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> with_ksp.allowed <span class="kw">is</span> <span class="va">True</span></span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> with_ksp.audit_details.get(<span class="st">&quot;access_path&quot;</span>) <span class="op">==</span> <span class="st">&quot;ksp&quot;</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust <span class="im">import</span> TrustPosture</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> (</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    RoleClearance, RoleDefinition, VettingStatus, can_access, compile_org,</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact.config <span class="im">import</span> DepartmentConfig, OrgDefinition</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># A small org: Engineering is D1, Finance is D2</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>compiled <span class="op">=</span> compile_org(OrgDefinition(</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    org_id<span class="op">=</span><span class="st">&quot;ksp-demo&quot;</span>, name<span class="op">=</span><span class="st">&quot;KSP Demo&quot;</span>,</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    departments<span class="op">=</span>[</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        DepartmentConfig(department_id<span class="op">=</span><span class="st">&quot;eng&quot;</span>, name<span class="op">=</span><span class="st">&quot;Engineering&quot;</span>),</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>        DepartmentConfig(department_id<span class="op">=</span><span class="st">&quot;fin&quot;</span>, name<span class="op">=</span><span class="st">&quot;Finance&quot;</span>),</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    roles<span class="op">=</span>[</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>        RoleDefinition(role_id<span class="op">=</span><span class="st">&quot;cto&quot;</span>, name<span class="op">=</span><span class="st">&quot;CTO&quot;</span>, is_primary_for_unit<span class="op">=</span><span class="st">&quot;eng&quot;</span>),</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>        RoleDefinition(role_id<span class="op">=</span><span class="st">&quot;cfo&quot;</span>, name<span class="op">=</span><span class="st">&quot;CFO&quot;</span>, is_primary_for_unit<span class="op">=</span><span class="st">&quot;fin&quot;</span>),</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>        RoleDefinition(role_id<span class="op">=</span><span class="st">&quot;analyst&quot;</span>, name<span class="op">=</span><span class="st">&quot;Financial Analyst&quot;</span>,</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>                       reports_to_role_id<span class="op">=</span><span class="st">&quot;cfo&quot;</span>),</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>))</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>clearances <span class="op">=</span> {</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;D2-R1-R1&quot;</span>: RoleClearance(</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>        role_address<span class="op">=</span><span class="st">&quot;D2-R1-R1&quot;</span>,  <span class="co"># Financial Analyst</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>        max_clearance<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>        vetting_status<span class="op">=</span>VettingStatus.ACTIVE,</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>eng_memo <span class="op">=</span> KnowledgeItem(</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;eng-status-update&quot;</span>,</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.RESTRICTED,</span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1&quot;</span>,</span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="co"># Without KSP: Finance analyst CANNOT access Engineering data</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>without_ksp <span class="op">=</span> can_access(</span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_memo,</span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> without_ksp.allowed <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> without_ksp.step_failed <span class="op">==</span> <span class="dv">5</span>  <span class="co"># No path at all</span></span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a><span class="co"># With KSP: Finance analyst CAN access Engineering data</span></span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>with_ksp <span class="op">=</span> can_access(</span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_memo,</span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[ksp], bridges<span class="op">=</span>[],</span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> with_ksp.allowed <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> with_ksp.audit_details.get(<span class="st">&quot;access_path&quot;</span>) <span class="op">==</span> <span class="st">&quot;ksp&quot;</span></span></code></pre></div>
 <h3 id="step-6-ksp-classification-cap">Step 6: KSP Classification
 Cap</h3>
 <p>A KSP with <code>max_classification=RESTRICTED</code> cannot share
 CONFIDENTIAL items, even if the requesting role has CONFIDENTIAL
-clearance:</p>
+clearance. No other path exists, so Step 5 denies:</p>
 <div class="sourceCode" id="cb6"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>confidential_doc <span class="op">=</span> KnowledgeItem(</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;eng-confidential&quot;</span>,</span>
@@ -196,20 +237,88 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>capped <span class="op">=</span> can_access(</span>
 <span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>confidential_doc,</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances_upgraded,</span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    ksps<span class="op">=</span>[cross_dept_ksp],  <span class="co"># max_classification=RESTRICTED</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances,</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    ksps<span class="op">=</span>[ksp],  <span class="co"># max_classification=RESTRICTED</span></span>
 <span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    bridges<span class="op">=</span>[],</span>
 <span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> capped.allowed <span class="kw">is</span> <span class="va">False</span>  <span class="co"># KSP cap exceeded</span></span></code></pre></div>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> capped.allowed <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> capped.step_failed <span class="op">==</span> <span class="dv">5</span>  <span class="co"># No access path (KSP cap exceeded)</span></span></code></pre></div>
+<p>The cap limits this KSP only. It does not forbid the item. If a
+bridge or a second KSP allows the request, the answer is ALLOW.</p>
+<h3 id="step-7-ksp-compartments-are-not-checked">Step 7: KSP
+Compartments Are Not Checked</h3>
+<p>The analyst has CONFIDENTIAL clearance but holds no compartments. Ask
+for a report that belongs to the compartment <code>aml-cases</code>:</p>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> AccessDecision</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ask(</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    level: ConfidentialityLevel, ksp_compartments: <span class="bu">set</span>[<span class="bu">str</span>], <span class="op">**</span>extra</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> AccessDecision:</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;The analyst, posture AUTONOMOUS, asks for an AML report.&quot;&quot;&quot;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    report <span class="op">=</span> KnowledgeItem(</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        item_id<span class="op">=</span><span class="st">&quot;aml-report&quot;</span>,</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>        classification<span class="op">=</span>level,</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>        owning_unit_address<span class="op">=</span><span class="st">&quot;D1&quot;</span>,</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>        compartments<span class="op">=</span><span class="bu">frozenset</span>({<span class="st">&quot;aml-cases&quot;</span>}),</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    policy <span class="op">=</span> KnowledgeSharePolicy(</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;ksp-compartments&quot;</span>,</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>        source_unit_address<span class="op">=</span><span class="st">&quot;D1&quot;</span>,</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>        target_unit_address<span class="op">=</span><span class="st">&quot;D2&quot;</span>,</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>        max_classification<span class="op">=</span>level,</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>        compartments<span class="op">=</span><span class="bu">frozenset</span>(ksp_compartments),</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>    clearance <span class="op">=</span> RoleClearance(</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>        role_address<span class="op">=</span><span class="st">&quot;D2-R1-R1&quot;</span>,</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>        max_clearance<span class="op">=</span>level,</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>        vetting_status<span class="op">=</span>VettingStatus.ACTIVE,</span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>        <span class="op">**</span>extra,</span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> can_access(</span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>        role_address<span class="op">=</span><span class="st">&quot;D2-R1-R1&quot;</span>,</span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>        knowledge_item<span class="op">=</span>report,</span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>        posture<span class="op">=</span>TrustPosture.AUTONOMOUS,</span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>        compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>        clearances<span class="op">=</span>{<span class="st">&quot;D2-R1-R1&quot;</span>: clearance},</span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>        ksps<span class="op">=</span>[policy],</span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>        bridges<span class="op">=</span>[],</span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>CONFIDENTIAL <span class="op">=</span> ConfidentialityLevel.CONFIDENTIAL</span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>SECRET <span class="op">=</span> ConfidentialityLevel.SECRET</span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a><span class="co"># The KSP lists other compartments only, or none at all.</span></span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a><span class="co"># Danger: the item is shared in both cases.</span></span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(CONFIDENTIAL, {<span class="st">&quot;compliance-reports&quot;</span>}).allowed <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(CONFIDENTIAL, <span class="bu">set</span>()).allowed <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
+<p>Compartments do work when the item is SECRET or TOP_SECRET. Step 3 of
+the access algorithm then checks what the <strong>role</strong> holds,
+before any KSP is read:</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>refused <span class="op">=</span> ask(SECRET, {<span class="st">&quot;aml-cases&quot;</span>})</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> refused.allowed <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> refused.step_failed <span class="op">==</span> <span class="dv">3</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(SECRET, <span class="bu">set</span>(), compartments<span class="op">=</span><span class="bu">frozenset</span>({<span class="st">&quot;aml-cases&quot;</span>})).allowed <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
+<p>So classify an item as SECRET or TOP_SECRET if it must stay inside a
+compartment. The limits that a KSP really applies are its two units,
+<code>max_classification</code>, <code>active</code> and
+<code>expires_at</code>. If you leave out <code>expires_at</code>, the
+KSP never expires.</p>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <ol type="1">
 <li><p><strong>Bidirectional assumption</strong> – KSPs are directional.
 Engineering sharing with Finance does not mean Finance shares with
 Engineering. Create two KSPs for bidirectional access.</p></li>
-<li><p><strong>Ignoring the classification cap</strong> – A KSP’s
-<code>max_classification</code> is an absolute ceiling. Even if both the
-role and the item allow higher levels, the KSP blocks it.</p></li>
+<li><p><strong>Ignoring the classification cap</strong> – A KSP never
+shares items above its own <code>max_classification</code>, even if the
+role has a higher clearance.</p></li>
+<li><p><strong>Relying on <code>compartments</code> of a KSP</strong> –
+It is a record, not a check. The KSP shares items from every
+compartment, up to its classification cap.</p></li>
 <li><p><strong>Confusing owning_unit_address with role_address</strong>
 – The owning unit should be a D or T address (structural unit), not an R
 address (role).</p></li>
@@ -221,8 +330,10 @@ departments. Establish a KSP that allows the second department to read
 RESTRICTED items from the first. Verify with
 <code>can_access()</code>.</p></li>
 <li><p><strong>Classification Ceiling</strong>: Create a CONFIDENTIAL
-item and a RESTRICTED-capped KSP. Verify that the KSP blocks access even
-when the role has sufficient clearance.</p></li>
+item and a RESTRICTED-capped KSP. Verify that access is denied with
+<code>step_failed == 5</code>, even when the role has sufficient
+clearance. Then add a second KSP with a CONFIDENTIAL cap and check
+again.</p></li>
 <li><p><strong>Expiring KSP</strong>: Create a KSP that expires in 1
 hour and another that expired 1 hour ago. Test how each affects
 <code>can_access()</code>.</p></li>
@@ -235,6 +346,10 @@ compartments</li>
 <li>KSPs are directional: source shares with target</li>
 <li>KSPs have their own classification ceiling that cannot be
 exceeded</li>
+<li>A KSP opens access; it cannot forbid what another KSP or a bridge
+allows</li>
+<li><code>compartments</code> on a KSP is not checked in this version,
+so classify such items as SECRET or TOP_SECRET</li>
 <li>All knowledge and KSP objects are frozen (immutable)</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>

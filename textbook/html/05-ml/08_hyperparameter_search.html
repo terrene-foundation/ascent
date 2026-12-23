@@ -45,8 +45,7 @@ log_uniform, int_uniform, categorical)</li>
 <li>Exhaustive grid search via
 <code>SearchSpace.sample_grid()</code></li>
 <li>Random sampling via <code>SearchSpace.sample_random()</code></li>
-<li>Running searches with <code>SearchConfig</code> (strategy, n_trials,
-direction)</li>
+<li>Running grid and random searches with <code>SearchConfig</code></li>
 <li>Inspecting <code>SearchResult</code> and <code>TrialResult</code>
 objects</li>
 <li>Maximization vs minimization</li>
@@ -54,6 +53,10 @@ objects</li>
 </ul>
 <h2 id="prerequisites">Prerequisites</h2>
 <table>
+<colgroup>
+<col style="width: 18%" />
+<col style="width: 81%" />
+</colgroup>
 <thead>
 <tr>
 <th>Requirement</th>
@@ -63,11 +66,16 @@ objects</li>
 <tbody>
 <tr>
 <td>Python</td>
-<td>3.10+</td>
+<td>3.11+</td>
 </tr>
 <tr>
 <td>kailash-ml</td>
 <td><code>pip install kailash-ml</code></td>
+</tr>
+<tr>
+<td>optuna</td>
+<td><code>pip install optuna</code> (Bayesian and successive halving
+only)</td>
 </tr>
 <tr>
 <td>Prior chapter</td>
@@ -120,8 +128,8 @@ objects</li>
 <h3 id="search-strategies">Search Strategies</h3>
 <table>
 <colgroup>
-<col style="width: 12%" />
-<col style="width: 87%" />
+<col style="width: 18%" />
+<col style="width: 81%" />
 </colgroup>
 <thead>
 <tr>
@@ -142,11 +150,23 @@ space.</td>
 </tr>
 <tr>
 <td><code>bayesian</code></td>
-<td>Uses past results to guide future sampling (most
-sample-efficient).</td>
+<td>Uses past results to choose the next values to try. Needs optuna.
+This is the default.</td>
+</tr>
+<tr>
+<td><code>successive_halving</code></td>
+<td>Tries each combination on a small part of the data first and drops
+weak ones. Needs optuna</td>
 </tr>
 </tbody>
 </table>
+<p>kailash-ml does not install optuna for you. Without it, the last two
+stop with <code>ModuleNotFoundError</code>, so name <code>random</code>
+or <code>grid</code> yourself if you have not installed it.</p>
+<p>On a grid, <code>int_uniform</code> tries every whole number from low
+to high, and <code>categorical</code> tries every choice.
+<code>uniform</code> and <code>log_uniform</code> try 5 evenly spaced
+values.</p>
 <h3 id="direction">Direction</h3>
 <ul>
 <li><code>maximize</code> – Higher is better (accuracy, f1, r2)</li>
@@ -154,6 +174,18 @@ sample-efficient).</td>
 </ul>
 <p>The best trial is selected based on the
 <code>metric_to_optimize</code> and <code>direction</code>.</p>
+<h3 id="what-happens-to-the-models">What Happens to the Models</h3>
+<p>Every trial trains a model and saves it in the registry at the
+staging stage, under the name
+<code>&lt;experiment_name&gt;_trial_&lt;number&gt;</code>. The
+<code>register_best</code> setting does nothing in kailash-ml 0.9.0:
+<code>SearchResult.model_version</code> stays <code>None</code>. To find
+the winning model, look up the trial with
+<code>best_trial_number</code>.</p>
+<h3 id="the-best-score-is-too-good">The Best Score Is Too Good</h3>
+<p>All trials are scored on the same test rows, and you keep the highest
+score. Part of that score is luck. Set some rows aside before the
+search, and check the winner on them before you rely on it.</p>
 <h2 id="key-api-reference">Key API Reference</h2>
 <table>
 <colgroup>
@@ -209,88 +241,154 @@ sample-efficient).</td>
 </tbody>
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
-<h3 id="step-1-define-a-searchspace">Step 1: Define a SearchSpace</h3>
+<p>The full script is
+<code>textbook/python/05-ml/08_hyperparameter_search.py</code>. In a
+<code>.py</code> file, lines with <code>await</code> must run inside an
+<code>async def</code> function; in a notebook, you can run them as they
+are.</p>
+<h3 id="step-1-set-up-the-pipeline-and-the-data">Step 1: Set Up the
+Pipeline and the Data</h3>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.hyperparameter_search <span class="im">import</span> (</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    HyperparameterSearch, SearchSpace, ParamDistribution, SearchConfig,</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> polars <span class="im">as</span> pl</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>space <span class="op">=</span> SearchSpace(params<span class="op">=</span>[</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    ParamDistribution(name<span class="op">=</span><span class="st">&quot;n_estimators&quot;</span>, <span class="bu">type</span><span class="op">=</span><span class="st">&quot;int_uniform&quot;</span>, low<span class="op">=</span><span class="dv">5</span>, high<span class="op">=</span><span class="dv">30</span>),</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    ParamDistribution(name<span class="op">=</span><span class="st">&quot;max_depth&quot;</span>, <span class="bu">type</span><span class="op">=</span><span class="st">&quot;categorical&quot;</span>, choices<span class="op">=</span>[<span class="dv">3</span>, <span class="dv">5</span>, <span class="dv">7</span>]),</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>])</span></code></pre></div>
-<h3 id="step-2-preview-samples">Step 2: Preview Samples</h3>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.db.connection <span class="im">import</span> ConnectionManager</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> FeatureField, FeatureSchema</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.feature_store <span class="im">import</span> FeatureStore</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.model_registry <span class="im">import</span> LocalFileArtifactStore, ModelRegistry</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.training_pipeline <span class="im">import</span> EvalSpec, ModelSpec, TrainingPipeline</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>conn <span class="op">=</span> ConnectionManager(<span class="st">&quot;sqlite:///:memory:&quot;</span>)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.initialize()</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>registry <span class="op">=</span> ModelRegistry(conn, LocalFileArtifactStore(tempfile.mkdtemp()))</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>fs <span class="op">=</span> FeatureStore(conn)</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> fs.initialize()</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>pipeline <span class="op">=</span> TrainingPipeline(feature_store<span class="op">=</span>fs, registry<span class="op">=</span>registry)</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pl.DataFrame({</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;entity_id&quot;</span>: [<span class="ss">f&quot;e</span><span class="sc">{</span>i<span class="sc">}</span><span class="ss">&quot;</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">150</span>)],</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;feat_a&quot;</span>: [<span class="bu">float</span>(i <span class="op">%</span> <span class="dv">8</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">150</span>)],</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;feat_b&quot;</span>: [<span class="bu">float</span>(i <span class="op">*</span> <span class="fl">0.3</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">150</span>)],</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;target&quot;</span>: [i <span class="op">%</span> <span class="dv">2</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">150</span>)],</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>schema <span class="op">=</span> FeatureSchema(</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;hp_search_demo&quot;</span>,</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>        FeatureField(name<span class="op">=</span><span class="st">&quot;feat_a&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>),</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>        FeatureField(name<span class="op">=</span><span class="st">&quot;feat_b&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>),</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>    entity_id_column<span class="op">=</span><span class="st">&quot;entity_id&quot;</span>,</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="co"># The search changes these settings from trial to trial</span></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>base_model_spec <span class="op">=</span> ModelSpec(</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>    model_class<span class="op">=</span><span class="st">&quot;sklearn.ensemble.RandomForestClassifier&quot;</span>,</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>    hyperparameters<span class="op">=</span>{<span class="st">&quot;random_state&quot;</span>: <span class="dv">42</span>},</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>    framework<span class="op">=</span><span class="st">&quot;sklearn&quot;</span>,</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>eval_spec <span class="op">=</span> EvalSpec(metrics<span class="op">=</span>[<span class="st">&quot;accuracy&quot;</span>], split_strategy<span class="op">=</span><span class="st">&quot;holdout&quot;</span>, test_size<span class="op">=</span><span class="fl">0.2</span>)</span></code></pre></div>
+<h3 id="step-2-define-a-searchspace">Step 2: Define a SearchSpace</h3>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Exhaustive grid</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>grid <span class="op">=</span> space.sample_grid()</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(grid) <span class="op">&gt;</span> <span class="dv">0</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;n_estimators&quot;</span> <span class="kw">in</span> grid[<span class="dv">0</span>]</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Random samples</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>random_samples <span class="op">=</span> space.sample_random(n<span class="op">=</span><span class="dv">10</span>)</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> sample <span class="kw">in</span> random_samples:</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="dv">5</span> <span class="op">&lt;=</span> sample[<span class="st">&quot;n_estimators&quot;</span>] <span class="op">&lt;=</span> <span class="dv">30</span></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> sample[<span class="st">&quot;max_depth&quot;</span>] <span class="kw">in</span> [<span class="dv">3</span>, <span class="dv">5</span>, <span class="dv">7</span>]</span></code></pre></div>
-<h3 id="step-3-configure-and-run-random-search">Step 3: Configure and
-Run Random Search</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.hyperparameter_search <span class="im">import</span> (</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    HyperparameterSearch, SearchSpace, ParamDistribution, SearchConfig,</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>search <span class="op">=</span> HyperparameterSearch(pipeline)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>space <span class="op">=</span> SearchSpace(params<span class="op">=</span>[</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    ParamDistribution(name<span class="op">=</span><span class="st">&quot;n_estimators&quot;</span>, <span class="bu">type</span><span class="op">=</span><span class="st">&quot;int_uniform&quot;</span>, low<span class="op">=</span><span class="dv">5</span>, high<span class="op">=</span><span class="dv">30</span>),</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    ParamDistribution(name<span class="op">=</span><span class="st">&quot;max_depth&quot;</span>, <span class="bu">type</span><span class="op">=</span><span class="st">&quot;categorical&quot;</span>, choices<span class="op">=</span>[<span class="dv">3</span>, <span class="dv">5</span>, <span class="dv">7</span>]),</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>])</span></code></pre></div>
+<h3 id="step-3-preview-samples">Step 3: Preview Samples</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>config <span class="op">=</span> SearchConfig(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    strategy<span class="op">=</span><span class="st">&quot;random&quot;</span>,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    n_trials<span class="op">=</span><span class="dv">3</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    metric_to_optimize<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>,</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;maximize&quot;</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> <span class="cf">await</span> search.search(</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>df,</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>schema,</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    base_model_spec<span class="op">=</span>base_model_spec,</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    search_space<span class="op">=</span>space,</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    config<span class="op">=</span>config,</span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>eval_spec,</span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;random_search_demo&quot;</span>,</span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(result.all_trials) <span class="op">==</span> <span class="dv">3</span></span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.best_trial_number <span class="op">&gt;=</span> <span class="dv">0</span></span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;accuracy&quot;</span> <span class="kw">in</span> result.best_metrics</span></code></pre></div>
-<h3 id="step-4-grid-search">Step 4: Grid Search</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Exhaustive grid</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>grid <span class="op">=</span> space.sample_grid()</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(grid) <span class="op">&gt;</span> <span class="dv">0</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;n_estimators&quot;</span> <span class="kw">in</span> grid[<span class="dv">0</span>]</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Random samples</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>random_samples <span class="op">=</span> space.sample_random(n<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> sample <span class="kw">in</span> random_samples:</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="dv">5</span> <span class="op">&lt;=</span> sample[<span class="st">&quot;n_estimators&quot;</span>] <span class="op">&lt;=</span> <span class="dv">30</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> sample[<span class="st">&quot;max_depth&quot;</span>] <span class="kw">in</span> [<span class="dv">3</span>, <span class="dv">5</span>, <span class="dv">7</span>]</span></code></pre></div>
+<h3 id="step-4-configure-and-run-random-search">Step 4: Configure and
+Run Random Search</h3>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>small_space <span class="op">=</span> SearchSpace(params<span class="op">=</span>[</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    ParamDistribution(name<span class="op">=</span><span class="st">&quot;max_depth&quot;</span>, <span class="bu">type</span><span class="op">=</span><span class="st">&quot;categorical&quot;</span>, choices<span class="op">=</span>[<span class="dv">3</span>, <span class="dv">5</span>]),</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>])</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>grid_config <span class="op">=</span> SearchConfig(</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    strategy<span class="op">=</span><span class="st">&quot;grid&quot;</span>,</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    n_trials<span class="op">=</span><span class="dv">10</span>,  <span class="co"># Ignored for grid -- uses full grid</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    metric_to_optimize<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>,</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;maximize&quot;</span>,</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>grid_result <span class="op">=</span> <span class="cf">await</span> search.search(</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>df, schema<span class="op">=</span>schema,</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    base_model_spec<span class="op">=</span>base_model_spec,</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    search_space<span class="op">=</span>small_space,</span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    config<span class="op">=</span>grid_config,</span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>eval_spec,</span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;grid_search_demo&quot;</span>,</span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(grid_result.all_trials) <span class="op">==</span> <span class="dv">2</span>  <span class="co"># 2 choices for max_depth</span></span></code></pre></div>
-<h3 id="step-5-minimization">Step 5: Minimization</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>config <span class="op">=</span> SearchConfig(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    strategy<span class="op">=</span><span class="st">&quot;random&quot;</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    n_trials<span class="op">=</span><span class="dv">3</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    metric_to_optimize<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;maximize&quot;</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> <span class="cf">await</span> search.search(</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>df,</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>schema,</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    base_model_spec<span class="op">=</span>base_model_spec,</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    search_space<span class="op">=</span>space,</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    config<span class="op">=</span>config,</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>eval_spec,</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;random_search_demo&quot;</span>,</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(result.all_trials) <span class="op">==</span> <span class="dv">3</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.best_trial_number <span class="op">&gt;=</span> <span class="dv">0</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;accuracy&quot;</span> <span class="kw">in</span> result.best_metrics</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="co"># Each trial saved its own model; look up the winner</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>winner <span class="op">=</span> <span class="cf">await</span> registry.get_model(</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>    <span class="ss">f&quot;random_search_demo_trial_</span><span class="sc">{</span>result<span class="sc">.</span>best_trial_number<span class="sc">}</span><span class="ss">&quot;</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> winner.stage <span class="op">==</span> <span class="st">&quot;staging&quot;</span></span></code></pre></div>
+<h3 id="step-5-grid-search">Step 5: Grid Search</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>min_config <span class="op">=</span> SearchConfig(</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    strategy<span class="op">=</span><span class="st">&quot;random&quot;</span>, n_trials<span class="op">=</span><span class="dv">2</span>,</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    metric_to_optimize<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>,</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;minimize&quot;</span>,</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>min_result <span class="op">=</span> <span class="cf">await</span> search.search(...)</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Best trial has the lowest accuracy</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>best_acc <span class="op">=</span> min_result.best_metrics[<span class="st">&quot;accuracy&quot;</span>]</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> trial <span class="kw">in</span> min_result.all_trials:</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> best_acc <span class="op">&lt;=</span> trial.metrics[<span class="st">&quot;accuracy&quot;</span>]</span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>small_space <span class="op">=</span> SearchSpace(params<span class="op">=</span>[</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    ParamDistribution(name<span class="op">=</span><span class="st">&quot;max_depth&quot;</span>, <span class="bu">type</span><span class="op">=</span><span class="st">&quot;categorical&quot;</span>, choices<span class="op">=</span>[<span class="dv">3</span>, <span class="dv">5</span>]),</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>])</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>grid_config <span class="op">=</span> SearchConfig(</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    strategy<span class="op">=</span><span class="st">&quot;grid&quot;</span>,</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    n_trials<span class="op">=</span><span class="dv">10</span>,  <span class="co"># Ignored for grid -- uses full grid</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    metric_to_optimize<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>,</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;maximize&quot;</span>,</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>grid_result <span class="op">=</span> <span class="cf">await</span> search.search(</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>df, schema<span class="op">=</span>schema,</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    base_model_spec<span class="op">=</span>base_model_spec,</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    search_space<span class="op">=</span>small_space,</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    config<span class="op">=</span>grid_config,</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>eval_spec,</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;grid_search_demo&quot;</span>,</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(grid_result.all_trials) <span class="op">==</span> <span class="dv">2</span>  <span class="co"># 2 choices for max_depth</span></span></code></pre></div>
+<h3 id="step-6-minimization">Step 6: Minimization</h3>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>min_config <span class="op">=</span> SearchConfig(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    strategy<span class="op">=</span><span class="st">&quot;random&quot;</span>, n_trials<span class="op">=</span><span class="dv">2</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    metric_to_optimize<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>,</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;minimize&quot;</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>min_result <span class="op">=</span> <span class="cf">await</span> search.search(</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>df, schema<span class="op">=</span>schema,</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    base_model_spec<span class="op">=</span>base_model_spec,</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    search_space<span class="op">=</span>small_space,</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    config<span class="op">=</span>min_config,</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>eval_spec,</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;min_search_demo&quot;</span>,</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Best trial has the lowest accuracy</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>best_acc <span class="op">=</span> min_result.best_metrics[<span class="st">&quot;accuracy&quot;</span>]</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> trial <span class="kw">in</span> min_result.all_trials:</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> best_acc <span class="op">&lt;=</span> trial.metrics[<span class="st">&quot;accuracy&quot;</span>]</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.close()</span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -307,15 +405,19 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 </thead>
 <tbody>
 <tr>
-<td>Using <code>grid</code> with continuous params</td>
-<td>Enormous grid, slow search</td>
+<td>Using <code>grid</code> with a wide <code>int_uniform</code></td>
+<td>Every whole number is tried</td>
 <td>Use <code>categorical</code> or switch to <code>random</code></td>
 </tr>
 <tr>
 <td>Invalid strategy name</td>
 <td><code>ValueError</code></td>
-<td>Use <code>grid</code>, <code>random</code>, or
-<code>bayesian</code></td>
+<td>Use a name from the strategy table</td>
+</tr>
+<tr>
+<td>Using <code>bayesian</code> without optuna</td>
+<td><code>ModuleNotFoundError</code></td>
+<td>Install optuna, or use <code>random</code></td>
 </tr>
 <tr>
 <td>Setting <code>n_trials=1</code> for random search</td>
@@ -323,9 +425,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <td>Use at least 3-5 trials</td>
 </tr>
 <tr>
-<td>Forgetting <code>metric_to_optimize</code></td>
-<td>No best trial selected</td>
-<td>Always specify the target metric</td>
+<td>Optimizing a metric not in <code>EvalSpec</code></td>
+<td>Best trial is meaningless</td>
+<td>List the metric in <code>EvalSpec</code> too</td>
 </tr>
 <tr>
 <td>Mixing up maximize/minimize</td>
@@ -362,11 +464,14 @@ as best.</li>
 reproducibility.</li>
 <li>Grid search ignores <code>n_trials</code> – it always evaluates the
 full grid.</li>
+<li>Every trial’s model is saved in the registry. No model is marked as
+the best for you.</li>
+<li>The best score from a search is too good. Check the winner on rows
+the search never used.</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p>Chapter 9 covers <strong>AutoMLEngine</strong> – the engine that
-automates model selection and hyperparameter optimization with optional
-agent-based augmentation.</p>
+automates model selection and hyperparameter optimization.</p>
 
   <footer>
     <p>Kailash SDK Textbook &mdash; Terrene Open Academy &mdash; Terrene Foundation</p>

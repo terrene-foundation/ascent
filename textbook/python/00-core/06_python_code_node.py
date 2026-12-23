@@ -15,10 +15,23 @@
 # Run: uv run python textbook/python/00-core/06_python_code_node.py
 # ════════════════════════════════════════════════════════════════════════
 """
+
 from __future__ import annotations
+
+import os
 
 from kailash import LocalRuntime, WorkflowBuilder
 from kailash.nodes.code.python import PythonCodeNode
+from kailash.security import SecurityConfig, set_security_config
+
+# ── Setup: memory limit ─────────────────────────────────────────────
+# PythonCodeNode limits memory to 512 MB by default. On Linux the limit
+# covers the whole Python program, and the libraries the SDK loads can
+# need more than that. Then a node fails, even if its code is tiny. Set a
+# higher limit once, before you run a workflow. Do not remove the limit:
+# it stops code that uses too much memory.
+
+set_security_config(SecurityConfig(memory_limit=16 * 1024**3))  # 16 GB
 
 # ── 1. Simple code string — no inputs ──────────────────────────────
 # The most basic pattern: a code string that sets the "output" variable.
@@ -39,7 +52,8 @@ workflow = builder.build(name="simple-code")
 with LocalRuntime() as rt:
     results, run_id = rt.execute(workflow)
 
-constant_out = results.get("constant", {})
+constant_out = results["constant"]["output"]
+assert constant_out == 42
 print(f"Simple code output: {constant_out}")
 assert run_id is not None, "Execution must produce a run_id"
 
@@ -72,7 +86,8 @@ workflow2 = builder2.build(name="code-with-inputs")
 with LocalRuntime() as rt:
     results2, _ = rt.execute(workflow2)
 
-shout_out = results2.get("shout", {})
+shout_out = results2["shout"]["output"]
+assert shout_out == "KAILASH SDK!"
 print(f"Code with inputs: {shout_out}")
 
 # ── 3. Multiple outputs — exporting several variables ──────────────
@@ -104,12 +119,18 @@ workflow3 = builder3.build(name="multi-output")
 with LocalRuntime() as rt:
     results3, _ = rt.execute(workflow3)
 
-splitter_out = results3.get("splitter", {})
+splitter_out = results3["splitter"]
+assert splitter_out["first_half"] == "Hello"
+assert splitter_out["second_half"] == "World"
 print(f"Splitter outputs: {splitter_out}")
 
 # ── 4. Code importing stdlib modules ───────────────────────────────
-# PythonCodeNode allows importing from an allowlist of safe modules
+# PythonCodeNode only allows importing from a fixed list of modules
 # (math, json, datetime, collections, itertools, etc.).
+#
+# WARNING: this list is not a security barrier. It also contains os and
+# pathlib, so the code can read, change and delete your files. Never run a
+# code string that came from a user, a website or an AI model unchecked.
 
 builder4 = WorkflowBuilder()
 builder4.add_node(
@@ -126,8 +147,21 @@ workflow4 = builder4.build(name="stdlib-import")
 with LocalRuntime() as rt:
     results4, _ = rt.execute(workflow4)
 
-math_out = results4.get("math_node", {})
+math_out = results4["math_node"]["output"]
+assert 15.14 < math_out < 15.15, "12 + pi"
 print(f"Math node output: {math_out}")
+
+# A module that is not on the list makes the node fail
+builder4b = WorkflowBuilder()
+builder4b.add_node("PythonCodeNode", "blocked", {"code": "import socket\noutput = 1"})
+builder4b.add_node("PythonCodeNode", "files", {"code": "import os\noutput = os.sep"})
+
+with LocalRuntime() as rt:
+    results4b, _ = rt.execute(builder4b.build(name="import-list"))
+
+assert results4b["blocked"]["failed"] is True
+assert "'socket' is not allowed" in results4b["blocked"]["error"]
+assert results4b["files"]["output"] == os.sep, "os is on the list"
 
 # ── 5. Chaining multiple PythonCodeNodes ───────────────────────────
 # A three-node pipeline: generate list -> filter -> sum.
@@ -167,12 +201,15 @@ workflow5 = builder5.build(name="chain-demo")
 with LocalRuntime() as rt:
     results5, _ = rt.execute(workflow5)
 
-sum_out = results5.get("sum_them", {})
+sum_out = results5["sum_them"]["output"]
+assert sum_out == 30, "2 + 4 + 6 + 8 + 10"
 print(f"Chained pipeline result: {sum_out}")
 
 # ── 6. Direct instantiation — PythonCodeNode constructor ───────────
 # Beyond the config-dict pattern, you can instantiate PythonCodeNode
 # directly with typed parameters and add the instance to a workflow.
+# add_node() prints a UserWarning for instances. It is advice, not an error:
+# the {config} form is easier to save and reload.
 
 direct_node = PythonCodeNode(
     name="direct_greet",
@@ -190,7 +227,7 @@ builder6 = WorkflowBuilder()
 builder6.add_node(direct_node, "greeter")
 
 workflow6 = builder6.build(name="direct-instance")
-assert "greeter" in workflow6.node_instances
+assert workflow6.get_node("greeter") is direct_node, "The same object is used"
 
 # ── 7. from_function — wrap a Python function as a node ────────────
 # PythonCodeNode.from_function() introspects the function signature
@@ -212,7 +249,14 @@ builder7 = WorkflowBuilder()
 builder7.add_node(fn_node, "converter")
 
 workflow7 = builder7.build(name="from-function-demo")
-assert "converter" in workflow7.node_instances
+assert workflow7.get_node("converter") is fn_node
+
+with LocalRuntime() as rt:
+    results7, _ = rt.execute(workflow7, parameters={"converter": {"temp_f": 212.0}})
+
+# The function's return value arrives under the name "result"
+assert results7["converter"]["result"] == 100.0
+print(f"212 F in Celsius: {results7['converter']['result']}")
 
 # ── 8. from_class — wrap a stateful class as a node ────────────────
 # Classes maintain state across invocations within the same workflow run.
@@ -235,8 +279,8 @@ assert cls_node.class_type is RunningTotal
 assert cls_node.instance is not None, "Class is pre-instantiated"
 
 # ── 9. Edge case: code with no output variable ─────────────────────
-# If the code does not set "output" or "result", the runtime captures
-# all local variables as outputs.
+# "output" is only a naming habit. Every variable the code sets becomes a
+# named output, except names that start with an underscore.
 
 builder9 = WorkflowBuilder()
 builder9.add_node(
@@ -254,6 +298,9 @@ with LocalRuntime() as rt:
     results9, _ = rt.execute(workflow9)
 
 no_output = results9.get("no_output_var", {})
-print(f"No explicit output variable: {no_output}")
+assert no_output["x"] == 10
+assert no_output["y"] == 20
+assert no_output["total"] == 30
+print(f"No explicit output variable: total={no_output['total']}")
 
 print("PASS: 00-core/06_python_code_node")

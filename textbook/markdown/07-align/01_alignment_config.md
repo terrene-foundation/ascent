@@ -6,7 +6,7 @@ Every fine-tuning job in Kailash Align starts with an **AlignmentConfig** -- a d
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash Align installed (`pip install kailash-align`)
 - Familiarity with LLM fine-tuning concepts (SFT, DPO, LoRA)
 
@@ -50,7 +50,7 @@ When you set `method="kto"` but do not pass a `kto=KTOConfig(...)`, the Alignmen
 
 ### Concept 4: Validation
 
-`validate()` returns a list of warning strings. An empty list means the config is ready for training. Warnings flag missing but recommended settings -- for example, GRPO without `reward_funcs` produces a warning because GRPO requires reward functions to score completions.
+`validate()` returns a list of warning strings. An empty list means the config is complete. It does not test whether your installed TRL version can run the method. Warnings flag missing but recommended settings -- for example, GRPO without `reward_funcs` produces a warning because GRPO requires reward functions to score completions.
 
 ### Key API
 
@@ -77,12 +77,14 @@ from kailash_align.config import LoRAConfig, SFTConfig, DPOConfig
 from kailash_align.method_registry import METHOD_REGISTRY
 ```
 
-We import the core config classes and the method registry. `load_dotenv()` loads environment variables so we can use `DEFAULT_LLM_MODEL` for the base model.
+We import the core config classes and the method registry. `load_dotenv()` loads environment variables so we can use `SFT_BASE_MODEL` for the base model.
 
 ### Creating a Basic Config
 
 ```python
-model_id = os.environ.get("DEFAULT_LLM_MODEL", "meta-llama/Llama-3.1-8B")
+# Fine-tuning needs a Hugging Face model id, so this is not the same setting
+# as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.
+model_id = os.environ.get("SFT_BASE_MODEL", "TinyLlama/TinyLlama-1.1B-Chat-v1.0")
 
 config = AlignmentConfig(
     method="sft",
@@ -132,7 +134,7 @@ for method_name in ["sft", "dpo", "kto", "orpo", "grpo", "rloo", "online_dpo"]:
     assert cfg.method == method_name
 ```
 
-All registered methods produce valid configs. The registry contains at least 11 methods including SFT, DPO, KTO, ORPO, GRPO, RLOO, and OnlineDPO.
+All registered methods produce valid configs. The registry contains 12 methods including SFT, DPO, KTO, ORPO, GRPO, RLOO, and OnlineDPO. A valid config does not mean that the method can train: see the last section of this walkthrough.
 
 ### The sft_then_dpo Combo Method
 
@@ -184,7 +186,7 @@ dpo_sub = cfg.get_method_config("dpo")
 assert dpo_sub is cfg.dpo
 assert dpo_sub.beta == 0.2
 
-# For unknown methods, falls back to SFT config
+# Methods without their own config class fall back to the SFT config
 sft_fallback = cfg.get_method_config("cpo")
 assert sft_fallback is cfg.sft, "Experimental methods fall back to SFT config"
 ```
@@ -208,6 +210,35 @@ assert config_opts.base_model_revision == "abc123"
 
 AlignmentConfig also accepts `experiment_dir` (where to store checkpoints), `local_files_only` (skip HuggingFace Hub downloads), and `base_model_revision` (pin a specific model commit).
 
+### A Valid Config Does Not Mean That Training Works
+
+Kailash Align hands the training itself to the TRL library. Two things go wrong with the versions of this textbook (kailash-align 0.3 and TRL 1.0):
+
+1. Seven methods (`orpo`, `online_dpo`, `xpo`, `nash_md`, `cpo`, `bco`, `ppo`) have no trainer in the main `trl` package.
+2. For the other five, kailash-align passes a setting that TRL 1.0 does not know. `AlignmentPipeline.train()` then stops with a `TypeError`.
+
+So use this chapter to learn the settings, and do not plan a real training run with these two versions together. This check shows both problems. If it fails one day, your versions have changed, and training may work:
+
+```python
+import trl
+
+can_import_trainer = {
+    name
+    for name, method in METHOD_REGISTRY.items()
+    if hasattr(trl, method.trainer_class_name)
+}
+assert can_import_trainer == {"sft", "dpo", "kto", "grpo", "rloo"}
+
+for method_name in sorted(can_import_trainer):
+    cfg = AlignmentConfig(method=method_name, base_model_id=model_id)
+    try:
+        # AlignmentPipeline.train() makes this call before it trains
+        cfg.get_method_config(method_name).to_trl_config(output_dir="unused")
+        assert False, f"{method_name} can train now"
+    except TypeError as e:
+        assert "unexpected keyword argument" in str(e)
+```
+
 ## Exercises
 
 1. Create an AlignmentConfig for the `"kto"` method and verify that a KTOConfig is auto-created. Then call `validate()` and confirm it returns an empty list.
@@ -220,6 +251,7 @@ AlignmentConfig also accepts `experiment_dir` (where to store checkpoints), `loc
 - `base_model_id` is required; `method` must be a registered method name or `sft_then_dpo`
 - Sub-configs (LoRA, SFT, DPO, KTO, etc.) are auto-created with sensible defaults
 - `validate()` returns warnings without raising errors, enabling incremental config building
+- A valid config can still fail in training. Check that kailash-align and TRL work together first
 - `get_method_config()` dispatches to the right sub-config, with SFT as the fallback
 
 ## Next Chapter

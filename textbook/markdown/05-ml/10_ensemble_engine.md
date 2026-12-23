@@ -19,7 +19,7 @@ This chapter covers:
 
 | Requirement    | Details                  |
 | -------------- | ------------------------ |
-| Python         | 3.10+                    |
+| Python         | 3.11+                    |
 | kailash-ml     | `pip install kailash-ml` |
 | sklearn        | For base model training  |
 | Prior chapters | 1-9                      |
@@ -48,11 +48,17 @@ Stacking uses a two-level architecture:
 1. **Base models** generate cross-validated predictions on the training set.
 2. **Meta-model** (e.g., LogisticRegression) learns to combine base predictions optimally.
 
-The meta-model class must be from the allowlist (sklearn prefix).
+The engine loads the meta-model by name, so only known libraries are allowed, such as sklearn, LightGBM, XGBoost, CatBoost, and PyTorch.
 
 ### Task Auto-Detection
 
-EnsembleEngine examines the target column. If it has few unique integer values, the task is classification. If it has many unique continuous values, the task is regression. This determines which metrics are computed.
+EnsembleEngine counts the different values in the target column. With 20 or fewer, the task is classification. With more than 20, it is regression. This determines which metrics are computed. A numeric target with only a few different values, such as a 1-to-5 rating, is therefore treated as classification.
+
+### Fitted Models Are Fitted Again
+
+`blend()` and `stack()` need models that are already fitted, because they score each one. They then fit fresh copies on their own training split to build the ensemble.
+
+Read `component_contributions` with care. It scores the models exactly as you passed them in. If you fitted them on every row, they have already seen the test rows, so their scores look too good. The scores in `metrics` are fair, because the engine fits the ensemble on its own training split.
 
 ## Key API Reference
 
@@ -78,10 +84,16 @@ EnsembleEngine examines the target column. If it has few unique integer values, 
 
 ```python
 import polars as pl
-import numpy as np
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
+
+df = pl.DataFrame({
+    "feat_a": [float(i % 10) for i in range(200)],
+    "feat_b": [float(i * 0.3) for i in range(200)],
+    "feat_c": [float((i * 7) % 13) for i in range(200)],
+    "target": [i % 2 for i in range(200)],
+})
 
 feature_cols = ["feat_a", "feat_b", "feat_c"]
 X = df.select(feature_cols).to_numpy()
@@ -163,6 +175,14 @@ assert boost_result.learning_rate == 0.1
 ```python
 from sklearn.ensemble import RandomForestRegressor
 
+regression_df = pl.DataFrame({
+    "x1": [float(i) for i in range(100)],
+    "x2": [float(i * 0.5) for i in range(100)],
+    "price": [float(50000 + i * 1000 + (i % 7) * 500) for i in range(100)],
+})
+X_reg = regression_df.select(["x1", "x2"]).to_numpy()
+y_reg = regression_df["price"].to_numpy()
+
 rfr = RandomForestRegressor(n_estimators=20, random_state=42)
 rfr.fit(X_reg, y_reg)
 
@@ -172,6 +192,7 @@ reg_blend = engine.blend(
     test_size=0.2, seed=42,
 )
 # Regression metrics: r2, rmse, mae
+assert "rmse" in reg_blend.metrics
 ```
 
 ## Common Mistakes
@@ -181,8 +202,8 @@ reg_blend = engine.blend(
 | Empty model list for blend/stack | `ValueError`     | Provide at least one model          |
 | Invalid blend method             | `ValueError`     | Use `"soft"` or `"hard"`            |
 | Weight length mismatch           | `ValueError`     | Match weights count to models count |
-| Non-allowlisted meta_model_class | `ValueError`     | Use sklearn-prefixed classes        |
-| Passing unfitted models          | `AttributeError` | Call `.fit()` before ensembling     |
+| Non-allowlisted meta_model_class | `ValueError`     | Use a class from an allowed library |
+| Passing unfitted models          | `NotFittedError` | Call `.fit()` before ensembling     |
 
 ## Exercises
 

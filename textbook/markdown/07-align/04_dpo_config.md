@@ -23,16 +23,20 @@ Beta controls how far the trained model can deviate from the reference (base) mo
 
 ### Concept 2: Prompt and Completion Length Budgets
 
-`max_length` is the total token budget for the entire sequence (prompt + completion). `max_prompt_length` caps the prompt portion. The difference (`max_length - max_prompt_length`) is the completion budget -- the space available for the chosen and rejected completions.
+`max_length` is the total token budget for the entire sequence (prompt + completion). What the prompt does not use is the completion budget -- the space available for the chosen and rejected completions.
+
+`DPOConfig` also has a `max_prompt_length` field, but TRL 1.0 has no such setting. So do not rely on it to cut long prompts. Check your prompt lengths when you prepare the data.
 
 - **What**: Two integers that partition the sequence length budget between prompt and completion
 - **Why**: Prompts that consume the entire budget leave no room for completions, making training useless
-- **How**: `DPOConfig(max_length=2048, max_prompt_length=512)` gives 1536 tokens for completions
+- **How**: with `max_length=2048` and prompts of at most 512 tokens, 1536 tokens are left for completions
 - **When**: Set based on your dataset's prompt and completion length distributions
 
 ### Concept 3: Loss Type Variants
 
-Kailash Align supports DPO loss variants through the `loss_type` field on AlignmentConfig. Standard DPO uses the original loss. IPO (Identity Preference Optimization) and SimPO are alternative formulations with different theoretical properties.
+AlignmentConfig has a `loss_type` field for DPO variants, such as IPO (Identity Preference Optimization). The config stores the name that you give. It does **not** check the name, and `validate()` does not warn you about a spelling mistake. TRL 1.0 knows `ipo`, but it has no `simpo` loss.
+
+With the versions of this textbook, training itself stops with an error. See the last section of [Chapter 1](01_alignment_config.md).
 
 ### Key API
 
@@ -42,7 +46,7 @@ Kailash Align supports DPO loss variants through the `loss_type` field on Alignm
 | `num_train_epochs`       | `int`   | `1`     | Epochs (DPO typically needs fewer than SFT)        |
 | `learning_rate`          | `float` | `5e-5`  | Lower than SFT default (preference signal is weak) |
 | `max_length`             | `int`   | `2048`  | Total sequence length budget                       |
-| `max_prompt_length`      | `int`   | `512`   | Maximum prompt tokens                              |
+| `max_prompt_length`      | `int`   | `512`   | Maximum prompt tokens (TRL 1.0 has no such setting) |
 | `warmup_ratio`           | `float` | `0.1`   | Higher warmup than SFT (preference stability)      |
 | `gradient_checkpointing` | `bool`  | `True`  | DPO holds two models in memory, so this helps      |
 
@@ -126,12 +130,14 @@ completion_budget = cfg.max_length - cfg.max_prompt_length
 assert completion_budget == 1536, "Completion budget = max_length - max_prompt_length"
 ```
 
-With max_length=2048 and max_prompt_length=512, you have 1536 tokens for completions. If your preference pairs have long completions, increase max_length or decrease max_prompt_length.
+With max_length=2048 and max_prompt_length=512, you have 1536 tokens for completions. If your preference pairs have long completions, increase max_length or shorten the prompts in your data.
 
 ### DPO Loss Type Variants
 
 ```python
-model_id = os.environ.get("DEFAULT_LLM_MODEL", "meta-llama/Llama-3.1-8B")
+# Fine-tuning needs a Hugging Face model id, so this is not the same setting
+# as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.
+model_id = os.environ.get("SFT_BASE_MODEL", "TinyLlama/TinyLlama-1.1B-Chat-v1.0")
 
 # Standard DPO
 standard_dpo = AlignmentConfig(
@@ -150,13 +156,18 @@ ipo_config = AlignmentConfig(
 )
 assert ipo_config.loss_type == "ipo"
 
-# SimPO variant
+# SimPO: the config accepts the name, but TRL 1.0 has no "simpo" DPO loss
 simpo_config = AlignmentConfig(
     method="dpo",
     base_model_id=model_id,
     loss_type="simpo",
 )
 assert simpo_config.loss_type == "simpo"
+
+# Even a spelling mistake is accepted, and validate() does not warn you
+typo_config = AlignmentConfig(method="dpo", base_model_id=model_id, loss_type="ipoo")
+assert typo_config.loss_type == "ipoo"
+assert typo_config.validate() == []
 ```
 
 Loss type variants are set on AlignmentConfig (not DPOConfig) because they affect how the DPO trainer computes the loss. `None` means standard DPO.
@@ -198,13 +209,14 @@ The `sft_then_dpo` method runs SFT first to teach the model the task format, the
 | Mistake                         | Correct Pattern                         | Why                                                                                 |
 | ------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------- |
 | Beta too low (< 0.01)           | Start with `beta=0.1`                   | Very low beta causes reward hacking -- the model exploits the preference signal     |
-| max_prompt_length >= max_length | Ensure `max_prompt_length < max_length` | No room for completions means the model cannot learn from the chosen/rejected pairs |
+| Prompts as long as `max_length` | Shorten the prompts in your data        | No room for completions means the model cannot learn from the chosen/rejected pairs |
+| A typo in `loss_type`           | Check the name yourself                 | The config accepts any text                                                         |
 | DPO learning rate same as SFT   | Use lower LR for DPO (5e-5 default)     | DPO's preference signal is weaker; high LR causes training instability              |
 | Skipping SFT before DPO         | Use `sft_then_dpo` for best results     | DPO works best when the model already understands the task format from SFT          |
 
 ## Exercises
 
-1. Create a DPOConfig with `max_length=4096` and `max_prompt_length=1024`. What is the completion budget? When would you need this configuration?
+1. Create a DPOConfig with `max_length=4096`. Your longest prompt has 1024 tokens. What is the completion budget? When would you need this configuration?
 2. The default DPO learning rate (5e-5) is 4x lower than SFT's default (2e-4). Create both configs and verify this ratio. Why is DPO more sensitive to learning rate?
 3. Create an `sft_then_dpo` AlignmentConfig where SFT trains for 3 epochs with learning rate 2e-4, and DPO trains for 1 epoch with beta 0.2. Use `get_method_config()` to retrieve each sub-config.
 
@@ -212,9 +224,9 @@ The `sft_then_dpo` method runs SFT first to teach the model the task format, the
 
 - DPO aligns models using preference pairs (prompt, chosen, rejected) without a separate reward model
 - Beta controls KL divergence penalty: lower = more aggressive, higher = more conservative
-- `max_length - max_prompt_length` defines the completion budget
+- `max_length` minus the prompt length is the completion budget
 - DPO defaults to lower learning rate and fewer epochs than SFT
-- Loss type variants (IPO, SimPO) are set on AlignmentConfig, not DPOConfig
+- The loss type is set on AlignmentConfig, not DPOConfig, and nobody checks its name
 - `sft_then_dpo` is the recommended two-stage alignment pipeline
 
 ## Next Chapter

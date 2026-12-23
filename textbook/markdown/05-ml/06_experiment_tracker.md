@@ -19,7 +19,7 @@ This chapter covers:
 
 | Requirement        | Details                  |
 | ------------------ | ------------------------ |
-| Python             | 3.10+                    |
+| Python             | 3.11+                    |
 | kailash-ml         | `pip install kailash-ml` |
 | kailash (core SDK) | For `ConnectionManager`  |
 | Level              | Intermediate             |
@@ -83,14 +83,19 @@ ExperimentTracker rejects `NaN` and `Inf` metric values. These indicate bugs in 
 
 ### Step 1: Set Up Infrastructure
 
+> **Where await works:** In a notebook, you can run these lines as they are. In a `.py` file, `await` outside a function is a syntax error. Put the lines inside `async def main():` and call `asyncio.run(main())`, as the full script `textbook/python/05-ml/06_experiment_tracker.py` does.
+
 ```python
+import tempfile
+
 from kailash.db.connection import ConnectionManager
 from kailash_ml.engines.experiment_tracker import ExperimentTracker
 
 conn = ConnectionManager("sqlite:///:memory:")
 await conn.initialize()
 
-tracker = ExperimentTracker(conn, artifact_root="/tmp/artifacts")
+# A new, empty folder for files that your runs save
+tracker = ExperimentTracker(conn, artifact_root=tempfile.mkdtemp())
 ```
 
 ### Step 2: Track a Run with the Context Manager
@@ -127,7 +132,21 @@ assert completed_run.params["model_class"] == "RandomForestClassifier"
 assert completed_run.metrics["accuracy"] == 0.92
 ```
 
-### Step 4: Failed Run
+### Step 4: Track a Second Run
+
+```python
+async with tracker.run("churn_experiment", run_name="improved") as ctx2:
+    await ctx2.log_params({
+        "model_class": "GradientBoostingClassifier",
+        "n_estimators": "200",
+        "learning_rate": "0.05",
+    })
+    await ctx2.log_metrics({"accuracy": 0.95, "f1": 0.93})
+
+improved_run_id = ctx2.run_id
+```
+
+### Step 5: Failed Run
 
 ```python
 try:
@@ -141,7 +160,7 @@ failed_run = await tracker.get_run(failed_run_id)
 assert failed_run.status == "FAILED"
 ```
 
-### Step 5: Compare Runs
+### Step 6: Compare Runs
 
 ```python
 comparison = await tracker.compare_runs([baseline_run_id, improved_run_id])
@@ -149,7 +168,7 @@ assert comparison.metrics["accuracy"][0] == 0.92  # baseline
 assert comparison.metrics["accuracy"][1] == 0.95  # improved
 ```
 
-### Step 6: Retrieve Metric History
+### Step 7: Retrieve Metric History
 
 ```python
 history = await tracker.get_metric_history(baseline_run_id, "train_loss")
@@ -158,7 +177,7 @@ assert history[0].value == 0.65
 assert history[2].value == 0.28
 ```
 
-### Step 7: Search Runs by Parameters
+### Step 8: Search Runs by Parameters
 
 ```python
 results = await tracker.search_runs(
@@ -168,11 +187,17 @@ results = await tracker.search_runs(
 assert len(results) == 1
 ```
 
-### Step 8: Delete Operations
+### Step 9: Delete Operations
 
 ```python
 await tracker.delete_run(failed_run_id)
+
+# Deleting an experiment also deletes all its runs
+async with tracker.run("throwaway") as ctx4:
+    await ctx4.log_metric("accuracy", 0.5)
 await tracker.delete_experiment("throwaway")
+
+await conn.close()
 ```
 
 ## Common Mistakes

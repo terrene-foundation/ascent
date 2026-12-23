@@ -4,6 +4,8 @@
 
 Beyond SFT and DPO, Kailash Align supports five additional alignment methods, each addressing different data availability and optimization constraints. **KTO** works with unpaired binary feedback. **ORPO** combines SFT and preference alignment in one pass. **GRPO** and **RLOO** are online RL methods that generate completions and score them with reward functions. **OnlineDPO** applies DPO loss to online-generated pairs. This chapter teaches you how to configure each method and when to choose one over another.
 
+> **Before you plan a training run:** with the versions of this textbook (kailash-align 0.3 and TRL 1.0), training stops with an error for every method. See the last section of [Chapter 1](01_alignment_config.md). ORPO and OnlineDPO do not even have a trainer in the main TRL package. If you have preference pairs, plan for DPO instead of ORPO. If you have reward functions, plan for GRPO instead of OnlineDPO.
+
 ## Prerequisites
 
 - [Chapter 1: AlignmentConfig Basics](01_alignment_config.md)
@@ -30,7 +32,7 @@ Kailash Align organizes methods into four categories:
 
 ### Concept 2: Reward Functions (Online Methods)
 
-GRPO and RLOO require reward functions to score generated completions. These functions are registered in the `RewardRegistry` and called during training to evaluate each completion. OnlineDPO does not require reward functions -- it uses the model's own log probabilities.
+GRPO and RLOO require reward functions to score generated completions. These functions are registered in the `RewardRegistry` and called during training to evaluate each completion. The registry does not list a reward function as required for OnlineDPO. Something must still judge which completion of a pair is better, usually a reward model.
 
 ### Concept 3: Generation Backend
 
@@ -67,7 +69,9 @@ from kailash_align import (
 )
 from kailash_align.method_registry import METHOD_REGISTRY
 
-model_id = os.environ.get("DEFAULT_LLM_MODEL", "meta-llama/Llama-3.1-8B")
+# Fine-tuning needs a Hugging Face model id, so this is not the same setting
+# as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.
+model_id = os.environ.get("SFT_BASE_MODEL", "TinyLlama/TinyLlama-1.1B-Chat-v1.0")
 ```
 
 ### KTO -- Unpaired Binary Feedback
@@ -83,7 +87,7 @@ assert kto.max_length == 1024
 assert kto.max_prompt_length == 512
 ```
 
-KTO works with `(prompt, completion, label)` triples where label is binary (good/bad). This dramatically lowers the data barrier -- you do not need paired preferences (chosen vs rejected), just a thumbs-up or thumbs-down per completion. Note the very low default learning rate (5e-7), which is 10x lower than DPO's default.
+KTO works with `(prompt, completion, label)` triples where label is binary (good/bad). This dramatically lowers the data barrier -- you do not need paired preferences (chosen vs rejected), just a thumbs-up or thumbs-down per completion. Note the very low default learning rate (5e-7), which is 100x lower than DPO's default (5e-5).
 
 ```python
 # Custom KTO with asymmetric weighting
@@ -206,7 +210,7 @@ assert online_dpo.max_completion_length == 512
 assert online_dpo.use_vllm is False
 ```
 
-OnlineDPO generates completions online and applies DPO loss. Unlike GRPO/RLOO, it does not require reward functions -- it uses the model's own log probabilities to create preference pairs.
+OnlineDPO generates completions online and applies DPO loss. A judge, usually a reward model, decides which completion of a pair is better.
 
 ```python
 online_dpo_method = METHOD_REGISTRY["online_dpo"]
@@ -246,6 +250,20 @@ for method in ("kto", "orpo", "grpo", "rloo", "online_dpo"):
 
 All method-specific configs are auto-created when you set the method on AlignmentConfig, just like SFT and DPO.
 
+### ORPO and OnlineDPO Have No Trainer Here
+
+```python
+for method in ("orpo", "online_dpo"):
+    cfg = AlignmentConfig(method=method, base_model_id=model_id)
+    try:
+        cfg.get_method_config(method).to_trl_config(output_dir="unused")
+        assert False, f"{method} has a trainer now"
+    except ImportError as e:
+        assert "cannot import name" in str(e)
+```
+
+The config objects exist, but TRL 1.0 does not have these trainers in its main package.
+
 ## Exercises
 
 1. You have a dataset of 10,000 customer support responses, each labeled "helpful" or "unhelpful" (no paired preferences). Which method should you use? Create the config.
@@ -257,7 +275,8 @@ All method-specific configs are auto-created when you set the method on Alignmen
 - KTO lowers the data barrier by using binary feedback instead of preference pairs
 - ORPO eliminates the two-stage pipeline by combining SFT and preference alignment
 - GRPO and RLOO are online RL methods that generate and score completions during training
-- OnlineDPO generates completions online but does not need reward functions
+- OnlineDPO generates completions online and needs a judge to compare them
+- ORPO and OnlineDPO have settings here but no trainer in the main TRL 1.0 package
 - All configs share validation rules: bf16/fp16 mutual exclusion, frozen immutability, positive learning rates
 - Method-specific configs are auto-created in AlignmentConfig
 
