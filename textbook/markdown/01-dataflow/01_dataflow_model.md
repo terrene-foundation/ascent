@@ -6,7 +6,7 @@ Every DataFlow application starts with **models** -- Python classes decorated wi
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash DataFlow installed (`pip install kailash-dataflow`)
 - Completed the Core SDK chapters (workflow basics)
 

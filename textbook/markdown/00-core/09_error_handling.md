@@ -6,7 +6,7 @@ Kailash provides a structured exception hierarchy rooted at `KailashException`. 
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash SDK installed (`pip install kailash`)
 - Completed [Chapter 5: LocalRuntime Execution](05_local_runtime.md)
 - Basic understanding of Python exception handling (`try`/`except`)

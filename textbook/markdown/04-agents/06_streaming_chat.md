@@ -8,7 +8,7 @@ The **StreamingChatAgent** shows the interface for streaming chat. With streamin
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-4 (Delegate, SimpleQA, ReAct, CoT)
 - Familiarity with Python async iterators (`async for`)

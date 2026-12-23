@@ -6,7 +6,7 @@ Data integrity starts before records reach the database. DataFlow's validation m
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash DataFlow installed (`pip install kailash-dataflow`)
 - Completed Chapters 1-4 (model definition and CRUD)
 - Familiarity with Python decorators and dataclasses

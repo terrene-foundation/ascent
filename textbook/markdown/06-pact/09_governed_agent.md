@@ -41,12 +41,14 @@ Agents follow a two-step pattern: (1) quick check against the context's `allowed
 
 ### Concept 4: Security Invariants
 
-GovernanceContext enforces three security invariants: (1) frozen — no attribute mutation after creation, (2) unpicklable — cannot be serialized and forged, (3) no engine reference — the context has no access to mutable governance state.
+GovernanceContext enforces three security invariants: (1) frozen — no attribute mutation after creation, (2) unpicklable — Python's `pickle` cannot store or load it, (3) no engine reference — the context has no access to mutable governance state.
 
-- **What**: Invariants that prevent privilege escalation, context forging, and self-modification
-- **Why**: Without these, a compromised agent could pickle a context, modify it, unpickle it, and gain elevated permissions
+- **What**: Invariants that make it harder for an agent to change its own permissions
+- **Why**: A context that an agent can edit is not proof of what the agent may do
 - **How**: `@dataclass(frozen=True)`, custom `__reduce__` that raises TypeError, no engine attribute
 - **When**: Always enforced — these are not configurable
+
+> **Security warning:** a context can still be turned into a dictionary with `to_dict()` and rebuilt with `from_dict()`. The rebuilt context is not checked by the engine, so its values may be wrong or changed. Use it only for display or audit. For every access decision, ask the engine: `engine.get_context()` and `engine.verify_action()`.
 
 ### Key API
 
@@ -61,7 +63,7 @@ GovernanceContext enforces three security invariants: (1) frozen — no attribut
 | `ctx.effective_clearance_level` | `ConfidentialityLevel \| None` | Posture-capped clearance |
 | `ctx.compartments` | `frozenset[str]` | Accessible compartments |
 | `ctx.to_dict()` | → `dict` | Safe serialization for logging |
-| `GovernanceContext.from_dict()` | `dict` → `GovernanceContext` | Reconstruct (emits warning) |
+| `GovernanceContext.from_dict()` | `dict` → `GovernanceContext` | Rebuild for display or audit only (not checked, emits warning) |
 | `GovernanceBlockedError` | Exception | Raised on blocked actions |
 
 ## Code Walkthrough
@@ -143,6 +145,8 @@ try:
     ctx.posture = TrustPosture.AUTONOMOUS
 except AttributeError:
     pass  # Expected: frozen=True prevents mutation
+else:
+    raise AssertionError("The context was changed")
 ```
 
 ### Checking allowed actions
@@ -200,12 +204,14 @@ try:
     pickle.dumps(ctx)
 except TypeError as e:
     assert "cannot be pickled" in str(e).lower()
+else:
+    raise AssertionError("The context was pickled")
 ```
 
 ## Exercises
 
 1. **Add a second agent role** — Define a "monitor-agent" under the deploy team with read-only actions. Create its context and verify it cannot deploy.
 
-2. **Budget checking** — Extend the quick check in `agent_perform_action` to compare the cost with `ctx.effective_envelope.financial.max_spend_usd` before it calls the engine. Simulate a $150 action and verify it raises GovernanceBlockedError.
+2. **Cost checking** — Extend the quick check in `agent_perform_action` to compare the cost with `ctx.effective_envelope.financial.max_spend_usd` before it calls the engine. Simulate a $150 action and verify it raises GovernanceBlockedError. This limit is for one action. What would you add to limit the total?
 
 3. **Posture comparison** — Get contexts for the same role at three posture levels (AUTONOMOUS, SUPERVISED, PSEUDO). Create a table showing effective clearance level and allowed compartments at each posture.

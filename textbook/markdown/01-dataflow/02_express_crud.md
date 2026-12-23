@@ -6,7 +6,7 @@ The Express API (`db.express`) is the fastest way to perform single-record Creat
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash DataFlow installed (`pip install kailash-dataflow`)
 - Completed Chapter 1 (model definition and initialization)
 
@@ -14,11 +14,11 @@ The Express API (`db.express`) is the fastest way to perform single-record Creat
 
 ### Concept 1: The Express API
 
-Express is DataFlow's convenience layer for straightforward CRUD. It lives at `db.express` and provides async methods that operate on a single model at a time. Every method takes the model name as a string and returns plain dictionaries.
+Express is DataFlow's convenience layer for straightforward CRUD. It lives at `db.express` and provides async methods that operate on a single model at a time. Every method takes the model name as a string. What you get back depends on the method: `create()`, `read()` and `update()` return a dictionary, `list()` a list of dictionaries, `count()` a number, and `delete()` `True` or `False`.
 
 - **What**: A set of async methods for direct database operations without workflow overhead
 - **Why**: Building a full workflow graph for a single insert or read is wasteful -- Express gives you the same result with a direct function call
-- **How**: `db.express` delegates to the database connection pool directly, skipping graph construction, node instantiation, and runtime execution
+- **How**: `db.express` runs the database operation for your model directly. It does not build a workflow graph or start a workflow runtime
 - **When**: Use Express for all single-record or simple list operations. Switch to WorkflowBuilder only when you need multi-step pipelines with branching or transformations
 
 ### Concept 2: IDs
@@ -36,10 +36,12 @@ If you omit `done` from the create dict and the model declares `done: bool = Fal
 
 Some Express calls look successful when they are not:
 
-- `create()` does not raise an error if the record cannot be saved. It returns a dictionary with `"success": False` and an `"error"` text.
-- `update()` always returns `"updated": True`. Look at `"rows_affected"`: 0 means that no record has this id.
+- On SQLite, `create()` does not raise an error if the id is already used. It returns a dictionary with `"success": False` and an `"error"` text.
+- On SQLite, `update()` returns `"updated": True` even if no record has this id. Look at `"rows_affected"`: 0 means that nothing changed.
 - `delete()` returns `True` on SQLite even if no record has this id. If it matters, read the record first.
 - `list()` can return old rows after a change, because DataFlow remembers query results (a cache). Create the database object with `cache_enabled=False` to switch the cache off.
+
+Other problems do raise an exception. Examples are a wrong model name, or a value that fails a validator ([Chapter 5](05_validators.md)). So check the result **and** be ready to handle exceptions.
 
 ```mermaid
 flowchart TD
@@ -163,7 +165,8 @@ async def main():
     # -- 3. UPDATE -- modify an existing record ------------------------------
     # express.update(model_name, id, fields_dict) changes only these fields.
     # It returns a short report, not the record. "rows_affected" tells you
-    # how many records changed. Ignore "updated": it is always True.
+    # how many records changed. Do not rely on "updated": it can be
+    # True when nothing changed.
 
     updated = await db.express.update(
         "Task",
@@ -219,8 +222,8 @@ async def main():
 
     # -- 7. Edge case: create() can fail without an exception ----------------
     # The id "task-1" is already used, so this record cannot be saved.
-    # create() does not raise. It returns "success": False and an "error"
-    # text. Check for this, or you may lose data without noticing.
+    # In this case create() does not raise. It returns "success": False and
+    # an "error" text. Check for this, or you may lose data without noticing.
 
     duplicate = await db.express.create(
         "Task",
@@ -229,6 +232,14 @@ async def main():
     assert duplicate["success"] is False
     assert "UNIQUE constraint failed" in duplicate["error"]
     assert await db.express.count("Task") == 2, "Nothing was added"
+
+    # Other problems do raise an exception, for example a wrong model name.
+    # So handle both: the returned "success" value and exceptions.
+    try:
+        await db.express.create("Tsk", {"id": "task-9"})
+        assert False, "Should have raised ValueError"
+    except ValueError as e:
+        assert "TskCreateNode not found" in str(e)
 
     # -- 8. Edge case: leaving the id out ------------------------------------
     # Task declares "id: str". Nothing stops you from leaving the id out,
@@ -290,7 +301,7 @@ print("PASS: 01-dataflow/02_express_crud")
 
 7. **COUNT**: `await db.express.count("Task")` returns the total number of records without fetching them -- useful for pagination calculations.
 
-8. **Edge cases**: The id `task-1` is already used, so the second `create()` fails, but only its return value says so. Then a task without an id is saved with `id` `None`. At the end, a second database object with the default settings shows how the cache makes `list()` return old rows.
+8. **Edge cases**: The id `task-1` is already used, so the second `create()` fails, but only its return value says so. A wrong model name does raise an exception. Then a task without an id is saved with `id` `None`. At the end, a second database object with the default settings shows how the cache makes `list()` return old rows.
 
 ## Common Mistakes
 
@@ -300,7 +311,7 @@ print("PASS: 01-dataflow/02_express_crud")
 | Forgetting `await` on Express methods      | `task = await db.express.create("Task", {...})`     | All Express methods are async. Without `await`, you get a coroutine object, not the result. |
 | Checking `if fetched` instead of `is None` | `if fetched is not None:`                           | An empty dict `{}` is falsy in Python. Always use `is None` to check for missing records.   |
 | Passing nested dicts to create             | `{"name": "test"}` not `{"data": {"name": "test"}}` | Express expects flat field dictionaries, not nested payloads.                               |
-| Assuming `create()` worked                 | Check that `result.get("success")` is not `False`   | A record that cannot be saved raises no error.                                              |
+| Assuming `create()` worked                 | Check that `result.get("success")` is not `False`   | A duplicate id raises no error on SQLite. Other problems raise an exception.                                             |
 | Passing `order_by="priority"`              | `order_by=["priority"]`                             | A plain string is ignored without an error. Use a list.                                     |
 
 ## Exercises
@@ -313,7 +324,7 @@ print("PASS: 01-dataflow/02_express_crud")
 
 - `db.express` is the go-to API for single-record CRUD -- fast, simple, and async
 - Give every record an `id`, or declare no `id` field and let the database assign one
-- `create()` does not raise when it fails: check for `"success": False`
+- `create()` can fail in two ways: it returns `"success": False`, or it raises an exception. Handle both
 - `read()` returns `None` for missing records (no exceptions)
 - `update()` modifies only the fields you pass; check `rows_affected`
 - `delete()` returning `True` does not prove that a record was deleted

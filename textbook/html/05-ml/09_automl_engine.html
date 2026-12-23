@@ -157,6 +157,14 @@ that broke the budget is already paid for, so leave some room.</p>
 <code>KAILASH_ML_LLM_COST_INPUT_PER_1K</code> and
 <code>KAILASH_ML_LLM_COST_OUTPUT_PER_1K</code> to match your
 provider.</p>
+<blockquote>
+<p><strong>Check the numbers first:</strong> <code>LLMCostTracker</code>
+checks only the budget you give it. <code>record()</code> accepts any
+token count and any price, and a wrong one makes the total wrong, so the
+budget may never stop you. Before you record a call, check that token
+counts are whole numbers, 0 or more, and that prices are finite numbers,
+0 or more. Step 6 shows how.</p>
+</blockquote>
 <h3 id="baseline-recommendation">Baseline Recommendation</h3>
 <p><code>AutoMLResult.baseline_recommendation</code> lists the three
 model families in a suggested order. It is a fixed rule based on the
@@ -224,69 +232,145 @@ outside a function is a syntax error. Put the lines inside
 <code>asyncio.run(main())</code>, as the full script
 <code>textbook/python/05-ml/09_automl_engine.py</code> does.</p>
 </blockquote>
-<p>Create <code>pipeline</code>, <code>registry</code>, <code>df</code>,
-and <code>schema</code> as in Chapter 7, and <code>hp_search</code> as
-in Chapter 8.</p>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.automl_engine <span class="im">import</span> AutoMLEngine, AutoMLConfig</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>engine <span class="op">=</span> AutoMLEngine(pipeline, hp_search, registry<span class="op">=</span>registry)</span></code></pre></div>
-<h3 id="step-2-configure-for-classification">Step 2: Configure for
-Classification</h3>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> polars <span class="im">as</span> pl</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.db.connection <span class="im">import</span> ConnectionManager</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> FeatureField, FeatureSchema</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.automl_engine <span class="im">import</span> AutoMLEngine, AutoMLConfig</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.feature_store <span class="im">import</span> FeatureStore</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.hyperparameter_search <span class="im">import</span> HyperparameterSearch</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.model_registry <span class="im">import</span> LocalFileArtifactStore, ModelRegistry</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.training_pipeline <span class="im">import</span> EvalSpec, TrainingPipeline</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>conn <span class="op">=</span> ConnectionManager(<span class="st">&quot;sqlite:///:memory:&quot;</span>)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.initialize()</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>registry <span class="op">=</span> ModelRegistry(conn, LocalFileArtifactStore(tempfile.mkdtemp()))</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>fs <span class="op">=</span> FeatureStore(conn)</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> fs.initialize()</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>pipeline <span class="op">=</span> TrainingPipeline(feature_store<span class="op">=</span>fs, registry<span class="op">=</span>registry)</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>hp_search <span class="op">=</span> HyperparameterSearch(pipeline)</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>engine <span class="op">=</span> AutoMLEngine(pipeline, hp_search, registry<span class="op">=</span>registry)</span></code></pre></div>
+<h3 id="step-2-create-the-data">Step 2: Create the Data</h3>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>config <span class="op">=</span> AutoMLConfig(</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    task_type<span class="op">=</span><span class="st">&quot;classification&quot;</span>,</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    metric_to_optimize<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>,</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;maximize&quot;</span>,</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    search_strategy<span class="op">=</span><span class="st">&quot;random&quot;</span>,</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    search_n_trials<span class="op">=</span><span class="dv">2</span>,</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
-<h3 id="step-3-run-automl">Step 3: Run AutoML</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pl.DataFrame({</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;entity_id&quot;</span>: [<span class="ss">f&quot;e</span><span class="sc">{</span>i<span class="sc">}</span><span class="ss">&quot;</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>)],</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;feat_a&quot;</span>: [<span class="bu">float</span>(i <span class="op">%</span> <span class="dv">10</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>)],</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;feat_b&quot;</span>: [<span class="bu">float</span>(i <span class="op">*</span> <span class="fl">0.5</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>)],</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;feat_c&quot;</span>: [<span class="bu">float</span>((i <span class="op">*</span> <span class="dv">3</span>) <span class="op">%</span> <span class="dv">11</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>)],</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;target&quot;</span>: [i <span class="op">%</span> <span class="dv">2</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>)],</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>schema <span class="op">=</span> FeatureSchema(</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;automl_demo&quot;</span>,</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>        FeatureField(name<span class="op">=</span><span class="st">&quot;feat_a&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>),</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        FeatureField(name<span class="op">=</span><span class="st">&quot;feat_b&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>),</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>        FeatureField(name<span class="op">=</span><span class="st">&quot;feat_c&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>),</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    entity_id_column<span class="op">=</span><span class="st">&quot;entity_id&quot;</span>,</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<h3 id="step-3-configure-for-classification">Step 3: Configure for
+Classification</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> <span class="cf">await</span> engine.run(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>df,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>schema,</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    config<span class="op">=</span>config,</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>eval_spec,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;automl_classification&quot;</span>,</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>config <span class="op">=</span> AutoMLConfig(</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    task_type<span class="op">=</span><span class="st">&quot;classification&quot;</span>,</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    metric_to_optimize<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;maximize&quot;</span>,</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    search_strategy<span class="op">=</span><span class="st">&quot;random&quot;</span>,</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    search_n_trials<span class="op">=</span><span class="dv">2</span>,</span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.best_model.rank <span class="op">==</span> <span class="dv">1</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;accuracy&quot;</span> <span class="kw">in</span> result.best_metrics</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(result.all_candidates) <span class="op">&gt;=</span> <span class="dv">1</span></span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.model_version <span class="kw">is</span> <span class="va">None</span>  <span class="co"># Nothing is registered as &quot;the best&quot;</span></span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Did the search beat the default settings?</span></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(result.best_model.default_metrics, result.best_metrics)</span></code></pre></div>
-<h3 id="step-4-regression">Step 4: Regression</h3>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>eval_spec <span class="op">=</span> EvalSpec(metrics<span class="op">=</span>[<span class="st">&quot;accuracy&quot;</span>, <span class="st">&quot;f1&quot;</span>])</span></code></pre></div>
+<h3 id="step-4-run-automl">Step 4: Run AutoML</h3>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>reg_config <span class="op">=</span> AutoMLConfig(</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    task_type<span class="op">=</span><span class="st">&quot;regression&quot;</span>,</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    metric_to_optimize<span class="op">=</span><span class="st">&quot;r2&quot;</span>,</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;maximize&quot;</span>,</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    search_strategy<span class="op">=</span><span class="st">&quot;random&quot;</span>,</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    search_n_trials<span class="op">=</span><span class="dv">2</span>,</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> <span class="cf">await</span> engine.run(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>df,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>schema,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    config<span class="op">=</span>config,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>eval_spec,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;automl_classification&quot;</span>,</span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>reg_result <span class="op">=</span> <span class="cf">await</span> engine.run(</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>regression_df,</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>reg_schema,</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    config<span class="op">=</span>reg_config,</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>EvalSpec(metrics<span class="op">=</span>[<span class="st">&quot;r2&quot;</span>, <span class="st">&quot;rmse&quot;</span>]),</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;automl_regression&quot;</span>,</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
-<h3 id="step-5-llm-cost-tracking">Step 5: LLM Cost Tracking</h3>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.best_model.rank <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;accuracy&quot;</span> <span class="kw">in</span> result.best_metrics</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(result.all_candidates) <span class="op">&gt;=</span> <span class="dv">1</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.model_version <span class="kw">is</span> <span class="va">None</span>  <span class="co"># Nothing is registered as &quot;the best&quot;</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Did the search beat the default settings?</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(result.best_model.default_metrics, result.best_metrics)</span></code></pre></div>
+<h3 id="step-5-regression">Step 5: Regression</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.automl_engine <span class="im">import</span> LLMCostTracker, LLMBudgetExceededError</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>tracker <span class="op">=</span> LLMCostTracker(max_budget_usd<span class="op">=</span><span class="fl">0.10</span>)</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>tracker.record(<span class="st">&quot;test-model&quot;</span>, input_tokens<span class="op">=</span><span class="dv">100</span>, output_tokens<span class="op">=</span><span class="dv">50</span>)</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> tracker.total_spent <span class="op">&gt;</span> <span class="fl">0.0</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    tracker.record(<span class="st">&quot;test-model&quot;</span>, input_tokens<span class="op">=</span><span class="dv">100000</span>, output_tokens<span class="op">=</span><span class="dv">100000</span>)</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> LLMBudgetExceededError:</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Budget exceeded</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>regression_df <span class="op">=</span> pl.DataFrame({</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;entity_id&quot;</span>: [<span class="ss">f&quot;r</span><span class="sc">{</span>i<span class="sc">}</span><span class="ss">&quot;</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>)],</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;sqft&quot;</span>: [<span class="bu">float</span>(<span class="dv">500</span> <span class="op">+</span> i <span class="op">*</span> <span class="dv">10</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>)],</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;bedrooms&quot;</span>: [<span class="bu">float</span>(<span class="dv">1</span> <span class="op">+</span> i <span class="op">%</span> <span class="dv">5</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>)],</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;price&quot;</span>: [<span class="bu">float</span>(<span class="dv">100000</span> <span class="op">+</span> i <span class="op">*</span> <span class="dv">5000</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>)],</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>reg_schema <span class="op">=</span> FeatureSchema(</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;automl_regression&quot;</span>,</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        FeatureField(name<span class="op">=</span><span class="st">&quot;sqft&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>),</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>        FeatureField(name<span class="op">=</span><span class="st">&quot;bedrooms&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>),</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    entity_id_column<span class="op">=</span><span class="st">&quot;entity_id&quot;</span>,</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>reg_config <span class="op">=</span> AutoMLConfig(</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    task_type<span class="op">=</span><span class="st">&quot;regression&quot;</span>,</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    metric_to_optimize<span class="op">=</span><span class="st">&quot;r2&quot;</span>,</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;maximize&quot;</span>,</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    search_strategy<span class="op">=</span><span class="st">&quot;random&quot;</span>,</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    search_n_trials<span class="op">=</span><span class="dv">2</span>,</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>reg_result <span class="op">=</span> <span class="cf">await</span> engine.run(</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>regression_df,</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>reg_schema,</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>    config<span class="op">=</span>reg_config,</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>EvalSpec(metrics<span class="op">=</span>[<span class="st">&quot;r2&quot;</span>, <span class="st">&quot;rmse&quot;</span>]),</span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;automl_regression&quot;</span>,</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.close()</span></code></pre></div>
+<h3 id="step-6-llm-cost-tracking">Step 6: LLM Cost Tracking</h3>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> math</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.automl_engine <span class="im">import</span> LLMCostTracker, LLMBudgetExceededError</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> record_checked(tracker, model, input_tokens, output_tokens):</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># record() does not check these numbers, so check them first</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tokens <span class="kw">in</span> (input_tokens, output_tokens):</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> <span class="bu">isinstance</span>(tokens, <span class="bu">int</span>) <span class="kw">or</span> tokens <span class="op">&lt;</span> <span class="dv">0</span>:</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Token counts must be whole numbers, 0 or more&quot;</span>)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name <span class="kw">in</span> (</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;KAILASH_ML_LLM_COST_INPUT_PER_1K&quot;</span>,</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;KAILASH_ML_LLM_COST_OUTPUT_PER_1K&quot;</span>,</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    ):</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>        price <span class="op">=</span> <span class="bu">float</span>(os.environ.get(name, <span class="st">&quot;0&quot;</span>))</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> math.isfinite(price) <span class="kw">or</span> price <span class="op">&lt;</span> <span class="dv">0</span>:</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f&quot;</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss"> must be a finite number, 0 or more&quot;</span>)</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    tracker.record(model, input_tokens<span class="op">=</span>input_tokens, output_tokens<span class="op">=</span>output_tokens)</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>tracker <span class="op">=</span> LLMCostTracker(max_budget_usd<span class="op">=</span><span class="fl">0.10</span>)</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>record_checked(tracker, <span class="st">&quot;test-model&quot;</span>, input_tokens<span class="op">=</span><span class="dv">100</span>, output_tokens<span class="op">=</span><span class="dv">50</span>)</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> tracker.total_spent <span class="op">&gt;</span> <span class="fl">0.0</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>    record_checked(tracker, <span class="st">&quot;test-model&quot;</span>, input_tokens<span class="op">=</span><span class="dv">100000</span>, output_tokens<span class="op">=</span><span class="dv">100000</span>)</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> LLMBudgetExceededError:</span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Budget exceeded</span></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;Should go over the budget&quot;</span>)</span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -361,8 +445,10 @@ the two scores.</li>
 version. Do not use them as safety checks.</li>
 <li>LLMCostTracker counts costs that you record. It cannot stop a call
 that is already made.</li>
-<li>Financial fields (costs, budgets) reject NaN, Inf, and negative
-values.</li>
+<li><code>max_llm_cost_usd</code> and the tracker’s
+<code>max_budget_usd</code> reject NaN, Inf, and negative values.
+<code>record()</code> does not check token counts or prices, so check
+them yourself.</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p>Chapter 10 covers <strong>EnsembleEngine</strong> – the engine that

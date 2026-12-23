@@ -322,9 +322,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <p>Notice the monotonic tightening: the VP can approve, but the Lead
-cannot. The VP can spend $100K, the Lead only $10K. The
-<code>defining_role_address</code> records who set the envelope – the
-Board defines the VP’s, the VP defines the Lead’s.</p>
+cannot. The VP can spend up to $100K on one action, the Lead only $10K.
+The <code>defining_role_address</code> records who set the envelope –
+the Board defines the VP’s, the VP defines the Lead’s.</p>
 <h3 id="verify_action-allowed-action">verify_action() – Allowed
 Action</h3>
 <div class="sourceCode" id="cb6"><pre
@@ -368,10 +368,18 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 <span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>over_verdict <span class="op">=</span> engine.verify_action(<span class="st">&quot;D1-R1-T1-R1&quot;</span>, <span class="st">&quot;provision&quot;</span>, {<span class="st">&quot;cost&quot;</span>: <span class="fl">20000.0</span>})</span>
 <span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> over_verdict.level <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span></code></pre></div>
 <p>Passing a <code>cost</code> in the context dict triggers financial
-envelope checks. $100 is within the Lead’s $10K budget, so it is
-approved. $6,000 is held: a person must approve it first, so your code
-must not run it yet. Always decide with <code>verdict.allowed</code>.
-<code>is_blocked</code> is <code>False</code> for a held action.</p>
+envelope checks. $100 is within the Lead’s $10K limit for one action, so
+it is approved. $6,000 is held: a person must approve it first, so your
+code must not run it yet. Always decide with
+<code>verdict.allowed</code>. <code>is_blocked</code> is
+<code>False</code> for a held action.</p>
+<blockquote>
+<p><strong>Not a budget:</strong> <code>max_spend_usd</code> and
+<code>requires_approval_above_usd</code> apply to each action. The
+engine keeps no running total, so many small actions can together cost
+far more than the limit. Record the total in your own accounts, and
+refuse an action when the total would go over your budget.</p>
+</blockquote>
 <h3 id="check_access-knowledge-access">check_access() – Knowledge
 Access</h3>
 <div class="sourceCode" id="cb9"><pre
@@ -472,6 +480,7 @@ clearance, ownership, and posture</li>
 verdicts</li>
 <li>A role without an envelope has no limits, and an unknown address is
 approved. Check both yourself</li>
+<li>Spending limits apply to each action. Keep the total yourself</li>
 <li>Run an action only when <code>verdict.allowed</code> is
 <code>True</code>. A held action is not blocked, but it must wait</li>
 <li>All public methods acquire a lock for thread safety</li>

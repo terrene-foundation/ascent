@@ -6,7 +6,7 @@ Every fine-tuning job in Kailash Align starts with an **AlignmentConfig** -- a d
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash Align installed (`pip install kailash-align`)
 - Familiarity with LLM fine-tuning concepts (SFT, DPO, LoRA)
 

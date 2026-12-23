@@ -4,11 +4,12 @@
 
 Delegate is the primary entry point for autonomous AI execution in Kaizen. You give it a prompt. It calls the model, runs any tools the model asks for, and returns the answer. It offers a streaming interface (`run()`) and a synchronous one (`run_sync()`). This chapter covers how a Delegate connects to a model, its three layers of configuration, its typed events, and budgets.
 
-You can run every example without an API key.
+All examples except the optional live example at the end run without an API key.
 
 ## Prerequisites
 
 - Completed Chapter 1: Signatures
+- Kaizen Agents installed (`pip install kaizen-agents`)
 - Basic understanding of `async` and `await` in Python
 - For the last step only: a `.env` file with `DEFAULT_LLM_MODEL` and that provider's API key
 

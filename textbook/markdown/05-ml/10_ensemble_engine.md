@@ -84,10 +84,16 @@ Read `component_contributions` with care. It scores the models exactly as you pa
 
 ```python
 import polars as pl
-import numpy as np
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
+
+df = pl.DataFrame({
+    "feat_a": [float(i % 10) for i in range(200)],
+    "feat_b": [float(i * 0.3) for i in range(200)],
+    "feat_c": [float((i * 7) % 13) for i in range(200)],
+    "target": [i % 2 for i in range(200)],
+})
 
 feature_cols = ["feat_a", "feat_b", "feat_c"]
 X = df.select(feature_cols).to_numpy()
@@ -169,6 +175,14 @@ assert boost_result.learning_rate == 0.1
 ```python
 from sklearn.ensemble import RandomForestRegressor
 
+regression_df = pl.DataFrame({
+    "x1": [float(i) for i in range(100)],
+    "x2": [float(i * 0.5) for i in range(100)],
+    "price": [float(50000 + i * 1000 + (i % 7) * 500) for i in range(100)],
+})
+X_reg = regression_df.select(["x1", "x2"]).to_numpy()
+y_reg = regression_df["price"].to_numpy()
+
 rfr = RandomForestRegressor(n_estimators=20, random_state=42)
 rfr.fit(X_reg, y_reg)
 
@@ -178,6 +192,7 @@ reg_blend = engine.blend(
     test_size=0.2, seed=42,
 )
 # Regression metrics: r2, rmse, mae
+assert "rmse" in reg_blend.metrics
 ```
 
 ## Common Mistakes

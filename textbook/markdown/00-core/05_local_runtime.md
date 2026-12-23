@@ -6,7 +6,7 @@ Once you have a built `Workflow`, you need a **runtime** to execute it. `LocalRu
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash SDK installed (`pip install kailash`)
 - Completed [Chapter 1: WorkflowBuilder Basics](01_workflow_builder.md) and [Chapter 4: Connections](04_connections.md)
 - Understanding of `WorkflowBuilder.build()` producing a `Workflow`

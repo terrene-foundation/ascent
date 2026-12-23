@@ -6,7 +6,7 @@ LLM agents need to return more than free-form text -- they need structured respo
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash Kaizen installed (`pip install kailash-kaizen`)
 - Completed [Chapter 1: Signatures](01_signatures.md)
 - Understanding of `InputField` and basic Signature definition

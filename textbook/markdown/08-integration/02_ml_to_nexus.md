@@ -68,9 +68,9 @@ When you register a handler, Nexus makes it available at `POST /workflows/predic
 
 ## Code Walkthrough
 
-The full script is `textbook/python/08-integration/02_ml_to_nexus.py`. It creates `df` and `schema` as in Chapter 1. `work_dir` is a temporary folder.
+The full script is `textbook/python/08-integration/02_ml_to_nexus.py`. The script deletes its temporary folder at the end. In a notebook, `work_dir` below stays until you delete it.
 
-> **Where await works:** In a notebook, you can run these lines as they are. In a `.py` file, `await` outside a function is a syntax error. Put the lines inside `async def main(work_dir):` and call `asyncio.run(main(...))`, as the full script does.
+> **Where await works:** In a notebook, you can run these lines as they are. In a `.py` file, `await` outside a function is a syntax error. Put the lines after the imports inside `async def main():` and call `asyncio.run(main())`.
 
 ```python
 import asyncio
@@ -94,6 +94,40 @@ from kailash_ml import (
 from kailash_ml.engines.model_registry import LocalFileArtifactStore
 from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec
 from nexus import Nexus
+
+# A new, empty folder for the database and the model files
+work_dir = Path(tempfile.mkdtemp())
+```
+
+### Create Training Data
+
+```python
+rng = np.random.default_rng(42)
+income = rng.normal(5.0, 1.5, 200)
+debt_ratio = rng.uniform(0.0, 1.0, 200)
+risk = 4.0 * debt_ratio - 0.6 * income + rng.normal(0.0, 0.4, 200)
+
+df = pl.DataFrame(
+    {
+        "applicant_id": [f"a{i}" for i in range(200)],
+        "income": income,
+        "debt_ratio": debt_ratio,
+        "defaulted": (risk > np.median(risk)).astype(int),
+    }
+)
+
+assert df.shape == (200, 4)
+
+# The schema names the feature columns and the id column.  The one column
+# left over, "defaulted", is the target the model learns to predict.
+schema = FeatureSchema(
+    name="credit_features",
+    features=[
+        FeatureField(name="income", dtype="float64"),
+        FeatureField(name="debt_ratio", dtype="float64"),
+    ],
+    entity_id_column="applicant_id",
+)
 ```
 
 ### Train and Register
@@ -114,13 +148,16 @@ trained = await TrainingPipeline(feature_store=None, registry=registry).train(
     experiment_name="credit_scorer",
 )
 version = trained.model_version
-assert version is not None
+if version is None:
+    raise RuntimeError("The model missed the threshold, so it was not registered")
 ```
 
 ### Check the ONNX Copy
 
 ```python
-assert version.onnx_status == "success"
+# Use real checks here, not assert: Python can be told to skip asserts
+if version.onnx_status != "success":
+    raise RuntimeError("There is no ONNX copy to serve")
 onnx_path = work_dir / "model.onnx"
 onnx_path.write_bytes(
     await registry.load_artifact("credit_scorer", version.version, "model.onnx")
@@ -132,8 +169,8 @@ model = pickle.loads(
 check = OnnxBridge().validate(
     model, onnx_path, df.select("income", "debt_ratio").to_numpy()
 )
-assert check.valid is True
-assert check.n_samples == 200
+if not check.valid or check.n_samples != df.height:
+    raise RuntimeError("The ONNX copy failed the check: do not promote it")
 
 await registry.promote_model(
     "credit_scorer",

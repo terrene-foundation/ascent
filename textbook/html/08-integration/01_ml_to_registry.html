@@ -191,14 +191,15 @@ it. When you load a model for real use, always ask for
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
 <p>The full script is
-<code>textbook/python/08-integration/01_ml_to_registry.py</code>. In it,
-<code>work_dir</code> is a temporary folder.</p>
+<code>textbook/python/08-integration/01_ml_to_registry.py</code>. The
+script deletes its temporary folder at the end. In a notebook,
+<code>work_dir</code> below stays until you delete it.</p>
 <blockquote>
 <p><strong>Where await works:</strong> In a notebook, you can run these
 lines as they are. In a <code>.py</code> file, <code>await</code>
-outside a function is a syntax error. Put the lines inside
-<code>async def main(work_dir):</code> and call
-<code>asyncio.run(main(...))</code>, as the full script does.</p>
+outside a function is a syntax error. Put the lines after the imports
+inside <code>async def main():</code> and call
+<code>asyncio.run(main())</code>.</p>
 </blockquote>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
@@ -218,7 +219,10 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    TrainingPipeline,</span>
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.model_registry <span class="im">import</span> LocalFileArtifactStore</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.training_pipeline <span class="im">import</span> EvalSpec, ModelSpec</span></code></pre></div>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.training_pipeline <span class="im">import</span> EvalSpec, ModelSpec</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co"># A new, empty folder for the database and the model files</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>work_dir <span class="op">=</span> Path(tempfile.mkdtemp())</span></code></pre></div>
 <h3 id="create-training-data">Create Training Data</h3>
 <div class="sourceCode" id="cb2"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">42</span>)</span>
@@ -306,19 +310,23 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> rejected.model_version <span class="kw">is</span> <span class="va">None</span></span></code></pre></div>
 <h3 id="promote-to-production">Promote to Production</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>promoted <span class="op">=</span> <span class="cf">await</span> registry.promote_model(</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;credit_scorer&quot;</span>,</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    version<span class="op">=</span>version.version,</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    target_stage<span class="op">=</span><span class="st">&quot;production&quot;</span>,</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    reason<span class="op">=</span><span class="st">&quot;Accuracy is above the 0.75 threshold&quot;</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> promoted.stage <span class="op">==</span> <span class="st">&quot;production&quot;</span></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Always ask for the production stage by name.  Without it,</span></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="co"># get_model() returns the newest version, whatever its stage.</span></span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>in_production <span class="op">=</span> <span class="cf">await</span> registry.get_model(<span class="st">&quot;credit_scorer&quot;</span>, stage<span class="op">=</span><span class="st">&quot;production&quot;</span>)</span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> in_production.version <span class="op">==</span> <span class="dv">1</span></span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;Model promoted to production&quot;</span>)</span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Use a real check here, not assert: Python can be told to skip asserts</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> version <span class="kw">is</span> <span class="va">None</span> <span class="kw">or</span> result.metrics[<span class="st">&quot;accuracy&quot;</span>] <span class="op">&lt;</span> <span class="fl">0.75</span>:</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">RuntimeError</span>(<span class="st">&quot;This model did not pass the quality gate: do not promote it&quot;</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>promoted <span class="op">=</span> <span class="cf">await</span> registry.promote_model(</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;credit_scorer&quot;</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    version<span class="op">=</span>version.version,</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    target_stage<span class="op">=</span><span class="st">&quot;production&quot;</span>,</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    reason<span class="op">=</span><span class="st">&quot;Accuracy is above the 0.75 threshold&quot;</span>,</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> promoted.stage <span class="op">==</span> <span class="st">&quot;production&quot;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Always ask for the production stage by name.  Without it,</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="co"># get_model() returns the newest version, whatever its stage.</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>in_production <span class="op">=</span> <span class="cf">await</span> registry.get_model(<span class="st">&quot;credit_scorer&quot;</span>, stage<span class="op">=</span><span class="st">&quot;production&quot;</span>)</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> in_production.version <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;Model promoted to production&quot;</span>)</span></code></pre></div>
 <p>Registering and promoting are two separate steps. The gap between
 them is where a person or a check reviews the model. The registry does
 not check who calls <code>promote_model()</code>, so your own process

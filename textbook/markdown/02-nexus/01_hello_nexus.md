@@ -9,7 +9,7 @@ Nexus is the Kailash SDK's deployment platform. You register a workflow once, an
 - Kailash Core SDK installed (`pip install kailash`)
 - Kailash Nexus installed (`pip install kailash-nexus`)
 - Familiarity with `WorkflowBuilder` from the Core SDK (Package 00)
-- Python 3.10+ with `async`/`await` syntax
+- Python 3.11+ with `async`/`await` syntax
 
 ## Concepts
 

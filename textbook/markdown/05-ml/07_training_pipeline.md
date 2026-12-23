@@ -101,6 +101,10 @@ You do not name the target column. The pipeline takes the first column that is n
 > **Where await works:** In a notebook, you can run these lines as they are. In a `.py` file, `await` outside a function is a syntax error. Put the lines inside `async def main():` and call `asyncio.run(main())`, as the full script `textbook/python/05-ml/07_training_pipeline.py` does.
 
 ```python
+import tempfile
+
+import polars as pl
+
 from kailash.db.connection import ConnectionManager
 from kailash_ml.engines.feature_store import FeatureStore
 from kailash_ml.engines.model_registry import LocalFileArtifactStore, ModelRegistry
@@ -109,7 +113,7 @@ from kailash_ml.engines.training_pipeline import TrainingPipeline, ModelSpec, Ev
 conn = ConnectionManager("sqlite:///:memory:")
 await conn.initialize()
 
-artifact_store = LocalFileArtifactStore("model_artifacts")
+artifact_store = LocalFileArtifactStore(tempfile.mkdtemp())  # A new, empty folder
 registry = ModelRegistry(conn, artifact_store)
 fs = FeatureStore(conn)
 await fs.initialize()
@@ -117,7 +121,21 @@ await fs.initialize()
 pipeline = TrainingPipeline(feature_store=fs, registry=registry)
 ```
 
-### Step 2: Define Schema, ModelSpec, and EvalSpec
+> **Keep the database and the model folder together:** This database is only in memory, so its version numbers start at 1 again each time you run the code. With a fixed folder, the new version 1 would overwrite the old model file. To keep your models, use a database file and a fixed folder, and never start a new database with an old folder.
+
+### Step 2: Create the Data
+
+```python
+df = pl.DataFrame({
+    "entity_id": [f"e{i}" for i in range(200)],
+    "feature_a": [float(i % 10) for i in range(200)],
+    "feature_b": [float(i * 0.5) for i in range(200)],
+    "feature_c": [float(i % 7) for i in range(200)],
+    "target": [i % 2 for i in range(200)],
+})
+```
+
+### Step 3: Define Schema, ModelSpec, and EvalSpec
 
 ```python
 from kailash_ml import FeatureField, FeatureSchema
@@ -145,7 +163,7 @@ eval_spec = EvalSpec(
 )
 ```
 
-### Step 3: Train
+### Step 4: Train
 
 ```python
 result = await pipeline.train(
@@ -162,7 +180,7 @@ assert "accuracy" in result.metrics
 assert result.model_version.stage == "staging"
 ```
 
-### Step 4: Threshold Gating
+### Step 5: Threshold Gating
 
 ```python
 strict_eval = EvalSpec(
@@ -185,7 +203,7 @@ assert strict_result.registered is False
 assert strict_result.model_version is None
 ```
 
-### Step 5: K-Fold and Walk-Forward Splits
+### Step 6: K-Fold and Walk-Forward Splits
 
 ```python
 # K-fold: trains one model and tests on the first of the 5 parts
@@ -205,9 +223,17 @@ wf_result = await pipeline.train(
 )
 ```
 
-### Step 6: Evaluate on New Data
+### Step 7: Evaluate on New Data
 
 ```python
+new_data = pl.DataFrame({
+    "entity_id": [f"n{i}" for i in range(50)],
+    "feature_a": [float(i % 10) for i in range(50)],
+    "feature_b": [float(i * 0.3) for i in range(50)],
+    "feature_c": [float(i % 5) for i in range(50)],
+    "target": [i % 2 for i in range(50)],
+})
+
 eval_metrics = await pipeline.evaluate(
     model_name="tutorial_experiment",
     version=result.model_version.version,
@@ -220,7 +246,7 @@ assert "accuracy" in eval_metrics
 
 > **Only load models you trust:** `evaluate()` loads the saved model with pickle, which can run code stored in the file.
 
-### Step 7: Retrain
+### Step 8: Retrain
 
 ```python
 retrain_result = await pipeline.retrain(
@@ -230,6 +256,8 @@ retrain_result = await pipeline.retrain(
     eval_spec=eval_spec,
     data=new_data,
 )
+
+await conn.close()
 ```
 
 ## Common Mistakes

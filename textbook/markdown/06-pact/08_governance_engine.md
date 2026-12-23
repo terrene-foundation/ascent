@@ -226,7 +226,7 @@ engine.set_role_envelope(
 )
 ```
 
-Notice the monotonic tightening: the VP can approve, but the Lead cannot. The VP can spend $100K, the Lead only $10K. The `defining_role_address` records who set the envelope -- the Board defines the VP's, the VP defines the Lead's.
+Notice the monotonic tightening: the VP can approve, but the Lead cannot. The VP can spend up to $100K on one action, the Lead only $10K. The `defining_role_address` records who set the envelope -- the Board defines the VP's, the VP defines the Lead's.
 
 ### verify_action() -- Allowed Action
 
@@ -276,7 +276,9 @@ over_verdict = engine.verify_action("D1-R1-T1-R1", "provision", {"cost": 20000.0
 assert over_verdict.level == "blocked"
 ```
 
-Passing a `cost` in the context dict triggers financial envelope checks. $100 is within the Lead's $10K budget, so it is approved. $6,000 is held: a person must approve it first, so your code must not run it yet. Always decide with `verdict.allowed`. `is_blocked` is `False` for a held action.
+Passing a `cost` in the context dict triggers financial envelope checks. $100 is within the Lead's $10K limit for one action, so it is approved. $6,000 is held: a person must approve it first, so your code must not run it yet. Always decide with `verdict.allowed`. `is_blocked` is `False` for a held action.
+
+> **Not a budget:** `max_spend_usd` and `requires_approval_above_usd` apply to each action. The engine keeps no running total, so many small actions can together cost far more than the limit. Record the total in your own accounts, and refuse an action when the total would go over your budget.
 
 ### check_access() -- Knowledge Access
 
@@ -377,6 +379,7 @@ assert engine.get_node("D1-R1-T1-R1") is not None
 - `check_access()` evaluates knowledge access with clearance, ownership, and posture
 - Both decision APIs are fail-closed: exceptions produce BLOCKED/DENY verdicts
 - A role without an envelope has no limits, and an unknown address is approved. Check both yourself
+- Spending limits apply to each action. Keep the total yourself
 - Run an action only when `verdict.allowed` is `True`. A held action is not blocked, but it must wait
 - All public methods acquire a lock for thread safety
 - Verdicts serialize to dictionaries for audit trails

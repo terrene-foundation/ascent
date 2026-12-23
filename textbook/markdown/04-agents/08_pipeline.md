@@ -6,7 +6,7 @@ The **Pipeline** abstraction composes multiple agents into coordinated multi-age
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-7 (all individual agent types and GovernedSupervisor)
 - Understanding of `BaseAgent` and the agent lifecycle

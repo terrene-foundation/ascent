@@ -6,7 +6,7 @@ Kailash Kaizen provides five formal multi-agent coordination patterns, each impl
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-9 (all individual agent types, GovernedSupervisor, Pipeline, ToT)
 - Understanding of multi-agent composition from Chapter 8 (Pipeline)

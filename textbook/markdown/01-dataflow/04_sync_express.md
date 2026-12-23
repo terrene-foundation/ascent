@@ -6,7 +6,7 @@ Not every Python program runs in an async context. CLI scripts, synchronous web 
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash DataFlow installed (`pip install kailash-dataflow`)
 - Completed Chapters 1-2 (model definition and async Express CRUD)
 

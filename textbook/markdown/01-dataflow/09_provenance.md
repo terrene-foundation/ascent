@@ -6,7 +6,7 @@ Knowing **where** a value came from, **how confident** you are in it, and **what
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash DataFlow installed (`pip install kailash-dataflow`)
 - Completed Chapters 1-6 (model definition, CRUD, validation, and classification)
 - Familiarity with Python generics and dataclasses

@@ -6,7 +6,7 @@ The **ToTAgent** (Tree-of-Thoughts) explores several separate reasoning paths, s
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 3-4 (ReAct and Chain-of-Thought)
 - Understanding of the difference between single-path and multi-path reasoning

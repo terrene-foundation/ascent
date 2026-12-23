@@ -42,7 +42,7 @@ In kailash-ml 0.9.0, the engine calls your agent's methods but ignores what they
 > **Nothing is checked automatically:** No engine in kailash-ml 0.9.0 uses this mixin. A guardrail works only if your own code calls the method and acts on the answer.
 
 1. **Confidence threshold** -- `_check_confidence()` returns `False` below `min_confidence`. Your code must then ignore the advice. The number is the LLM's own guess about itself, so a high value is no proof
-2. **Cost budget** -- Cumulative LLM cost is tracked; exceeding `max_llm_cost_usd` raises `GuardrailBudgetExceededError`. The call that breaks the budget is already paid for
+2. **Cost budget** -- Cumulative LLM cost is tracked; exceeding `max_llm_cost_usd` raises `GuardrailBudgetExceededError`. The call that breaks the budget is already paid for. Token counts and prices are not checked: check them yourself before you record
 3. **Human approval gate** -- Non-auto-approved recommendations create `ApprovalRequest` objects. Your program does not pause: do not act before `approve()` returns. Nobody checks who calls `approve()`; the name in `approved_by` is only text
 4. **Baseline comparison** -- `require_baseline` is only a setting that nothing reads. Train a baseline without the agent yourself, and compare
 5. **Audit trail** -- `_log_audit()` creates an `AuditEntry`. Entries stay in memory until you call `await engine.flush_audit(conn)`; without that, they are lost when the program stops
@@ -54,7 +54,7 @@ In kailash-ml 0.9.0, the engine calls your agent's methods but ignores what they
 
 ### Concept 4: GuardrailConfig
 
-`GuardrailConfig` centralizes guardrail settings: `max_llm_cost_usd` (default 1.0), `auto_approve` (default False), `require_baseline` (default True), `audit_trail` (default True), and `min_confidence` (default 0.5). All numeric values are validated against NaN, Inf, and negative numbers.
+`GuardrailConfig` centralizes guardrail settings: `max_llm_cost_usd` (default 1.0), `auto_approve` (default False), `require_baseline` (default True), `audit_trail` (default True), and `min_confidence` (default 0.5). `max_llm_cost_usd` must be a finite number, 0 or more. `min_confidence` is checked only for NaN and Inf, so choose a value between 0 and 1 yourself.
 
 - **What**: A configuration object for all five guardrails
 - **Why**: Centralizes safety parameters in one place, making them reviewable and auditable
@@ -120,6 +120,8 @@ try:
     agents.__getattr__("NonExistentAgent")
 except AttributeError:
     pass  # Expected
+else:
+    raise AssertionError("Should raise AttributeError")
 
 # ── 2. AgentInfusionProtocol — what an engine may call ─────────────
 
@@ -143,11 +145,15 @@ try:
     GuardrailConfig(max_llm_cost_usd=float("nan"))
 except ValueError:
     pass  # Expected
+else:
+    raise AssertionError("Should reject NaN")
 
 try:
     GuardrailConfig(max_llm_cost_usd=-5.0)
 except ValueError:
     pass  # Expected
+else:
+    raise AssertionError("Should reject a negative budget")
 
 # ── 5. CostTracker — tracks cumulative LLM costs ───────────────────
 
@@ -165,6 +171,8 @@ try:
     tracker.record("test-model", input_tokens=100000, output_tokens=100000)
 except GuardrailBudgetExceededError:
     pass  # Expected
+else:
+    raise AssertionError("Should go over the budget")
 
 tracker.reset()
 assert tracker.total_spent == 0.0
@@ -190,6 +198,8 @@ try:
     budget_engine._record_cost("model", 100000, 100000)
 except GuardrailBudgetExceededError:
     pass  # Expected
+else:
+    raise AssertionError("Should go over the budget")
 
 # Guardrail 3: Human approval gate
 approval_engine = MockEngine(GuardrailConfig(auto_approve=False))
@@ -240,6 +250,8 @@ try:
     approval_engine.approve("nonexistent-id", "reviewer")
 except ValueError:
     pass  # Expected
+else:
+    raise AssertionError("Should not find this request")
 
 print("PASS: 05-ml/15_ml_agents")
 ```
@@ -252,9 +264,9 @@ print("PASS: 05-ml/15_ml_agents")
 
 3. **GuardrailConfig defaults**: The default configuration provides conservative safety: $1.00 budget, no auto-approval, baseline required, audit trail enabled, 0.5 minimum confidence.
 
-4. **Config validation**: Non-finite and negative values are rejected at construction, so a wrong value cannot silently switch off a limit.
+4. **Config validation**: A budget that is NaN, infinite, or negative is rejected at construction. `min_confidence` may still be negative, and then every answer passes, so check it yourself.
 
-5. **CostTracker**: Tracks cumulative LLM costs across calls. `record()` adds a call and returns its estimated cost. Exceeding the budget raises `GuardrailBudgetExceededError`. `reset()` clears the tracking for reuse.
+5. **CostTracker**: Tracks cumulative LLM costs across calls. `record()` adds a call and returns its estimated cost. Exceeding the budget raises `GuardrailBudgetExceededError`. `reset()` clears the tracking for reuse. `record()` accepts any token count and any price, and a wrong one makes the total wrong, so the budget may never stop you. Before you record a call, check that token counts are whole numbers, 0 or more, and that prices are finite numbers, 0 or more.
 
 6. **The five guardrails in action**:
    - **Confidence**: `_check_confidence(0.3, "Agent")` returns `False` when below the 0.6 threshold, so your code should ignore the advice.
@@ -287,7 +299,7 @@ print("PASS: 05-ml/15_ml_agents")
 - Kailash ML has six agent classes, but none of them runs with the versions used here. Build your agent with Kaizen
 - An engine uses an agent only if you pass one with `agent=`, and it ignores what the agent returns
 - Five guardrail tools: confidence, cost budget, approval gate, baseline comparison, audit trail. They work only when your code calls them
-- `GuardrailConfig` centralizes all safety settings with validated defaults
+- `GuardrailConfig` keeps all safety settings in one place. It checks the budget, but not every value
 - `CostTracker` adds up the costs you record and raises an error when the total goes over the budget
 - Approval requests require explicit human approve/reject when `auto_approve=False`
 - `AuditEntry` captures the context of one agent decision; save entries with `flush_audit()`

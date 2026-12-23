@@ -63,9 +63,9 @@ Registering a new version does not change which version is at `production`. But 
 
 ## Code Walkthrough
 
-The full script is `textbook/python/08-integration/01_ml_to_registry.py`. In it, `work_dir` is a temporary folder.
+The full script is `textbook/python/08-integration/01_ml_to_registry.py`. The script deletes its temporary folder at the end. In a notebook, `work_dir` below stays until you delete it.
 
-> **Where await works:** In a notebook, you can run these lines as they are. In a `.py` file, `await` outside a function is a syntax error. Put the lines inside `async def main(work_dir):` and call `asyncio.run(main(...))`, as the full script does.
+> **Where await works:** In a notebook, you can run these lines as they are. In a `.py` file, `await` outside a function is a syntax error. Put the lines after the imports inside `async def main():` and call `asyncio.run(main())`.
 
 ```python
 import asyncio
@@ -86,6 +86,9 @@ from kailash_ml import (
 )
 from kailash_ml.engines.model_registry import LocalFileArtifactStore
 from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec
+
+# A new, empty folder for the database and the model files
+work_dir = Path(tempfile.mkdtemp())
 ```
 
 ### Create Training Data
@@ -185,6 +188,10 @@ assert rejected.model_version is None
 ### Promote to Production
 
 ```python
+# Use a real check here, not assert: Python can be told to skip asserts
+if version is None or result.metrics["accuracy"] < 0.75:
+    raise RuntimeError("This model did not pass the quality gate: do not promote it")
+
 promoted = await registry.promote_model(
     name="credit_scorer",
     version=version.version,

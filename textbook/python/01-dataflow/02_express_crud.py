@@ -114,7 +114,8 @@ async def main():
     # ── 3. UPDATE — modify an existing record ───────────────────────
     # express.update(model_name, id, fields_dict) changes only these fields.
     # It returns a short report, not the record. "rows_affected" tells you
-    # how many records changed. Ignore "updated": it is always True.
+    # how many records changed. Do not rely on "updated": it can be
+    # True when nothing changed.
 
     updated = await db.express.update(
         "Task",
@@ -170,8 +171,8 @@ async def main():
 
     # ── 7. Edge case: create() can fail without an exception ────────
     # The id "task-1" is already used, so this record cannot be saved.
-    # create() does not raise. It returns "success": False and an "error"
-    # text. Check for this, or you may lose data without noticing.
+    # In this case create() does not raise. It returns "success": False and
+    # an "error" text. Check for this, or you may lose data without noticing.
 
     duplicate = await db.express.create(
         "Task",
@@ -180,6 +181,14 @@ async def main():
     assert duplicate["success"] is False
     assert "UNIQUE constraint failed" in duplicate["error"]
     assert await db.express.count("Task") == 2, "Nothing was added"
+
+    # Other problems do raise an exception, for example a wrong model name.
+    # So handle both: the returned "success" value and exceptions.
+    try:
+        await db.express.create("Tsk", {"id": "task-9"})
+        assert False, "Should have raised ValueError"
+    except ValueError as e:
+        assert "TskCreateNode not found" in str(e)
 
     # ── 8. Edge case: leaving the id out ────────────────────────────
     # Task declares "id: str". Nothing stops you from leaving the id out,

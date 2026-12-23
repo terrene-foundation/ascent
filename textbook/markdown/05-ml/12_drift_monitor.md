@@ -261,12 +261,16 @@ async def main() -> None:
         await monitor.check_drift("no_reference_model", stable_df)
     except ValueError as e:
         assert "no reference" in str(e).lower()
+    else:
+        raise AssertionError("Should ask for a reference")
 
     # Non-finite threshold values
     try:
         DriftMonitor(conn, psi_threshold=float("nan"))
     except ValueError:
         pass  # Expected
+    else:
+        raise AssertionError("Should reject NaN")
 
     await conn.close()
 

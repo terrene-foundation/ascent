@@ -6,7 +6,7 @@ Connections define how data flows between nodes in a workflow. Every connection 
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash SDK installed (`pip install kailash`)
 - Completed [Chapter 1: WorkflowBuilder Basics](01_workflow_builder.md)
 - Familiarity with `add_node()` and `build()`

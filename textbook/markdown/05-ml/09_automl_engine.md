@@ -64,6 +64,8 @@ You can set these fields, but the engine in kailash-ml 0.9.0 never reads them: `
 
 The prices are estimates. Set the environment variables `KAILASH_ML_LLM_COST_INPUT_PER_1K` and `KAILASH_ML_LLM_COST_OUTPUT_PER_1K` to match your provider.
 
+> **Check the numbers first:** `LLMCostTracker` checks only the budget you give it. `record()` accepts any token count and any price, and a wrong one makes the total wrong, so the budget may never stop you. Before you record a call, check that token counts are whole numbers, 0 or more, and that prices are finite numbers, 0 or more. Step 6 shows how.
+
 ### Baseline Recommendation
 
 `AutoMLResult.baseline_recommendation` lists the three model families in a suggested order. It is a fixed rule based on the number of rows and features. It does not look at any score, so it can disagree with the ranking.
@@ -86,15 +88,54 @@ The prices are estimates. Set the environment variables `KAILASH_ML_LLM_COST_INP
 
 > **Where await works:** In a notebook, you can run these lines as they are. In a `.py` file, `await` outside a function is a syntax error. Put the lines inside `async def main():` and call `asyncio.run(main())`, as the full script `textbook/python/05-ml/09_automl_engine.py` does.
 
-Create `pipeline`, `registry`, `df`, and `schema` as in Chapter 7, and `hp_search` as in Chapter 8.
-
 ```python
+import tempfile
+
+import polars as pl
+
+from kailash.db.connection import ConnectionManager
+from kailash_ml import FeatureField, FeatureSchema
 from kailash_ml.engines.automl_engine import AutoMLEngine, AutoMLConfig
+from kailash_ml.engines.feature_store import FeatureStore
+from kailash_ml.engines.hyperparameter_search import HyperparameterSearch
+from kailash_ml.engines.model_registry import LocalFileArtifactStore, ModelRegistry
+from kailash_ml.engines.training_pipeline import EvalSpec, TrainingPipeline
+
+conn = ConnectionManager("sqlite:///:memory:")
+await conn.initialize()
+
+registry = ModelRegistry(conn, LocalFileArtifactStore(tempfile.mkdtemp()))
+fs = FeatureStore(conn)
+await fs.initialize()
+pipeline = TrainingPipeline(feature_store=fs, registry=registry)
+hp_search = HyperparameterSearch(pipeline)
 
 engine = AutoMLEngine(pipeline, hp_search, registry=registry)
 ```
 
-### Step 2: Configure for Classification
+### Step 2: Create the Data
+
+```python
+df = pl.DataFrame({
+    "entity_id": [f"e{i}" for i in range(200)],
+    "feat_a": [float(i % 10) for i in range(200)],
+    "feat_b": [float(i * 0.5) for i in range(200)],
+    "feat_c": [float((i * 3) % 11) for i in range(200)],
+    "target": [i % 2 for i in range(200)],
+})
+
+schema = FeatureSchema(
+    name="automl_demo",
+    features=[
+        FeatureField(name="feat_a", dtype="float64"),
+        FeatureField(name="feat_b", dtype="float64"),
+        FeatureField(name="feat_c", dtype="float64"),
+    ],
+    entity_id_column="entity_id",
+)
+```
+
+### Step 3: Configure for Classification
 
 ```python
 config = AutoMLConfig(
@@ -104,9 +145,11 @@ config = AutoMLConfig(
     search_strategy="random",
     search_n_trials=2,
 )
+
+eval_spec = EvalSpec(metrics=["accuracy", "f1"])
 ```
 
-### Step 3: Run AutoML
+### Step 4: Run AutoML
 
 ```python
 result = await engine.run(
@@ -126,9 +169,25 @@ assert result.model_version is None  # Nothing is registered as "the best"
 print(result.best_model.default_metrics, result.best_metrics)
 ```
 
-### Step 4: Regression
+### Step 5: Regression
 
 ```python
+regression_df = pl.DataFrame({
+    "entity_id": [f"r{i}" for i in range(200)],
+    "sqft": [float(500 + i * 10) for i in range(200)],
+    "bedrooms": [float(1 + i % 5) for i in range(200)],
+    "price": [float(100000 + i * 5000) for i in range(200)],
+})
+
+reg_schema = FeatureSchema(
+    name="automl_regression",
+    features=[
+        FeatureField(name="sqft", dtype="float64"),
+        FeatureField(name="bedrooms", dtype="float64"),
+    ],
+    entity_id_column="entity_id",
+)
+
 reg_config = AutoMLConfig(
     task_type="regression",
     metric_to_optimize="r2",
@@ -144,21 +203,44 @@ reg_result = await engine.run(
     eval_spec=EvalSpec(metrics=["r2", "rmse"]),
     experiment_name="automl_regression",
 )
+
+await conn.close()
 ```
 
-### Step 5: LLM Cost Tracking
+### Step 6: LLM Cost Tracking
 
 ```python
+import math
+import os
+
 from kailash_ml.engines.automl_engine import LLMCostTracker, LLMBudgetExceededError
 
+
+def record_checked(tracker, model, input_tokens, output_tokens):
+    # record() does not check these numbers, so check them first
+    for tokens in (input_tokens, output_tokens):
+        if not isinstance(tokens, int) or tokens < 0:
+            raise ValueError("Token counts must be whole numbers, 0 or more")
+    for name in (
+        "KAILASH_ML_LLM_COST_INPUT_PER_1K",
+        "KAILASH_ML_LLM_COST_OUTPUT_PER_1K",
+    ):
+        price = float(os.environ.get(name, "0"))
+        if not math.isfinite(price) or price < 0:
+            raise ValueError(f"{name} must be a finite number, 0 or more")
+    tracker.record(model, input_tokens=input_tokens, output_tokens=output_tokens)
+
+
 tracker = LLMCostTracker(max_budget_usd=0.10)
-tracker.record("test-model", input_tokens=100, output_tokens=50)
+record_checked(tracker, "test-model", input_tokens=100, output_tokens=50)
 assert tracker.total_spent > 0.0
 
 try:
-    tracker.record("test-model", input_tokens=100000, output_tokens=100000)
+    record_checked(tracker, "test-model", input_tokens=100000, output_tokens=100000)
 except LLMBudgetExceededError:
     pass  # Budget exceeded
+else:
+    raise AssertionError("Should go over the budget")
 ```
 
 ## Common Mistakes
@@ -188,7 +270,7 @@ except LLMBudgetExceededError:
 - The search can end up worse than the default settings, so compare the two scores.
 - The agent, approval, and cost settings have no effect in this version. Do not use them as safety checks.
 - LLMCostTracker counts costs that you record. It cannot stop a call that is already made.
-- Financial fields (costs, budgets) reject NaN, Inf, and negative values.
+- `max_llm_cost_usd` and the tracker's `max_budget_usd` reject NaN, Inf, and negative values. `record()` does not check token counts or prices, so check them yourself.
 
 ## Next Chapter
 

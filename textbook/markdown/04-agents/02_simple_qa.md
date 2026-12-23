@@ -6,7 +6,7 @@ The **SimpleQAAgent** is a zero-config question-answering agent that works out o
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapter 1 (Delegate with Tools & Events)
 - Understanding of the BaseAgent class hierarchy

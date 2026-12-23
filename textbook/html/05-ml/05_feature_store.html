@@ -340,17 +340,21 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a hr
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    fs.compute(pl.DataFrame({<span class="st">&quot;user_id&quot;</span>: [<span class="st">&quot;u0&quot;</span>], <span class="st">&quot;age&quot;</span>: [<span class="fl">30.0</span>]}), schema)</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
 <span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;missing&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Nulls in non-nullable column raises ValueError</span></span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>strict_schema <span class="op">=</span> FeatureSchema(</span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;strict_features&quot;</span>,</span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[FeatureField(name<span class="op">=</span><span class="st">&quot;value&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>, nullable<span class="op">=</span><span class="va">False</span>)],</span>
-<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    entity_id_column<span class="op">=</span><span class="st">&quot;entity_id&quot;</span>,</span>
-<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>    fs.compute(pl.DataFrame({<span class="st">&quot;entity_id&quot;</span>: [<span class="st">&quot;a&quot;</span>], <span class="st">&quot;value&quot;</span>: [<span class="va">None</span>]}), strict_schema)</span>
-<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
-<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;null&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span></code></pre></div>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;Should reject missing columns&quot;</span>)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Nulls in non-nullable column raises ValueError</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>strict_schema <span class="op">=</span> FeatureSchema(</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;strict_features&quot;</span>,</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[FeatureField(name<span class="op">=</span><span class="st">&quot;value&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>, nullable<span class="op">=</span><span class="va">False</span>)],</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>    entity_id_column<span class="op">=</span><span class="st">&quot;entity_id&quot;</span>,</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>    fs.compute(pl.DataFrame({<span class="st">&quot;entity_id&quot;</span>: [<span class="st">&quot;a&quot;</span>], <span class="st">&quot;value&quot;</span>: [<span class="va">None</span>]}), strict_schema)</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;null&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;Should reject nulls&quot;</span>)</span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>

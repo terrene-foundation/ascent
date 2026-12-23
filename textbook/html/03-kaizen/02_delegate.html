@@ -36,10 +36,13 @@ model asks for, and returns the answer. It offers a streaming interface
 (<code>run()</code>) and a synchronous one (<code>run_sync()</code>).
 This chapter covers how a Delegate connects to a model, its three layers
 of configuration, its typed events, and budgets.</p>
-<p>You can run every example without an API key.</p>
+<p>All examples except the optional live example at the end run without
+an API key.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Completed Chapter 1: Signatures</li>
+<li>Kaizen Agents installed
+(<code>pip install kaizen-agents</code>)</li>
 <li>Basic understanding of <code>async</code> and <code>await</code> in
 Python</li>
 <li>For the last step only: a <code>.env</code> file with

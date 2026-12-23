@@ -6,7 +6,7 @@ The **Delegate** is the primary entry point for building autonomous AI agents in
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - No API key is needed. For the optional live run at the end, put `DEFAULT_LLM_MODEL` and your provider's API key in a `.env` file
 - Familiarity with async/await in Python

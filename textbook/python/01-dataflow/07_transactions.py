@@ -36,24 +36,43 @@ db_url = f"sqlite:///{os.path.join(tmp_dir.name, 'textbook_dataflow_07.db')}"
 db = DataFlow(database_url=db_url, cache_enabled=False)
 
 
+# Money is stored in whole cents, as an int. A float cannot store most amounts
+# exactly, so sums go wrong and a correct transfer may be refused.
+assert 0.1 + 0.2 != 0.3, "Floats are not exact"
+
+
 @db.model
 class Account:
     id: str
     owner: str
-    balance: float
+    balance_cents: int
     currency: str = "SGD"
 
 
-async def balance(account_id: str) -> float:
-    """Read a balance from the database."""
-    return (await db.express.read("Account", account_id))["balance"]
+async def balance(account_id: str) -> int:
+    """Read a balance, in cents, from the database."""
+    return (await db.express.read("Account", account_id))["balance_cents"]
+
+
+async def all_balances() -> dict[str, int]:
+    """Read the balance of every account."""
+    return {a["id"]: a["balance_cents"] for a in await db.express.list("Account")}
 
 
 # DataFlow names the table for Account "accounts". Each "?" stands for a
 # value. Never paste values into the SQL text yourself.
 
-DEBIT = "UPDATE accounts SET balance = balance - ? WHERE id = ? AND balance >= ?"
-CREDIT = "UPDATE accounts SET balance = balance + ? WHERE id = ?"
+# Both statements also name the currency. 5 US dollars are not 5 Singapore
+# dollars, so an account in another currency must not match.
+
+DEBIT = (
+    "UPDATE accounts SET balance_cents = balance_cents - ? "
+    "WHERE id = ? AND currency = ? AND balance_cents >= ?"
+)
+CREDIT = (
+    "UPDATE accounts SET balance_cents = balance_cents + ? "
+    "WHERE id = ? AND currency = ?"
+)
 
 
 async def change_one(tx, problem: str, sql: str, *values) -> None:
@@ -71,32 +90,45 @@ async def change_one(tx, problem: str, sql: str, *values) -> None:
 
 
 async def transfer(
-    conn: ConnectionManager, source: str, target: str, amount: float
+    conn: ConnectionManager,
+    source: str,
+    target: str,
+    amount_cents: int,
+    currency: str = "SGD",
 ) -> None:
-    """Move money between two accounts, or change nothing at all."""
+    """Move money between two accounts in one currency, or change nothing."""
     # A negative amount would move money the wrong way
-    if not amount > 0:
-        raise ValueError("Amount must be positive")
+    if type(amount_cents) is not int or amount_cents <= 0:
+        raise ValueError("Amount must be a whole number of cents above 0")
 
     async with conn.transaction() as tx:
+        # No row matches if the account is unknown, has too little money, or
+        # uses another currency
         await change_one(
-            tx, "Insufficient funds or unknown sender", DEBIT, amount, source, amount
+            tx,
+            "Cannot debit the sender",
+            DEBIT,
+            amount_cents,
+            source,
+            currency,
+            amount_cents,
         )
-        await change_one(tx, "Unknown recipient", CREDIT, amount, target)
+        await change_one(
+            tx, "Cannot credit the recipient", CREDIT, amount_cents, target, currency
+        )
 
 
 async def assert_rejected(
-    conn: ConnectionManager, source: str, target: str, amount: float, reason: str
+    conn: ConnectionManager, source: str, target: str, amount_cents, reason: str
 ) -> None:
     """Check that a transfer fails for this reason and changes no balance."""
-    before = (await balance("alice"), await balance("bob"))
+    before = await all_balances()
     message = "no error"
     try:
-        await transfer(conn, source, target, amount)
+        await transfer(conn, source, target, amount_cents)
     except ValueError as e:
         message = str(e)
-    after = (await balance("alice"), await balance("bob"))
-    assert after == before, "A balance changed"
+    assert await all_balances() == before, "A balance changed"
     assert message == reason
 
 
@@ -104,12 +136,19 @@ async def main():
     await db.initialize()
 
     # Seed data
-    for account_id, owner, amount in [
-        ("alice", "Alice", 1000.0),
-        ("bob", "Bob", 500.0),
+    for account_id, owner, cents, currency in [
+        ("alice", "Alice", 100_000, "SGD"),  # 1,000.00 Singapore dollars
+        ("bob", "Bob", 50_000, "SGD"),
+        ("dana", "Dana", 0, "USD"),
     ]:
         await db.express.create(
-            "Account", {"id": account_id, "owner": owner, "balance": amount}
+            "Account",
+            {
+                "id": account_id,
+                "owner": owner,
+                "balance_cents": cents,
+                "currency": currency,
+            },
         )
 
     # ── 1. CHOOSE the right tool ────────────────────────────────────
@@ -139,13 +178,13 @@ async def main():
     # transaction.
 
     async with conn.transaction() as tx:
-        await change_one(tx, "Debit failed", DEBIT, 200.0, "alice", 200.0)
-        await change_one(tx, "Credit failed", CREDIT, 200.0, "bob")
+        await change_one(tx, "Debit failed", DEBIT, 20_000, "alice", "SGD", 20_000)
+        await change_one(tx, "Credit failed", CREDIT, 20_000, "bob", "SGD")
 
     # The block ended normally, so both changes were saved
-    assert await balance("alice") == 800.0
-    assert await balance("bob") == 700.0
-    print("Committed: alice=800.0, bob=700.0")
+    assert await balance("alice") == 80_000
+    assert await balance("bob") == 70_000
+    print("Committed: alice=80000 cents, bob=70000 cents")
 
     # ── 3. ROLLBACK — an exception undoes everything ────────────────
     # If an exception leaves the block, the database undoes every change
@@ -153,19 +192,31 @@ async def main():
 
     # Alice is debited first, but "carol" has no account. The credit changes
     # no row, so transfer() raises, and Alice gets her money back.
-    await assert_rejected(conn, "alice", "carol", 25.0, "Unknown recipient")
+    await assert_rejected(conn, "alice", "carol", 2_500, "Cannot credit the recipient")
+
+    # Dana's account is in US dollars, so the credit matches no row either
+    await assert_rejected(conn, "alice", "dana", 2_500, "Cannot credit the recipient")
 
     # Alice does not have this much money
-    await assert_rejected(
-        conn, "alice", "bob", 9999.0, "Insufficient funds or unknown sender"
-    )
+    await assert_rejected(conn, "alice", "bob", 999_900, "Cannot debit the sender")
 
     # These are refused before a transaction starts
-    await assert_rejected(conn, "alice", "bob", 0.0, "Amount must be positive")
-    await assert_rejected(conn, "alice", "bob", -50.0, "Amount must be positive")
+    for bad_amount in (0, -5_000, 25.5):
+        await assert_rejected(
+            conn,
+            "alice",
+            "bob",
+            bad_amount,
+            "Amount must be a whole number of cents above 0",
+        )
 
-    assert await balance("alice") == 800.0
-    assert await balance("bob") == 700.0
+    # A correct transfer can use the last cent
+    await transfer(conn, "bob", "alice", 70_000)
+    assert await balance("bob") == 0
+    await transfer(conn, "alice", "bob", 70_000)
+
+    assert await balance("alice") == 80_000
+    assert await balance("bob") == 70_000
     print("Rolled back: no balance changed")
 
     # ── 4. ISOLATION — other transactions at the same time ──────────
@@ -181,16 +232,17 @@ async def main():
     # savepoint are kept.
 
     async with conn.transaction() as tx:
-        await change_one(tx, "Credit failed", CREDIT, 50.0, "alice")
+        await change_one(tx, "Credit failed", CREDIT, 5_000, "alice", "SGD")
 
         await tx.execute("SAVEPOINT before_bonus")
-        await change_one(tx, "Credit failed", CREDIT, 1_000_000.0, "bob")  # a mistake
+        # A mistake: far too much money
+        await change_one(tx, "Credit failed", CREDIT, 100_000_000, "bob", "SGD")
         await tx.execute("ROLLBACK TO SAVEPOINT before_bonus")
 
-        await change_one(tx, "Credit failed", CREDIT, 25.0, "bob")
+        await change_one(tx, "Credit failed", CREDIT, 2_500, "bob", "SGD")
 
-    assert await balance("alice") == 850.0, "Change before the savepoint is kept"
-    assert await balance("bob") == 725.0, "Only the correct bonus is saved"
+    assert await balance("alice") == 85_000, "Change before the savepoint is kept"
+    assert await balance("bob") == 72_500, "Only the correct bonus is saved"
     print("Savepoint: the mistake was undone, the rest was committed")
 
     # ── 6. Edge case: a transaction inside a transaction ────────────
@@ -199,7 +251,7 @@ async def main():
 
     try:
         async with conn.transaction() as outer:
-            await change_one(outer, "Credit failed", CREDIT, 1.0, "alice")
+            await change_one(outer, "Credit failed", CREDIT, 100, "alice", "SGD")
             async with conn.transaction():
                 pass
         assert False, "Should have raised OperationalError"
@@ -207,7 +259,7 @@ async def main():
         assert type(e).__name__ == "OperationalError"
         assert "within a transaction" in str(e)
 
-    assert await balance("alice") == 850.0, "The outer change was undone"
+    assert await balance("alice") == 85_000, "The outer change was undone"
     print("Nested transaction refused: use a savepoint instead")
 
     # ── Cleanup ─────────────────────────────────────────────────────

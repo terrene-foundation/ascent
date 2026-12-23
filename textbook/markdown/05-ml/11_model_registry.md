@@ -250,18 +250,24 @@ async def main() -> None:
             )
         except ValueError as e:
             assert "invalid transition" in str(e).lower()
+        else:
+            raise AssertionError("Should reject this change")
 
         # Model not found
         try:
             await registry.get_model("nonexistent_model")
         except ModelNotFoundError:
             pass  # Expected
+        else:
+            raise AssertionError("Should raise ModelNotFoundError")
 
         # MetricSpec rejects NaN/Inf
         try:
             MetricSpec(name="bad", value=float("nan"))
         except ValueError:
             pass  # Expected
+        else:
+            raise AssertionError("Should reject NaN")
 
     await conn.close()
 

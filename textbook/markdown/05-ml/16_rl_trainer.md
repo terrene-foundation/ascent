@@ -200,6 +200,8 @@ try:
     policy_reg.register_spec(PolicySpec(name="bad", algorithm="INVALID"))
 except ValueError as e:
     assert "unknown algorithm" in str(e).lower()
+else:
+    raise AssertionError("Should reject an unknown algorithm")
 
 # ════════════════════════════════════════════════════════════════════
 # Part C: EnvironmentRegistry

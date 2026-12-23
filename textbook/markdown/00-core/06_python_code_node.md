@@ -6,7 +6,7 @@
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash SDK installed (`pip install kailash`)
 - Completed [Chapter 5: LocalRuntime Execution](05_local_runtime.md)
 - Familiarity with `WorkflowBuilder`, `connect()`, and `LocalRuntime`

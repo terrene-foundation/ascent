@@ -6,7 +6,7 @@ Data governance requires knowing **what kind of data** each field holds, **how l
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash DataFlow installed (`pip install kailash-dataflow`)
 - Completed Chapters 1-5 (model definition, CRUD, and validation)
 - Familiarity with Python enums and dataclasses

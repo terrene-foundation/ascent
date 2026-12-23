@@ -6,7 +6,7 @@ Kailash workflows pass data between nodes as Python values -- integers, floats, 
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash SDK installed (`pip install kailash`)
 - Completed [Chapter 6: PythonCodeNode Deep Dive](06_python_code_node.md)
 - Familiarity with `WorkflowBuilder`, `connect()`, and `LocalRuntime`

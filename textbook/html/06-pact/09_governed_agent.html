@@ -103,20 +103,28 @@ accesses data, or spends budget</li>
 <h3 id="concept-4-security-invariants">Concept 4: Security
 Invariants</h3>
 <p>GovernanceContext enforces three security invariants: (1) frozen — no
-attribute mutation after creation, (2) unpicklable — cannot be
-serialized and forged, (3) no engine reference — the context has no
-access to mutable governance state.</p>
+attribute mutation after creation, (2) unpicklable — Python’s
+<code>pickle</code> cannot store or load it, (3) no engine reference —
+the context has no access to mutable governance state.</p>
 <ul>
-<li><strong>What</strong>: Invariants that prevent privilege escalation,
-context forging, and self-modification</li>
-<li><strong>Why</strong>: Without these, a compromised agent could
-pickle a context, modify it, unpickle it, and gain elevated
-permissions</li>
+<li><strong>What</strong>: Invariants that make it harder for an agent
+to change its own permissions</li>
+<li><strong>Why</strong>: A context that an agent can edit is not proof
+of what the agent may do</li>
 <li><strong>How</strong>: <code>@dataclass(frozen=True)</code>, custom
 <code>__reduce__</code> that raises TypeError, no engine attribute</li>
 <li><strong>When</strong>: Always enforced — these are not
 configurable</li>
 </ul>
+<blockquote>
+<p><strong>Security warning:</strong> a context can still be turned into
+a dictionary with <code>to_dict()</code> and rebuilt with
+<code>from_dict()</code>. The rebuilt context is not checked by the
+engine, so its values may be wrong or changed. Use it only for display
+or audit. For every access decision, ask the engine:
+<code>engine.get_context()</code> and
+<code>engine.verify_action()</code>.</p>
+</blockquote>
 <h3 id="key-api">Key API</h3>
 <table>
 <colgroup>
@@ -181,7 +189,7 @@ configurable</li>
 <tr>
 <td><code>GovernanceContext.from_dict()</code></td>
 <td><code>dict</code> → <code>GovernanceContext</code></td>
-<td>Reconstruct (emits warning)</td>
+<td>Rebuild for display or audit only (not checked, emits warning)</td>
 </tr>
 <tr>
 <td><code>GovernanceBlockedError</code></td>
@@ -260,7 +268,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    ctx.posture <span class="op">=</span> TrustPosture.AUTONOMOUS</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">AttributeError</span>:</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Expected: frozen=True prevents mutation</span></span></code></pre></div>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Expected: frozen=True prevents mutation</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;The context was changed&quot;</span>)</span></code></pre></div>
 <h3 id="checking-allowed-actions">Checking allowed actions</h3>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;deploy&quot;</span> <span class="kw">in</span> ctx.allowed_actions</span>
@@ -308,17 +318,20 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    pickle.dumps(ctx)</span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">TypeError</span> <span class="im">as</span> e:</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;cannot be pickled&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span></code></pre></div>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;cannot be pickled&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;The context was pickled&quot;</span>)</span></code></pre></div>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
 <li><p><strong>Add a second agent role</strong> — Define a
 “monitor-agent” under the deploy team with read-only actions. Create its
 context and verify it cannot deploy.</p></li>
-<li><p><strong>Budget checking</strong> — Extend the quick check in
+<li><p><strong>Cost checking</strong> — Extend the quick check in
 <code>agent_perform_action</code> to compare the cost with
 <code>ctx.effective_envelope.financial.max_spend_usd</code> before it
 calls the engine. Simulate a $150 action and verify it raises
-GovernanceBlockedError.</p></li>
+GovernanceBlockedError. This limit is for one action. What would you add
+to limit the total?</p></li>
 <li><p><strong>Posture comparison</strong> — Get contexts for the same
 role at three posture levels (AUTONOMOUS, SUPERVISED, PSEUDO). Create a
 table showing effective clearance level and allowed compartments at each

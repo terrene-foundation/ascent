@@ -6,7 +6,7 @@ Multi-tenant applications serve multiple organizations from a single deployment,
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash DataFlow installed (`pip install kailash-dataflow`)
 - Completed Chapters 1-4 (model definition and CRUD)
 - Familiarity with Python context managers (`with` / `async with`)

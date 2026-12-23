@@ -6,7 +6,7 @@ Real applications rarely fetch all records at once -- you need to filter by fiel
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash DataFlow installed (`pip install kailash-dataflow`)
 - Completed Chapter 2 (Express CRUD basics)
 

@@ -232,6 +232,8 @@ try:
     fs.compute(pl.DataFrame({"user_id": ["u0"], "age": [30.0]}), schema)
 except ValueError as e:
     assert "missing" in str(e).lower()
+else:
+    raise AssertionError("Should reject missing columns")
 
 # Nulls in non-nullable column raises ValueError
 strict_schema = FeatureSchema(
@@ -243,6 +245,8 @@ try:
     fs.compute(pl.DataFrame({"entity_id": ["a"], "value": [None]}), strict_schema)
 except ValueError as e:
     assert "null" in str(e).lower()
+else:
+    raise AssertionError("Should reject nulls")
 ```
 
 ## Common Mistakes

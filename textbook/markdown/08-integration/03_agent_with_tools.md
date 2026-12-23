@@ -14,7 +14,7 @@ AI agents become powerful when they can use ML engines as tools. Instead of hard
 
 ### Concept 1: Signatures Define Agent Behavior
 
-A `Signature` declares what the agent receives (InputFields) and what it must produce (OutputFields). The docstring becomes the system prompt, `__intent__` describes the agent's purpose, and `__guidelines__` provide behavioral constraints. The LLM reasons about these fields -- it is never hardcoded.
+A `Signature` declares what the agent receives (InputFields) and what it must produce (OutputFields). For an agent built from the signature, the docstring becomes the system prompt, `__intent__` describes the agent's purpose, and `__guidelines__` provide behavioral constraints. The LLM reasons about these fields -- it is never hardcoded.
 
 - **What**: A declarative specification of agent inputs, outputs, intent, and guidelines
 - **Why**: Signatures separate the agent's behavioral contract from its implementation, making agents configurable without code changes
@@ -43,7 +43,9 @@ A protocol lists the methods that a class must have. `MLToolProtocol` describes 
 
 ### Concept 4: Budget-Governed Agents
 
-In production, agents must have a cost budget. The `Delegate` class accepts `budget_usd`. It estimates the cost after each step, and stops when the budget is used up. Without a budget, a runaway agent could consume unlimited API credits.
+In production, agents need a cost budget. The `Delegate` class accepts `budget_usd`. It estimates the cost when a run ends, and refuses to start the next run if the budget is used up.
+
+> **Not a hard limit:** one run can call the model many times, and the cost is added up only after the whole run. So a single run can cost more than `budget_usd`. The cost is also an estimate. Set a small `max_turns`, and set a spending limit in your account with the model provider. That limit works even if your code does not.
 
 ### Key API
 
@@ -55,7 +57,7 @@ In production, agents must have a cost budget. The `Delegate` class accepts `bud
 | `ToolRegistry()`        | --                                                        | `ToolRegistry` | Holds the tools of an agent              |
 | `registry.register()`   | `name`, `description`, `parameters`, `executor`           | `None`         | Add one tool                             |
 | `registry.execute()`    | `name`, `arguments`                                       | `str` (async)  | Run one tool, as the agent does          |
-| `Delegate()`            | `model`, `adapter`, `tools`, `budget_usd`, `system_prompt` | `Delegate`     | Autonomous agent with a budget           |
+| `Delegate()`            | `model`, `adapter`, `tools`, `budget_usd`, `system_prompt` | `Delegate`     | Autonomous agent, budget checked per run |
 | `MLToolProtocol`        | --                                                        | protocol       | Methods an ML engine offers to an agent  |
 | `AgentInfusionProtocol` | --                                                        | protocol       | Methods an agent offers to an ML engine  |
 
@@ -105,7 +107,9 @@ assert "question" in DataAnalystSignature._signature_inputs
 assert "analysis" in DataAnalystSignature._signature_outputs
 ```
 
-The signature tells the LLM exactly what role it plays, what it receives, and what it must produce. The `__guidelines__` list constrains behavior -- the agent will profile data before analysis because the guideline says so, not because code forces it.
+The signature describes the role, what the agent receives, and what it must produce. The `__guidelines__` list guides a model, but it does not force it: a model can still skip the profiling step.
+
+This signature is a separate example. `Delegate`, which runs the live agent below, does not read it. `Delegate` follows its own `system_prompt`, so the instruction to profile first is written there again.
 
 ### Wrap ML Engines as Tools
 
@@ -236,7 +240,7 @@ assert not isinstance(CreditModelTools(), AgentInfusionProtocol)
 
 ### Run the Agent with a Budget
 
-`Delegate` runs the loop: ask the model, run the tool it chose, send the result back, repeat. Always set `budget_usd`. `get_adapter_for_model()` picks the provider from the model name. The live call runs only if you have set a model and its API key in `.env`:
+`Delegate` runs the loop: ask the model, run the tool it chose, send the result back, repeat. Always set `budget_usd` and a small `max_turns`. One run can still go over the budget, so set a spending limit with the model provider too. `get_adapter_for_model()` picks the provider from the model name. The live call runs only if you have set a model and its API key in `.env`:
 
 ```python
 live_model = os.environ.get("DEFAULT_LLM_MODEL", "")
@@ -265,7 +269,10 @@ if live_model and any(os.environ.get(name) for name in key_names):
         model=live_model,
         adapter=get_adapter_for_model(live_model),
         tools=registry,
-        system_prompt="You are a data analyst. Use the tools to answer questions.",
+        system_prompt=(
+            "You are a data analyst. Use the tools to answer questions. "
+            "Always profile the data before you analyze it."
+        ),
         max_turns=5,
         budget_usd=0.10,
     )
@@ -281,7 +288,8 @@ Pass a `ToolRegistry`, as above. `Delegate` also accepts a plain list of functio
 | Mistake                        | Correct Pattern                        | Why                                                        |
 | ------------------------------ | -------------------------------------- | ---------------------------------------------------------- |
 | Decision logic in tools        | Tools fetch/compute only; LLM decides  | Logic in tools is invisible to the LLM's reasoning trace   |
-| Missing `budget_usd`           | Always set `budget_usd` on Delegate    | Runaway agents can consume unlimited API credits           |
+| Missing `budget_usd`           | Always set `budget_usd` on Delegate    | Without it, no run is ever refused for its cost            |
+| Trusting `budget_usd` alone    | Also set a limit with the provider     | One run can cost more than the budget                      |
 | Hardcoded tool selection       | Let the LLM choose which tools to call | Hardcoded selection defeats the purpose of agent reasoning |
 | Vague tool description         | Register a clear description           | The LLM reads it to decide when to call the tool           |
 | A list of functions as `tools` | Pass a `ToolRegistry`                  | The list is accepted, but the agent gets no tools          |
@@ -290,7 +298,7 @@ Pass a `ToolRegistry`, as above. `Delegate` also accepts a plain list of functio
 
 1. Define a Signature for a "Model Diagnostician" agent that takes a model name and a dataset, and outputs a diagnostic report and improvement recommendations. What `__guidelines__` would you include?
 2. Write three tool wrapper functions: one for DataExplorer profiling, one for TrainingPipeline training, and one for ModelVisualizer charting. Each should be an async function that returns text. Register each one with a clear description.
-3. Why is `budget_usd` mandatory in production? Calculate the worst-case output cost of an agent with 20 reasoning steps using a model that costs $0.015 per 1K output tokens, assuming 500 tokens per step.
+3. Why should you set `budget_usd` in production, and why is it not enough alone? Calculate the worst-case output cost of an agent with 20 reasoning steps using a model that costs $0.015 per 1K output tokens, assuming 500 tokens per step.
 
 ## Key Takeaways
 
@@ -298,7 +306,8 @@ Pass a `ToolRegistry`, as above. `Delegate` also accepts a plain list of functio
 - ML engines become agent tools via async wrapper functions, registered with a clear description
 - Tools are dumb data endpoints: they fetch, compute, and return. They never decide.
 - MLToolProtocol and AgentInfusionProtocol list methods. They are not a security check
-- Always set `budget_usd` on production agents to cap LLM API costs
+- Always set `budget_usd`, but one run can go over it. A limit with the model provider is the real cap
+- `Delegate` follows its `system_prompt`, not a signature that you define elsewhere
 - The core agent loop is: reason, call a tool, observe the result, repeat
 
 ## Next Chapter

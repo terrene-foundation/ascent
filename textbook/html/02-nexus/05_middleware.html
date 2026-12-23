@@ -206,40 +206,75 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>cache_config <span class="op">=</span> CacheConfig(</span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    default_ttl<span class="op">=</span><span class="dv">300</span>,</span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    max_entries<span class="op">=</span><span class="dv">5000</span>,</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    no_cache_handlers<span class="op">=</span>{<span class="st">&quot;create_user&quot;</span>, <span class="st">&quot;delete_user&quot;</span>},</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    no_cache_handlers<span class="op">=</span>{<span class="st">&quot;my_account&quot;</span>, <span class="st">&quot;my_orders&quot;</span>},</span>
 <span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>app2.add_middleware(ResponseCacheMiddleware, config<span class="op">=</span>cache_config)</span></code></pre></div>
-<p><code>no_cache_handlers</code> exempts specific handlers from caching
-– essential for mutation operations.</p>
-<h3 id="step-5-introspect-the-stack">Step 5: Introspect the Stack</h3>
+<p>Only GET and HEAD answers are cached, so requests that change data
+never are.</p>
+<blockquote>
+<p><strong>Security warning:</strong> the cache finds a stored answer by
+its method, path and query. It does not look at who is asking: not the
+login, not the cookies, not the tenant. If an answer depends on the
+user, the next user can receive it. Cache only answers that are the same
+for everyone.</p>
+</blockquote>
+<p><code>no_cache_handlers</code> lists names that the cache must skip.
+It compares them with the <strong>last part of the URL path</strong>
+only, so it does not cover a path such as <code>/my_orders/123</code>.
+The safer way is to mark each personal answer with
+<code>Cache-Control: no-store</code>. The cache then never keeps it:</p>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus <span class="im">import</span> MiddlewareInfo</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> mw_info <span class="kw">in</span> app2.middleware:</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">isinstance</span>(mw_info, MiddlewareInfo)</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;</span><span class="sc">{</span>mw_info<span class="sc">.</span>name<span class="sc">}</span><span class="ss"> added at </span><span class="sc">{</span>mw_info<span class="sc">.</span>added_at<span class="sc">}</span><span class="ss">&quot;</span>)</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> [m.name <span class="cf">for</span> m <span class="kw">in</span> app2.middleware]</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;CSRFMiddleware&quot;</span> <span class="kw">in</span> names</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;ResponseCacheMiddleware&quot;</span> <span class="kw">in</span> names</span></code></pre></div>
-<h3 id="step-6-method-chaining">Step 6: Method Chaining</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi <span class="im">import</span> FastAPI, Request</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi.responses <span class="im">import</span> JSONResponse</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi.testclient <span class="im">import</span> TestClient</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> personal_page(request: Request) <span class="op">-&gt;</span> JSONResponse:</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Each person must see only their own name.&quot;&quot;&quot;</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> JSONResponse(</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>        {<span class="st">&quot;user&quot;</span>: request.headers[<span class="st">&quot;x-user&quot;</span>]},</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        headers<span class="op">=</span>{<span class="st">&quot;Cache-Control&quot;</span>: <span class="st">&quot;no-store&quot;</span>},  <span class="co"># Never keep a copy</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>site <span class="op">=</span> FastAPI()</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>site.add_api_route(<span class="st">&quot;/account&quot;</span>, personal_page)</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>site.add_middleware(ResponseCacheMiddleware, config<span class="op">=</span>CacheConfig())</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> TestClient(site) <span class="im">as</span> client:</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> user <span class="kw">in</span> (<span class="st">&quot;ana&quot;</span>, <span class="st">&quot;ben&quot;</span>):</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>        page <span class="op">=</span> client.get(<span class="st">&quot;/account&quot;</span>, headers<span class="op">=</span>{<span class="st">&quot;x-user&quot;</span>: user})</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> page.json() <span class="op">!=</span> {<span class="st">&quot;user&quot;</span>: user}:</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">RuntimeError</span>(<span class="st">&quot;One person received the page of another person&quot;</span>)</span></code></pre></div>
+<h3 id="step-5-introspect-the-stack">Step 5: Introspect the Stack</h3>
 <div class="sourceCode" id="cb7"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>app3 <span class="op">=</span> Nexus(api_port<span class="op">=</span><span class="dv">8002</span>, enable_durability<span class="op">=</span><span class="va">False</span>)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus <span class="im">import</span> MiddlewareInfo</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>(</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    app3.add_middleware(ResponseCacheMiddleware, config<span class="op">=</span>CacheConfig())</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    .add_middleware(CSRFMiddleware, allowed_origins<span class="op">=</span>[<span class="st">&quot;https://example.com&quot;</span>])</span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    .add_middleware(SecurityHeadersMiddleware, config<span class="op">=</span>SecurityHeadersConfig())</span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="co"># The FastAPI app lists its middleware from outermost to innermost</span></span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>stack <span class="op">=</span> [m.cls.<span class="va">__name__</span> <span class="cf">for</span> m <span class="kw">in</span> app3.fastapi_app.user_middleware]</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> stack[:<span class="dv">3</span>] <span class="op">==</span> [</span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;SecurityHeadersMiddleware&quot;</span>,</span>
-<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;CSRFMiddleware&quot;</span>,</span>
-<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ResponseCacheMiddleware&quot;</span>,</span>
-<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>]</span></code></pre></div>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> mw_info <span class="kw">in</span> app2.middleware:</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">isinstance</span>(mw_info, MiddlewareInfo)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;</span><span class="sc">{</span>mw_info<span class="sc">.</span>name<span class="sc">}</span><span class="ss"> added at </span><span class="sc">{</span>mw_info<span class="sc">.</span>added_at<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> [m.name <span class="cf">for</span> m <span class="kw">in</span> app2.middleware]</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;CSRFMiddleware&quot;</span> <span class="kw">in</span> names</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;ResponseCacheMiddleware&quot;</span> <span class="kw">in</span> names</span></code></pre></div>
+<h3 id="step-6-method-chaining">Step 6: Method Chaining</h3>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>app3 <span class="op">=</span> Nexus(api_port<span class="op">=</span><span class="dv">8002</span>, enable_durability<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>(</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    app3.add_middleware(ResponseCacheMiddleware, config<span class="op">=</span>CacheConfig())</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    .add_middleware(CSRFMiddleware, allowed_origins<span class="op">=</span>[<span class="st">&quot;https://example.com&quot;</span>])</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    .add_middleware(SecurityHeadersMiddleware, config<span class="op">=</span>SecurityHeadersConfig())</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="co"># The FastAPI app lists its middleware from outermost to innermost</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>stack <span class="op">=</span> [m.cls.<span class="va">__name__</span> <span class="cf">for</span> m <span class="kw">in</span> app3.fastapi_app.user_middleware]</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> stack[:<span class="dv">3</span>] <span class="op">==</span> [</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;SecurityHeadersMiddleware&quot;</span>,</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;CSRFMiddleware&quot;</span>,</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;ResponseCacheMiddleware&quot;</span>,</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>]</span></code></pre></div>
 <p><code>add_middleware()</code> returns <code>self</code>, enabling
 fluent configuration.</p>
 <h2 id="common-mistakes">Common Mistakes</h2>
@@ -268,9 +303,9 @@ fluent configuration.</p>
 <td>Only exempt webhook paths that verify via other means</td>
 </tr>
 <tr>
-<td>Setting <code>no_cache_handlers</code> too broadly</td>
-<td>All responses uncached</td>
-<td>Only exempt mutation handlers</td>
+<td>Caching personal or tenant answers</td>
+<td>One user can receive another user’s data</td>
+<td>Send <code>Cache-Control: no-store</code> with these answers</td>
 </tr>
 <tr>
 <td>Forgetting middleware ordering is LIFO</td>
@@ -304,7 +339,7 @@ response headers.</li>
 <li><code>CSRFMiddleware</code> performs stateless Origin/Referer
 validation.</li>
 <li><code>ResponseCacheMiddleware</code> provides TTL + LRU + ETag
-caching.</li>
+caching. Use it only for answers that are the same for everyone.</li>
 <li><code>app.middleware</code> returns a list of
 <code>MiddlewareInfo</code> for runtime introspection.</li>
 <li><code>add_middleware()</code> returns <code>self</code> for method

@@ -6,7 +6,7 @@ The **RAGResearchAgent** combines vector search with LLM generation for retrieva
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-3 (Delegate, SimpleQA, ReAct)
 - Understanding of `MultiCycleStrategy` and convergence detection (Chapter 3)

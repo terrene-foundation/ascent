@@ -6,7 +6,7 @@ Real-world workflows need branching -- routing data down different paths based o
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash SDK installed (`pip install kailash`)
 - Completed [Chapter 6: PythonCodeNode Deep Dive](06_python_code_node.md)
 - Understanding of `connect()` with mapping and `LocalRuntime`

@@ -6,7 +6,7 @@ The **GovernedSupervisor** orchestrates multi-agent execution under PACT governa
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-6 (all individual agent types)
 - Familiarity with async/await and `asyncio.run()`
@@ -24,20 +24,22 @@ GovernedSupervisor hides its full 20-concept surface area behind three progressi
 
 ### Concept 2: PACT Default-Deny
 
-PACT governance follows a default-deny model: an empty tools list means no tools are allowed, `PUBLIC` clearance means no sensitive data access, and a $1 budget means minimal spending. Every capability must be explicitly granted. This is the opposite of an "allow all, restrict later" approach.
+PACT governance follows a default-deny model: an empty tools list, `PUBLIC` clearance and a $1 budget. You raise a setting only when you need to. This is the opposite of an "allow all, restrict later" approach.
 
-- **What**: A governance model where all capabilities start at zero and must be explicitly enabled
-- **Why**: Default-deny prevents accidental access to tools, data, or budgets that were not intentionally granted
+These are settings, not locks. In this version the supervisor does **not** filter sensitive data out of the context you give it: your `execute_node` callback receives all of it, even with `PUBLIC` clearance. Your application must remove sensitive data before it calls `run()`.
+
+- **What**: A governance model where the settings start strict and you loosen them on purpose
+- **Why**: A strict starting point makes every extra permission a clear decision in your code
 - **How**: Empty `tools=[]`, `ConfidentialityLevel.PUBLIC`, minimal `budget_usd` are the defaults
 - **When**: Always -- this is the foundation of PACT governance, not an option
 
 ### Concept 3: Constraint Envelope
 
-The constraint envelope encapsulates all operational limits: financial (budget), operational (max children, max depth), temporal (timeout), and data access (clearance level). It is returned as a deep copy each time, ensuring consumers cannot mutate the supervisor's internal state.
+The constraint envelope holds the configured limits: financial (budget), operational (allowed tools), temporal (working hours, empty by default) and the clearance level. `timeout_seconds` is not part of it. It is returned as a deep copy each time, ensuring consumers cannot mutate the supervisor's internal state.
 
 - **What**: A copy of all constraints governing agent execution
 - **Why**: Centralizing constraints in one object makes it possible to inspect, serialize, and audit the full operating envelope
-- **How**: `supervisor.envelope` returns a deep copy with `.financial`, `.operational`, `.temporal`, and `.data_access` sections
+- **How**: `supervisor.envelope` returns a deep copy with sections such as `.financial`, `.operational` and `.temporal`, plus `.confidentiality_clearance`
 - **When**: Use for inspection, logging, or passing constraints to child agents
 
 ### Concept 4: Governance Subsystems
@@ -132,7 +134,7 @@ assert configured.clearance_level == ConfidentialityLevel.RESTRICTED
 assert len(configured.tools) == 3
 ```
 
-Layer 2 adds operational configuration: which tools are allowed, what data the supervisor can access, when to warn about budget consumption, execution timeout, and organizational accountability via `policy_source`.
+Layer 2 adds operational configuration: which tools are allowed, the clearance level, when to warn about budget consumption, how long a held decision may stay open (`timeout_seconds`), and who is responsible for the policy (`policy_source`).
 
 ### Budget Validation
 
@@ -174,7 +176,7 @@ except ValueError:
     pass
 ```
 
-Timeouts must be positive. Zero and negative values are rejected -- a supervisor with no timeout would run indefinitely.
+Timeouts must be positive. Zero and negative values are rejected -- but this setting does **not** stop a slow run. It sets how long a held decision may stay open, and the supervisor cuts it to 300 seconds, so 600 becomes 300. To limit a run, put `asyncio.timeout()` around it, as shown below.
 
 ### Data Clearance Levels
 
@@ -200,7 +202,7 @@ except ValueError:
     pass
 ```
 
-The supervisor maps user-friendly string names to PACT `ConfidentialityLevel` enum values. Invalid clearance names are rejected. Note that `"internal"` and `"restricted"` both map to `RESTRICTED`.
+The supervisor maps user-friendly string names to PACT `ConfidentialityLevel` enum values. Invalid clearance names are rejected. Note that `"internal"` and `"restricted"` both map to `RESTRICTED`. Setting a level does not filter any data.
 
 ### Constraint Envelope
 
@@ -336,6 +338,52 @@ For real work, pass an async callback as `execute_node`. It receives the task de
 
 **Important:** the supervisor checks the budget before a node starts. It cannot stop a node that is already running. Here the first run spends $5 of a $1 budget and still counts as a success. Only the next run is held back. The supervisor also does not block tools inside your callback. Your callback must keep to `spec.tool_ids` and limit its own spending.
 
+### Sensitive Data and Time Limits
+
+```python
+async def slow_executor(spec, inputs):
+    await asyncio.sleep(0.2)
+    return {"result": sorted(inputs)}
+
+
+async def _unprotected_run():
+    s = GovernedSupervisor(model=model, data_clearance="public", timeout_seconds=0.01)
+    context = {"team": "Sales", "salary": 9000}
+    return await s.run("Describe the team", context, slow_executor)
+
+
+unprotected = asyncio.run(_unprotected_run())
+assert unprotected.success is True, "Not stopped after 0.01 seconds"
+assert list(unprotected.results.values()) == [
+    ["salary", "team"]
+], "Salary was passed on"
+
+# So protect the data and the time yourself: pass on only the fields that are
+# public, and put asyncio.timeout() around the run.
+
+PUBLIC_FIELDS = {"team"}
+
+
+async def _protected_run(seconds: float):
+    s = GovernedSupervisor(model=model, data_clearance="public")
+    context = {"team": "Sales", "salary": 9000}
+    public = {key: value for key, value in context.items() if key in PUBLIC_FIELDS}
+    async with asyncio.timeout(seconds):
+        return await s.run("Describe the team", public, slow_executor)
+
+
+protected = asyncio.run(_protected_run(seconds=30))
+assert list(protected.results.values()) == [["team"]], "Only public data"
+
+try:
+    asyncio.run(_protected_run(seconds=0.05))
+    assert False, "Should have raised TimeoutError"
+except TimeoutError:
+    print("The slow run was stopped")
+```
+
+The first run shows what the supervisor does not do. It has `PUBLIC` clearance and a timeout of 0.01 seconds, but the callback still receives the salary and runs to the end. The second version protects both: it passes on only the fields that are public, and `asyncio.timeout()` raises `TimeoutError` if the run takes too long. (`asyncio.timeout()` can only stop code while it waits at an `await`. In a Jupyter notebook, use `await` instead of `asyncio.run()`.)
+
 ### Tool Use and Cost Recording
 
 ```python
@@ -368,6 +416,8 @@ External code (CLI, entrypoints) can record tool invocations and costs in the su
 | Forgetting that `tools=[]` is default-deny        | Explicitly list all tools the supervisor needs          | The list is empty by default. It is passed to your callback, which must keep to it      |
 | Mutating the envelope object                      | Treat `supervisor.envelope` as read-only                | Each access returns a deep copy, so mutations are lost and give a false sense of state change |
 | Expecting the budget to stop a running task | Limit spending inside your `execute_node` callback | The budget is checked before a node starts, so one node can spend more than the whole budget |
+| Trusting `data_clearance` to hide data      | Pass only allowed fields to `run()`                | The whole context reaches your callback, whatever the clearance level                       |
+| Trusting `timeout_seconds` to end a run     | `async with asyncio.timeout(30):`                  | The setting does not stop a running callback                                                |
 | Using `run()` synchronously                       | `asyncio.run(supervisor.run(task))`                     | `run()` is async -- call it with `await` or `asyncio.run()`                                   |
 
 ## Exercises
@@ -380,7 +430,7 @@ External code (CLI, entrypoints) can record tool invocations and costs in the su
 
 - `GovernedSupervisor` orchestrates multi-agent execution under PACT governance
 - Three progressive layers: minimal (model + budget), configured (tools + clearance), advanced (subsystems)
-- PACT default-deny: empty tools, PUBLIC clearance, minimal budget -- everything must be explicitly granted
+- PACT default-deny: empty tools, PUBLIC clearance, minimal budget -- but your code must enforce tools, data access and time limits
 - Budget, timeout, and clearance are strictly validated -- no negative, infinite, or invalid values
 - `SupervisorResult` is frozen, so its fields cannot be replaced by accident
 - Eight governance subsystems are exposed as read-only proxies for deep inspection

@@ -39,7 +39,7 @@ you the Express operations: create, read, update, delete, list and
 count. It also shows how to check that they really worked.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
-<li>Python 3.10+ installed</li>
+<li>Python 3.11+ installed</li>
 <li>Kailash DataFlow installed
 (<code>pip install kailash-dataflow</code>)</li>
 <li>Completed Chapter 1 (model definition and initialization)</li>
@@ -49,16 +49,20 @@ count. It also shows how to check that they really worked.</p>
 <p>Express is DataFlow’s convenience layer for straightforward CRUD. It
 lives at <code>db.express</code> and provides async methods that operate
 on a single model at a time. Every method takes the model name as a
-string and returns plain dictionaries.</p>
+string. What you get back depends on the method: <code>create()</code>,
+<code>read()</code> and <code>update()</code> return a dictionary,
+<code>list()</code> a list of dictionaries, <code>count()</code> a
+number, and <code>delete()</code> <code>True</code> or
+<code>False</code>.</p>
 <ul>
 <li><strong>What</strong>: A set of async methods for direct database
 operations without workflow overhead</li>
 <li><strong>Why</strong>: Building a full workflow graph for a single
 insert or read is wasteful – Express gives you the same result with a
 direct function call</li>
-<li><strong>How</strong>: <code>db.express</code> delegates to the
-database connection pool directly, skipping graph construction, node
-instantiation, and runtime execution</li>
+<li><strong>How</strong>: <code>db.express</code> runs the database
+operation for your model directly. It does not build a workflow graph or
+start a workflow runtime</li>
 <li><strong>When</strong>: Use Express for all single-record or simple
 list operations. Switch to WorkflowBuilder only when you need multi-step
 pipelines with branching or transformations</li>
@@ -85,18 +89,22 @@ has no true/false type: it returns <code>0</code> and
 Really Happened</h3>
 <p>Some Express calls look successful when they are not:</p>
 <ul>
-<li><code>create()</code> does not raise an error if the record cannot
-be saved. It returns a dictionary with <code>"success": False</code> and
-an <code>"error"</code> text.</li>
-<li><code>update()</code> always returns <code>"updated": True</code>.
-Look at <code>"rows_affected"</code>: 0 means that no record has this
-id.</li>
+<li>On SQLite, <code>create()</code> does not raise an error if the id
+is already used. It returns a dictionary with
+<code>"success": False</code> and an <code>"error"</code> text.</li>
+<li>On SQLite, <code>update()</code> returns
+<code>"updated": True</code> even if no record has this id. Look at
+<code>"rows_affected"</code>: 0 means that nothing changed.</li>
 <li><code>delete()</code> returns <code>True</code> on SQLite even if no
 record has this id. If it matters, read the record first.</li>
 <li><code>list()</code> can return old rows after a change, because
 DataFlow remembers query results (a cache). Create the database object
 with <code>cache_enabled=False</code> to switch the cache off.</li>
 </ul>
+<p>Other problems do raise an exception. Examples are a wrong model
+name, or a value that fails a validator (<a
+href="05_validators.html">Chapter 5</a>). So check the result
+<strong>and</strong> be ready to handle exceptions.</p>
 <h3 id="key-api">Key API</h3>
 <table>
 <colgroup>
@@ -251,115 +259,124 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-93"><a href="#cb1-93" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 3. UPDATE -- modify an existing record ------------------------------</span></span>
 <span id="cb1-94"><a href="#cb1-94" aria-hidden="true" tabindex="-1"></a>    <span class="co"># express.update(model_name, id, fields_dict) changes only these fields.</span></span>
 <span id="cb1-95"><a href="#cb1-95" aria-hidden="true" tabindex="-1"></a>    <span class="co"># It returns a short report, not the record. &quot;rows_affected&quot; tells you</span></span>
-<span id="cb1-96"><a href="#cb1-96" aria-hidden="true" tabindex="-1"></a>    <span class="co"># how many records changed. Ignore &quot;updated&quot;: it is always True.</span></span>
-<span id="cb1-97"><a href="#cb1-97" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-98"><a href="#cb1-98" aria-hidden="true" tabindex="-1"></a>    updated <span class="op">=</span> <span class="cf">await</span> db.express.update(</span>
-<span id="cb1-99"><a href="#cb1-99" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Task&quot;</span>,</span>
-<span id="cb1-100"><a href="#cb1-100" aria-hidden="true" tabindex="-1"></a>        task1[<span class="st">&quot;id&quot;</span>],</span>
-<span id="cb1-101"><a href="#cb1-101" aria-hidden="true" tabindex="-1"></a>        {<span class="st">&quot;done&quot;</span>: <span class="va">True</span>, <span class="st">&quot;priority&quot;</span>: <span class="dv">0</span>},</span>
-<span id="cb1-102"><a href="#cb1-102" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb1-103"><a href="#cb1-103" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-104"><a href="#cb1-104" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> updated[<span class="st">&quot;rows_affected&quot;</span>] <span class="op">==</span> <span class="dv">1</span>, <span class="st">&quot;One record changed&quot;</span></span>
-<span id="cb1-105"><a href="#cb1-105" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;Updated: </span><span class="sc">{</span>updated<span class="sc">}</span><span class="ss">&quot;</span>)</span>
-<span id="cb1-106"><a href="#cb1-106" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-107"><a href="#cb1-107" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Verify the update persisted</span></span>
-<span id="cb1-108"><a href="#cb1-108" aria-hidden="true" tabindex="-1"></a>    refetched <span class="op">=</span> <span class="cf">await</span> db.express.read(<span class="st">&quot;Task&quot;</span>, task1[<span class="st">&quot;id&quot;</span>])</span>
-<span id="cb1-109"><a href="#cb1-109" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> refetched[<span class="st">&quot;done&quot;</span>] <span class="op">==</span> <span class="dv">1</span>, <span class="st">&quot;Field updated (True is stored as 1)&quot;</span></span>
-<span id="cb1-110"><a href="#cb1-110" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> refetched[<span class="st">&quot;priority&quot;</span>] <span class="op">==</span> <span class="dv">0</span>, <span class="st">&quot;Priority updated&quot;</span></span>
-<span id="cb1-111"><a href="#cb1-111" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> refetched[<span class="st">&quot;title&quot;</span>] <span class="op">==</span> <span class="st">&quot;Learn DataFlow&quot;</span>, <span class="st">&quot;Other fields unchanged&quot;</span></span>
-<span id="cb1-112"><a href="#cb1-112" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-113"><a href="#cb1-113" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Updating a record that does not exist is not an error</span></span>
-<span id="cb1-114"><a href="#cb1-114" aria-hidden="true" tabindex="-1"></a>    nothing <span class="op">=</span> <span class="cf">await</span> db.express.update(<span class="st">&quot;Task&quot;</span>, <span class="st">&quot;no-such-task&quot;</span>, {<span class="st">&quot;priority&quot;</span>: <span class="dv">0</span>})</span>
-<span id="cb1-115"><a href="#cb1-115" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> nothing[<span class="st">&quot;rows_affected&quot;</span>] <span class="op">==</span> <span class="dv">0</span>, <span class="st">&quot;Nothing changed&quot;</span></span>
-<span id="cb1-116"><a href="#cb1-116" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> nothing[<span class="st">&quot;updated&quot;</span>] <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;So do not trust this value&quot;</span></span>
-<span id="cb1-117"><a href="#cb1-117" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-118"><a href="#cb1-118" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 4. DELETE -- remove a record ----------------------------------------</span></span>
-<span id="cb1-119"><a href="#cb1-119" aria-hidden="true" tabindex="-1"></a>    <span class="co"># express.delete(model_name, id) returns True on success.</span></span>
-<span id="cb1-120"><a href="#cb1-120" aria-hidden="true" tabindex="-1"></a>    <span class="co"># On SQLite it also returns True when no record has that id, so True does</span></span>
-<span id="cb1-121"><a href="#cb1-121" aria-hidden="true" tabindex="-1"></a>    <span class="co"># not prove that anything was deleted. If that matters, read the record</span></span>
-<span id="cb1-122"><a href="#cb1-122" aria-hidden="true" tabindex="-1"></a>    <span class="co"># first. After a delete, read() returns None.</span></span>
-<span id="cb1-123"><a href="#cb1-123" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-124"><a href="#cb1-124" aria-hidden="true" tabindex="-1"></a>    deleted <span class="op">=</span> <span class="cf">await</span> db.express.delete(<span class="st">&quot;Task&quot;</span>, task3[<span class="st">&quot;id&quot;</span>])</span>
-<span id="cb1-125"><a href="#cb1-125" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> deleted <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;Delete returns True&quot;</span></span>
-<span id="cb1-126"><a href="#cb1-126" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-127"><a href="#cb1-127" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Verify deletion</span></span>
-<span id="cb1-128"><a href="#cb1-128" aria-hidden="true" tabindex="-1"></a>    gone <span class="op">=</span> <span class="cf">await</span> db.express.read(<span class="st">&quot;Task&quot;</span>, task3[<span class="st">&quot;id&quot;</span>])</span>
-<span id="cb1-129"><a href="#cb1-129" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> gone <span class="kw">is</span> <span class="va">None</span>, <span class="st">&quot;Deleted record returns None on read&quot;</span></span>
-<span id="cb1-130"><a href="#cb1-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-131"><a href="#cb1-131" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="cf">await</span> db.express.delete(<span class="st">&quot;Task&quot;</span>, <span class="st">&quot;no-such-task&quot;</span>) <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;Still True&quot;</span></span>
-<span id="cb1-132"><a href="#cb1-132" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-133"><a href="#cb1-133" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 5. LIST -- fetch multiple records -----------------------------------</span></span>
-<span id="cb1-134"><a href="#cb1-134" aria-hidden="true" tabindex="-1"></a>    <span class="co"># express.list(model_name) returns up to 100 records by default.</span></span>
-<span id="cb1-135"><a href="#cb1-135" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Supports filter, order_by, limit, offset.</span></span>
-<span id="cb1-136"><a href="#cb1-136" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-137"><a href="#cb1-137" aria-hidden="true" tabindex="-1"></a>    all_tasks <span class="op">=</span> <span class="cf">await</span> db.express.<span class="bu">list</span>(<span class="st">&quot;Task&quot;</span>)</span>
-<span id="cb1-138"><a href="#cb1-138" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(all_tasks) <span class="op">==</span> <span class="dv">2</span>, <span class="st">&quot;Two tasks remain after delete&quot;</span></span>
-<span id="cb1-139"><a href="#cb1-139" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-140"><a href="#cb1-140" aria-hidden="true" tabindex="-1"></a>    <span class="co"># List with ordering. Pass field names in a list.</span></span>
-<span id="cb1-141"><a href="#cb1-141" aria-hidden="true" tabindex="-1"></a>    ordered <span class="op">=</span> <span class="cf">await</span> db.express.<span class="bu">list</span>(<span class="st">&quot;Task&quot;</span>, order_by<span class="op">=</span>[<span class="st">&quot;priority&quot;</span>])</span>
-<span id="cb1-142"><a href="#cb1-142" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> [t[<span class="st">&quot;id&quot;</span>] <span class="cf">for</span> t <span class="kw">in</span> ordered] <span class="op">==</span> [<span class="st">&quot;task-1&quot;</span>, <span class="st">&quot;task-2&quot;</span>]</span>
-<span id="cb1-143"><a href="#cb1-143" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;Listed </span><span class="sc">{</span><span class="bu">len</span>(ordered)<span class="sc">}</span><span class="ss"> tasks&quot;</span>)</span>
-<span id="cb1-144"><a href="#cb1-144" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-145"><a href="#cb1-145" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 6. COUNT -- count records -------------------------------------------</span></span>
-<span id="cb1-146"><a href="#cb1-146" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-147"><a href="#cb1-147" aria-hidden="true" tabindex="-1"></a>    count <span class="op">=</span> <span class="cf">await</span> db.express.count(<span class="st">&quot;Task&quot;</span>)</span>
-<span id="cb1-148"><a href="#cb1-148" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> count <span class="op">==</span> <span class="dv">2</span>, <span class="st">&quot;Two records in total&quot;</span></span>
-<span id="cb1-149"><a href="#cb1-149" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-150"><a href="#cb1-150" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 7. Edge case: create() can fail without an exception ----------------</span></span>
-<span id="cb1-151"><a href="#cb1-151" aria-hidden="true" tabindex="-1"></a>    <span class="co"># The id &quot;task-1&quot; is already used, so this record cannot be saved.</span></span>
-<span id="cb1-152"><a href="#cb1-152" aria-hidden="true" tabindex="-1"></a>    <span class="co"># create() does not raise. It returns &quot;success&quot;: False and an &quot;error&quot;</span></span>
-<span id="cb1-153"><a href="#cb1-153" aria-hidden="true" tabindex="-1"></a>    <span class="co"># text. Check for this, or you may lose data without noticing.</span></span>
-<span id="cb1-154"><a href="#cb1-154" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-155"><a href="#cb1-155" aria-hidden="true" tabindex="-1"></a>    duplicate <span class="op">=</span> <span class="cf">await</span> db.express.create(</span>
-<span id="cb1-156"><a href="#cb1-156" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Task&quot;</span>,</span>
-<span id="cb1-157"><a href="#cb1-157" aria-hidden="true" tabindex="-1"></a>        {<span class="st">&quot;id&quot;</span>: <span class="st">&quot;task-1&quot;</span>, <span class="st">&quot;title&quot;</span>: <span class="st">&quot;Again&quot;</span>, <span class="st">&quot;description&quot;</span>: <span class="st">&quot;Same id&quot;</span>, <span class="st">&quot;priority&quot;</span>: <span class="dv">1</span>},</span>
-<span id="cb1-158"><a href="#cb1-158" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb1-159"><a href="#cb1-159" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> duplicate[<span class="st">&quot;success&quot;</span>] <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb1-160"><a href="#cb1-160" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;UNIQUE constraint failed&quot;</span> <span class="kw">in</span> duplicate[<span class="st">&quot;error&quot;</span>]</span>
-<span id="cb1-161"><a href="#cb1-161" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="cf">await</span> db.express.count(<span class="st">&quot;Task&quot;</span>) <span class="op">==</span> <span class="dv">2</span>, <span class="st">&quot;Nothing was added&quot;</span></span>
-<span id="cb1-162"><a href="#cb1-162" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-163"><a href="#cb1-163" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 8. Edge case: leaving the id out ------------------------------------</span></span>
-<span id="cb1-164"><a href="#cb1-164" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Task declares &quot;id: str&quot;. Nothing stops you from leaving the id out,</span></span>
-<span id="cb1-165"><a href="#cb1-165" aria-hidden="true" tabindex="-1"></a>    <span class="co"># but the saved record has no id, so you cannot read it by id later.</span></span>
-<span id="cb1-166"><a href="#cb1-166" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-167"><a href="#cb1-167" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> db.express.create(</span>
-<span id="cb1-168"><a href="#cb1-168" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Task&quot;</span>, {<span class="st">&quot;title&quot;</span>: <span class="st">&quot;No id&quot;</span>, <span class="st">&quot;description&quot;</span>: <span class="st">&quot;Oops&quot;</span>, <span class="st">&quot;priority&quot;</span>: <span class="dv">9</span>}</span>
-<span id="cb1-169"><a href="#cb1-169" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb1-170"><a href="#cb1-170" aria-hidden="true" tabindex="-1"></a>    no_id <span class="op">=</span> <span class="cf">await</span> db.express.<span class="bu">list</span>(<span class="st">&quot;Task&quot;</span>, <span class="bu">filter</span><span class="op">=</span>{<span class="st">&quot;title&quot;</span>: <span class="st">&quot;No id&quot;</span>})</span>
-<span id="cb1-171"><a href="#cb1-171" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> no_id[<span class="dv">0</span>][<span class="st">&quot;id&quot;</span>] <span class="kw">is</span> <span class="va">None</span>, <span class="st">&quot;Saved without an id&quot;</span></span>
-<span id="cb1-172"><a href="#cb1-172" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-173"><a href="#cb1-173" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Note declares no id field, so the database assigns a number.</span></span>
-<span id="cb1-174"><a href="#cb1-174" aria-hidden="true" tabindex="-1"></a>    <span class="co"># create() does not return that number on SQLite. List to see it.</span></span>
-<span id="cb1-175"><a href="#cb1-175" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> db.express.create(<span class="st">&quot;Note&quot;</span>, {<span class="st">&quot;text&quot;</span>: <span class="st">&quot;First note&quot;</span>})</span>
-<span id="cb1-176"><a href="#cb1-176" aria-hidden="true" tabindex="-1"></a>    notes <span class="op">=</span> <span class="cf">await</span> db.express.<span class="bu">list</span>(<span class="st">&quot;Note&quot;</span>)</span>
-<span id="cb1-177"><a href="#cb1-177" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> notes[<span class="dv">0</span>][<span class="st">&quot;id&quot;</span>] <span class="op">==</span> <span class="dv">1</span>, <span class="st">&quot;Id assigned by the database&quot;</span></span>
-<span id="cb1-178"><a href="#cb1-178" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;Task without an id: </span><span class="sc">{</span>no_id[<span class="dv">0</span>][<span class="st">&#39;id&#39;</span>]<span class="sc">}</span><span class="ss">, first Note id: </span><span class="sc">{</span>notes[<span class="dv">0</span>][<span class="st">&#39;id&#39;</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span>
-<span id="cb1-179"><a href="#cb1-179" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-180"><a href="#cb1-180" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 9. Edge case: old rows from the cache -------------------------------</span></span>
-<span id="cb1-181"><a href="#cb1-181" aria-hidden="true" tabindex="-1"></a>    <span class="co"># With the default settings, a list() after a change can be out of date.</span></span>
-<span id="cb1-182"><a href="#cb1-182" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-183"><a href="#cb1-183" aria-hidden="true" tabindex="-1"></a>    cached_db <span class="op">=</span> DataFlow(database_url<span class="op">=</span><span class="ss">f&quot;sqlite:///</span><span class="sc">{</span>db_path<span class="sc">}</span><span class="ss">&quot;</span>)</span>
-<span id="cb1-184"><a href="#cb1-184" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-185"><a href="#cb1-185" aria-hidden="true" tabindex="-1"></a>    <span class="at">@cached_db.model</span></span>
-<span id="cb1-186"><a href="#cb1-186" aria-hidden="true" tabindex="-1"></a>    <span class="kw">class</span> Tag:</span>
-<span id="cb1-187"><a href="#cb1-187" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span>: <span class="bu">str</span></span>
+<span id="cb1-96"><a href="#cb1-96" aria-hidden="true" tabindex="-1"></a>    <span class="co"># how many records changed. Do not rely on &quot;updated&quot;: it can be</span></span>
+<span id="cb1-97"><a href="#cb1-97" aria-hidden="true" tabindex="-1"></a>    <span class="co"># True when nothing changed.</span></span>
+<span id="cb1-98"><a href="#cb1-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-99"><a href="#cb1-99" aria-hidden="true" tabindex="-1"></a>    updated <span class="op">=</span> <span class="cf">await</span> db.express.update(</span>
+<span id="cb1-100"><a href="#cb1-100" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Task&quot;</span>,</span>
+<span id="cb1-101"><a href="#cb1-101" aria-hidden="true" tabindex="-1"></a>        task1[<span class="st">&quot;id&quot;</span>],</span>
+<span id="cb1-102"><a href="#cb1-102" aria-hidden="true" tabindex="-1"></a>        {<span class="st">&quot;done&quot;</span>: <span class="va">True</span>, <span class="st">&quot;priority&quot;</span>: <span class="dv">0</span>},</span>
+<span id="cb1-103"><a href="#cb1-103" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb1-104"><a href="#cb1-104" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-105"><a href="#cb1-105" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> updated[<span class="st">&quot;rows_affected&quot;</span>] <span class="op">==</span> <span class="dv">1</span>, <span class="st">&quot;One record changed&quot;</span></span>
+<span id="cb1-106"><a href="#cb1-106" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;Updated: </span><span class="sc">{</span>updated<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb1-107"><a href="#cb1-107" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-108"><a href="#cb1-108" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Verify the update persisted</span></span>
+<span id="cb1-109"><a href="#cb1-109" aria-hidden="true" tabindex="-1"></a>    refetched <span class="op">=</span> <span class="cf">await</span> db.express.read(<span class="st">&quot;Task&quot;</span>, task1[<span class="st">&quot;id&quot;</span>])</span>
+<span id="cb1-110"><a href="#cb1-110" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> refetched[<span class="st">&quot;done&quot;</span>] <span class="op">==</span> <span class="dv">1</span>, <span class="st">&quot;Field updated (True is stored as 1)&quot;</span></span>
+<span id="cb1-111"><a href="#cb1-111" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> refetched[<span class="st">&quot;priority&quot;</span>] <span class="op">==</span> <span class="dv">0</span>, <span class="st">&quot;Priority updated&quot;</span></span>
+<span id="cb1-112"><a href="#cb1-112" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> refetched[<span class="st">&quot;title&quot;</span>] <span class="op">==</span> <span class="st">&quot;Learn DataFlow&quot;</span>, <span class="st">&quot;Other fields unchanged&quot;</span></span>
+<span id="cb1-113"><a href="#cb1-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-114"><a href="#cb1-114" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Updating a record that does not exist is not an error</span></span>
+<span id="cb1-115"><a href="#cb1-115" aria-hidden="true" tabindex="-1"></a>    nothing <span class="op">=</span> <span class="cf">await</span> db.express.update(<span class="st">&quot;Task&quot;</span>, <span class="st">&quot;no-such-task&quot;</span>, {<span class="st">&quot;priority&quot;</span>: <span class="dv">0</span>})</span>
+<span id="cb1-116"><a href="#cb1-116" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> nothing[<span class="st">&quot;rows_affected&quot;</span>] <span class="op">==</span> <span class="dv">0</span>, <span class="st">&quot;Nothing changed&quot;</span></span>
+<span id="cb1-117"><a href="#cb1-117" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> nothing[<span class="st">&quot;updated&quot;</span>] <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;So do not trust this value&quot;</span></span>
+<span id="cb1-118"><a href="#cb1-118" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-119"><a href="#cb1-119" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 4. DELETE -- remove a record ----------------------------------------</span></span>
+<span id="cb1-120"><a href="#cb1-120" aria-hidden="true" tabindex="-1"></a>    <span class="co"># express.delete(model_name, id) returns True on success.</span></span>
+<span id="cb1-121"><a href="#cb1-121" aria-hidden="true" tabindex="-1"></a>    <span class="co"># On SQLite it also returns True when no record has that id, so True does</span></span>
+<span id="cb1-122"><a href="#cb1-122" aria-hidden="true" tabindex="-1"></a>    <span class="co"># not prove that anything was deleted. If that matters, read the record</span></span>
+<span id="cb1-123"><a href="#cb1-123" aria-hidden="true" tabindex="-1"></a>    <span class="co"># first. After a delete, read() returns None.</span></span>
+<span id="cb1-124"><a href="#cb1-124" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-125"><a href="#cb1-125" aria-hidden="true" tabindex="-1"></a>    deleted <span class="op">=</span> <span class="cf">await</span> db.express.delete(<span class="st">&quot;Task&quot;</span>, task3[<span class="st">&quot;id&quot;</span>])</span>
+<span id="cb1-126"><a href="#cb1-126" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> deleted <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;Delete returns True&quot;</span></span>
+<span id="cb1-127"><a href="#cb1-127" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-128"><a href="#cb1-128" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Verify deletion</span></span>
+<span id="cb1-129"><a href="#cb1-129" aria-hidden="true" tabindex="-1"></a>    gone <span class="op">=</span> <span class="cf">await</span> db.express.read(<span class="st">&quot;Task&quot;</span>, task3[<span class="st">&quot;id&quot;</span>])</span>
+<span id="cb1-130"><a href="#cb1-130" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> gone <span class="kw">is</span> <span class="va">None</span>, <span class="st">&quot;Deleted record returns None on read&quot;</span></span>
+<span id="cb1-131"><a href="#cb1-131" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-132"><a href="#cb1-132" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="cf">await</span> db.express.delete(<span class="st">&quot;Task&quot;</span>, <span class="st">&quot;no-such-task&quot;</span>) <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;Still True&quot;</span></span>
+<span id="cb1-133"><a href="#cb1-133" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-134"><a href="#cb1-134" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 5. LIST -- fetch multiple records -----------------------------------</span></span>
+<span id="cb1-135"><a href="#cb1-135" aria-hidden="true" tabindex="-1"></a>    <span class="co"># express.list(model_name) returns up to 100 records by default.</span></span>
+<span id="cb1-136"><a href="#cb1-136" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Supports filter, order_by, limit, offset.</span></span>
+<span id="cb1-137"><a href="#cb1-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-138"><a href="#cb1-138" aria-hidden="true" tabindex="-1"></a>    all_tasks <span class="op">=</span> <span class="cf">await</span> db.express.<span class="bu">list</span>(<span class="st">&quot;Task&quot;</span>)</span>
+<span id="cb1-139"><a href="#cb1-139" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(all_tasks) <span class="op">==</span> <span class="dv">2</span>, <span class="st">&quot;Two tasks remain after delete&quot;</span></span>
+<span id="cb1-140"><a href="#cb1-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-141"><a href="#cb1-141" aria-hidden="true" tabindex="-1"></a>    <span class="co"># List with ordering. Pass field names in a list.</span></span>
+<span id="cb1-142"><a href="#cb1-142" aria-hidden="true" tabindex="-1"></a>    ordered <span class="op">=</span> <span class="cf">await</span> db.express.<span class="bu">list</span>(<span class="st">&quot;Task&quot;</span>, order_by<span class="op">=</span>[<span class="st">&quot;priority&quot;</span>])</span>
+<span id="cb1-143"><a href="#cb1-143" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> [t[<span class="st">&quot;id&quot;</span>] <span class="cf">for</span> t <span class="kw">in</span> ordered] <span class="op">==</span> [<span class="st">&quot;task-1&quot;</span>, <span class="st">&quot;task-2&quot;</span>]</span>
+<span id="cb1-144"><a href="#cb1-144" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;Listed </span><span class="sc">{</span><span class="bu">len</span>(ordered)<span class="sc">}</span><span class="ss"> tasks&quot;</span>)</span>
+<span id="cb1-145"><a href="#cb1-145" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-146"><a href="#cb1-146" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 6. COUNT -- count records -------------------------------------------</span></span>
+<span id="cb1-147"><a href="#cb1-147" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-148"><a href="#cb1-148" aria-hidden="true" tabindex="-1"></a>    count <span class="op">=</span> <span class="cf">await</span> db.express.count(<span class="st">&quot;Task&quot;</span>)</span>
+<span id="cb1-149"><a href="#cb1-149" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> count <span class="op">==</span> <span class="dv">2</span>, <span class="st">&quot;Two records in total&quot;</span></span>
+<span id="cb1-150"><a href="#cb1-150" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-151"><a href="#cb1-151" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 7. Edge case: create() can fail without an exception ----------------</span></span>
+<span id="cb1-152"><a href="#cb1-152" aria-hidden="true" tabindex="-1"></a>    <span class="co"># The id &quot;task-1&quot; is already used, so this record cannot be saved.</span></span>
+<span id="cb1-153"><a href="#cb1-153" aria-hidden="true" tabindex="-1"></a>    <span class="co"># In this case create() does not raise. It returns &quot;success&quot;: False and</span></span>
+<span id="cb1-154"><a href="#cb1-154" aria-hidden="true" tabindex="-1"></a>    <span class="co"># an &quot;error&quot; text. Check for this, or you may lose data without noticing.</span></span>
+<span id="cb1-155"><a href="#cb1-155" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-156"><a href="#cb1-156" aria-hidden="true" tabindex="-1"></a>    duplicate <span class="op">=</span> <span class="cf">await</span> db.express.create(</span>
+<span id="cb1-157"><a href="#cb1-157" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Task&quot;</span>,</span>
+<span id="cb1-158"><a href="#cb1-158" aria-hidden="true" tabindex="-1"></a>        {<span class="st">&quot;id&quot;</span>: <span class="st">&quot;task-1&quot;</span>, <span class="st">&quot;title&quot;</span>: <span class="st">&quot;Again&quot;</span>, <span class="st">&quot;description&quot;</span>: <span class="st">&quot;Same id&quot;</span>, <span class="st">&quot;priority&quot;</span>: <span class="dv">1</span>},</span>
+<span id="cb1-159"><a href="#cb1-159" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb1-160"><a href="#cb1-160" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> duplicate[<span class="st">&quot;success&quot;</span>] <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb1-161"><a href="#cb1-161" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;UNIQUE constraint failed&quot;</span> <span class="kw">in</span> duplicate[<span class="st">&quot;error&quot;</span>]</span>
+<span id="cb1-162"><a href="#cb1-162" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="cf">await</span> db.express.count(<span class="st">&quot;Task&quot;</span>) <span class="op">==</span> <span class="dv">2</span>, <span class="st">&quot;Nothing was added&quot;</span></span>
+<span id="cb1-163"><a href="#cb1-163" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-164"><a href="#cb1-164" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Other problems do raise an exception, for example a wrong model name.</span></span>
+<span id="cb1-165"><a href="#cb1-165" aria-hidden="true" tabindex="-1"></a>    <span class="co"># So handle both: the returned &quot;success&quot; value and exceptions.</span></span>
+<span id="cb1-166"><a href="#cb1-166" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb1-167"><a href="#cb1-167" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> db.express.create(<span class="st">&quot;Tsk&quot;</span>, {<span class="st">&quot;id&quot;</span>: <span class="st">&quot;task-9&quot;</span>})</span>
+<span id="cb1-168"><a href="#cb1-168" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Should have raised ValueError&quot;</span></span>
+<span id="cb1-169"><a href="#cb1-169" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb1-170"><a href="#cb1-170" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="st">&quot;TskCreateNode not found&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e)</span>
+<span id="cb1-171"><a href="#cb1-171" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-172"><a href="#cb1-172" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 8. Edge case: leaving the id out ------------------------------------</span></span>
+<span id="cb1-173"><a href="#cb1-173" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Task declares &quot;id: str&quot;. Nothing stops you from leaving the id out,</span></span>
+<span id="cb1-174"><a href="#cb1-174" aria-hidden="true" tabindex="-1"></a>    <span class="co"># but the saved record has no id, so you cannot read it by id later.</span></span>
+<span id="cb1-175"><a href="#cb1-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-176"><a href="#cb1-176" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> db.express.create(</span>
+<span id="cb1-177"><a href="#cb1-177" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Task&quot;</span>, {<span class="st">&quot;title&quot;</span>: <span class="st">&quot;No id&quot;</span>, <span class="st">&quot;description&quot;</span>: <span class="st">&quot;Oops&quot;</span>, <span class="st">&quot;priority&quot;</span>: <span class="dv">9</span>}</span>
+<span id="cb1-178"><a href="#cb1-178" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb1-179"><a href="#cb1-179" aria-hidden="true" tabindex="-1"></a>    no_id <span class="op">=</span> <span class="cf">await</span> db.express.<span class="bu">list</span>(<span class="st">&quot;Task&quot;</span>, <span class="bu">filter</span><span class="op">=</span>{<span class="st">&quot;title&quot;</span>: <span class="st">&quot;No id&quot;</span>})</span>
+<span id="cb1-180"><a href="#cb1-180" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> no_id[<span class="dv">0</span>][<span class="st">&quot;id&quot;</span>] <span class="kw">is</span> <span class="va">None</span>, <span class="st">&quot;Saved without an id&quot;</span></span>
+<span id="cb1-181"><a href="#cb1-181" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-182"><a href="#cb1-182" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Note declares no id field, so the database assigns a number.</span></span>
+<span id="cb1-183"><a href="#cb1-183" aria-hidden="true" tabindex="-1"></a>    <span class="co"># create() does not return that number on SQLite. List to see it.</span></span>
+<span id="cb1-184"><a href="#cb1-184" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> db.express.create(<span class="st">&quot;Note&quot;</span>, {<span class="st">&quot;text&quot;</span>: <span class="st">&quot;First note&quot;</span>})</span>
+<span id="cb1-185"><a href="#cb1-185" aria-hidden="true" tabindex="-1"></a>    notes <span class="op">=</span> <span class="cf">await</span> db.express.<span class="bu">list</span>(<span class="st">&quot;Note&quot;</span>)</span>
+<span id="cb1-186"><a href="#cb1-186" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> notes[<span class="dv">0</span>][<span class="st">&quot;id&quot;</span>] <span class="op">==</span> <span class="dv">1</span>, <span class="st">&quot;Id assigned by the database&quot;</span></span>
+<span id="cb1-187"><a href="#cb1-187" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;Task without an id: </span><span class="sc">{</span>no_id[<span class="dv">0</span>][<span class="st">&#39;id&#39;</span>]<span class="sc">}</span><span class="ss">, first Note id: </span><span class="sc">{</span>notes[<span class="dv">0</span>][<span class="st">&#39;id&#39;</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span>
 <span id="cb1-188"><a href="#cb1-188" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-189"><a href="#cb1-189" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> cached_db.express.create(<span class="st">&quot;Tag&quot;</span>, {<span class="st">&quot;id&quot;</span>: <span class="st">&quot;red&quot;</span>})</span>
-<span id="cb1-190"><a href="#cb1-190" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(<span class="cf">await</span> cached_db.express.<span class="bu">list</span>(<span class="st">&quot;Tag&quot;</span>)) <span class="op">==</span> <span class="dv">1</span></span>
-<span id="cb1-191"><a href="#cb1-191" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> cached_db.express.create(<span class="st">&quot;Tag&quot;</span>, {<span class="st">&quot;id&quot;</span>: <span class="st">&quot;blue&quot;</span>})</span>
-<span id="cb1-192"><a href="#cb1-192" aria-hidden="true" tabindex="-1"></a>    stale <span class="op">=</span> <span class="cf">await</span> cached_db.express.<span class="bu">list</span>(<span class="st">&quot;Tag&quot;</span>)</span>
-<span id="cb1-193"><a href="#cb1-193" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(stale) <span class="op">==</span> <span class="dv">1</span>, <span class="st">&quot;Two tags are saved, but list() still shows one&quot;</span></span>
-<span id="cb1-194"><a href="#cb1-194" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">&quot;With the cache on, list() returned old rows&quot;</span>)</span>
-<span id="cb1-195"><a href="#cb1-195" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> cached_db.close_async()</span>
-<span id="cb1-196"><a href="#cb1-196" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-197"><a href="#cb1-197" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- Cleanup -------------------------------------------------------------</span></span>
-<span id="cb1-198"><a href="#cb1-198" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> db.close_async()</span>
-<span id="cb1-199"><a href="#cb1-199" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-200"><a href="#cb1-200" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span>
-<span id="cb1-201"><a href="#cb1-201" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-202"><a href="#cb1-202" aria-hidden="true" tabindex="-1"></a>tmp_dir.cleanup()</span>
-<span id="cb1-203"><a href="#cb1-203" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-204"><a href="#cb1-204" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;PASS: 01-dataflow/02_express_crud&quot;</span>)</span></code></pre></div>
+<span id="cb1-189"><a href="#cb1-189" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- 9. Edge case: old rows from the cache -------------------------------</span></span>
+<span id="cb1-190"><a href="#cb1-190" aria-hidden="true" tabindex="-1"></a>    <span class="co"># With the default settings, a list() after a change can be out of date.</span></span>
+<span id="cb1-191"><a href="#cb1-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-192"><a href="#cb1-192" aria-hidden="true" tabindex="-1"></a>    cached_db <span class="op">=</span> DataFlow(database_url<span class="op">=</span><span class="ss">f&quot;sqlite:///</span><span class="sc">{</span>db_path<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb1-193"><a href="#cb1-193" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-194"><a href="#cb1-194" aria-hidden="true" tabindex="-1"></a>    <span class="at">@cached_db.model</span></span>
+<span id="cb1-195"><a href="#cb1-195" aria-hidden="true" tabindex="-1"></a>    <span class="kw">class</span> Tag:</span>
+<span id="cb1-196"><a href="#cb1-196" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span>: <span class="bu">str</span></span>
+<span id="cb1-197"><a href="#cb1-197" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-198"><a href="#cb1-198" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> cached_db.express.create(<span class="st">&quot;Tag&quot;</span>, {<span class="st">&quot;id&quot;</span>: <span class="st">&quot;red&quot;</span>})</span>
+<span id="cb1-199"><a href="#cb1-199" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(<span class="cf">await</span> cached_db.express.<span class="bu">list</span>(<span class="st">&quot;Tag&quot;</span>)) <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb1-200"><a href="#cb1-200" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> cached_db.express.create(<span class="st">&quot;Tag&quot;</span>, {<span class="st">&quot;id&quot;</span>: <span class="st">&quot;blue&quot;</span>})</span>
+<span id="cb1-201"><a href="#cb1-201" aria-hidden="true" tabindex="-1"></a>    stale <span class="op">=</span> <span class="cf">await</span> cached_db.express.<span class="bu">list</span>(<span class="st">&quot;Tag&quot;</span>)</span>
+<span id="cb1-202"><a href="#cb1-202" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(stale) <span class="op">==</span> <span class="dv">1</span>, <span class="st">&quot;Two tags are saved, but list() still shows one&quot;</span></span>
+<span id="cb1-203"><a href="#cb1-203" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">&quot;With the cache on, list() returned old rows&quot;</span>)</span>
+<span id="cb1-204"><a href="#cb1-204" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> cached_db.close_async()</span>
+<span id="cb1-205"><a href="#cb1-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-206"><a href="#cb1-206" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -- Cleanup -------------------------------------------------------------</span></span>
+<span id="cb1-207"><a href="#cb1-207" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> db.close_async()</span>
+<span id="cb1-208"><a href="#cb1-208" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-209"><a href="#cb1-209" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span>
+<span id="cb1-210"><a href="#cb1-210" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-211"><a href="#cb1-211" aria-hidden="true" tabindex="-1"></a>tmp_dir.cleanup()</span>
+<span id="cb1-212"><a href="#cb1-212" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-213"><a href="#cb1-213" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;PASS: 01-dataflow/02_express_crud&quot;</span>)</span></code></pre></div>
 <h3 id="step-by-step-explanation">Step-by-Step Explanation</h3>
 <ol type="1">
 <li><p><strong>Setup</strong>: Define a <code>Task</code> model with an
@@ -396,10 +413,10 @@ records without fetching them – useful for pagination
 calculations.</p></li>
 <li><p><strong>Edge cases</strong>: The id <code>task-1</code> is
 already used, so the second <code>create()</code> fails, but only its
-return value says so. Then a task without an id is saved with
-<code>id</code> <code>None</code>. At the end, a second database object
-with the default settings shows how the cache makes <code>list()</code>
-return old rows.</p></li>
+return value says so. A wrong model name does raise an exception. Then a
+task without an id is saved with <code>id</code> <code>None</code>. At
+the end, a second database object with the default settings shows how
+the cache makes <code>list()</code> return old rows.</p></li>
 </ol>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
@@ -445,7 +462,8 @@ coroutine object, not the result.</td>
 <td>Assuming <code>create()</code> worked</td>
 <td>Check that <code>result.get("success")</code> is not
 <code>False</code></td>
-<td>A record that cannot be saved raises no error.</td>
+<td>A duplicate id raises no error on SQLite. Other problems raise an
+exception.</td>
 </tr>
 <tr>
 <td>Passing <code>order_by="priority"</code></td>
@@ -474,8 +492,9 @@ verify the results are sorted correctly.</li>
 fast, simple, and async</li>
 <li>Give every record an <code>id</code>, or declare no <code>id</code>
 field and let the database assign one</li>
-<li><code>create()</code> does not raise when it fails: check for
-<code>"success": False</code></li>
+<li><code>create()</code> can fail in two ways: it returns
+<code>"success": False</code>, or it raises an exception. Handle
+both</li>
 <li><code>read()</code> returns <code>None</code> for missing records
 (no exceptions)</li>
 <li><code>update()</code> modifies only the fields you pass; check

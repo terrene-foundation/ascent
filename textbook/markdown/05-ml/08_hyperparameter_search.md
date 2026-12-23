@@ -79,14 +79,62 @@ All trials are scored on the same test rows, and you keep the highest score. Par
 
 ## Code Walkthrough
 
-The full script is `textbook/python/05-ml/08_hyperparameter_search.py`. It also creates `search`, `registry`, `df`, `schema`, `base_model_spec`, and `eval_spec`, as in Chapter 7. In a `.py` file, lines with `await` must run inside an `async def` function; in a notebook, you can run them as they are.
+The full script is `textbook/python/05-ml/08_hyperparameter_search.py`. In a `.py` file, lines with `await` must run inside an `async def` function; in a notebook, you can run them as they are.
 
-### Step 1: Define a SearchSpace
+### Step 1: Set Up the Pipeline and the Data
+
+```python
+import tempfile
+
+import polars as pl
+
+from kailash.db.connection import ConnectionManager
+from kailash_ml import FeatureField, FeatureSchema
+from kailash_ml.engines.feature_store import FeatureStore
+from kailash_ml.engines.model_registry import LocalFileArtifactStore, ModelRegistry
+from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec, TrainingPipeline
+
+conn = ConnectionManager("sqlite:///:memory:")
+await conn.initialize()
+
+registry = ModelRegistry(conn, LocalFileArtifactStore(tempfile.mkdtemp()))
+fs = FeatureStore(conn)
+await fs.initialize()
+pipeline = TrainingPipeline(feature_store=fs, registry=registry)
+
+df = pl.DataFrame({
+    "entity_id": [f"e{i}" for i in range(150)],
+    "feat_a": [float(i % 8) for i in range(150)],
+    "feat_b": [float(i * 0.3) for i in range(150)],
+    "target": [i % 2 for i in range(150)],
+})
+
+schema = FeatureSchema(
+    name="hp_search_demo",
+    features=[
+        FeatureField(name="feat_a", dtype="float64"),
+        FeatureField(name="feat_b", dtype="float64"),
+    ],
+    entity_id_column="entity_id",
+)
+
+# The search changes these settings from trial to trial
+base_model_spec = ModelSpec(
+    model_class="sklearn.ensemble.RandomForestClassifier",
+    hyperparameters={"random_state": 42},
+    framework="sklearn",
+)
+eval_spec = EvalSpec(metrics=["accuracy"], split_strategy="holdout", test_size=0.2)
+```
+
+### Step 2: Define a SearchSpace
 
 ```python
 from kailash_ml.engines.hyperparameter_search import (
     HyperparameterSearch, SearchSpace, ParamDistribution, SearchConfig,
 )
+
+search = HyperparameterSearch(pipeline)
 
 space = SearchSpace(params=[
     ParamDistribution(name="n_estimators", type="int_uniform", low=5, high=30),
@@ -94,7 +142,7 @@ space = SearchSpace(params=[
 ])
 ```
 
-### Step 2: Preview Samples
+### Step 3: Preview Samples
 
 ```python
 # Exhaustive grid
@@ -109,7 +157,7 @@ for sample in random_samples:
     assert sample["max_depth"] in [3, 5, 7]
 ```
 
-### Step 3: Configure and Run Random Search
+### Step 4: Configure and Run Random Search
 
 ```python
 config = SearchConfig(
@@ -140,7 +188,7 @@ winner = await registry.get_model(
 assert winner.stage == "staging"
 ```
 
-### Step 4: Grid Search
+### Step 5: Grid Search
 
 ```python
 small_space = SearchSpace(params=[
@@ -166,7 +214,7 @@ grid_result = await search.search(
 assert len(grid_result.all_trials) == 2  # 2 choices for max_depth
 ```
 
-### Step 5: Minimization
+### Step 6: Minimization
 
 ```python
 min_config = SearchConfig(
@@ -188,6 +236,8 @@ min_result = await search.search(
 best_acc = min_result.best_metrics["accuracy"]
 for trial in min_result.all_trials:
     assert best_acc <= trial.metrics["accuracy"]
+
+await conn.close()
 ```
 
 ## Common Mistakes

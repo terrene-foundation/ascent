@@ -145,6 +145,9 @@ try:
 except ValueError:
     pass  # Expected
 
+# min_confidence is checked only for NaN and Inf.  Choose a value between 0
+# and 1 yourself: with a negative value, every answer passes.
+
 # ════════════════════════════════════════════════════════════════════════
 # Part D: CostTracker (Guardrail 2 — Cost Budget)
 # ════════════════════════════════════════════════════════════════════════
@@ -172,6 +175,11 @@ assert call["output_tokens"] == 50
 # the budget is already paid for.  Costs are estimates: set
 # KAILASH_ML_LLM_COST_INPUT_PER_1K and KAILASH_ML_LLM_COST_OUTPUT_PER_1K to
 # match your provider.
+#
+# record() accepts any token count and any price, and a wrong one makes the
+# total wrong, so the budget may never stop you.  Before you record a call,
+# check that token counts are whole numbers, 0 or more, and that prices are
+# finite numbers, 0 or more.
 try:
     tracker.record("test-model", input_tokens=100000, output_tokens=100000)
     assert False, "Should raise GuardrailBudgetExceededError"

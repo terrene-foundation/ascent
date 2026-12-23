@@ -52,10 +52,11 @@ Deployment</a></li>
 <h3 id="concept-1-signatures-define-agent-behavior">Concept 1:
 Signatures Define Agent Behavior</h3>
 <p>A <code>Signature</code> declares what the agent receives
-(InputFields) and what it must produce (OutputFields). The docstring
-becomes the system prompt, <code>__intent__</code> describes the agent’s
-purpose, and <code>__guidelines__</code> provide behavioral constraints.
-The LLM reasons about these fields – it is never hardcoded.</p>
+(InputFields) and what it must produce (OutputFields). For an agent
+built from the signature, the docstring becomes the system prompt,
+<code>__intent__</code> describes the agent’s purpose, and
+<code>__guidelines__</code> provide behavioral constraints. The LLM
+reasons about these fields – it is never hardcoded.</p>
 <ul>
 <li><strong>What</strong>: A declarative specification of agent inputs,
 outputs, intent, and guidelines</li>
@@ -111,11 +112,17 @@ href="04_governed_pipeline.html">Chapter 4</a>).</p>
 </blockquote>
 <h3 id="concept-4-budget-governed-agents">Concept 4: Budget-Governed
 Agents</h3>
-<p>In production, agents must have a cost budget. The
-<code>Delegate</code> class accepts <code>budget_usd</code>. It
-estimates the cost after each step, and stops when the budget is used
-up. Without a budget, a runaway agent could consume unlimited API
-credits.</p>
+<p>In production, agents need a cost budget. The <code>Delegate</code>
+class accepts <code>budget_usd</code>. It estimates the cost when a run
+ends, and refuses to start the next run if the budget is used up.</p>
+<blockquote>
+<p><strong>Not a hard limit:</strong> one run can call the model many
+times, and the cost is added up only after the whole run. So a single
+run can cost more than <code>budget_usd</code>. The cost is also an
+estimate. Set a small <code>max_turns</code>, and set a spending limit
+in your account with the model provider. That limit works even if your
+code does not.</p>
+</blockquote>
 <h3 id="key-api">Key API</h3>
 <table style="width:100%;">
 <colgroup>
@@ -176,7 +183,7 @@ credits.</p>
 <td><code>model</code>, <code>adapter</code>, <code>tools</code>,
 <code>budget_usd</code>, <code>system_prompt</code></td>
 <td><code>Delegate</code></td>
-<td>Autonomous agent with a budget</td>
+<td>Autonomous agent, budget checked per run</td>
 </tr>
 <tr>
 <td><code>MLToolProtocol</code></td>
@@ -232,10 +239,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;question&quot;</span> <span class="kw">in</span> DataAnalystSignature._signature_inputs</span>
 <span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;analysis&quot;</span> <span class="kw">in</span> DataAnalystSignature._signature_outputs</span></code></pre></div>
-<p>The signature tells the LLM exactly what role it plays, what it
-receives, and what it must produce. The <code>__guidelines__</code> list
-constrains behavior – the agent will profile data before analysis
-because the guideline says so, not because code forces it.</p>
+<p>The signature describes the role, what the agent receives, and what
+it must produce. The <code>__guidelines__</code> list guides a model,
+but it does not force it: a model can still skip the profiling step.</p>
+<p>This signature is a separate example. <code>Delegate</code>, which
+runs the live agent below, does not read it. <code>Delegate</code>
+follows its own <code>system_prompt</code>, so the instruction to
+profile first is written there again.</p>
 <h3 id="wrap-ml-engines-as-tools">Wrap ML Engines as Tools</h3>
 <p>A tool is an async function that returns text. Here each tool calls
 the DataExplorer engine and returns a short JSON summary. Keep the
@@ -362,7 +372,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="kw">not</span> <span class="bu">isinstance</span>(CreditModelTools(), AgentInfusionProtocol)</span></code></pre></div>
 <h3 id="run-the-agent-with-a-budget">Run the Agent with a Budget</h3>
 <p><code>Delegate</code> runs the loop: ask the model, run the tool it
-chose, send the result back, repeat. Always set <code>budget_usd</code>.
+chose, send the result back, repeat. Always set <code>budget_usd</code>
+and a small <code>max_turns</code>. One run can still go over the
+budget, so set a spending limit with the model provider too.
 <code>get_adapter_for_model()</code> picks the provider from the model
 name. The live call runs only if you have set a model and its API key in
 <code>.env</code>:</p>
@@ -393,13 +405,16 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 <span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>        model<span class="op">=</span>live_model,</span>
 <span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>        adapter<span class="op">=</span>get_adapter_for_model(live_model),</span>
 <span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>        tools<span class="op">=</span>registry,</span>
-<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>        system_prompt<span class="op">=</span><span class="st">&quot;You are a data analyst. Use the tools to answer questions.&quot;</span>,</span>
-<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>        max_turns<span class="op">=</span><span class="dv">5</span>,</span>
-<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>        budget_usd<span class="op">=</span><span class="fl">0.10</span>,</span>
-<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>    asyncio.run(ask(analyst, <span class="st">&quot;How did flat prices change from 2023 to 2024?&quot;</span>))</span>
-<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
-<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">&quot;Live call skipped: set DEFAULT_LLM_MODEL and its API key in .env to try it.&quot;</span>)</span></code></pre></div>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>        system_prompt<span class="op">=</span>(</span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;You are a data analyst. Use the tools to answer questions. &quot;</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;Always profile the data before you analyze it.&quot;</span></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>        max_turns<span class="op">=</span><span class="dv">5</span>,</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>        budget_usd<span class="op">=</span><span class="fl">0.10</span>,</span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>    asyncio.run(ask(analyst, <span class="st">&quot;How did flat prices change from 2023 to 2024?&quot;</span>))</span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">&quot;Live call skipped: set DEFAULT_LLM_MODEL and its API key in .env to try it.&quot;</span>)</span></code></pre></div>
 <p>Pass a <code>ToolRegistry</code>, as above. <code>Delegate</code>
 also accepts a plain list of functions without an error, but the agent
 then has no tools at all.</p>
@@ -426,7 +441,12 @@ then has no tools at all.</p>
 <tr>
 <td>Missing <code>budget_usd</code></td>
 <td>Always set <code>budget_usd</code> on Delegate</td>
-<td>Runaway agents can consume unlimited API credits</td>
+<td>Without it, no run is ever refused for its cost</td>
+</tr>
+<tr>
+<td>Trusting <code>budget_usd</code> alone</td>
+<td>Also set a limit with the provider</td>
+<td>One run can cost more than the budget</td>
 </tr>
 <tr>
 <td>Hardcoded tool selection</td>
@@ -455,10 +475,10 @@ include?</li>
 one for TrainingPipeline training, and one for ModelVisualizer charting.
 Each should be an async function that returns text. Register each one
 with a clear description.</li>
-<li>Why is <code>budget_usd</code> mandatory in production? Calculate
-the worst-case output cost of an agent with 20 reasoning steps using a
-model that costs $0.015 per 1K output tokens, assuming 500 tokens per
-step.</li>
+<li>Why should you set <code>budget_usd</code> in production, and why is
+it not enough alone? Calculate the worst-case output cost of an agent
+with 20 reasoning steps using a model that costs $0.015 per 1K output
+tokens, assuming 500 tokens per step.</li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
@@ -470,8 +490,10 @@ registered with a clear description</li>
 never decide.</li>
 <li>MLToolProtocol and AgentInfusionProtocol list methods. They are not
 a security check</li>
-<li>Always set <code>budget_usd</code> on production agents to cap LLM
-API costs</li>
+<li>Always set <code>budget_usd</code>, but one run can go over it. A
+limit with the model provider is the real cap</li>
+<li><code>Delegate</code> follows its <code>system_prompt</code>, not a
+signature that you define elsewhere</li>
 <li>The core agent loop is: reason, call a tool, observe the result,
 repeat</li>
 </ul>

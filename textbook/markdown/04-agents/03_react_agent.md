@@ -6,7 +6,7 @@ The **ReActAgent** implements the Reason-Act-Observe pattern for autonomous mult
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-2 (Delegate, SimpleQA)
 - Understanding of `BaseAgent` and `AsyncSingleShotStrategy` (Chapter 2)

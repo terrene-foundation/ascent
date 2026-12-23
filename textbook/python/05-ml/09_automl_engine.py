@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import math
+import os
 import tempfile
 
 import polars as pl
@@ -39,6 +40,23 @@ from kailash_ml.engines.feature_store import FeatureStore
 from kailash_ml.engines.hyperparameter_search import HyperparameterSearch
 from kailash_ml.engines.model_registry import LocalFileArtifactStore, ModelRegistry
 from kailash_ml.engines.training_pipeline import EvalSpec, TrainingPipeline
+
+
+def record_checked(
+    tracker: LLMCostTracker, model: str, input_tokens: int, output_tokens: int
+) -> None:
+    # record() does not check these numbers, so check them first
+    for tokens in (input_tokens, output_tokens):
+        if not isinstance(tokens, int) or tokens < 0:
+            raise ValueError("Token counts must be whole numbers, 0 or more")
+    for name in (
+        "KAILASH_ML_LLM_COST_INPUT_PER_1K",
+        "KAILASH_ML_LLM_COST_OUTPUT_PER_1K",
+    ):
+        price = float(os.environ.get(name, "0"))
+        if not math.isfinite(price) or price < 0:
+            raise ValueError(f"{name} must be a finite number, 0 or more")
+    tracker.record(model, input_tokens=input_tokens, output_tokens=output_tokens)
 
 
 async def main() -> None:
@@ -196,23 +214,38 @@ async def main() -> None:
         # paid for.  The prices are estimates: set
         # KAILASH_ML_LLM_COST_INPUT_PER_1K and
         # KAILASH_ML_LLM_COST_OUTPUT_PER_1K to match your provider.
+        #
+        # record() accepts any token count and any price, and a wrong one
+        # makes the total wrong, so the budget may never stop you.
+        # record_checked(), at the top of this file, checks them first.
 
         tracker = LLMCostTracker(max_budget_usd=0.10)
         assert tracker.total_spent == 0.0
 
         # Record a small call
-        tracker.record("test-model", input_tokens=100, output_tokens=50)
+        record_checked(tracker, "test-model", input_tokens=100, output_tokens=50)
         assert tracker.total_spent > 0.0
         assert len(tracker.calls) == 1
 
         # Budget exceeded raises LLMBudgetExceededError
         try:
-            tracker.record("test-model", input_tokens=100000, output_tokens=100000)
+            record_checked(
+                tracker, "test-model", input_tokens=100000, output_tokens=100000
+            )
             assert False, "Should raise LLMBudgetExceededError"
         except LLMBudgetExceededError:
             pass  # Expected
 
-        # ── 7. LLMCostTracker — validation ───────────────────────────────
+        # A wrong token count is refused before it reaches the total
+        spent_before = tracker.total_spent
+        try:
+            record_checked(tracker, "test-model", input_tokens=-1, output_tokens=0)
+            assert False, "Should refuse a negative token count"
+        except ValueError:
+            pass  # Expected
+        assert tracker.total_spent == spent_before
+
+        # ── 7. LLMCostTracker — budget validation ───────────────────────────────
 
         try:
             LLMCostTracker(max_budget_usd=-1.0)

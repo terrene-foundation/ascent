@@ -6,7 +6,7 @@ The **ChainOfThoughtAgent** decomposes complex problems into five explicit reaso
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-3 (Delegate, SimpleQA, ReAct)
 - Understanding of the difference between single-shot and multi-cycle strategies
