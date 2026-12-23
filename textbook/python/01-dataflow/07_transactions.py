@@ -69,9 +69,12 @@ DEBIT = (
     "UPDATE accounts SET balance_cents = balance_cents - ? "
     "WHERE id = ? AND currency = ? AND balance_cents >= ?"
 )
+# 9223372036854775807 is the largest whole number SQLite can store. Above it,
+# SQLite can switch to a float, which loses cents. So a credit that does not
+# fit must match no row.
 CREDIT = (
     "UPDATE accounts SET balance_cents = balance_cents + ? "
-    "WHERE id = ? AND currency = ?"
+    "WHERE id = ? AND currency = ? AND balance_cents <= 9223372036854775807 - ?"
 )
 
 
@@ -114,7 +117,13 @@ async def transfer(
             amount_cents,
         )
         await change_one(
-            tx, "Cannot credit the recipient", CREDIT, amount_cents, target, currency
+            tx,
+            "Cannot credit the recipient",
+            CREDIT,
+            amount_cents,
+            target,
+            currency,
+            amount_cents,
         )
 
 
@@ -179,7 +188,7 @@ async def main():
 
     async with conn.transaction() as tx:
         await change_one(tx, "Debit failed", DEBIT, 20_000, "alice", "SGD", 20_000)
-        await change_one(tx, "Credit failed", CREDIT, 20_000, "bob", "SGD")
+        await change_one(tx, "Credit failed", CREDIT, 20_000, "bob", "SGD", 20_000)
 
     # The block ended normally, so both changes were saved
     assert await balance("alice") == 80_000
@@ -199,6 +208,17 @@ async def main():
 
     # Alice does not have this much money
     await assert_rejected(conn, "alice", "bob", 999_900, "Cannot debit the sender")
+
+    # A credit that does not fit is refused, and no cents are lost
+    huge = 9_223_372_036_854_775_807
+    try:
+        async with conn.transaction() as tx:
+            await change_one(tx, "Too large", CREDIT, huge, "bob", "SGD", huge)
+    except ValueError as e:
+        assert str(e) == "Too large"
+    else:
+        raise AssertionError("A balance that is too large was accepted")
+    assert await balance("bob") == 70_000
 
     # These are refused before a transaction starts
     for bad_amount in (0, -5_000, 25.5):
@@ -232,14 +252,16 @@ async def main():
     # savepoint are kept.
 
     async with conn.transaction() as tx:
-        await change_one(tx, "Credit failed", CREDIT, 5_000, "alice", "SGD")
+        await change_one(tx, "Credit failed", CREDIT, 5_000, "alice", "SGD", 5_000)
 
         await tx.execute("SAVEPOINT before_bonus")
         # A mistake: far too much money
-        await change_one(tx, "Credit failed", CREDIT, 100_000_000, "bob", "SGD")
+        await change_one(
+            tx, "Credit failed", CREDIT, 100_000_000, "bob", "SGD", 100_000_000
+        )
         await tx.execute("ROLLBACK TO SAVEPOINT before_bonus")
 
-        await change_one(tx, "Credit failed", CREDIT, 2_500, "bob", "SGD")
+        await change_one(tx, "Credit failed", CREDIT, 2_500, "bob", "SGD", 2_500)
 
     assert await balance("alice") == 85_000, "Change before the savepoint is kept"
     assert await balance("bob") == 72_500, "Only the correct bonus is saved"
@@ -251,7 +273,7 @@ async def main():
 
     try:
         async with conn.transaction() as outer:
-            await change_one(outer, "Credit failed", CREDIT, 100, "alice", "SGD")
+            await change_one(outer, "Credit failed", CREDIT, 100, "alice", "SGD", 100)
             async with conn.transaction():
                 pass
         assert False, "Should have raised OperationalError"

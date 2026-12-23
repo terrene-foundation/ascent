@@ -187,7 +187,7 @@ assert low_cost_verdict.allowed is True
 held_verdict = engine.verify_action("D1-R1-T1-R1", "provision", {"cost": 6000.0})
 assert held_verdict.level == "held"
 assert held_verdict.allowed is False
-assert held_verdict.is_blocked is False  # So check allowed, not is_blocked
+assert held_verdict.is_blocked is False  # So do not decide with is_blocked
 
 # Above max_spend_usd (10000) the action is blocked.
 over_verdict = engine.verify_action("D1-R1-T1-R1", "provision", {"cost": 20000.0})
@@ -232,7 +232,10 @@ assert secret_decision.step_failed == 2
 
 # ── 10. GovernanceVerdict properties ────────────────────────────────
 
-assert verdict.allowed is True  # auto_approved or flagged = True
+# allowed is True for "auto_approved" and also for "flagged". The engine stops
+# checking when it flags a cost, so the other limits may not be met. To decide,
+# compare the level with "auto_approved".
+assert verdict.allowed is True
 assert verdict.is_held is False
 assert verdict.is_blocked is False
 

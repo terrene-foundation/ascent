@@ -40,7 +40,7 @@ flowchart TD
 
 ### Concept 2: verify_action() -- The Primary Decision API
 
-`verify_action()` combines vacancy checks, envelope evaluation, and gradient classification into a single call. It returns a `GovernanceVerdict` with a level (`auto_approved`, `flagged`, `held`, `blocked`) and an `allowed` boolean.
+`verify_action()` combines vacancy checks, envelope evaluation, and gradient classification into a single call. It returns a `GovernanceVerdict` with a level (`auto_approved`, `flagged`, `held`, `blocked`) and an `allowed` boolean. `allowed` is `True` for `auto_approved` and for `flagged`.
 
 - **What**: A method that evaluates whether a role can perform a specific action
 - **Why**: Action authorization requires checking multiple governance dimensions (vacancy, envelope, clearance) -- the engine does this atomically
@@ -269,14 +269,16 @@ assert low_cost_verdict.allowed is True
 held_verdict = engine.verify_action("D1-R1-T1-R1", "provision", {"cost": 6000.0})
 assert held_verdict.level == "held"
 assert held_verdict.allowed is False
-assert held_verdict.is_blocked is False  # So check allowed, not is_blocked
+assert held_verdict.is_blocked is False  # So do not decide with is_blocked
 
 # Above max_spend_usd (10000) the action is blocked
 over_verdict = engine.verify_action("D1-R1-T1-R1", "provision", {"cost": 20000.0})
 assert over_verdict.level == "blocked"
 ```
 
-Passing a `cost` in the context dict triggers financial envelope checks. $100 is within the Lead's $10K limit for one action, so it is approved. $6,000 is held: a person must approve it first, so your code must not run it yet. Always decide with `verdict.allowed`. `is_blocked` is `False` for a held action.
+Passing a `cost` in the context dict triggers financial envelope checks. $100 is within the Lead's $10K limit for one action, so it is approved. $6,000 is held: a person must approve it first, so your code must not run it yet. `is_blocked` is `False` for a held action, so do not decide with it.
+
+> **Go ahead only when `verdict.level == "auto_approved"`.** A cost near the limit is `flagged`, and `allowed` is then still `True`. But the engine stops checking at that point, so the limits on hours, paths and channels may not be met.
 
 > **Not a budget:** `max_spend_usd` and `requires_approval_above_usd` apply to each action. The engine keeps no running total, so many small actions can together cost far more than the limit. Record the total in your own accounts, and refuse an action when the total would go over your budget.
 
@@ -380,7 +382,7 @@ assert engine.get_node("D1-R1-T1-R1") is not None
 - Both decision APIs are fail-closed: exceptions produce BLOCKED/DENY verdicts
 - A role without an envelope has no limits, and an unknown address is approved. Check both yourself
 - Spending limits apply to each action. Keep the total yourself
-- Run an action only when `verdict.allowed` is `True`. A held action is not blocked, but it must wait
+- Run an action only when `verdict.level` is `auto_approved`. A held action must wait, and a flagged one may break a limit that was not checked
 - All public methods acquire a lock for thread safety
 - Verdicts serialize to dictionaries for audit trails
 - The engine accepts either OrgDefinition (compiles internally) or pre-compiled CompiledOrg

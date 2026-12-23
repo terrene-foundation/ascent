@@ -285,25 +285,28 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>            role_address<span class="op">=</span>context.role_address, action<span class="op">=</span>action,</span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>        ))</span>
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    verdict <span class="op">=</span> engine_ref.verify_action(context.role_address, action, details)</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># &quot;held&quot; means a person must approve first, so it must not run either</span></span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> verdict.allowed:</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> GovernanceBlockedError(verdict)</span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f&quot;Action &#39;</span><span class="sc">{</span>action<span class="sc">}</span><span class="ss">&#39; executed successfully&quot;</span></span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> agent_perform_action(ctx, engine, <span class="st">&quot;deploy&quot;</span>)</span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;successfully&quot;</span> <span class="kw">in</span> result</span>
-<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="co"># A $75 deploy is above the $50 approval limit, so it is held</span></span>
-<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>    agent_perform_action(ctx, engine, <span class="st">&quot;deploy&quot;</span>, {<span class="st">&quot;cost&quot;</span>: <span class="fl">75.0</span>})</span>
-<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Should raise GovernanceBlockedError&quot;</span></span>
-<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> GovernanceBlockedError <span class="im">as</span> e:</span>
-<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> e.verdict.level <span class="op">==</span> <span class="st">&quot;held&quot;</span></span>
-<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> e.verdict.is_blocked <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
-<p>Decide with <code>verdict.allowed</code>, not with
-<code>verdict.is_blocked</code>. A held action is not “blocked”, so a
-check of <code>is_blocked</code> would let it run before a person
-approves it.</p>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># &quot;held&quot; means a person must approve first, so it must not run either.</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># &quot;flagged&quot; does not run here: the engine may not have checked every limit.</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> verdict.level <span class="op">!=</span> <span class="st">&quot;auto_approved&quot;</span>:</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> GovernanceBlockedError(verdict)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f&quot;Action &#39;</span><span class="sc">{</span>action<span class="sc">}</span><span class="ss">&#39; executed successfully&quot;</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> agent_perform_action(ctx, engine, <span class="st">&quot;deploy&quot;</span>)</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;successfully&quot;</span> <span class="kw">in</span> result</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="co"># A $75 deploy is above the $50 approval limit, so it is held</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    agent_perform_action(ctx, engine, <span class="st">&quot;deploy&quot;</span>, {<span class="st">&quot;cost&quot;</span>: <span class="fl">75.0</span>})</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Should raise GovernanceBlockedError&quot;</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> GovernanceBlockedError <span class="im">as</span> e:</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> e.verdict.level <span class="op">==</span> <span class="st">&quot;held&quot;</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> e.verdict.is_blocked <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
+<p>Go ahead only when <code>verdict.level</code> is
+<code>auto_approved</code>. A held action is not “blocked”, so
+<code>is_blocked</code> is not a safe test. <code>verdict.allowed</code>
+is not enough either: it is also <code>True</code> for
+<code>flagged</code>, and the engine may not have checked every limit
+then.</p>
 <h3 id="posture-capped-clearance">Posture-capped clearance</h3>
 <div class="sourceCode" id="cb7"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># SUPERVISED ceiling = CONFIDENTIAL, role max = RESTRICTED → effective = RESTRICTED</span></span>
