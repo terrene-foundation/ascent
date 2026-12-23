@@ -23,7 +23,7 @@ GovernanceContext is an immutable (frozen) dataclass that captures a role's gove
 
 ### Concept 2: Trust Posture Capping
 
-The effective clearance level is the minimum of the role's granted clearance and the posture ceiling. Higher trust postures (DELEGATED) have higher ceilings; lower postures (PSEUDO_AGENT) cap clearance to PUBLIC regardless of what was granted.
+The effective clearance level is the minimum of the role's granted clearance and the posture ceiling. Higher trust postures (AUTONOMOUS) have higher ceilings; lower postures (PSEUDO) cap clearance to PUBLIC regardless of what was granted.
 
 - **What**: A mechanism that limits effective clearance based on the operational trust posture
 - **Why**: Even a highly-cleared agent running in a low-trust mode should not access sensitive data
@@ -32,7 +32,7 @@ The effective clearance level is the minimum of the role's granted clearance and
 
 ### Concept 3: The Check-Before-Action Pattern
 
-Agents follow a two-step pattern: (1) quick check against the context's `allowed_actions` set (no engine call), then (2) full verification through `engine.verify_action()` for the audit trail. If either step blocks, the agent raises `GovernanceBlockedError`.
+Agents follow a two-step pattern: (1) quick check against the context's `allowed_actions` set (no engine call), then (2) full verification through `engine.verify_action()` for the audit trail. If either step does not allow the action, the agent raises `GovernanceBlockedError`. That includes a `held` verdict: a person must approve it first.
 
 - **What**: A defense-in-depth pattern where agents verify governance before every action
 - **Why**: Quick local checks are fast but may miss dynamic state; full engine verification is authoritative but slower — combining both gives speed and correctness
@@ -57,8 +57,8 @@ GovernanceContext enforces three security invariants: (1) frozen — no attribut
 | `ctx.posture` | `TrustPosture` | Trust posture level |
 | `ctx.effective_envelope` | `ConstraintEnvelopeConfig` | Effective constraint envelope |
 | `ctx.allowed_actions` | `frozenset[str]` | Permitted actions |
-| `ctx.clearance` | `RoleClearance | None` | Clearance grant |
-| `ctx.effective_clearance_level` | `ConfidentialityLevel | None` | Posture-capped clearance |
+| `ctx.clearance` | `RoleClearance \| None` | Clearance grant |
+| `ctx.effective_clearance_level` | `ConfidentialityLevel \| None` | Posture-capped clearance |
 | `ctx.compartments` | `frozenset[str]` | Accessible compartments |
 | `ctx.to_dict()` | → `dict` | Safe serialization for logging |
 | `GovernanceContext.from_dict()` | `dict` → `GovernanceContext` | Reconstruct (emits warning) |
@@ -114,7 +114,10 @@ engine.set_role_envelope(RoleEnvelope(
     envelope=ConstraintEnvelopeConfig(
         id="env-deploy-agent",
         confidentiality_clearance=ConfidentialityLevel.RESTRICTED,
-        financial=FinancialConstraintConfig(max_spend_usd=100.0),
+        financial=FinancialConstraintConfig(
+            max_spend_usd=100.0,
+            requires_approval_above_usd=50.0,
+        ),
         operational=OperationalConstraintConfig(
             allowed_actions=["read", "deploy", "rollback"],
             blocked_actions=["delete_production", "approve"],
@@ -137,7 +140,7 @@ assert ctx.role_address == "D1-R1-T1-R1-R1"
 
 ```python
 try:
-    ctx.posture = TrustPosture.DELEGATED
+    ctx.posture = TrustPosture.AUTONOMOUS
 except AttributeError:
     pass  # Expected: frozen=True prevents mutation
 ```
@@ -152,29 +155,40 @@ assert "delete_production" not in ctx.allowed_actions
 ### The check-before-action pattern
 
 ```python
-def agent_perform_action(context, engine_ref, action):
+def agent_perform_action(context, engine_ref, action, details=None):
     if action not in context.allowed_actions:
         raise GovernanceBlockedError(GovernanceVerdict(
             level="blocked", reason=f"Action '{action}' not in allowed_actions",
             role_address=context.role_address, action=action,
         ))
-    verdict = engine_ref.verify_action(context.role_address, action)
-    if verdict.is_blocked:
+    verdict = engine_ref.verify_action(context.role_address, action, details)
+    # "held" means a person must approve first, so it must not run either
+    if not verdict.allowed:
         raise GovernanceBlockedError(verdict)
     return f"Action '{action}' executed successfully"
 
 result = agent_perform_action(ctx, engine, "deploy")
 assert "successfully" in result
+
+# A $75 deploy is above the $50 approval limit, so it is held
+try:
+    agent_perform_action(ctx, engine, "deploy", {"cost": 75.0})
+    assert False, "Should raise GovernanceBlockedError"
+except GovernanceBlockedError as e:
+    assert e.verdict.level == "held"
+    assert e.verdict.is_blocked is False
 ```
+
+Decide with `verdict.allowed`, not with `verdict.is_blocked`. A held action is not "blocked", so a check of `is_blocked` would let it run before a person approves it.
 
 ### Posture-capped clearance
 
 ```python
-# SUPERVISED ceiling = RESTRICTED → effective = RESTRICTED
+# SUPERVISED ceiling = CONFIDENTIAL, role max = RESTRICTED → effective = RESTRICTED
 assert ctx.effective_clearance_level == ConfidentialityLevel.RESTRICTED
 
-# PSEUDO_AGENT ceiling = PUBLIC → effective = PUBLIC
-pseudo_ctx = engine.get_context(role_address="D1-R1-T1-R1-R1", posture=TrustPosture.PSEUDO_AGENT)
+# PSEUDO ceiling = PUBLIC → effective = PUBLIC
+pseudo_ctx = engine.get_context(role_address="D1-R1-T1-R1-R1", posture=TrustPosture.PSEUDO)
 assert pseudo_ctx.effective_clearance_level == ConfidentialityLevel.PUBLIC
 ```
 
@@ -192,6 +206,6 @@ except TypeError as e:
 
 1. **Add a second agent role** — Define a "monitor-agent" under the deploy team with read-only actions. Create its context and verify it cannot deploy.
 
-2. **Budget checking** — Extend `agent_perform_action` to check `ctx.effective_envelope.financial.max_spend_usd` before allowing actions that cost money. Simulate a $150 action and verify it raises GovernanceBlockedError.
+2. **Budget checking** — Extend the quick check in `agent_perform_action` to compare the cost with `ctx.effective_envelope.financial.max_spend_usd` before it calls the engine. Simulate a $150 action and verify it raises GovernanceBlockedError.
 
-3. **Posture comparison** — Get contexts for the same role at all three posture levels (DELEGATED, SUPERVISED, PSEUDO_AGENT). Create a table showing effective clearance level and allowed compartments at each posture.
+3. **Posture comparison** — Get contexts for the same role at three posture levels (AUTONOMOUS, SUPERVISED, PSEUDO). Create a table showing effective clearance level and allowed compartments at each posture.

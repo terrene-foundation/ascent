@@ -31,26 +31,24 @@
 <h1 id="chapter-9-automlengine">Chapter 9: AutoMLEngine</h1>
 <h2 id="overview">Overview</h2>
 <p>AutoMLEngine automates the full model selection process. It
-quick-trains multiple model families, ranks them by a target metric,
-runs deep hyperparameter search on the top candidate, and optionally
-augments the process with AI agent recommendations. The engine supports
-a “double opt-in” pattern for agent features: you must both install
-<code>kailash-ml[agents]</code> and set <code>agent=True</code> in the
-config.</p>
+quick-trains multiple model families, ranks them by a target metric, and
+runs a hyperparameter search on the top candidate. It works without an
+LLM. The config also has settings for AI agents, but in kailash-ml 0.9.0
+they have no effect.</p>
 <p>This chapter covers:</p>
 <ul>
 <li>Configuring AutoML with <code>AutoMLConfig</code> (task type,
-metric, strategy, agent settings)</li>
+metric, strategy)</li>
+<li>Which search strategies work, and what they need</li>
 <li>Running AutoML for classification and regression</li>
 <li>Understanding <code>AutoMLResult</code> and
 <code>CandidateResult</code></li>
-<li>The agent double opt-in pattern
-(<code>pip install kailash-ml[agents]</code> +
-<code>agent=True</code>)</li>
+<li>Which settings have no effect in this version, including the agent
+settings</li>
 <li>LLM cost tracking with <code>LLMCostTracker</code> and
 <code>LLMBudgetExceededError</code></li>
 <li>Financial field validation (NaN/Inf/negative rejection)</li>
-<li>Baseline recommendations vs agent recommendations</li>
+<li>What the baseline recommendation is based on</li>
 </ul>
 <h2 id="prerequisites">Prerequisites</h2>
 <table>
@@ -63,7 +61,7 @@ metric, strategy, agent settings)</li>
 <tbody>
 <tr>
 <td>Python</td>
-<td>3.10+</td>
+<td>3.11+</td>
 </tr>
 <tr>
 <td>kailash-ml</td>
@@ -81,40 +79,89 @@ metric, strategy, agent settings)</li>
 </table>
 <h2 id="concepts">Concepts</h2>
 <h3 id="how-automl-works">How AutoML Works</h3>
-<p>AutoMLEngine follows a three-phase process:</p>
+<p>AutoMLEngine works in two phases:</p>
 <ol type="1">
-<li><strong>Quick-train</strong> – Train multiple model families
-(RandomForest, GradientBoosting, LogisticRegression, etc.) with default
-hyperparameters to establish a ranking.</li>
-<li><strong>Deep search</strong> – Run HyperparameterSearch on the
-top-ranked candidate to find optimal hyperparameters.</li>
-<li><strong>Agent augmentation</strong> (optional) – If
-<code>agent=True</code>, AI agents suggest additional model families,
-feature strategies, and experiment interpretations.</li>
+<li><strong>Quick-train</strong> – Train three model families with fixed
+settings and rank them. For classification these are RandomForest,
+GradientBoosting, and LogisticRegression. For regression, Ridge takes
+the place of LogisticRegression.</li>
+<li><strong>Search</strong> – Run HyperparameterSearch on the top-ranked
+candidate to look for better hyperparameters.</li>
 </ol>
-<h3 id="agent-double-opt-in">Agent Double Opt-In</h3>
-<p>Agent features require two explicit opt-ins:</p>
-<ol type="1">
-<li><strong>Install</strong>:
-<code>pip install kailash-ml[agents]</code> (installs kailash-kaizen as
-a dependency)</li>
-<li><strong>Config</strong>: <code>agent=True</code> in
-<code>AutoMLConfig</code></li>
-</ol>
-<p>Without both, agent features are simply not available. The engine
-falls back to pure algorithmic mode gracefully. This design prevents
-accidental LLM costs.</p>
+<p>Every model trained on the way is saved in the registry at the
+staging stage. The engine does not register one best model for you:
+<code>register_best</code> has no effect in kailash-ml 0.9.0, and
+<code>AutoMLResult.model_version</code> is <code>None</code>.</p>
+<h3 id="reading-the-scores">Reading the Scores</h3>
+<p><code>best_model.default_metrics</code> is the score before the
+search. <code>best_metrics</code> is the best score found by the search.
+The search does not include the default settings, so it can end up
+worse. Compare the two before you choose.</p>
+<p>All of these scores come from the same test rows, and the winner was
+picked because it did well on them. Set some rows aside first, and check
+your choice on them.</p>
+<h3 id="search-strategies">Search Strategies</h3>
+<table>
+<colgroup>
+<col style="width: 21%" />
+<col style="width: 78%" />
+</colgroup>
+<thead>
+<tr>
+<th><code>search_strategy</code></th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>random</code></td>
+<td>Random values from a built-in search space (the default)</td>
+</tr>
+<tr>
+<td><code>grid</code></td>
+<td>Every combination, ignoring <code>search_n_trials</code>. This can
+be very slow</td>
+</tr>
+<tr>
+<td><code>bayesian</code></td>
+<td>Needs optuna. Without it, the run stops with
+<code>ModuleNotFoundError</code></td>
+</tr>
+<tr>
+<td><code>successive_halving</code></td>
+<td>Needs optuna. Without it, the run stops with
+<code>ModuleNotFoundError</code></td>
+</tr>
+</tbody>
+</table>
+<p>kailash-ml does not install optuna for you. The error comes only
+after all the candidates have been trained, so check first.</p>
+<h3 id="settings-that-have-no-effect">Settings That Have No Effect</h3>
+<p>You can set these fields, but the engine in kailash-ml 0.9.0 never
+reads them: <code>agent</code>, <code>auto_approve</code>,
+<code>max_llm_cost_usd</code>, <code>approval_timeout_seconds</code>,
+and <code>candidate_families</code>.</p>
+<blockquote>
+<p><strong>Not a safety check:</strong> <code>agent=True</code> asks no
+LLM, and <code>auto_approve=False</code> does not pause the run for a
+person. If you need a person to approve a model, do it yourself before
+you promote the model in the registry.</p>
+</blockquote>
 <h3 id="llm-cost-tracking">LLM Cost Tracking</h3>
-<p>When agents are enabled, <code>LLMCostTracker</code> tracks
-cumulative API costs. If spending exceeds <code>max_llm_cost_usd</code>,
-a <code>LLMBudgetExceededError</code> is raised, halting agent calls
-while allowing the algorithmic pipeline to continue.</p>
+<p><code>LLMCostTracker</code> is a small budget counter for your own
+code. The engine does not use it. After each LLM call you make, call
+<code>record()</code> with the number of tokens. When the total goes
+over the budget, it raises <code>LLMBudgetExceededError</code>. The call
+that broke the budget is already paid for, so leave some room.</p>
+<p>The prices are estimates. Set the environment variables
+<code>KAILASH_ML_LLM_COST_INPUT_PER_1K</code> and
+<code>KAILASH_ML_LLM_COST_OUTPUT_PER_1K</code> to match your
+provider.</p>
 <h3 id="baseline-recommendation">Baseline Recommendation</h3>
-<p>AutoMLResult always includes a <code>baseline_recommendation</code> –
-the algorithmically determined best models. When
-<code>agent=True</code>, it also includes
-<code>agent_recommendation</code> alongside the baseline, so you can
-compare human-readable agent suggestions with raw metric rankings.</p>
+<p><code>AutoMLResult.baseline_recommendation</code> lists the three
+model families in a suggested order. It is a fixed rule based on the
+number of rows and features. It does not look at any score, so it can
+disagree with the ranking.</p>
 <h2 id="key-api-reference">Key API Reference</h2>
 <table>
 <colgroup>
@@ -153,12 +200,12 @@ compare human-readable agent suggestions with raw metric rankings.</p>
 </tr>
 <tr>
 <td><code>CandidateResult</code></td>
-<td>Fields: <code>model_class</code>, <code>rank</code>,
-<code>metrics</code>, <code>hyperparameters</code></td>
+<td>Fields: <code>model_class</code>, <code>framework</code>,
+<code>default_metrics</code>, <code>rank</code></td>
 </tr>
 <tr>
 <td><code>LLMCostTracker(max_budget_usd)</code></td>
-<td>Track LLM API costs</td>
+<td>Count LLM costs in your own code</td>
 </tr>
 <tr>
 <td><code>LLMBudgetExceededError</code></td>
@@ -169,6 +216,17 @@ compare human-readable agent suggestions with raw metric rankings.</p>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
 <h3 id="step-1-set-up-and-create-engine">Step 1: Set Up and Create
 Engine</h3>
+<blockquote>
+<p><strong>Where await works:</strong> In a notebook, you can run these
+lines as they are. In a <code>.py</code> file, <code>await</code>
+outside a function is a syntax error. Put the lines inside
+<code>async def main():</code> and call
+<code>asyncio.run(main())</code>, as the full script
+<code>textbook/python/05-ml/09_automl_engine.py</code> does.</p>
+</blockquote>
+<p>Create <code>pipeline</code>, <code>registry</code>, <code>df</code>,
+and <code>schema</code> as in Chapter 7, and <code>hp_search</code> as
+in Chapter 8.</p>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.automl_engine <span class="im">import</span> AutoMLEngine, AutoMLConfig</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -182,8 +240,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    direction<span class="op">=</span><span class="st">&quot;maximize&quot;</span>,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    search_strategy<span class="op">=</span><span class="st">&quot;random&quot;</span>,</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    search_n_trials<span class="op">=</span><span class="dv">2</span>,</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    agent<span class="op">=</span><span class="va">False</span>,  <span class="co"># No agent augmentation</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <h3 id="step-3-run-automl">Step 3: Run AutoML</h3>
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> <span class="cf">await</span> engine.run(</span>
@@ -197,8 +254,10 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.best_model.rank <span class="op">==</span> <span class="dv">1</span></span>
 <span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;accuracy&quot;</span> <span class="kw">in</span> result.best_metrics</span>
 <span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(result.all_candidates) <span class="op">&gt;=</span> <span class="dv">1</span></span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.baseline_recommendation <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.agent_recommendation <span class="kw">is</span> <span class="va">None</span>  <span class="co"># agent=False</span></span></code></pre></div>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.model_version <span class="kw">is</span> <span class="va">None</span>  <span class="co"># Nothing is registered as &quot;the best&quot;</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Did the search beat the default settings?</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(result.best_model.default_metrics, result.best_metrics)</span></code></pre></div>
 <h3 id="step-4-regression">Step 4: Regression</h3>
 <div class="sourceCode" id="cb4"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>reg_config <span class="op">=</span> AutoMLConfig(</span>
@@ -228,15 +287,6 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    tracker.record(<span class="st">&quot;test-model&quot;</span>, input_tokens<span class="op">=</span><span class="dv">100000</span>, output_tokens<span class="op">=</span><span class="dv">100000</span>)</span>
 <span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> LLMBudgetExceededError:</span>
 <span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Budget exceeded</span></span></code></pre></div>
-<h3 id="step-6-agent-config-double-opt-in">Step 6: Agent Config (Double
-Opt-In)</h3>
-<div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>agent_config <span class="op">=</span> AutoMLConfig(</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    task_type<span class="op">=</span><span class="st">&quot;classification&quot;</span>,</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    agent<span class="op">=</span><span class="va">True</span>,           <span class="co"># Opt-in 1: enable agents</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    auto_approve<span class="op">=</span><span class="va">False</span>,   <span class="co"># Human approval gate</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    max_llm_cost_usd<span class="op">=</span><span class="fl">5.0</span>, <span class="co"># Cost budget</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -253,10 +303,19 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 </thead>
 <tbody>
 <tr>
-<td>Setting <code>agent=True</code> without
-<code>kailash-ml[agents]</code> installed</td>
-<td>Falls back to algorithmic mode (no error)</td>
-<td>Install the agents extra</td>
+<td>Expecting <code>agent=True</code> to ask an LLM</td>
+<td>Nothing changes (no error)</td>
+<td>Call an LLM in your own code</td>
+</tr>
+<tr>
+<td>Using <code>auto_approve=False</code> as a safety check</td>
+<td>The run does not pause</td>
+<td>Review the model before you promote it</td>
+</tr>
+<tr>
+<td>Using <code>bayesian</code> without optuna</td>
+<td><code>ModuleNotFoundError</code></td>
+<td>Install optuna, or use <code>random</code></td>
 </tr>
 <tr>
 <td>NaN/Inf/negative <code>max_llm_cost_usd</code></td>
@@ -273,11 +332,6 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <td><code>ValueError</code></td>
 <td>Use <code>classification</code> or <code>regression</code></td>
 </tr>
-<tr>
-<td>Forgetting to check <code>baseline_recommendation</code></td>
-<td>Missing actionable insights</td>
-<td>Always review baseline even when using agents</td>
-</tr>
 </tbody>
 </table>
 <h2 id="exercises">Exercises</h2>
@@ -288,25 +342,27 @@ families that are ranked highest for each task type.</p></li>
 <li><p><strong>Cost budgeting</strong>: Create an
 <code>LLMCostTracker</code> with a $0.01 budget. Record calls until the
 budget is exceeded. How many typical calls can you make?</p></li>
-<li><p><strong>Agent comparison</strong>: Run AutoML twice – once with
-<code>agent=False</code> and once with <code>agent=True</code> (if
-agents are installed). Compare <code>baseline_recommendation</code> with
-<code>agent_recommendation</code>.</p></li>
+<li><p><strong>Rule vs scores</strong>: Compare
+<code>baseline_recommendation</code> with the ranking in
+<code>all_candidates</code>. Do they agree? Which one would you trust,
+and why?</p></li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
 <li>AutoMLEngine automates model family selection and hyperparameter
 optimization.</li>
-<li>The three-phase process (quick-train, deep search, optional agent
-augmentation) balances speed with quality.</li>
-<li>Agent features require double opt-in: install
-<code>kailash-ml[agents]</code> and set <code>agent=True</code>.</li>
-<li>LLMCostTracker enforces budget limits to prevent runaway API
-costs.</li>
+<li>It quick-trains three model families, then searches settings for the
+best one.</li>
+<li>Use the <code>random</code> or <code>grid</code> strategy. The other
+two need optuna.</li>
+<li>The search can end up worse than the default settings, so compare
+the two scores.</li>
+<li>The agent, approval, and cost settings have no effect in this
+version. Do not use them as safety checks.</li>
+<li>LLMCostTracker counts costs that you record. It cannot stop a call
+that is already made.</li>
 <li>Financial fields (costs, budgets) reject NaN, Inf, and negative
 values.</li>
-<li><code>baseline_recommendation</code> is always available;
-<code>agent_recommendation</code> only when agents are enabled.</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p>Chapter 10 covers <strong>EnsembleEngine</strong> – the engine that

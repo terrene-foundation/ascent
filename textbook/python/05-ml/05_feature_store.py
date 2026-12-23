@@ -5,12 +5,12 @@
 # Kailash SDK Textbook — ML / FeatureStore
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Register feature schemas, compute and store features, then
-#            retrieve them with point-in-time correctness via
-#            get_features() and get_training_set().
+#            read them back by entity, by time window, and as they
+#            were at a chosen moment (point-in-time).
 # LEVEL: Intermediate
 # PARITY: Python-only (kailash-ml has no Rust counterpart)
 # VALIDATES: FeatureStore, FeatureSchema, FeatureField — register_features(),
-#            compute(), store(), get_features(), get_training_set(),
+#            compute(), store(), get_features(as_of=), get_training_set(),
 #            get_features_lazy(), list_schemas()
 #
 # Run: uv run python textbook/python/05-ml/05_feature_store.py
@@ -33,6 +33,10 @@ async def main() -> None:
     # FeatureStore uses ConnectionManager directly (not Express).
     # Point-in-time queries need window functions that Express cannot
     # express.
+    #
+    # The store has no tenant or customer setting.  Anyone who can use this
+    # connection can read every row, so give each customer a separate
+    # database.
 
     conn = ConnectionManager("sqlite:///:memory:")
     await conn.initialize()
@@ -116,7 +120,7 @@ async def main() -> None:
     assert "age" in features.columns
     assert "tenure_months" in features.columns
 
-    # ── 10. get_features() — entity not found returns row ────────────────
+    # ── 10. get_features() — unknown entities are left out ───────────────
 
     missing = await fs.get_features(
         entity_ids=["nonexistent"],
@@ -127,7 +131,10 @@ async def main() -> None:
     assert missing.height == 0
 
     # ── 11. get_training_set() — retrieve by time window ─────────────────
-    # Returns all feature rows where created_at falls within [start, end].
+    # Returns every row whose time falls within [start, end].  This schema
+    # has no timestamp column, so the time is created_at: the moment you
+    # called store(), NOT the moment the value was true.  Section 13 shows
+    # how to record the real time of each value.
 
     now = datetime.now(timezone.utc)
     one_hour_ago = now - timedelta(hours=1)
@@ -147,7 +154,9 @@ async def main() -> None:
     empty_training = await fs.get_training_set(schema, start=far_past, end=far_past_end)
     assert empty_training.height == 0
 
-    # ── 12. get_features_lazy() — LazyFrame for streaming ────────────────
+    # ── 12. get_features_lazy() — LazyFrame for further polars steps ─────
+    # The rows are read into memory first and then wrapped in a LazyFrame.
+    # This lets you add polars steps, but it does not save memory.
 
     lazy_features = await fs.get_features_lazy(
         entity_ids=["u0", "u5"],
@@ -161,7 +170,88 @@ async def main() -> None:
     assert isinstance(collected, pl.DataFrame)
     assert collected.height == 2
 
-    # ── 13. compute() — validates missing columns ────────────────────────
+    # ── 13. get_features(as_of=) — values as of a past moment ────────────
+    # A model for mid-January must not see February's values.  Give the
+    # schema a timestamp column that says when each value was true, then
+    # pass as_of.  You get each entity's newest row at or before that time.
+
+    charges_schema = FeatureSchema(
+        name="charges_history",
+        features=[FeatureField(name="monthly_charges", dtype="float64")],
+        entity_id_column="user_id",
+        timestamp_column="event_time",
+    )
+    await fs.register_features(charges_schema)
+
+    history = pl.DataFrame(
+        {
+            "user_id": ["u0", "u0", "u0"],
+            "event_time": [
+                datetime(2026, 1, 1),
+                datetime(2026, 1, 15, 18),  # 6 pm on 15 January
+                datetime(2026, 2, 1),
+            ],
+            "monthly_charges": [50.0, 65.0, 80.0],
+        }
+    )
+
+    # PITFALL: the store compares times as text.  as_of is written with a
+    # "T" between date and time, but with SQLite a datetime column is saved
+    # with a space.  Values from later on the same day then leak in, with
+    # no error.  So turn the column into text with a "T" before you store
+    # it.  Use one time zone (such as UTC) for everything.
+    unsafe_schema = FeatureSchema(
+        name="charges_datetime",
+        features=charges_schema.features,
+        entity_id_column="user_id",
+        timestamp_column="event_time",
+    )
+    await fs.register_features(unsafe_schema)
+    await fs.store(history, unsafe_schema)
+    leaked = await fs.get_features(
+        ["u0"],
+        ["monthly_charges"],
+        schema=unsafe_schema,
+        as_of=datetime(2026, 1, 15, 9),
+    )
+    # Asked for 9 am, but got the 6 pm value.  Do not store times this way.
+    assert leaked["monthly_charges"].to_list() == [65.0]
+
+    history = history.with_columns(
+        pl.col("event_time").dt.strftime("%Y-%m-%dT%H:%M:%S")
+    )
+    await fs.store(fs.compute(history, charges_schema), charges_schema)
+
+    async def charges_as_of(moment: datetime) -> list[float]:
+        found = await fs.get_features(
+            ["u0"], ["monthly_charges"], schema=charges_schema, as_of=moment
+        )
+        return found["monthly_charges"].to_list()
+
+    # At 9 am on 15 January, the 6 pm value is not known yet
+    assert await charges_as_of(datetime(2026, 1, 15, 9)) == [50.0]
+    assert await charges_as_of(datetime(2026, 1, 15, 18)) == [65.0]
+    assert await charges_as_of(datetime(2026, 3, 1)) == [80.0]
+    assert await charges_as_of(datetime(2025, 12, 1)) == []
+
+    # ── 14. store() adds rows; it never replaces them ────────────────────
+    # Storing the same data twice gives you every row twice.  get_features()
+    # hides this, because it returns one row per entity.  A training set
+    # does not: the repeated rows would count double in training.
+
+    await fs.store(computed, schema)
+    with_repeats = await fs.get_training_set(
+        schema, start=one_hour_ago, end=one_hour_later
+    )
+    assert with_repeats.height == 40
+
+    # Remove the repeats before you train
+    deduplicated = with_repeats.unique(
+        subset=["user_id", "age", "tenure_months", "monthly_charges"]
+    )
+    assert deduplicated.height == 20
+
+    # ── 15. compute() — validates missing columns ────────────────────────
 
     incomplete_data = pl.DataFrame(
         {
@@ -177,7 +267,7 @@ async def main() -> None:
     except ValueError as e:
         assert "missing" in str(e).lower()
 
-    # ── 14. compute() — validates nullable constraints ───────────────────
+    # ── 16. compute() — validates nullable constraints ───────────────────
 
     strict_schema = FeatureSchema(
         name="strict_features",
@@ -200,10 +290,18 @@ async def main() -> None:
     except ValueError as e:
         assert "null" in str(e).lower()
 
-    # ── 15. Re-registering different schema raises ───────────────────────
+    # compute() does not check the dtype.  Text in a "float64" column passes.
+    text_values = pl.DataFrame({"entity_id": ["a"], "value": ["not a number"]})
+    assert fs.compute(text_values, strict_schema)["value"].dtype == pl.String
+
+    # ── 17. Changed fields need a new schema name ────────────────────────
+    # A schema name can be registered once.  Raising the version number does
+    # not help, although the error message suggests it: the store names its
+    # table after the schema, without the version.
 
     different_schema = FeatureSchema(
         name="user_churn",  # Same name as before
+        version=2,
         features=[
             FeatureField(name="totally_different", dtype="float64"),
         ],
@@ -216,7 +314,16 @@ async def main() -> None:
     except ValueError as e:
         assert "already registered" in str(e).lower()
 
-    # ── 16. Invalid table prefix ─────────────────────────────────────────
+    # With a new name, the changed schema gets its own table
+    renamed_schema = FeatureSchema(
+        name="user_churn_v2",
+        features=different_schema.features,
+        entity_id_column="user_id",
+    )
+    await fs.register_features(renamed_schema)
+    assert len(await fs.list_schemas()) == 4
+
+    # ── 18. Invalid table prefix ─────────────────────────────────────────
 
     try:
         FeatureStore(conn, table_prefix="1invalid!")
@@ -224,7 +331,7 @@ async def main() -> None:
     except ValueError:
         pass  # Expected: invalid table_prefix
 
-    # ── 17. Clean up ─────────────────────────────────────────────────────
+    # ── 19. Clean up ─────────────────────────────────────────────────────
 
     await conn.close()
 

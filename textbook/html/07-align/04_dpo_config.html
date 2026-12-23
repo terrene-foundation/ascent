@@ -68,26 +68,31 @@ learning preferences, increase if it degrades on general tasks</li>
 <h3 id="concept-2-prompt-and-completion-length-budgets">Concept 2:
 Prompt and Completion Length Budgets</h3>
 <p><code>max_length</code> is the total token budget for the entire
-sequence (prompt + completion). <code>max_prompt_length</code> caps the
-prompt portion. The difference
-(<code>max_length - max_prompt_length</code>) is the completion budget –
-the space available for the chosen and rejected completions.</p>
+sequence (prompt + completion). What the prompt does not use is the
+completion budget – the space available for the chosen and rejected
+completions.</p>
+<p><code>DPOConfig</code> also has a <code>max_prompt_length</code>
+field, but TRL 1.0 has no such setting. So do not rely on it to cut long
+prompts. Check your prompt lengths when you prepare the data.</p>
 <ul>
 <li><strong>What</strong>: Two integers that partition the sequence
 length budget between prompt and completion</li>
 <li><strong>Why</strong>: Prompts that consume the entire budget leave
 no room for completions, making training useless</li>
-<li><strong>How</strong>:
-<code>DPOConfig(max_length=2048, max_prompt_length=512)</code> gives
-1536 tokens for completions</li>
+<li><strong>How</strong>: with <code>max_length=2048</code> and prompts
+of at most 512 tokens, 1536 tokens are left for completions</li>
 <li><strong>When</strong>: Set based on your dataset’s prompt and
 completion length distributions</li>
 </ul>
 <h3 id="concept-3-loss-type-variants">Concept 3: Loss Type Variants</h3>
-<p>Kailash Align supports DPO loss variants through the
-<code>loss_type</code> field on AlignmentConfig. Standard DPO uses the
-original loss. IPO (Identity Preference Optimization) and SimPO are
-alternative formulations with different theoretical properties.</p>
+<p>AlignmentConfig has a <code>loss_type</code> field for DPO variants,
+such as IPO (Identity Preference Optimization). The config stores the
+name that you give. It does <strong>not</strong> check the name, and
+<code>validate()</code> does not warn you about a spelling mistake. TRL
+1.0 knows <code>ipo</code>, but it has no <code>simpo</code> loss.</p>
+<p>With the versions of this textbook, training itself stops with an
+error. See the last section of <a href="01_alignment_config.html">Chapter
+1</a>.</p>
 <h3 id="key-api">Key API</h3>
 <table>
 <colgroup>
@@ -133,7 +138,7 @@ alternative formulations with different theoretical properties.</p>
 <td><code>max_prompt_length</code></td>
 <td><code>int</code></td>
 <td><code>512</code></td>
-<td>Maximum prompt tokens</td>
+<td>Maximum prompt tokens (TRL 1.0 has no such setting)</td>
 </tr>
 <tr>
 <td><code>warmup_ratio</code></td>
@@ -223,35 +228,42 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> completion_budget <span class="op">==</span> <span class="dv">1536</span>, <span class="st">&quot;Completion budget = max_length - max_prompt_length&quot;</span></span></code></pre></div>
 <p>With max_length=2048 and max_prompt_length=512, you have 1536 tokens
 for completions. If your preference pairs have long completions,
-increase max_length or decrease max_prompt_length.</p>
+increase max_length or shorten the prompts in your data.</p>
 <h3 id="dpo-loss-type-variants">DPO Loss Type Variants</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>model_id <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;meta-llama/Llama-3.1-8B&quot;</span>)</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Standard DPO</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>standard_dpo <span class="op">=</span> AlignmentConfig(</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">&quot;dpo&quot;</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    base_model_id<span class="op">=</span>model_id,</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    dpo<span class="op">=</span>DPOConfig(beta<span class="op">=</span><span class="fl">0.1</span>),</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> standard_dpo.loss_type <span class="kw">is</span> <span class="va">None</span>, <span class="st">&quot;Default: standard DPO loss&quot;</span></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co"># IPO variant (Identity Preference Optimization)</span></span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>ipo_config <span class="op">=</span> AlignmentConfig(</span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">&quot;dpo&quot;</span>,</span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    base_model_id<span class="op">=</span>model_id,</span>
-<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    dpo<span class="op">=</span>DPOConfig(beta<span class="op">=</span><span class="fl">0.1</span>),</span>
-<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    loss_type<span class="op">=</span><span class="st">&quot;ipo&quot;</span>,</span>
-<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ipo_config.loss_type <span class="op">==</span> <span class="st">&quot;ipo&quot;</span></span>
-<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="co"># SimPO variant</span></span>
-<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>simpo_config <span class="op">=</span> AlignmentConfig(</span>
-<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">&quot;dpo&quot;</span>,</span>
-<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>    base_model_id<span class="op">=</span>model_id,</span>
-<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>    loss_type<span class="op">=</span><span class="st">&quot;simpo&quot;</span>,</span>
-<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> simpo_config.loss_type <span class="op">==</span> <span class="st">&quot;simpo&quot;</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Fine-tuning needs a Hugging Face model id, so this is not the same setting</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co"># as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>model_id <span class="op">=</span> os.environ.get(<span class="st">&quot;SFT_BASE_MODEL&quot;</span>, <span class="st">&quot;TinyLlama/TinyLlama-1.1B-Chat-v1.0&quot;</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Standard DPO</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>standard_dpo <span class="op">=</span> AlignmentConfig(</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">&quot;dpo&quot;</span>,</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    base_model_id<span class="op">=</span>model_id,</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    dpo<span class="op">=</span>DPOConfig(beta<span class="op">=</span><span class="fl">0.1</span>),</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> standard_dpo.loss_type <span class="kw">is</span> <span class="va">None</span>, <span class="st">&quot;Default: standard DPO loss&quot;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="co"># IPO variant (Identity Preference Optimization)</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>ipo_config <span class="op">=</span> AlignmentConfig(</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">&quot;dpo&quot;</span>,</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    base_model_id<span class="op">=</span>model_id,</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>    dpo<span class="op">=</span>DPOConfig(beta<span class="op">=</span><span class="fl">0.1</span>),</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>    loss_type<span class="op">=</span><span class="st">&quot;ipo&quot;</span>,</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ipo_config.loss_type <span class="op">==</span> <span class="st">&quot;ipo&quot;</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="co"># SimPO: the config accepts the name, but TRL 1.0 has no &quot;simpo&quot; DPO loss</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>simpo_config <span class="op">=</span> AlignmentConfig(</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>    method<span class="op">=</span><span class="st">&quot;dpo&quot;</span>,</span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>    base_model_id<span class="op">=</span>model_id,</span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>    loss_type<span class="op">=</span><span class="st">&quot;simpo&quot;</span>,</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> simpo_config.loss_type <span class="op">==</span> <span class="st">&quot;simpo&quot;</span></span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a><span class="co"># Even a spelling mistake is accepted, and validate() does not warn you</span></span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>typo_config <span class="op">=</span> AlignmentConfig(method<span class="op">=</span><span class="st">&quot;dpo&quot;</span>, base_model_id<span class="op">=</span>model_id, loss_type<span class="op">=</span><span class="st">&quot;ipoo&quot;</span>)</span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> typo_config.loss_type <span class="op">==</span> <span class="st">&quot;ipoo&quot;</span></span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> typo_config.validate() <span class="op">==</span> []</span></code></pre></div>
 <p>Loss type variants are set on AlignmentConfig (not DPOConfig) because
 they affect how the DPO trainer computes the loss. <code>None</code>
 means standard DPO.</p>
@@ -305,10 +317,15 @@ most common two-stage alignment pipeline.</p>
 preference signal</td>
 </tr>
 <tr>
-<td>max_prompt_length &gt;= max_length</td>
-<td>Ensure <code>max_prompt_length &lt; max_length</code></td>
+<td>Prompts as long as <code>max_length</code></td>
+<td>Shorten the prompts in your data</td>
 <td>No room for completions means the model cannot learn from the
 chosen/rejected pairs</td>
+</tr>
+<tr>
+<td>A typo in <code>loss_type</code></td>
+<td>Check the name yourself</td>
+<td>The config accepts any text</td>
 </tr>
 <tr>
 <td>DPO learning rate same as SFT</td>
@@ -326,9 +343,9 @@ from SFT</td>
 </table>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
-<li>Create a DPOConfig with <code>max_length=4096</code> and
-<code>max_prompt_length=1024</code>. What is the completion budget? When
-would you need this configuration?</li>
+<li>Create a DPOConfig with <code>max_length=4096</code>. Your longest
+prompt has 1024 tokens. What is the completion budget? When would you
+need this configuration?</li>
 <li>The default DPO learning rate (5e-5) is 4x lower than SFT’s default
 (2e-4). Create both configs and verify this ratio. Why is DPO more
 sensitive to learning rate?</li>
@@ -343,11 +360,11 @@ sub-config.</li>
 without a separate reward model</li>
 <li>Beta controls KL divergence penalty: lower = more aggressive, higher
 = more conservative</li>
-<li><code>max_length - max_prompt_length</code> defines the completion
+<li><code>max_length</code> minus the prompt length is the completion
 budget</li>
 <li>DPO defaults to lower learning rate and fewer epochs than SFT</li>
-<li>Loss type variants (IPO, SimPO) are set on AlignmentConfig, not
-DPOConfig</li>
+<li>The loss type is set on AlignmentConfig, not DPOConfig, and nobody
+checks its name</li>
 <li><code>sft_then_dpo</code> is the recommended two-stage alignment
 pipeline</li>
 </ul>

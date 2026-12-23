@@ -52,15 +52,15 @@ dimensions:</p>
 <ol type="1">
 <li><strong>Role clearance</strong> – the maximum level granted to a
 specific role (e.g., SECRET)</li>
-<li><strong>Trust posture</strong> – the system-wide operating mode that
-caps all clearances</li>
+<li><strong>Trust posture</strong> – how much freedom an agent has right
+now. It caps the role’s clearance</li>
 </ol>
 <h3 id="why-two-layers">Why Two Layers?</h3>
 <p>A single clearance level would be static. Trust posture adds a
-dynamic dimension: during an incident, you can tighten the posture to
-restrict access system-wide without revoking individual clearances. When
-the incident is resolved, the posture relaxes and access returns to
-normal.</p>
+dynamic dimension: you choose a posture for each role each time you
+check access. During an incident, you can pass a lower posture for an
+agent without revoking its clearance. When the incident is resolved, you
+pass the higher posture again and access returns to normal.</p>
 <h3 id="the-five-classification-levels">The Five Classification
 Levels</h3>
 <p>From least to most sensitive:</p>
@@ -103,6 +103,11 @@ Levels</h3>
 <h3 id="the-five-trust-postures">The Five Trust Postures</h3>
 <p>From most restricted to most autonomous:</p>
 <table>
+<colgroup>
+<col style="width: 12%" />
+<col style="width: 15%" />
+<col style="width: 71%" />
+</colgroup>
 <thead>
 <tr>
 <th>Posture</th>
@@ -112,29 +117,29 @@ Levels</h3>
 </thead>
 <tbody>
 <tr>
-<td>PSEUDO_AGENT</td>
+<td>PSEUDO</td>
 <td>PUBLIC</td>
-<td>Agent can only see public data</td>
+<td>A human does all the thinking; the agent is an interface</td>
+</tr>
+<tr>
+<td>TOOL</td>
+<td>RESTRICTED</td>
+<td>Human and agent plan together; the agent runs the plan</td>
 </tr>
 <tr>
 <td>SUPERVISED</td>
-<td>RESTRICTED</td>
-<td>Human watching every action</td>
-</tr>
-<tr>
-<td>SHARED_PLANNING</td>
 <td>CONFIDENTIAL</td>
-<td>Human and agent plan together</td>
+<td>The agent proposes actions; a human approves each one</td>
 </tr>
 <tr>
-<td>CONTINUOUS_INSIGHT</td>
+<td>DELEGATING</td>
 <td>SECRET</td>
-<td>Agent reports, human reviews</td>
+<td>The agent acts; a human watches in real time</td>
 </tr>
 <tr>
-<td>DELEGATED</td>
+<td>AUTONOMOUS</td>
 <td>TOP_SECRET</td>
-<td>Full autonomy within envelope</td>
+<td>The agent acts on its own, with remote monitoring</td>
 </tr>
 </tbody>
 </table>
@@ -146,8 +151,8 @@ posture.</p>
 <h2 id="key-api">Key API</h2>
 <table>
 <colgroup>
-<col style="width: 34%" />
-<col style="width: 65%" />
+<col style="width: 32%" />
+<col style="width: 67%" />
 </colgroup>
 <thead>
 <tr>
@@ -162,8 +167,7 @@ posture.</p>
 </tr>
 <tr>
 <td><code>TrustPosture</code></td>
-<td>Enum: PSEUDO_AGENT, SUPERVISED, SHARED_PLANNING, CONTINUOUS_INSIGHT,
-DELEGATED</td>
+<td>Enum: PSEUDO, TOOL, SUPERVISED, DELEGATING, AUTONOMOUS</td>
 </tr>
 <tr>
 <td><code>POSTURE_CEILING</code></td>
@@ -171,12 +175,12 @@ DELEGATED</td>
 </tr>
 <tr>
 <td><code>VettingStatus</code></td>
-<td>Enum: PENDING, ACTIVE, EXPIRED, REVOKED</td>
+<td>Enum: PENDING, ACTIVE, SUSPENDED, EXPIRED, REVOKED</td>
 </tr>
 <tr>
 <td><code>RoleClearance</code></td>
 <td>Frozen dataclass: role_address, max_clearance, compartments,
-vetting_status</td>
+vetting_status, nda_signed</td>
 </tr>
 <tr>
 <td><code>effective_clearance(clearance, posture)</code></td>
@@ -196,16 +200,25 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust <span class="im">import</span> TrustPosture</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> TrustPosture.PSEUDO_AGENT.value <span class="op">==</span> <span class="st">&quot;pseudo_agent&quot;</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> TrustPosture.DELEGATED.value <span class="op">==</span> <span class="st">&quot;delegated&quot;</span></span></code></pre></div>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> TrustPosture.PSEUDO.value <span class="op">==</span> <span class="st">&quot;pseudo&quot;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> TrustPosture.TOOL.value <span class="op">==</span> <span class="st">&quot;tool&quot;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> TrustPosture.SUPERVISED.value <span class="op">==</span> <span class="st">&quot;supervised&quot;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> TrustPosture.DELEGATING.value <span class="op">==</span> <span class="st">&quot;delegating&quot;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> TrustPosture.AUTONOMOUS.value <span class="op">==</span> <span class="st">&quot;autonomous&quot;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co"># autonomy_level gives the order as a number, from 1 to 5</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> TrustPosture.PSEUDO.autonomy_level <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> TrustPosture.AUTONOMOUS.autonomy_level <span class="op">==</span> <span class="dv">5</span></span></code></pre></div>
 <h3 id="step-3-the-posture-ceiling-map">Step 3: The Posture Ceiling
 Map</h3>
 <div class="sourceCode" id="cb4"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> POSTURE_CEILING</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> POSTURE_CEILING[TrustPosture.PSEUDO_AGENT] <span class="op">==</span> ConfidentialityLevel.PUBLIC</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> POSTURE_CEILING[TrustPosture.SUPERVISED] <span class="op">==</span> ConfidentialityLevel.RESTRICTED</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> POSTURE_CEILING[TrustPosture.DELEGATED] <span class="op">==</span> ConfidentialityLevel.TOP_SECRET</span></code></pre></div>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> POSTURE_CEILING[TrustPosture.PSEUDO] <span class="op">==</span> ConfidentialityLevel.PUBLIC</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> POSTURE_CEILING[TrustPosture.TOOL] <span class="op">==</span> ConfidentialityLevel.RESTRICTED</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> POSTURE_CEILING[TrustPosture.SUPERVISED] <span class="op">==</span> ConfidentialityLevel.CONFIDENTIAL</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> POSTURE_CEILING[TrustPosture.DELEGATING] <span class="op">==</span> ConfidentialityLevel.SECRET</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> POSTURE_CEILING[TrustPosture.AUTONOMOUS] <span class="op">==</span> ConfidentialityLevel.TOP_SECRET</span></code></pre></div>
 <h3 id="step-4-create-a-role-clearance">Step 4: Create a Role
 Clearance</h3>
 <div class="sourceCode" id="cb5"><pre
@@ -223,21 +236,25 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> clearance.max_clearance <span class="op">==</span> ConfidentialityLevel.SECRET</span>
 <span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;aml-investigations&quot;</span> <span class="kw">in</span> clearance.compartments</span></code></pre></div>
 <p>RoleClearance is frozen – once created, it cannot be modified.</p>
+<p><code>nda_signed</code> says whether the person signed a
+non-disclosure agreement. It is <code>False</code> by default. In this
+version it is only a record: the access check does not read it (see
+Chapter 5).</p>
 <h3 id="step-5-compute-effective-clearance">Step 5: Compute Effective
 Clearance</h3>
 <div class="sourceCode" id="cb6"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> effective_clearance</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co"># SECRET clearance at DELEGATED posture (ceiling=TOP_SECRET): uncapped</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>eff <span class="op">=</span> effective_clearance(clearance, TrustPosture.DELEGATED)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co"># SECRET clearance at AUTONOMOUS posture (ceiling=TOP_SECRET): uncapped</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>eff <span class="op">=</span> effective_clearance(clearance, TrustPosture.AUTONOMOUS)</span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> eff <span class="op">==</span> ConfidentialityLevel.SECRET  <span class="co"># min(SECRET, TOP_SECRET)</span></span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="co"># SECRET clearance at SHARED_PLANNING posture (ceiling=CONFIDENTIAL): capped</span></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>eff <span class="op">=</span> effective_clearance(clearance, TrustPosture.SHARED_PLANNING)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="co"># SECRET clearance at SUPERVISED posture (ceiling=CONFIDENTIAL): capped</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>eff <span class="op">=</span> effective_clearance(clearance, TrustPosture.SUPERVISED)</span>
 <span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> eff <span class="op">==</span> ConfidentialityLevel.CONFIDENTIAL  <span class="co"># min(SECRET, CONFIDENTIAL)</span></span>
 <span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co"># SECRET clearance at PSEUDO_AGENT posture (ceiling=PUBLIC): severely capped</span></span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>eff <span class="op">=</span> effective_clearance(clearance, TrustPosture.PSEUDO_AGENT)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co"># SECRET clearance at PSEUDO posture (ceiling=PUBLIC): severely capped</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>eff <span class="op">=</span> effective_clearance(clearance, TrustPosture.PSEUDO)</span>
 <span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> eff <span class="op">==</span> ConfidentialityLevel.PUBLIC  <span class="co"># min(SECRET, PUBLIC)</span></span></code></pre></div>
 <h3 id="step-6-vetting-status-lifecycle">Step 6: Vetting Status
 Lifecycle</h3>
@@ -246,8 +263,9 @@ tracks the clearance lifecycle:</p>
 <div class="sourceCode" id="cb7"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> VettingStatus.PENDING.value <span class="op">==</span> <span class="st">&quot;pending&quot;</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> VettingStatus.ACTIVE.value <span class="op">==</span> <span class="st">&quot;active&quot;</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> VettingStatus.EXPIRED.value <span class="op">==</span> <span class="st">&quot;expired&quot;</span></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> VettingStatus.REVOKED.value <span class="op">==</span> <span class="st">&quot;revoked&quot;</span></span></code></pre></div>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> VettingStatus.SUSPENDED.value <span class="op">==</span> <span class="st">&quot;suspended&quot;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> VettingStatus.EXPIRED.value <span class="op">==</span> <span class="st">&quot;expired&quot;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> VettingStatus.REVOKED.value <span class="op">==</span> <span class="st">&quot;revoked&quot;</span></span></code></pre></div>
 <p>Note: <code>effective_clearance()</code> does not check vetting
 status – that is done in the 5-step access algorithm (Chapter 5).</p>
 <h3 id="step-7-compartments">Step 7: Compartments</h3>
@@ -292,8 +310,10 @@ what compartment is missing.</p></li>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
 <li>Effective clearance = min(role max clearance, posture ceiling)</li>
-<li>Trust posture provides a dynamic, system-wide cap on all access</li>
-<li>Compartments enforce need-to-know beyond classification level</li>
+<li>Trust posture is a cap that you pass for one role with each access
+check</li>
+<li>Compartments enforce need-to-know for SECRET and TOP_SECRET items
+only</li>
 <li>Only ACTIVE vetting status grants access (enforced in the access
 algorithm)</li>
 <li>Clearance is independent of organizational authority</li>

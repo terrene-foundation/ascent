@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import timedelta
 
 import polars as pl
@@ -34,11 +35,8 @@ from kailash_ml.engines.drift_monitor import (
 )
 
 
-async def main() -> None:
-    # ── 1. Set up ConnectionManager + DriftMonitor ──────────────────────
-
-    conn = ConnectionManager("sqlite:///:memory:")
-    await conn.initialize()
+async def run_tutorial(conn: ConnectionManager) -> None:
+    # ── 1. Set up DriftMonitor ──────────────────────────────────────────
 
     monitor = DriftMonitor(
         conn,
@@ -66,16 +64,23 @@ async def main() -> None:
         feature_columns=["age", "income", "tenure"],
     )
 
+    # The data itself stays in this monitor's memory.  The database keeps only
+    # a summary, which is not enough to check drift.  So call
+    # set_reference_data() again each time your program starts.
+
+    restarted = DriftMonitor(conn)
+    try:
+        await restarted.check_drift("churn_model", reference_df)
+        assert False, "A new monitor should not know the reference"
+    except ValueError as e:
+        assert "no reference" in str(e).lower()
+
     # ── 4. check_drift() — no drift (same distribution) ──────────────────
 
-    # Current data drawn from same distribution
-    stable_df = pl.DataFrame(
-        {
-            "age": [26.0 + (i % 50) for i in range(300)],
-            "income": [30500.0 + i * 100.0 for i in range(300)],
-            "tenure": [float(2 + i % 24) for i in range(300)],
-        }
-    )
+    # New data drawn from the same distribution: a random sample of 300 rows.
+    # The first 300 rows would NOT do.  Income rises from row to row here, so
+    # they would contain only low incomes, and that is real drift.
+    stable_df = reference_df.sample(300, seed=7)
 
     report = await monitor.check_drift("churn_model", stable_df)
 
@@ -93,13 +98,16 @@ async def main() -> None:
         assert fr.psi >= 0.0
         assert fr.ks_statistic >= 0.0
         assert 0.0 <= fr.ks_pvalue <= 1.0
-        assert fr.drift_type in ("none", "moderate", "severe")
+        assert fr.drift_type == "none"
 
-    # Stable data should not trigger drift
-    assert report.overall_severity in ("none", "moderate")
+    # Stable data does not trigger drift
+    assert report.overall_drift_detected is False
+    assert report.overall_severity == "none"
+    assert report.drifted_features == []
 
-    # drifted_features property
-    assert isinstance(report.drifted_features, list)
+    # The first 300 rows are not a fair sample: income has drifted
+    first_rows = await monitor.check_drift("churn_model", reference_df.head(300))
+    assert first_rows.drifted_features == ["income"]
 
     # ── 5. check_drift() — significant drift (shifted distribution) ──────
 
@@ -115,25 +123,42 @@ async def main() -> None:
     drift_report = await monitor.check_drift("churn_model", drifted_df)
 
     assert drift_report.overall_drift_detected is True
-    assert drift_report.overall_severity in ("moderate", "severe")
-    assert len(drift_report.drifted_features) > 0
+    assert drift_report.overall_severity == "severe"
+    assert drift_report.drifted_features == ["age", "income", "tenure"]
 
-    # At least some features should show drift
-    drifted_results = [f for f in drift_report.feature_results if f.drift_detected]
-    assert len(drifted_results) > 0
+    # PSI is far above the 0.2 threshold for every shifted feature
+    for fr in drift_report.feature_results:
+        assert fr.psi > 0.2
 
-    # PSI should be high for shifted distributions
-    for fr in drifted_results:
-        assert fr.psi > 0.1
+    # Use overall_drift_detected for alerts, not overall_severity.  Severity
+    # looks at PSI only, so drift found by the KS test alone can still be
+    # labelled "none".
+    steady = pl.DataFrame({"visits": [float(i) for i in range(5000)]})
+    await monitor.set_reference_data("visits_model", steady, ["visits"])
+    slightly_higher = steady.with_columns(pl.col("visits") + 150.0)
+    slight = await monitor.check_drift("visits_model", slightly_higher)
+    assert slight.overall_drift_detected is True
+    assert slight.overall_severity == "none"
+
+    # A missing column is skipped with only a log warning.  Compare the number
+    # of results with the number of features you expect.
+    logging.disable(logging.WARNING)  # The missing column is on purpose
+    no_income = await monitor.check_drift("churn_model", stable_df.drop("income"))
+    logging.disable(logging.NOTSET)
+    assert no_income.overall_drift_detected is False
+    assert len(no_income.feature_results) == 2
 
     # ── 6. get_drift_history() — stored reports ──────────────────────────
 
     history = await monitor.get_drift_history("churn_model", limit=10)
     assert isinstance(history, list)
-    assert len(history) >= 2  # stable + drifted checks
+    assert len(history) == 4  # One row (a dict) per check so far, newest first
+    assert history[-1]["overall_severity"] == "none"  # The stable check
 
     # ── 7. check_performance() — no baseline stored yet ──────────────────
-    # First call stores current metrics as the baseline.
+    # First call stores current metrics as the baseline.  So make the first
+    # call with results you know are good.  If the model is already doing
+    # badly, that becomes the baseline and later calls report no problem.
 
     predictions = pl.DataFrame({"pred": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]})
     actuals = pl.DataFrame({"actual": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]})
@@ -168,12 +193,27 @@ async def main() -> None:
     assert degraded_report.degraded is True
     assert degraded_report.degradation["accuracy"] > 0  # Positive = degraded
 
-    # ── 9. DriftSpec — custom thresholds for scheduled monitoring ────────
+    # ── 9. DriftSpec — what to do when a scheduled check finds drift ─────
+    # on_drift_detected is an async function.  Scheduled monitoring calls it
+    # with the report.  This is where you would send an alert.
+    #
+    # PITFALL: DriftSpec also has feature_columns and threshold fields, but
+    # scheduled monitoring in kailash-ml 0.9.0 ignores them.  Set thresholds
+    # on the DriftMonitor (step 1) and choose the columns in
+    # set_reference_data() (step 3).
+
+    alerts: list[DriftReport] = []
+    alert_sent = asyncio.Event()
+
+    async def alert_team(found: DriftReport) -> None:
+        alerts.append(found)
+        alert_sent.set()
 
     spec = DriftSpec(
         feature_columns=["age", "income"],
         psi_threshold=0.15,
         ks_threshold=0.01,
+        on_drift_detected=alert_team,
     )
 
     assert spec.psi_threshold == 0.15
@@ -181,18 +221,16 @@ async def main() -> None:
     assert spec.feature_columns == ["age", "income"]
 
     # ── 10. schedule_monitoring() + cancel_monitoring() ──────────────────
-    # schedule_monitoring() creates an asyncio background task.
-
-    call_count = 0
+    # schedule_monitoring() creates an asyncio background task.  The first
+    # check runs after one full interval, not at once.  The schedule lives
+    # only in this program: when the program stops, monitoring stops.
 
     async def get_current_data() -> pl.DataFrame:
-        nonlocal call_count
-        call_count += 1
-        return stable_df
+        return drifted_df
 
     await monitor.schedule_monitoring(
         model_name="churn_model",
-        interval=timedelta(seconds=60),  # 60s interval
+        interval=timedelta(seconds=1),  # Short for the tutorial
         data_fn=get_current_data,
         spec=spec,
     )
@@ -200,7 +238,12 @@ async def main() -> None:
     # Verify schedule is active
     assert "churn_model" in monitor.active_schedules
 
-    # Cancel it (we do not want to wait 60s in a tutorial)
+    # Wait for the first check to call alert_team()
+    await asyncio.wait_for(alert_sent.wait(), timeout=30)
+    assert alerts[0].overall_drift_detected is True
+    # All three features were checked, although the spec names only two
+    assert len(alerts[0].feature_results) == 3
+
     cancelled = await monitor.cancel_monitoring("churn_model")
     assert cancelled is True
     assert "churn_model" not in monitor.active_schedules
@@ -237,11 +280,13 @@ async def main() -> None:
     pdr_restored = PerformanceDegradationReport.from_dict(pdr_dict)
     assert pdr_restored.degraded == degraded_report.degraded
 
-    # DriftSpec
+    # DriftSpec.  A function cannot be saved as data, so the callback is lost.
+    # Set it again after you load a spec.
     ds_dict = spec.to_dict()
     ds_restored = DriftSpec.from_dict(ds_dict)
     assert ds_restored.feature_columns == spec.feature_columns
     assert ds_restored.psi_threshold == spec.psi_threshold
+    assert ds_restored.on_drift_detected is None
 
     # ── 13. Edge case: check_drift without reference ─────────────────────
 
@@ -289,9 +334,16 @@ async def main() -> None:
     except ValueError:
         pass  # Expected
 
-    # ── 17. Clean up ─────────────────────────────────────────────────────
 
-    await conn.close()
+async def main() -> None:
+    conn = ConnectionManager("sqlite:///:memory:")
+    await conn.initialize()
+    try:
+        await run_tutorial(conn)
+    finally:
+        # ── 17. Clean up ─────────────────────────────────────────────────
+        # Always close the connection, or the program cannot exit cleanly.
+        await conn.close()
 
     print("PASS: 05-ml/12_drift_monitor")
 

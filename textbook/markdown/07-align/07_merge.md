@@ -54,6 +54,8 @@ Three deployment scenarios require merged models:
 
 ## Code Walkthrough
 
+> **The `await` lines below** work as they are in a Jupyter notebook. In a `.py` file, put them inside `async def main():` and call `asyncio.run(main())`.
+
 ```python
 from __future__ import annotations
 
@@ -65,10 +67,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from kailash_align import AdapterMerger, AdapterRegistry, AdapterSignature
-from kailash_align.exceptions import MergeError
+from kailash_align.exceptions import AlignmentError, MergeError
 from kailash_align.registry import AdapterVersion
 
-model_id = os.environ.get("DEFAULT_LLM_MODEL", "meta-llama/Llama-3.1-8B")
+# Fine-tuning needs a Hugging Face model id, so this is not the same setting
+# as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.
+model_id = os.environ.get("SFT_BASE_MODEL", "TinyLlama/TinyLlama-1.1B-Chat-v1.0")
 ```
 
 ### Creating an AdapterMerger
@@ -158,7 +162,7 @@ for valid_status in ("separate", "merged", "exported"):
 try:
     await registry.update_merge_status("merge-test", "1", "invalid")
     assert False, "Should have raised AlignmentError"
-except Exception as e:
+except AlignmentError as e:
     assert "invalid" in str(e).lower()
 ```
 

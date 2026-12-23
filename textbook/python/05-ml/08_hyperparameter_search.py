@@ -135,6 +135,11 @@ async def main() -> None:
             assert 0.001 <= s["lr_log"] <= 0.1
 
         # ── 7. Configure a random search ─────────────────────────────────
+        # Name the strategy yourself.  SearchConfig() defaults to
+        # "bayesian", which needs the optuna package.  kailash-ml does not
+        # install optuna for you.
+
+        assert SearchConfig().strategy == "bayesian"
 
         config = SearchConfig(
             strategy="random",
@@ -180,6 +185,23 @@ async def main() -> None:
             assert isinstance(trial.params, dict)
             assert "accuracy" in trial.metrics
             assert trial.training_time_seconds > 0
+
+        # Every trial trains a model and saves it in the registry at the
+        # staging stage.  register_best=True (the default) does nothing in
+        # kailash-ml 0.9.0: model_version stays None, and no version is
+        # marked as the best.  To keep the winner, look up its trial.
+        assert config.register_best is True
+        assert result.model_version is None
+        winner = await registry.get_model(
+            f"random_search_demo_trial_{result.best_trial_number}"
+        )
+        assert winner.stage == "staging"
+        assert winner.metrics[0].value == result.best_metrics["accuracy"]
+        assert len(await registry.list_models()) == 3  # One per trial
+
+        # PITFALL: all trials are scored on the same test rows, and you keep
+        # the best score.  That score is a little too good.  Before you rely
+        # on it, check the winner on rows that the search never used.
 
         # ── 9. Run grid search ───────────────────────────────────────────
         # Use a small categorical-only space so grid is manageable.

@@ -104,8 +104,15 @@ Mapping</h3>
 <td><code>Optional[X]</code></td>
 <td>unwraps to inner type</td>
 </tr>
+<tr>
+<td><code>X \| None</code></td>
+<td><code>string</code> (fallback)</td>
+</tr>
 </tbody>
 </table>
+<p>Write <code>Optional[int]</code>, not <code>int | None</code>, in
+handler signatures. The generator does not unwrap the second
+spelling.</p>
 <h2 id="key-api">Key API</h2>
 <table>
 <colgroup>

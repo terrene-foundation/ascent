@@ -158,6 +158,12 @@ one directory instead of base model + adapter</li>
 </tbody>
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
+<blockquote>
+<p><strong>The <code>await</code> lines below</strong> work as they are
+in a Jupyter notebook. In a <code>.py</code> file, put them inside
+<code>async def main():</code> and call
+<code>asyncio.run(main())</code>.</p>
+</blockquote>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> __future__ <span class="im">import</span> annotations</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -169,10 +175,12 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_align <span class="im">import</span> AdapterMerger, AdapterRegistry, AdapterSignature</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_align.exceptions <span class="im">import</span> MergeError</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_align.exceptions <span class="im">import</span> AlignmentError, MergeError</span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_align.registry <span class="im">import</span> AdapterVersion</span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>model_id <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;meta-llama/Llama-3.1-8B&quot;</span>)</span></code></pre></div>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Fine-tuning needs a Hugging Face model id, so this is not the same setting</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="co"># as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>model_id <span class="op">=</span> os.environ.get(<span class="st">&quot;SFT_BASE_MODEL&quot;</span>, <span class="st">&quot;TinyLlama/TinyLlama-1.1B-Chat-v1.0&quot;</span>)</span></code></pre></div>
 <h3 id="creating-an-adaptermerger">Creating an AdapterMerger</h3>
 <div class="sourceCode" id="cb2"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>registry <span class="op">=</span> AdapterRegistry()</span>
@@ -247,7 +255,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 <span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
 <span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> registry.update_merge_status(<span class="st">&quot;merge-test&quot;</span>, <span class="st">&quot;1&quot;</span>, <span class="st">&quot;invalid&quot;</span>)</span>
 <span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;Should have raised AlignmentError&quot;</span></span>
-<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> e:</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> AlignmentError <span class="im">as</span> e:</span>
 <span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;invalid&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span></code></pre></div>
 <p>Only <code>"separate"</code>, <code>"merged"</code>, and
 <code>"exported"</code> are valid merge statuses.</p>

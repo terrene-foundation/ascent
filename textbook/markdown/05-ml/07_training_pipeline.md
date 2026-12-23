@@ -9,7 +9,7 @@ This chapter covers:
 - Defining models with `ModelSpec` (class, hyperparameters, framework)
 - Configuring evaluation with `EvalSpec` (metrics, split strategies, thresholds)
 - Training with `pipeline.train()` and inspecting `TrainingResult`
-- Split strategies: holdout, k-fold, walk-forward
+- Split strategies: holdout, k-fold, stratified k-fold, walk-forward
 - Minimum threshold gating (reject models that do not meet quality bars)
 - Evaluating registered models on new data
 - Retraining with fresh data
@@ -19,7 +19,7 @@ This chapter covers:
 
 | Requirement        | Details                               |
 | ------------------ | ------------------------------------- |
-| Python             | 3.10+                                 |
+| Python             | 3.11+                                 |
 | kailash-ml         | `pip install kailash-ml`              |
 | kailash (core SDK) | For `ConnectionManager`               |
 | Prior chapters     | 5-6 (FeatureStore, ExperimentTracker) |
@@ -30,7 +30,7 @@ This chapter covers:
 ```mermaid
 flowchart LR
     D[Raw data] --> V[Validate vs FeatureSchema]
-    V --> S[Split: holdout / kfold / walk_forward]
+    V --> S[Split: holdout / kfold / stratified_kfold / walk_forward]
     S --> T[Train ModelSpec]
     T --> E[Evaluate EvalSpec metrics]
     E --> G{Threshold met?}
@@ -49,29 +49,38 @@ flowchart LR
 - `framework` -- The ML framework (e.g., `"sklearn"`)
 - `instantiate()` -- Creates a live model instance from the class name
 
-Model classes are restricted to an allowlist of safe prefixes (sklearn, xgboost, lightgbm). Attempting to instantiate `os.system` or other dangerous classes raises `ValueError`.
+Model classes are restricted to known ML packages, such as sklearn, xgboost, lightgbm, catboost, and torch. A name like `os.system` raises `ValueError`.
 
 ### EvalSpec
 
 `EvalSpec` declares how to evaluate. It contains:
 
 - `metrics` -- List of metric names (`"accuracy"`, `"f1"`, `"r2"`, `"rmse"`)
-- `split_strategy` -- How to split data: `"holdout"`, `"kfold"`, or `"walk_forward"`
+- `split_strategy` -- How to split data: `"holdout"`, `"kfold"`, `"stratified_kfold"`, or `"walk_forward"`
 - `test_size` -- Fraction for holdout/walk_forward
-- `n_splits` -- Number of folds for kfold
+- `n_splits` -- Number of parts, for the two k-fold strategies
 - `min_threshold` -- Optional dict of metric -> minimum value. If the model fails to meet any threshold, it is not registered.
 
 ### Split Strategies
 
-| Strategy       | Behavior                                   | Best For         |
-| -------------- | ------------------------------------------ | ---------------- |
-| `holdout`      | Random split into train/test               | Most datasets    |
-| `kfold`        | K cross-validation folds, averaged metrics | Small datasets   |
-| `walk_forward` | Sequential split (no shuffle)              | Time-series data |
+| Strategy           | Behavior                                                    | Best For                                   |
+| ------------------ | ----------------------------------------------------------- | ------------------------------------------ |
+| `holdout`          | Random split into train and test                            | Most datasets                              |
+| `kfold`            | Random split into `n_splits` parts; tests on the first part | Choosing the test share by number of parts |
+| `stratified_kfold` | Like `kfold`, but every part keeps the same mix of classes  | Imbalanced classes                         |
+| `walk_forward`     | No shuffle; tests on the last rows                          | Time-series data, sorted by time           |
+
+> **One model per train() call:** The k-fold strategies here do not average a score over all the parts. `n_splits=5` trains one model on 80% of the rows and tests it on the other 20%.
 
 ### Threshold Gating
 
-When `min_threshold` is set, the pipeline checks each metric against its threshold after training. If any metric falls below, `threshold_met` is `False` and the model is not registered in ModelRegistry. This prevents deploying underperforming models.
+When `min_threshold` is set, the pipeline checks each metric against its threshold after training. If any metric falls below, `threshold_met` is `False` and the model is not registered in ModelRegistry. This keeps weak models out of the registry.
+
+Use a minimum only with metrics where higher is better, such as accuracy. For an error metric such as RMSE, a minimum would reject the good models and accept the bad ones.
+
+### The Target Column
+
+You do not name the target column. The pipeline takes the first column that is not a feature, the entity ID, or the timestamp. Keep exactly one such column in your data.
 
 ## Key API Reference
 
@@ -89,6 +98,8 @@ When `min_threshold` is set, the pipeline checks each metric against its thresho
 
 ### Step 1: Set Up Infrastructure
 
+> **Where await works:** In a notebook, you can run these lines as they are. In a `.py` file, `await` outside a function is a syntax error. Put the lines inside `async def main():` and call `asyncio.run(main())`, as the full script `textbook/python/05-ml/07_training_pipeline.py` does.
+
 ```python
 from kailash.db.connection import ConnectionManager
 from kailash_ml.engines.feature_store import FeatureStore
@@ -98,7 +109,7 @@ from kailash_ml.engines.training_pipeline import TrainingPipeline, ModelSpec, Ev
 conn = ConnectionManager("sqlite:///:memory:")
 await conn.initialize()
 
-artifact_store = LocalFileArtifactStore("/tmp/artifacts")
+artifact_store = LocalFileArtifactStore("model_artifacts")
 registry = ModelRegistry(conn, artifact_store)
 fs = FeatureStore(conn)
 await fs.initialize()
@@ -168,15 +179,16 @@ strict_result = await pipeline.train(
     experiment_name="strict_experiment",
 )
 
-if not strict_result.threshold_met:
-    assert strict_result.registered is False
-    assert strict_result.model_version is None
+# The model scores below 0.99, so it is not registered
+assert strict_result.threshold_met is False
+assert strict_result.registered is False
+assert strict_result.model_version is None
 ```
 
 ### Step 5: K-Fold and Walk-Forward Splits
 
 ```python
-# K-fold
+# K-fold: trains one model and tests on the first of the 5 parts
 kfold_result = await pipeline.train(
     data=df, schema=schema,
     model_spec=model_spec,
@@ -206,6 +218,8 @@ eval_metrics = await pipeline.evaluate(
 assert "accuracy" in eval_metrics
 ```
 
+> **Only load models you trust:** `evaluate()` loads the saved model with pickle, which can run code stored in the file.
+
 ### Step 7: Retrain
 
 ```python
@@ -224,9 +238,9 @@ retrain_result = await pipeline.retrain(
 | ----------------------------------------------- | --------------------- | ------------------------------------------ |
 | Missing columns in data                         | `ValueError`          | Ensure all schema features + target exist  |
 | Non-allowlisted model class (e.g., `os.system`) | `ValueError`          | Use sklearn, xgboost, or lightgbm classes  |
-| Invalid split strategy                          | `ValueError`          | Use `holdout`, `kfold`, or `walk_forward`  |
+| Invalid split strategy                          | `ValueError`          | Use one of the four strategies above       |
+| Leaving extra columns in the data               | Wrong target column   | Keep only schema columns and one target    |
 | Setting threshold too high                      | Model never registers | Set realistic thresholds based on baseline |
-| Forgetting `entity_id_column` in data           | Column mismatch       | Include it even though it is not a feature |
 
 ## Exercises
 
@@ -240,8 +254,8 @@ retrain_result = await pipeline.retrain(
 
 - TrainingPipeline integrates FeatureStore, ModelRegistry, and ExperimentTracker into a single training workflow.
 - ModelSpec declares what to train; EvalSpec declares how to evaluate.
-- Three split strategies (holdout, kfold, walk_forward) cover different data scenarios.
-- Threshold gating prevents underperforming models from being registered.
+- Four split strategies cover different data scenarios. Each call trains one model.
+- Threshold gating keeps weak models out of the registry. Use it with metrics where higher is better.
 - Model classes are restricted to safe allowlists for security.
 - `evaluate()` and `retrain()` support the full model lifecycle.
 

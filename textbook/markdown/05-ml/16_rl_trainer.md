@@ -6,7 +6,7 @@
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash ML installed (`pip install kailash-ml`)
 - Optional: `pip install kailash-ml[rl]` for live training (requires stable-baselines3 and gymnasium)
 - Completed [Chapter 15: ML Agents](15_ml_agents.md)
@@ -16,7 +16,7 @@
 
 ### Concept 1: RLTrainingConfig
 
-`RLTrainingConfig` defines everything needed for a training run: algorithm (PPO, DQN, SAC, A2C, TD3, DDPG), policy type (MlpPolicy, CnnPolicy), total timesteps, evaluation frequency, hyperparameters, seed, and save path. Defaults are sensible for getting started (PPO, MlpPolicy, 100K timesteps).
+`RLTrainingConfig` defines everything needed for a training run: algorithm (PPO, DQN, SAC, A2C, TD3, DDPG), policy type (MlpPolicy, CnnPolicy), total timesteps, hyperparameters, seed, and save path. Defaults are sensible for getting started (PPO, MlpPolicy, 100K timesteps).
 
 - **What**: A configuration object that fully specifies a reinforcement learning training run
 - **Why**: Separates training configuration from execution, enabling reproducible experiments
@@ -25,7 +25,9 @@
 
 ### Concept 2: PolicyRegistry
 
-`PolicyRegistry` manages policy specifications (algorithm, hyperparameters, description) and trained policy versions (artifact paths, reward statistics, timestep counts). It tracks the evolution of a policy across training runs, similar to how ModelRegistry tracks supervised learning models.
+`PolicyRegistry` manages policy specifications (algorithm, hyperparameters, description) and trained policy versions (artifact paths, reward statistics, timestep counts). It tracks the evolution of a policy across training runs, similar to how ModelRegistry tracks supervised learning models. Unlike ModelRegistry, it keeps this record in memory only. A new registry starts empty, even with the same `root_dir`.
+
+"Latest" means the highest version number, not the best reward. To find the best version, compare `mean_reward` yourself.
 
 - **What**: A versioned registry for RL policy definitions and trained artifacts
 - **Why**: RL training is iterative; PolicyRegistry tracks which configuration produced which reward
@@ -43,7 +45,11 @@
 
 ### Concept 4: Training and Evaluation
 
-`trainer.train()` creates the environment, instantiates the SB3 algorithm, trains for the configured timesteps, evaluates the policy, saves the artifact, and registers the version in PolicyRegistry. `load_and_evaluate()` loads a trained policy and evaluates it on an environment without further training.
+`trainer.train()` creates the environment, instantiates the SB3 algorithm, trains for the configured timesteps, evaluates the policy, saves the artifact, and registers the version in PolicyRegistry. `load_and_evaluate()` loads a trained policy and evaluates it on an environment without further training. It needs a registered `PolicySpec` with the same name.
+
+> **Training again overwrites the old model:** Every run under one policy name saves to the same file. The registry then lists two versions, but both point to the newest model. Give each run its own `save_path`.
+
+The `eval_freq` setting has no effect in kailash-ml 0.9.0. The policy is evaluated once, after training.
 
 - **What**: End-to-end training and evaluation pipeline
 - **Why**: Wraps the multi-step SB3 workflow (create env, create model, train, evaluate, save) in a single call
@@ -58,7 +64,7 @@
 | `PolicyRegistry()`      | `root_dir: str`                                                       | `PolicyRegistry`      | Manage policy specs and versions             |
 | `register_spec()`       | `spec: PolicySpec`                                                    | `None`                | Register a policy definition                 |
 | `register_version()`    | `version: PolicyVersion`                                              | `None`                | Register a trained policy artifact           |
-| `get_latest_version()`  | `name: str`                                                           | `PolicyVersion`       | Get the best (latest) trained version        |
+| `get_latest_version()`  | `name: str`                                                           | `PolicyVersion`       | Get the highest version number               |
 | `EnvironmentRegistry()` | --                                                                    | `EnvironmentRegistry` | Manage Gymnasium environment specs           |
 | `register()`            | `spec: EnvironmentSpec`                                               | `None`                | Register an environment                      |
 | `RLTrainer()`           | `env_registry`, `policy_registry`, `root_dir`                         | `RLTrainer`           | Create the trainer                           |
@@ -181,6 +187,10 @@ assert latest.mean_reward == 450.0
 specific = policy_reg.get_version("cartpole_ppo", 1)
 assert specific.mean_reward == 200.0
 
+# "Latest" is not "best": compare the rewards yourself
+best = max(versions, key=lambda v: v.mean_reward)
+assert best.version == 2
+
 missing = policy_reg.get_version("cartpole_ppo", 99)
 assert missing is None
 
@@ -255,6 +265,11 @@ with tempfile.TemporaryDirectory() as rl_dir:
         sb3_available = False
 
     if sb3_available and gymnasium_available:
+        # load_and_evaluate() needs a spec with the same name
+        policy_reg.register_spec(
+            PolicySpec(name="tutorial_cartpole", algorithm="PPO")
+        )
+
         train_config = RLTrainingConfig(
             algorithm="PPO",
             policy_type="MlpPolicy",
@@ -336,20 +351,21 @@ print("PASS: 05-ml/16_rl_trainer")
 | Training without SB3 installed         | `pip install kailash-ml[rl]`            | RLTrainer wraps SB3; without it, training raises `ImportError`                     |
 | Using unsupported algorithm names      | Check `supported_algorithms()` first    | Typos in algorithm names raise `ValueError`                                        |
 | Setting `total_timesteps` too low      | Use at least 10K for meaningful results | Very short training produces random policies that cannot be evaluated meaningfully |
-| Forgetting to register the policy spec | Call `register_spec()` before `train()` | The spec documents the policy configuration for reproducibility                    |
+| Forgetting to register the policy spec | Call `register_spec()` before `train()` | Training works without it, but `load_and_evaluate()` raises `ValueError`           |
+| Training twice under one policy name   | Set a different `save_path` for each run | The second run overwrites the first model file                                   |
 
 ## Exercises
 
-1. Create policy specs for PPO and DQN targeting the same environment. Register both, then create `RLTrainingConfig` objects for each. What hyperparameters would you tune differently for discrete (DQN) vs continuous (PPO) action spaces?
+1. Create policy specs for PPO and DQN targeting the same environment. Register both, then create `RLTrainingConfig` objects for each. DQN works only with a fixed list of actions, while PPO also works with continuous actions. Which hyperparameters would you tune for each?
 
-2. Register three policy versions with increasing mean rewards (100, 250, 450). Use `get_latest_version()` to retrieve the best one and verify its reward.
+2. Register three policy versions with increasing mean rewards (100, 250, 450). Then register a fourth with mean reward 90. What does `get_latest_version()` return, and how do you find the best one?
 
 3. If SB3 and Gymnasium are installed, train a PPO agent on CartPole-v1 with 1000 timesteps. Evaluate it and compare the reward to the environment's reward threshold (475). How many more timesteps would be needed to solve the environment?
 
 ## Key Takeaways
 
 - RLTrainer wraps Stable-Baselines3 with Kailash's registry and configuration patterns
-- `RLTrainingConfig` fully specifies a training run for reproducibility
+- `RLTrainingConfig` holds the algorithm, timesteps, hyperparameters, and seed for one run
 - PolicyRegistry tracks policy specs (definitions) and versions (trained artifacts with rewards)
 - EnvironmentRegistry manages Gymnasium environment definitions
 - Six algorithms are supported: PPO, DQN, SAC, A2C, TD3, DDPG
@@ -359,4 +375,4 @@ print("PASS: 05-ml/16_rl_trainer")
 
 ## Next Chapter
 
-This concludes the ML section and the Kailash SDK Textbook. For hands-on practice, see the [ASCENT course modules](../../modules/) which apply these concepts in progressive exercises.
+This concludes the ML section and the Kailash SDK Textbook. For hands-on practice, see the [ASCENT course modules](../../../modules/) which apply these concepts in progressive exercises.

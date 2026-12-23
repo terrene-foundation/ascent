@@ -33,12 +33,11 @@ Deployment &mdash; Kailash SDK Textbook</title>
 Deployment</h1>
 <h2 id="overview">Overview</h2>
 <p>After training and registering a model, the next step is making it
-available to consumers – web applications, APIs, and AI agents. This
-chapter teaches the deployment pipeline: export a trained model to ONNX
-format with <strong>OnnxBridge</strong>, load it into
-<strong>InferenceServer</strong> for predictions, and expose it through
-<strong>Nexus</strong> for multi-channel access (REST API + MCP tools
-simultaneously).</p>
+available to consumers, such as web applications. This chapter teaches
+the deployment pipeline: check the model’s ONNX copy with
+<strong>OnnxBridge</strong>, answer requests with
+<strong>InferenceServer</strong>, and expose it through
+<strong>Nexus</strong> as an HTTP endpoint.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li><a href="01_ml_to_registry.html">Chapter 1: ML to Registry
@@ -51,28 +50,29 @@ Pipeline</a></li>
 <h3 id="concept-1-the-deployment-pipeline">Concept 1: The Deployment
 Pipeline</h3>
 <p>The full path from a trained model to a production endpoint:</p>
-<pre><code>TrainingPipeline.train()
-    -&gt; OnnxBridge.export(model)           # Convert to ONNX
-    -&gt; OnnxBridge.validate(onnx_model)    # Verify correctness
-    -&gt; InferenceServer(model_path)        # Load for serving
-    -&gt; InferenceServer.predict(input)     # Single prediction
-    -&gt; Nexus.register(&quot;predict&quot;, workflow) # Expose via API+MCP
-    -&gt; Nexus.start()                      # Go live</code></pre>
+<pre><code>TrainingPipeline.train()          # Train, score and register the model
+    -&gt; OnnxBridge.validate()          # Check the ONNX copy gives the same answers
+    -&gt; ModelRegistry.promote_model()  # Mark the version as production
+    -&gt; InferenceServer.predict()      # Answer with the production version
+    -&gt; @app.handler(&quot;predict&quot;)        # Let Nexus receive the requests
+    -&gt; app.start()                    # Go live</code></pre>
 <ul>
 <li><strong>What</strong>: A six-step pipeline from training artifacts
-to live multi-channel endpoints</li>
+to a live HTTP endpoint</li>
 <li><strong>Why</strong>: Each step adds a capability – ONNX for
-portability, InferenceServer for caching, Nexus for multi-channel
-access</li>
+portability, InferenceServer for caching, Nexus for receiving
+requests</li>
 <li><strong>How</strong>: Chain the output of each step into the
 next</li>
 <li><strong>When</strong>: Whenever a model needs to serve live
 traffic</li>
 </ul>
 <h3 id="concept-2-onnxbridge">Concept 2: OnnxBridge</h3>
-<p>OnnxBridge converts trained models from their native format (sklearn,
-xgboost, etc.) to ONNX (Open Neural Network Exchange). ONNX models are
-portable across runtimes and languages, and enable hardware-specific
+<p>OnnxBridge converts trained sklearn and lightgbm models to ONNX (Open
+Neural Network Exchange). When you register an sklearn model with a
+signature, the registry makes this ONNX copy for you, and
+<code>InferenceServer.predict()</code> uses it. ONNX models are portable
+across runtimes and languages, and enable hardware-specific
 optimizations.</p>
 <ul>
 <li><strong>What</strong>: A converter from ML framework models to ONNX
@@ -80,214 +80,253 @@ format with validation</li>
 <li><strong>Why</strong>: ONNX decouples training framework from
 inference runtime, enabling optimized serving</li>
 <li><strong>How</strong>:
-<code>onnx_model = OnnxBridge.export(trained_model, input_schema)</code>
-then <code>OnnxBridge.validate(onnx_model)</code></li>
-<li><strong>When</strong>: After training, before loading into
-InferenceServer</li>
+<code>OnnxBridge().validate(model, onnx_path, sample_rows)</code>
+compares the ONNX file with the original model</li>
+<li><strong>When</strong>: After training, before you promote the model.
+A conversion can finish without an error and still give wrong
+answers</li>
 </ul>
-<h3 id="concept-3-multi-channel-exposure-via-nexus">Concept 3:
-Multi-Channel Exposure via Nexus</h3>
-<p>When you register a handler with Nexus, it becomes available on
-multiple channels simultaneously:</p>
-<table>
-<thead>
-<tr>
-<th>Channel</th>
-<th>Access Pattern</th>
-<th>Consumer</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>HTTP</td>
-<td><code>POST /workflows/predict/execute</code></td>
-<td>Web apps, mobile</td>
-</tr>
-<tr>
-<td>MCP</td>
-<td>Tool: <code>workflow_predict</code></td>
-<td>AI agents</td>
-</tr>
-</tbody>
-</table>
+<h3 id="concept-3-serve-the-approved-version">Concept 3: Serve the
+Approved Version</h3>
+<p><code>InferenceServer(registry)</code> reads models from the
+registry. Without a version, <code>predict()</code> uses the newest
+registered model, even one that nobody has approved. Look up the version
+at the <code>production</code> stage and pass its number with every
+request.</p>
+<h3 id="concept-4-an-http-endpoint-via-nexus">Concept 4: An HTTP
+Endpoint via Nexus</h3>
+<p>When you register a handler, Nexus makes it available at
+<code>POST /workflows/predict/execute</code>. Any program that can send
+an HTTP request can use it.</p>
 <ul>
-<li><strong>What</strong>: Single registration produces endpoints on all
-channels</li>
-<li><strong>Why</strong>: AI agents and web applications can both access
-the same model without separate integrations</li>
-<li><strong>How</strong>: <code>app.handler("predict")</code> registers
-a handler that Nexus exposes on all channels</li>
-<li><strong>When</strong>: Whenever the model needs to be accessible to
-both human and AI consumers</li>
+<li><strong>What</strong>: One registration gives your function an HTTP
+endpoint</li>
+<li><strong>Why</strong>: Other programs can use the model without
+loading it themselves</li>
+<li><strong>How</strong>: <code>@app.handler("predict")</code> registers
+the function, and <code>app.start()</code> opens the port</li>
+<li><strong>When</strong>: Whenever a program outside your own needs the
+model’s answers</li>
 </ul>
+<blockquote>
+<p><strong>AI agents (MCP):</strong> when you register a handler, the
+log also prints “MCP Tool: workflow_predict”. In this version that is
+not true: no MCP server is running, so agents cannot reach the handler
+as a tool. <a href="../02-nexus/03_mcp_transport.html">MCP Transport</a>
+shows how to offer a tool to agents.</p>
+</blockquote>
 <h3 id="key-api">Key API</h3>
 <table>
 <colgroup>
-<col style="width: 23%" />
-<col style="width: 27%" />
-<col style="width: 16%" />
-<col style="width: 32%" />
+<col style="width: 46%" />
+<col style="width: 17%" />
+<col style="width: 35%" />
 </colgroup>
 <thead>
 <tr>
 <th>Method / Class</th>
-<th>Parameters</th>
 <th>Returns</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>OnnxBridge.export()</code></td>
-<td><code>model</code>, <code>input_schema</code></td>
-<td><code>onnx_model</code></td>
-<td>Convert to ONNX format</td>
+<td><code>OnnxBridge().validate(model, onnx_path, sample_rows)</code></td>
+<td><code>OnnxValidationResult</code></td>
+<td>Check that the ONNX copy matches the model</td>
 </tr>
 <tr>
-<td><code>OnnxBridge.validate()</code></td>
-<td><code>onnx_model</code></td>
-<td><code>bool</code></td>
-<td>Verify ONNX correctness</td>
-</tr>
-<tr>
-<td><code>InferenceServer()</code></td>
-<td><code>model_path</code></td>
+<td><code>InferenceServer(registry)</code></td>
 <td><code>InferenceServer</code></td>
 <td>Create a prediction server</td>
 </tr>
 <tr>
-<td><code>server.predict()</code></td>
-<td><code>input_data</code></td>
-<td><code>result</code></td>
+<td><code>await server.predict(name, features, version=...)</code></td>
+<td><code>PredictionResult</code></td>
 <td>Single prediction</td>
 </tr>
 <tr>
-<td><code>server.predict_batch()</code></td>
-<td><code>batch_data</code></td>
-<td><code>results</code></td>
+<td><code>await server.predict_batch(name, records, version=...)</code></td>
+<td>list of results</td>
 <td>Batch prediction</td>
 </tr>
 <tr>
-<td><code>Nexus()</code></td>
-<td><code>enable_durability</code>, <code>preset</code></td>
-<td><code>Nexus</code></td>
-<td>Create multi-channel platform</td>
+<td><code>await server.warm_cache([name])</code></td>
+<td><code>None</code></td>
+<td>Load the newest version before first use</td>
 </tr>
 <tr>
-<td><code>@app.handler()</code></td>
-<td><code>name</code>, <code>description</code></td>
+<td><code>Nexus()</code></td>
+<td><code>Nexus</code></td>
+<td>Create the app that receives requests</td>
+</tr>
+<tr>
+<td><code>@app.handler(name, description=...)</code></td>
 <td>decorator</td>
-<td>Register a handler on all channels</td>
+<td>Register a handler as an HTTP endpoint</td>
 </tr>
 </tbody>
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
+<p>The full script is
+<code>textbook/python/08-integration/02_ml_to_nexus.py</code>. It
+creates <code>df</code> and <code>schema</code> as in Chapter 1.
+<code>work_dir</code> is a temporary folder.</p>
+<blockquote>
+<p><strong>Where await works:</strong> In a notebook, you can run these
+lines as they are. In a <code>.py</code> file, <code>await</code>
+outside a function is a syntax error. Put the lines inside
+<code>async def main(work_dir):</code> and call
+<code>asyncio.run(main(...))</code>, as the full script does.</p>
+</blockquote>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> __future__ <span class="im">import</span> annotations</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> InferenceServer, OnnxBridge</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus <span class="im">import</span> Nexus</span></code></pre></div>
-<h3 id="the-deployment-pipeline">The Deployment Pipeline</h3>
-<p>The full production path involves six steps. Here we demonstrate the
-Nexus registration pattern:</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pickle</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> httpx</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> polars <span class="im">as</span> pl</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.db.connection <span class="im">import</span> ConnectionManager</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> (</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    FeatureField,</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    FeatureSchema,</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    InferenceServer,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    ModelRegistry,</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    OnnxBridge,</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    TrainingPipeline,</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.model_registry <span class="im">import</span> LocalFileArtifactStore</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.training_pipeline <span class="im">import</span> EvalSpec, ModelSpec</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus <span class="im">import</span> Nexus</span></code></pre></div>
+<h3 id="train-and-register">Train and Register</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># InferenceServer configuration:</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># server = InferenceServer(model_path=&quot;model.onnx&quot;)</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># await server.initialize()</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># result = await server.predict(input_data)</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># results = await server.predict_batch(batch_data)</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co"># await server.warm_cache()  # Pre-load for low-latency</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co"># OnnxBridge configuration:</span></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co"># onnx_model = OnnxBridge.export(trained_model, input_schema)</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="co"># is_valid = OnnxBridge.validate(onnx_model)</span></span></code></pre></div>
-<p>InferenceServer handles model loading, warm caching (pre-loading into
-memory for low-latency first requests), and both single and batch
-predictions. OnnxBridge handles the conversion from native ML formats to
-ONNX.</p>
-<h3 id="nexus-handler-registration">Nexus Handler Registration</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>conn <span class="op">=</span> ConnectionManager(<span class="ss">f&quot;sqlite:///</span><span class="sc">{</span>work_dir <span class="op">/</span> <span class="st">&#39;registry.db&#39;</span><span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.initialize()</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>registry <span class="op">=</span> ModelRegistry(conn, LocalFileArtifactStore(work_dir <span class="op">/</span> <span class="st">&quot;artifacts&quot;</span>))</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>trained <span class="op">=</span> <span class="cf">await</span> TrainingPipeline(feature_store<span class="op">=</span><span class="va">None</span>, registry<span class="op">=</span>registry).train(</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>df,</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>schema,</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    model_spec<span class="op">=</span>ModelSpec(</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        model_class<span class="op">=</span><span class="st">&quot;sklearn.linear_model.LogisticRegression&quot;</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>        hyperparameters<span class="op">=</span>{<span class="st">&quot;max_iter&quot;</span>: <span class="dv">500</span>},</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>EvalSpec(metrics<span class="op">=</span>[<span class="st">&quot;accuracy&quot;</span>], min_threshold<span class="op">=</span>{<span class="st">&quot;accuracy&quot;</span>: <span class="fl">0.75</span>}),</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;credit_scorer&quot;</span>,</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>version <span class="op">=</span> trained.model_version</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> version <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
+<h3 id="check-the-onnx-copy">Check the ONNX Copy</h3>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Nexus(enable_durability<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="at">@app.handler</span>(<span class="st">&quot;predict&quot;</span>, description<span class="op">=</span><span class="st">&quot;Run model prediction&quot;</span>)</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> predict(features: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Handler that wraps InferenceServer.predict().&quot;&quot;&quot;</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># In production:</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># result = await server.predict(json.loads(features))</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># return {&quot;prediction&quot;: result.prediction, &quot;confidence&quot;: result.confidence}</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">&quot;prediction&quot;</span>: <span class="dv">1</span>, <span class="st">&quot;confidence&quot;</span>: <span class="fl">0.92</span>}</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Verify registration</span></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> app._registry <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
-<p>The <code>@app.handler</code> decorator registers the function with
-Nexus. After <code>app.start()</code>, this handler is available as both
-a REST endpoint (<code>POST /workflows/predict/execute</code>) and an
-MCP tool (<code>workflow_predict</code>).</p>
-<h3 id="multi-channel-access">Multi-Channel Access</h3>
-<p>After registration, consumers access the model through their
-preferred channel:</p>
-<ul>
-<li><strong>Web applications</strong> call
-<code>POST /workflows/predict/execute</code> with feature data</li>
-<li><strong>AI agents</strong> call the <code>workflow_predict</code>
-MCP tool, enabling agents to use ML models as reasoning tools</li>
-<li><strong>CLI users</strong> interact through the Nexus CLI
-channel</li>
-</ul>
-<p>This single registration, multi-channel deployment pattern eliminates
-the need to build separate API and agent integrations.</p>
-<h3 id="production-pattern">Production Pattern</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> version.onnx_status <span class="op">==</span> <span class="st">&quot;success&quot;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>onnx_path <span class="op">=</span> work_dir <span class="op">/</span> <span class="st">&quot;model.onnx&quot;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>onnx_path.write_bytes(</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> registry.load_artifact(<span class="st">&quot;credit_scorer&quot;</span>, version.version, <span class="st">&quot;model.onnx&quot;</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Only unpickle files that you or your team registered</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> pickle.loads(</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> registry.load_artifact(<span class="st">&quot;credit_scorer&quot;</span>, version.version)</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>check <span class="op">=</span> OnnxBridge().validate(</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    model, onnx_path, df.select(<span class="st">&quot;income&quot;</span>, <span class="st">&quot;debt_ratio&quot;</span>).to_numpy()</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> check.valid <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> check.n_samples <span class="op">==</span> <span class="dv">200</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> registry.promote_model(</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;credit_scorer&quot;</span>,</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    version.version,</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;production&quot;</span>,</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    reason<span class="op">=</span><span class="st">&quot;ONNX copy matches the trained model&quot;</span>,</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<p>The registry saved two files: <code>model.pkl</code> (the Python
+object) and <code>model.onnx</code> (the copy that
+<code>predict()</code> uses). Promote the model only if the two
+agree.</p>
+<h3 id="create-the-inferenceserver">Create the InferenceServer</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># In production, combine all engines:</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">#   from kailash_ml import TrainingPipeline, ModelRegistry, InferenceServer, OnnxBridge</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   from nexus import Nexus</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co">#   # Train</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   model, metrics = pipeline.train(data, target=&quot;y&quot;)</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   # Register</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co">#   version = await registry.register_model(&quot;model&quot;, artifact=pickle.dumps(model))</span></span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="co">#   await registry.promote_model(&quot;model&quot;, version.version, &quot;production&quot;)</span></span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="co">#   # Export and serve</span></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="co">#   onnx = OnnxBridge.export(model, schema)</span></span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="co">#   server = InferenceServer(onnx_path)</span></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="co">#   await server.initialize()</span></span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="co">#   # Deploy</span></span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="co">#   app = Nexus(preset=&quot;production&quot;)</span></span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="co">#   app.register(&quot;predict&quot;, prediction_workflow)</span></span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="co">#   app.start()</span></span></code></pre></div>
-<p>The production pattern chains all four Kailash packages: kailash-ml
-(training + registry), OnnxBridge (export), InferenceServer (serving),
-and Nexus (multi-channel deployment).</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>server <span class="op">=</span> InferenceServer(registry)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> server.warm_cache([<span class="st">&quot;credit_scorer&quot;</span>])  <span class="co"># Load before the first request</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>production <span class="op">=</span> <span class="cf">await</span> registry.get_model(<span class="st">&quot;credit_scorer&quot;</span>, stage<span class="op">=</span><span class="st">&quot;production&quot;</span>)</span></code></pre></div>
+<p>The server predicts inside your program. It does not open a network
+port.</p>
+<h3 id="register-the-nexus-handler">Register the Nexus Handler</h3>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Nexus(enable_durability<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="at">@app.handler</span>(<span class="st">&quot;predict&quot;</span>, description<span class="op">=</span><span class="st">&quot;Predict whether an applicant defaults&quot;</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> predict(income: <span class="bu">float</span>, debt_ratio: <span class="bu">float</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    answer <span class="op">=</span> <span class="cf">await</span> server.predict(</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;credit_scorer&quot;</span>,</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>        {<span class="st">&quot;income&quot;</span>: income, <span class="st">&quot;debt_ratio&quot;</span>: debt_ratio},</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>        version<span class="op">=</span>production.version,</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;defaulted&quot;</span>: answer.prediction,</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;model_version&quot;</span>: answer.model_version,</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    }</span></code></pre></div>
+<p>The <code>@app.handler</code> decorator registers the function with
+Nexus. After <code>app.start()</code>, this handler answers requests
+sent to <code>POST /workflows/predict/execute</code>.</p>
+<blockquote>
+<p><strong>No login by default:</strong> Nexus starts without
+authentication, so anyone who can reach the port can call your model.
+Turn on authentication before you open it to other people.</p>
+</blockquote>
+<h3 id="send-real-requests">Send Real Requests</h3>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>transport <span class="op">=</span> httpx.ASGITransport(app<span class="op">=</span>app.fastapi_app)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="cf">with</span> httpx.AsyncClient(</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    transport<span class="op">=</span>transport, base_url<span class="op">=</span><span class="st">&quot;http://test&quot;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>) <span class="im">as</span> client:</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> inputs, expected <span class="kw">in</span> (</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>        ({<span class="st">&quot;income&quot;</span>: <span class="fl">9.0</span>, <span class="st">&quot;debt_ratio&quot;</span>: <span class="fl">0.05</span>}, <span class="dv">0</span>),  <span class="co"># Safe applicant</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        ({<span class="st">&quot;income&quot;</span>: <span class="fl">1.5</span>, <span class="st">&quot;debt_ratio&quot;</span>: <span class="fl">0.95</span>}, <span class="dv">1</span>),  <span class="co"># Risky applicant</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    ):</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        response <span class="op">=</span> <span class="cf">await</span> client.post(</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;/workflows/predict/execute&quot;</span>, json<span class="op">=</span>{<span class="st">&quot;inputs&quot;</span>: inputs}</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>        <span class="co"># No login was needed for this request</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> response.status_code <span class="op">==</span> <span class="dv">200</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>        output <span class="op">=</span> response.json()[<span class="st">&quot;outputs&quot;</span>][<span class="st">&quot;handler&quot;</span>]</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> output <span class="op">==</span> {<span class="st">&quot;defaulted&quot;</span>: expected, <span class="st">&quot;model_version&quot;</span>: <span class="dv">1</span>}</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f&quot;</span><span class="sc">{</span>inputs<span class="sc">}</span><span class="ss"> -&gt; </span><span class="sc">{</span>output<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>app.close()</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.close()</span></code></pre></div>
+<p><code>ASGITransport</code> passes HTTP requests straight to the app,
+so you can test the endpoint without opening a port. In production, call
+<code>app.start()</code> instead.</p>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
 <li>Create a Nexus app with two handlers: one for single predictions and
 one for batch predictions. Both should wrap an InferenceServer. What
-HTTP endpoints and MCP tools does this produce?</li>
-<li>Why is ONNX export important for production serving? What problems
-would arise if you served the pickle-serialized model directly?</li>
+HTTP endpoints does this produce?</li>
+<li><code>InferenceServer</code> loads the pickle file as well as the
+ONNX copy. What does this mean for who may write to your artifact
+folder?</li>
 <li>Describe the difference between <code>server.predict()</code> and
 <code>server.predict_batch()</code>. When would you use each in a Nexus
 handler?</li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
-<li>The deployment pipeline is: Train -&gt; ONNX Export -&gt;
-InferenceServer -&gt; Nexus</li>
-<li>OnnxBridge converts models to portable ONNX format with
-validation</li>
+<li>The deployment pipeline is: Train -&gt; Check ONNX copy -&gt;
+Promote -&gt; InferenceServer -&gt; Nexus</li>
+<li>Promote a model only after its ONNX copy passes
+<code>validate()</code></li>
+<li>Pass the production version to <code>predict()</code>; without it,
+the newest version is served</li>
+<li>Nexus has no login by default. Turn on authentication before you go
+live</li>
 <li>InferenceServer handles model loading, caching, and prediction
 (single + batch)</li>
-<li>Nexus exposes handlers on all channels simultaneously (HTTP +
-MCP)</li>
-<li>Single registration produces both REST API and MCP tool access</li>
-<li>AI agents can call ML models via MCP tools, enabling agent-driven
-data science</li>
+<li>Nexus makes each handler an HTTP endpoint. In this version it does
+not offer handlers to AI agents as MCP tools</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p><a href="03_agent_with_tools.html">Chapter 3: Agent with ML Tools</a> –

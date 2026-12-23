@@ -2,7 +2,7 @@
 
 ## Overview
 
-This chapter demonstrates all eight Kailash packages working together in a single Python environment. Each package handles a specific layer of the platform: workflow orchestration, ML lifecycle, database operations, multi-channel deployment, agent framework, specialized agents, organizational governance, and LLM fine-tuning. This chapter validates that all packages import correctly and shows how they compose into a complete ML platform.
+This chapter demonstrates all eight Kailash packages working together in a single Python environment. Each package handles a specific layer of the platform: workflow orchestration, ML lifecycle, database operations, HTTP deployment, agent framework, specialized agents, organizational governance, and LLM fine-tuning. This chapter validates that all packages import correctly and shows how they compose into a complete ML platform.
 
 ## Prerequisites
 
@@ -100,12 +100,12 @@ All 13 ML engines cover the complete ML lifecycle: from data exploration through
 ```python
 from dataflow import DataFlow
 
-db = DataFlow(database_url="sqlite:///")
+db = DataFlow(database_url="sqlite:///:memory:")
 assert isinstance(db, DataFlow)
 print("3/8 kailash-dataflow: DataFlow")
 ```
 
-DataFlow provides zero-config database operations. The `sqlite:///` URL creates an in-memory database for testing.
+DataFlow provides zero-config database operations. The `sqlite:///:memory:` URL creates an in-memory database for testing.
 
 ### Package 4: kailash-nexus
 
@@ -117,7 +117,7 @@ assert isinstance(app, Nexus)
 print("4/8 kailash-nexus: Nexus")
 ```
 
-Nexus deploys workflows as multi-channel endpoints (HTTP API + MCP tools simultaneously).
+Nexus deploys workflows as an HTTP API.
 
 ### Package 5: kailash-kaizen
 
@@ -154,7 +154,7 @@ from kailash.trust.pact import (
 )
 
 addr = Address.parse("D1-R1")
-assert addr.depth() == 2
+assert addr.depth == 2
 print("7/8 kailash-pact: Address, GovernanceEngine, compile_org")
 ```
 
@@ -183,7 +183,7 @@ All 8 Kailash packages imported and validated:
   1. kailash       -- Workflow orchestration
   2. kailash-ml    -- 13 ML engines
   3. kailash-dataflow -- Database operations
-  4. kailash-nexus -- Multi-channel deployment
+  4. kailash-nexus -- HTTP deployment
   5. kailash-kaizen -- Agent framework
   6. kaizen-agents -- Specialized agents
   7. kailash-pact  -- Governance

@@ -31,22 +31,25 @@
 <h1 id="chapter-5-featurestore">Chapter 5: FeatureStore</h1>
 <h2 id="overview">Overview</h2>
 <p>FeatureStore bridges the gap between feature engineering and model
-training by providing a centralized, versioned repository for computed
-features. You register a <code>FeatureSchema</code>, compute features
-from raw data, store them in a database, and retrieve them by entity ID
-or time window. Point-in-time correctness ensures that training data
-never leaks future information.</p>
+training by providing one central place for computed features. You
+register a <code>FeatureSchema</code>, check raw data against it, store
+the rows in a database, and read them back by entity ID, by time window,
+or as they were at a chosen moment. That last kind of read, called a
+point-in-time read, keeps future information out of your training
+data.</p>
 <p>This chapter covers:</p>
 <ul>
 <li>Setting up FeatureStore with a <code>ConnectionManager</code></li>
 <li>Registering feature schemas with
 <code>register_features()</code></li>
-<li>Computing and validating features with <code>compute()</code></li>
+<li>Checking features against the schema with
+<code>compute()</code></li>
 <li>Storing features with <code>store()</code></li>
 <li>Retrieving features by entity ID with
 <code>get_features()</code></li>
 <li>Building training sets with time windows via
 <code>get_training_set()</code></li>
+<li>Point-in-time reads with <code>get_features(as_of=...)</code></li>
 <li>Lazy retrieval with <code>get_features_lazy()</code></li>
 <li>Schema conflict handling and nullable validation</li>
 </ul>
@@ -61,7 +64,7 @@ never leaks future information.</p>
 <tbody>
 <tr>
 <td>Python</td>
-<td>3.10+</td>
+<td>3.11+</td>
 </tr>
 <tr>
 <td>kailash-ml</td>
@@ -97,25 +100,51 @@ same features independently.</li>
 <li><strong>Point-in-time leakage</strong> – Training data accidentally
 includes future feature values.</li>
 </ul>
-<p>FeatureStore solves these by centralizing feature definitions
-(schemas), storing computed values with timestamps, and providing
-retrieval APIs that respect time boundaries.</p>
+<p>FeatureStore helps with these by keeping feature definitions
+(schemas) in one place, storing values with timestamps, and offering
+reads that respect time. It cannot do this alone: you must record when
+each value was true, and ask for the right moment.</p>
 <h3 id="architecture">Architecture</h3>
 <p>FeatureStore uses <code>ConnectionManager</code> from the Kailash
 core SDK for database access. It creates internal metadata tables on
 <code>initialize()</code> and one backing table per registered schema.
 Features are stored with <code>entity_id</code>, <code>created_at</code>
 timestamps, and the declared feature columns.</p>
+<p><code>store()</code> always adds rows. It never replaces or removes
+any, so storing the same data twice gives you every row twice.</p>
+<blockquote>
+<p><strong>One database per customer:</strong> The store has no tenant
+or customer setting. Anyone who can use the connection can read every
+row. If different customers’ data must stay apart, give each one a
+separate database.</p>
+</blockquote>
 <h3 id="point-in-time-retrieval">Point-in-Time Retrieval</h3>
-<p><code>get_training_set(schema, start, end)</code> returns only rows
-where <code>created_at</code> falls within the window. This prevents
-lookahead bias when building training datasets from historical
-features.</p>
+<p>A model for mid-January must not learn from February’s values. To
+make this possible, declare a <code>timestamp_column</code> in the
+schema that says when each value was true. Then
+<code>get_features(..., as_of=moment)</code> returns each entity’s
+newest row at or before that moment.</p>
+<p><code>get_training_set(schema, start, end)</code> returns every row
+whose time falls within the window. It can return several rows for one
+entity.</p>
+<p>Without a <code>timestamp_column</code>, both use
+<code>created_at</code>, the moment you called <code>store()</code>. If
+you load old data today, all of it looks like today’s data, and a time
+window cannot protect you from future values.</p>
+<blockquote>
+<p><strong>Store times as text with a “T”:</strong> The store compares
+times as text. <code>as_of</code> is written like
+<code>2026-01-15T09:00:00</code>, but with SQLite a datetime column is
+saved with a space instead of the <code>T</code>. Values from later on
+the same day then leak in, with no error. Convert the column first, as
+Step 6 shows, and use one time zone for everything.</p>
+</blockquote>
 <h3 id="lazy-retrieval">Lazy Retrieval</h3>
 <p><code>get_features_lazy()</code> returns a polars
-<code>LazyFrame</code> instead of a <code>DataFrame</code>, enabling
-streaming operations on large feature sets without loading everything
-into memory.</p>
+<code>LazyFrame</code> instead of a <code>DataFrame</code>, so you can
+add more polars steps before you call <code>collect()</code>. It does
+not save memory: the store reads all the rows first and then wraps
+them.</p>
 <h2 id="key-api-reference">Key API Reference</h2>
 <table>
 <colgroup>
@@ -147,11 +176,12 @@ into memory.</p>
 </tr>
 <tr>
 <td><code>fs.store(data, schema)</code></td>
-<td>Async. Persist computed features to the database</td>
+<td>Async. Add rows to the database</td>
 </tr>
 <tr>
 <td><code>fs.get_features(entity_ids, feature_names, schema)</code></td>
-<td>Async. Retrieve by entity IDs</td>
+<td>Async. Newest row per entity; add <code>as_of</code> for the
+past</td>
 </tr>
 <tr>
 <td><code>fs.get_training_set(schema, start, end)</code></td>
@@ -169,6 +199,14 @@ into memory.</p>
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
 <h3 id="step-1-set-up-infrastructure">Step 1: Set Up Infrastructure</h3>
+<blockquote>
+<p><strong>Where await works:</strong> In a notebook, you can run these
+lines as they are. In a <code>.py</code> file, <code>await</code>
+outside a function is a syntax error. Put the lines inside
+<code>async def main():</code> and call
+<code>asyncio.run(main())</code>, as the full script
+<code>textbook/python/05-ml/05_feature_store.py</code> does.</p>
+</blockquote>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.db.connection <span class="im">import</span> ConnectionManager</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> FeatureField, FeatureSchema</span>
@@ -240,35 +278,79 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    end<span class="op">=</span>now <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">1</span>),</span>
 <span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> training_set.height <span class="op">==</span> <span class="dv">20</span></span></code></pre></div>
-<h3 id="step-6-lazy-retrieval">Step 6: Lazy Retrieval</h3>
+<h3 id="step-6-read-values-as-of-a-past-moment">Step 6: Read Values as
+of a Past Moment</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>lazy_features <span class="op">=</span> <span class="cf">await</span> fs.get_features_lazy(</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    entity_ids<span class="op">=</span>[<span class="st">&quot;u0&quot;</span>, <span class="st">&quot;u5&quot;</span>],</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    feature_names<span class="op">=</span>[<span class="st">&quot;age&quot;</span>, <span class="st">&quot;monthly_charges&quot;</span>],</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>schema,</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(lazy_features, pl.LazyFrame)</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>collected <span class="op">=</span> lazy_features.collect()</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> collected.height <span class="op">==</span> <span class="dv">2</span></span></code></pre></div>
-<h3 id="step-7-validation-edge-cases">Step 7: Validation Edge Cases</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>charges_schema <span class="op">=</span> FeatureSchema(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;charges_history&quot;</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[FeatureField(name<span class="op">=</span><span class="st">&quot;monthly_charges&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>)],</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    entity_id_column<span class="op">=</span><span class="st">&quot;user_id&quot;</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    timestamp_column<span class="op">=</span><span class="st">&quot;event_time&quot;</span>,  <span class="co"># When each value was true</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> fs.register_features(charges_schema)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> pl.DataFrame({</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;user_id&quot;</span>: [<span class="st">&quot;u0&quot;</span>, <span class="st">&quot;u0&quot;</span>, <span class="st">&quot;u0&quot;</span>],</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;event_time&quot;</span>: [datetime(<span class="dv">2026</span>, <span class="dv">1</span>, <span class="dv">1</span>), datetime(<span class="dv">2026</span>, <span class="dv">1</span>, <span class="dv">15</span>, <span class="dv">18</span>), datetime(<span class="dv">2026</span>, <span class="dv">2</span>, <span class="dv">1</span>)],</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;monthly_charges&quot;</span>: [<span class="fl">50.0</span>, <span class="fl">65.0</span>, <span class="fl">80.0</span>],</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>}).with_columns(</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Text with a &quot;T&quot;, so that times compare correctly</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    pl.col(<span class="st">&quot;event_time&quot;</span>).dt.strftime(<span class="st">&quot;%Y-%m-</span><span class="sc">%d</span><span class="st">T%H:%M:%S&quot;</span>)</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> fs.store(fs.compute(history, charges_schema), charges_schema)</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="co"># At 9 am on 15 January, the 6 pm value is not known yet</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>morning <span class="op">=</span> <span class="cf">await</span> fs.get_features(</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    [<span class="st">&quot;u0&quot;</span>], [<span class="st">&quot;monthly_charges&quot;</span>],</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>charges_schema, as_of<span class="op">=</span>datetime(<span class="dv">2026</span>, <span class="dv">1</span>, <span class="dv">15</span>, <span class="dv">9</span>),</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> morning[<span class="st">&quot;monthly_charges&quot;</span>].to_list() <span class="op">==</span> [<span class="fl">50.0</span>]</span></code></pre></div>
+<h3 id="step-7-storing-twice-repeats-the-rows">Step 7: Storing Twice
+Repeats the Rows</h3>
 <div class="sourceCode" id="cb7"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Missing columns raises ValueError</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    fs.compute(pl.DataFrame({<span class="st">&quot;user_id&quot;</span>: [<span class="st">&quot;u0&quot;</span>], <span class="st">&quot;age&quot;</span>: [<span class="fl">30.0</span>]}), schema)</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;missing&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Nulls in non-nullable column raises ValueError</span></span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>strict_schema <span class="op">=</span> FeatureSchema(</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;strict_features&quot;</span>,</span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[FeatureField(name<span class="op">=</span><span class="st">&quot;value&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>, nullable<span class="op">=</span><span class="va">False</span>)],</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    entity_id_column<span class="op">=</span><span class="st">&quot;entity_id&quot;</span>,</span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    fs.compute(pl.DataFrame({<span class="st">&quot;entity_id&quot;</span>: [<span class="st">&quot;a&quot;</span>], <span class="st">&quot;value&quot;</span>: [<span class="va">None</span>]}), strict_schema)</span>
-<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
-<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;null&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> fs.store(computed, schema)  <span class="co"># The same 20 rows again</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>with_repeats <span class="op">=</span> <span class="cf">await</span> fs.get_training_set(</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    schema,</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    start<span class="op">=</span>now <span class="op">-</span> timedelta(hours<span class="op">=</span><span class="dv">1</span>),</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    end<span class="op">=</span>now <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">1</span>),</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> with_repeats.height <span class="op">==</span> <span class="dv">40</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Remove the repeats before you train</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>deduplicated <span class="op">=</span> with_repeats.unique(</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>    subset<span class="op">=</span>[<span class="st">&quot;user_id&quot;</span>, <span class="st">&quot;age&quot;</span>, <span class="st">&quot;tenure_months&quot;</span>, <span class="st">&quot;monthly_charges&quot;</span>]</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> deduplicated.height <span class="op">==</span> <span class="dv">20</span></span></code></pre></div>
+<h3 id="step-8-lazy-retrieval">Step 8: Lazy Retrieval</h3>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>lazy_features <span class="op">=</span> <span class="cf">await</span> fs.get_features_lazy(</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    entity_ids<span class="op">=</span>[<span class="st">&quot;u0&quot;</span>, <span class="st">&quot;u5&quot;</span>],</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    feature_names<span class="op">=</span>[<span class="st">&quot;age&quot;</span>, <span class="st">&quot;monthly_charges&quot;</span>],</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>schema,</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(lazy_features, pl.LazyFrame)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>collected <span class="op">=</span> lazy_features.collect()</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> collected.height <span class="op">==</span> <span class="dv">2</span></span></code></pre></div>
+<h3 id="step-9-validation-edge-cases">Step 9: Validation Edge Cases</h3>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Missing columns raises ValueError</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    fs.compute(pl.DataFrame({<span class="st">&quot;user_id&quot;</span>: [<span class="st">&quot;u0&quot;</span>], <span class="st">&quot;age&quot;</span>: [<span class="fl">30.0</span>]}), schema)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;missing&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Nulls in non-nullable column raises ValueError</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>strict_schema <span class="op">=</span> FeatureSchema(</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;strict_features&quot;</span>,</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[FeatureField(name<span class="op">=</span><span class="st">&quot;value&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>, nullable<span class="op">=</span><span class="va">False</span>)],</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    entity_id_column<span class="op">=</span><span class="st">&quot;entity_id&quot;</span>,</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>    fs.compute(pl.DataFrame({<span class="st">&quot;entity_id&quot;</span>: [<span class="st">&quot;a&quot;</span>], <span class="st">&quot;value&quot;</span>: [<span class="va">None</span>]}), strict_schema)</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;null&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -285,9 +367,20 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 </thead>
 <tbody>
 <tr>
-<td>Forgetting <code>await fs.initialize()</code></td>
-<td>Metadata tables do not exist</td>
-<td>Always initialize before first use</td>
+<td>Storing the same data twice</td>
+<td>Repeated rows, no error</td>
+<td>Store once, or use <code>unique()</code> before training</td>
+</tr>
+<tr>
+<td>Relying on <code>created_at</code> as the time a value was true</td>
+<td>Future values can leak in</td>
+<td>Declare a <code>timestamp_column</code> and use
+<code>as_of</code></td>
+</tr>
+<tr>
+<td>Raising <code>version</code> but keeping the schema name</td>
+<td><code>ValueError</code> (schema conflict)</td>
+<td>Give the changed schema a new name</td>
 </tr>
 <tr>
 <td>Re-registering with a different schema under the same name</td>
@@ -306,6 +399,11 @@ chars)</td>
 <td>Ensure all schema fields are present in the data</td>
 </tr>
 <tr>
+<td>Trusting <code>compute()</code> to check dtypes</td>
+<td>Wrong types pass, no error</td>
+<td>Check or cast the columns yourself</td>
+</tr>
+<tr>
 <td>Not closing <code>ConnectionManager</code></td>
 <td>Resource leak</td>
 <td>Call <code>await conn.close()</code> when done</td>
@@ -315,28 +413,34 @@ chars)</td>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
 <li><p><strong>Time-window training</strong>: Store features at two
-different times (separated by <code>time.sleep(1)</code> or explicit
-timestamps). Use <code>get_training_set()</code> with a narrow window to
-retrieve only the first batch.</p></li>
+different times, using a schema with a <code>timestamp_column</code>.
+Use <code>get_training_set()</code> with a narrow window to retrieve
+only the first batch.</p></li>
 <li><p><strong>Schema evolution</strong>: Try registering a schema with
 the same name but different features. What error do you get? How would
 you handle schema evolution in practice?</p></li>
-<li><p><strong>Lazy vs eager</strong>: Compare memory usage of
-<code>get_features()</code> vs <code>get_features_lazy()</code> on a
-large dataset. When does lazy retrieval provide a meaningful
-advantage?</p></li>
+<li><p><strong>Lazy steps</strong>: Use
+<code>get_features_lazy()</code>, then add a filter and a new column
+before you call <code>collect()</code>. Which part of the work happens
+before <code>collect()</code>, and which part after?</p></li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
-<li>FeatureStore centralizes feature definitions and storage, preventing
-training/serving skew.</li>
+<li>FeatureStore keeps feature definitions and values in one place, so
+training and serving can use the same ones.</li>
 <li><code>compute()</code> validates data against the schema before
-storage, catching missing columns and null violations early.</li>
+storage, catching missing columns and null violations early. It does not
+check dtypes.</li>
+<li><code>store()</code> always adds rows. Storing twice repeats
+them.</li>
 <li><code>get_features()</code> retrieves by entity ID;
-<code>get_training_set()</code> retrieves by time window for
-point-in-time correctness.</li>
+<code>get_training_set()</code> retrieves by time window.</li>
+<li>For a point-in-time read, record when each value was true and pass
+<code>as_of</code>.</li>
+<li>The store does not separate customers. Use one database per
+customer.</li>
 <li><code>get_features_lazy()</code> returns a <code>LazyFrame</code>
-for memory-efficient streaming.</li>
+for further polars steps; it does not save memory.</li>
 <li>Schema registration is idempotent, but conflicting schemas under the
 same name are rejected.</li>
 <li>Always pair <code>ConnectionManager</code> with

@@ -15,6 +15,7 @@
 # Run: uv run python textbook/python/00-core/10_connection_manager.py
 # ════════════════════════════════════════════════════════════════════════
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -139,12 +140,18 @@ async def test_transactions():
 
     # Successful transaction: transfer 25 from account 1 to account 2
     async with conn.transaction() as tx:
-        await tx.execute(
+        debit = await tx.execute(
             "UPDATE accounts SET balance = balance - ? WHERE id = ?", 25.0, 1
         )
-        await tx.execute(
+        credit = await tx.execute(
             "UPDATE accounts SET balance = balance + ? WHERE id = ?", 25.0, 2
         )
+        # An UPDATE that matches no row is not an error. Check that each one
+        # changed exactly one row, or money could vanish when an id is wrong.
+        # (On SQLite, execute() returns a cursor with a rowcount. PostgreSQL
+        # returns text such as "UPDATE 1" instead, so compare with that there.)
+        if debit.rowcount != 1 or credit.rowcount != 1:
+            raise ValueError("Transfer failed: account not found")
 
     rows = await conn.fetch("SELECT * FROM accounts ORDER BY id")
     assert rows[0]["balance"] == 75.0, "Account 1 debited"
@@ -164,6 +171,40 @@ async def test_transactions():
     rows_after = await conn.fetch("SELECT * FROM accounts ORDER BY id")
     assert rows_after[0]["balance"] == 75.0, "Rollback preserved original balance"
     print(f"After rollback: {rows_after}")
+
+    # Wrong recipient: account 99 does not exist. The debit works, but the
+    # credit changes no row. The check raises, so the debit is undone.
+    try:
+        async with conn.transaction() as tx:
+            debit = await tx.execute(
+                "UPDATE accounts SET balance = balance - ? WHERE id = ?", 25.0, 1
+            )
+            credit = await tx.execute(
+                "UPDATE accounts SET balance = balance + ? WHERE id = ?", 25.0, 99
+            )
+            assert credit.rowcount == 0, "No row changed, and no error either"
+            if debit.rowcount != 1 or credit.rowcount != 1:
+                raise ValueError("Transfer failed: account not found")
+        assert False, "The transfer should have been refused"
+    except ValueError:
+        pass  # Expected — no money was lost
+
+    account1 = await conn.fetchone("SELECT balance FROM accounts WHERE id = ?", 1)
+    assert account1["balance"] == 75.0, "Account 1 kept its money"
+
+    # Always use tx, not conn, inside the block. On SQLite, conn.execute()
+    # saves the open transaction at once. A later error cannot undo it.
+    try:
+        async with conn.transaction() as tx:
+            await tx.execute("UPDATE accounts SET balance = 0 WHERE id = ?", 2)
+            await conn.execute("UPDATE accounts SET balance = 1 WHERE id = ?", 1)
+            raise ValueError("Too late: the changes are already saved")
+    except ValueError:
+        pass
+
+    rows_wrong = await conn.fetch("SELECT balance FROM accounts ORDER BY id")
+    assert [r["balance"] for r in rows_wrong] == [1.0, 0.0], "Nothing was undone"
+    print("Using conn inside a transaction broke the rollback")
 
     await conn.close()
 

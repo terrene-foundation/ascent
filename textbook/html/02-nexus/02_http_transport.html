@@ -51,15 +51,18 @@ base class, which defines a uniform contract across all channel types
 <ul>
 <li><strong><code>name</code></strong> property – a unique string
 identifier (e.g., <code>"http"</code>, <code>"mcp"</code>)</li>
-<li><strong><code>start(registry)</code></strong> – called by
-<code>Nexus.start()</code> with the handler registry</li>
-<li><strong><code>stop()</code></strong> – called by
-<code>Nexus.stop()</code> for graceful shutdown</li>
+<li><strong><code>start(registry)</code></strong> – builds the server
+from the registered handlers</li>
+<li><strong><code>stop()</code></strong> – shuts the server down</li>
 <li><strong><code>is_running</code></strong> – boolean property
 indicating whether the transport is active</li>
 <li><strong><code>on_handler_registered()</code></strong> – optional
-hook for hot-reloading new handlers</li>
+hook that adds one new handler</li>
 </ul>
+<p>If you create a transport yourself, you must also call these methods
+yourself. In this version, <code>Nexus.start()</code> runs only its own
+HTTP server. It does not start transports that you add with
+<code>app.add_transport()</code>. Chapter 3 shows this.</p>
 <p>This architecture mirrors the Rust SDK’s transport system for
 cross-SDK parity.</p>
 <h3 id="middleware-queuing">Middleware Queuing</h3>
@@ -79,11 +82,10 @@ transports or fine-grained control.</p>
 <h2 id="key-api">Key API</h2>
 <table>
 <colgroup>
-<col style="width: 13%" />
-<col style="width: 52%" />
-<col style="width: 6%" />
-<col style="width: 14%" />
-<col style="width: 13%" />
+<col style="width: 16%" />
+<col style="width: 60%" />
+<col style="width: 7%" />
+<col style="width: 16%" />
 </colgroup>
 <thead>
 <tr>
@@ -91,7 +93,6 @@ transports or fine-grained control.</p>
 <th>Parameters</th>
 <th>Returns</th>
 <th>Description</th>
-<th></th>
 </tr>
 </thead>
 <tbody>
@@ -104,42 +105,36 @@ transports or fine-grained control.</p>
 <code>enable_durability</code>, <code>rate_limit</code></td>
 <td><code>HTTPTransport</code></td>
 <td>Create an HTTP transport</td>
-<td></td>
 </tr>
 <tr>
 <td><code>http.name</code></td>
 <td>–</td>
 <td><code>str</code></td>
 <td>Always returns <code>"http"</code></td>
-<td></td>
 </tr>
 <tr>
 <td><code>http.port</code></td>
 <td>–</td>
 <td><code>int</code></td>
 <td>The configured port number</td>
-<td></td>
 </tr>
 <tr>
 <td><code>http.is_running</code></td>
 <td>–</td>
 <td><code>bool</code></td>
 <td>Whether the transport is active</td>
-<td></td>
 </tr>
 <tr>
 <td><code>http.app</code></td>
 <td>–</td>
-<td><code>FastAPI               | None</code></td>
+<td><code>FastAPI \| None</code></td>
 <td>The underlying FastAPI app (None before start)</td>
-<td></td>
 </tr>
 <tr>
 <td><code>http.add_middleware(cls, **kwargs)</code></td>
 <td>middleware class + config</td>
 <td><code>None</code></td>
 <td>Queue middleware for later application</td>
-<td></td>
 </tr>
 <tr>
 <td><code>http.register_endpoint(path, methods, handler)</code></td>
@@ -147,35 +142,30 @@ transports or fine-grained control.</p>
 <code>handler: callable</code></td>
 <td><code>None</code></td>
 <td>Queue a custom endpoint</td>
-<td></td>
 </tr>
 <tr>
 <td><code>http.health_check()</code></td>
 <td>–</td>
 <td><code>dict</code></td>
 <td>Transport health status</td>
-<td></td>
 </tr>
 <tr>
 <td><code>app.fastapi_app</code></td>
 <td>–</td>
 <td><code>FastAPI</code></td>
 <td>Access the underlying FastAPI app via Nexus</td>
-<td></td>
 </tr>
 <tr>
 <td><code>app.add_middleware(cls, **kwargs)</code></td>
 <td>middleware class + config</td>
 <td><code>Nexus</code></td>
 <td>Add middleware via Nexus (delegates to transport)</td>
-<td></td>
 </tr>
 <tr>
 <td><code>app.middleware</code></td>
 <td>–</td>
 <td><code>list[MiddlewareInfo]</code></td>
 <td>Introspect the middleware stack</td>
-<td></td>
 </tr>
 </tbody>
 </table>
@@ -344,8 +334,10 @@ constructor parameters.</li>
 FastAPI application.</li>
 <li><code>health_check()</code> returns transport status for
 monitoring.</li>
-<li>The gateway (and thus the FastAPI app) is created during
-<code>start()</code>.</li>
+<li>A transport you create yourself makes its FastAPI app in
+<code>start()</code>. <code>Nexus()</code> makes its own at once.</li>
+<li><code>Nexus.start()</code> does not start transports that you add
+with <code>app.add_transport()</code>.</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p><a href="03_mcp_transport.html">Chapter 3: MCP Transport</a> –

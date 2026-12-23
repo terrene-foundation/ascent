@@ -9,19 +9,20 @@ This chapter covers:
 - Defining search spaces with `ParamDistribution` (uniform, log_uniform, int_uniform, categorical)
 - Exhaustive grid search via `SearchSpace.sample_grid()`
 - Random sampling via `SearchSpace.sample_random()`
-- Running searches with `SearchConfig` (strategy, n_trials, direction)
+- Running grid and random searches with `SearchConfig`
 - Inspecting `SearchResult` and `TrialResult` objects
 - Maximization vs minimization
 - Serialization round-trips
 
 ## Prerequisites
 
-| Requirement   | Details                      |
-| ------------- | ---------------------------- |
-| Python        | 3.10+                        |
-| kailash-ml    | `pip install kailash-ml`     |
-| Prior chapter | Chapter 7 (TrainingPipeline) |
-| Level         | Intermediate                 |
+| Requirement   | Details                                                     |
+| ------------- | ----------------------------------------------------------- |
+| Python        | 3.11+                                                       |
+| kailash-ml    | `pip install kailash-ml`                                    |
+| optuna        | `pip install optuna` (Bayesian and successive halving only) |
+| Prior chapter | Chapter 7 (TrainingPipeline)                                |
+| Level         | Intermediate                                                |
 
 ## Concepts
 
@@ -36,11 +37,16 @@ This chapter covers:
 
 ### Search Strategies
 
-| Strategy   | Behavior                                                            |
-| ---------- | ------------------------------------------------------------------- |
-| `grid`     | Exhaustive enumeration of all combinations. Ignores `n_trials`.     |
-| `random`   | Samples `n_trials` random combinations from the space.              |
-| `bayesian` | Uses past results to guide future sampling (most sample-efficient). |
+| Strategy             | Behavior                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `grid`               | Exhaustive enumeration of all combinations. Ignores `n_trials`.                            |
+| `random`             | Samples `n_trials` random combinations from the space.                                     |
+| `bayesian`           | Uses past results to choose the next values to try. Needs optuna. This is the default.     |
+| `successive_halving` | Tries each combination on a small part of the data first and drops weak ones. Needs optuna |
+
+kailash-ml does not install optuna for you. Without it, the last two stop with `ModuleNotFoundError`, so name `random` or `grid` yourself if you have not installed it.
+
+On a grid, `int_uniform` tries every whole number from low to high, and `categorical` tries every choice. `uniform` and `log_uniform` try 5 evenly spaced values.
 
 ### Direction
 
@@ -48,6 +54,14 @@ This chapter covers:
 - `minimize` -- Lower is better (loss, rmse, mae)
 
 The best trial is selected based on the `metric_to_optimize` and `direction`.
+
+### What Happens to the Models
+
+Every trial trains a model and saves it in the registry at the staging stage, under the name `<experiment_name>_trial_<number>`. The `register_best` setting does nothing in kailash-ml 0.9.0: `SearchResult.model_version` stays `None`. To find the winning model, look up the trial with `best_trial_number`.
+
+### The Best Score Is Too Good
+
+All trials are scored on the same test rows, and you keep the highest score. Part of that score is luck. Set some rows aside before the search, and check the winner on them before you rely on it.
 
 ## Key API Reference
 
@@ -64,6 +78,8 @@ The best trial is selected based on the `metric_to_optimize` and `direction`.
 | `SearchSpace.sample_random(n)`                                                                   | Generate n random samples                                                                                  |
 
 ## Code Walkthrough
+
+The full script is `textbook/python/05-ml/08_hyperparameter_search.py`. It also creates `search`, `registry`, `df`, `schema`, `base_model_spec`, and `eval_spec`, as in Chapter 7. In a `.py` file, lines with `await` must run inside an `async def` function; in a notebook, you can run them as they are.
 
 ### Step 1: Define a SearchSpace
 
@@ -116,6 +132,12 @@ result = await search.search(
 assert len(result.all_trials) == 3
 assert result.best_trial_number >= 0
 assert "accuracy" in result.best_metrics
+
+# Each trial saved its own model; look up the winner
+winner = await registry.get_model(
+    f"random_search_demo_trial_{result.best_trial_number}"
+)
+assert winner.stage == "staging"
 ```
 
 ### Step 4: Grid Search
@@ -153,7 +175,14 @@ min_config = SearchConfig(
     direction="minimize",
 )
 
-min_result = await search.search(...)
+min_result = await search.search(
+    data=df, schema=schema,
+    base_model_spec=base_model_spec,
+    search_space=small_space,
+    config=min_config,
+    eval_spec=eval_spec,
+    experiment_name="min_search_demo",
+)
 
 # Best trial has the lowest accuracy
 best_acc = min_result.best_metrics["accuracy"]
@@ -165,10 +194,11 @@ for trial in min_result.all_trials:
 
 | Mistake                                | What Happens                  | Fix                                     |
 | -------------------------------------- | ----------------------------- | --------------------------------------- |
-| Using `grid` with continuous params    | Enormous grid, slow search    | Use `categorical` or switch to `random` |
-| Invalid strategy name                  | `ValueError`                  | Use `grid`, `random`, or `bayesian`     |
+| Using `grid` with a wide `int_uniform` | Every whole number is tried   | Use `categorical` or switch to `random` |
+| Invalid strategy name                  | `ValueError`                  | Use a name from the strategy table      |
+| Using `bayesian` without optuna        | `ModuleNotFoundError`         | Install optuna, or use `random`         |
 | Setting `n_trials=1` for random search | Only one configuration tested | Use at least 3-5 trials                 |
-| Forgetting `metric_to_optimize`        | No best trial selected        | Always specify the target metric        |
+| Optimizing a metric not in `EvalSpec`  | Best trial is meaningless     | List the metric in `EvalSpec` too       |
 | Mixing up maximize/minimize            | Best trial is actually worst  | Match direction to the metric semantics |
 
 ## Exercises
@@ -187,7 +217,9 @@ for trial in min_result.all_trials:
 - Direction (maximize vs minimize) determines which trial is selected as best.
 - All result types support serialization for logging and reproducibility.
 - Grid search ignores `n_trials` -- it always evaluates the full grid.
+- Every trial's model is saved in the registry. No model is marked as the best for you.
+- The best score from a search is too good. Check the winner on rows the search never used.
 
 ## Next Chapter
 
-Chapter 9 covers **AutoMLEngine** -- the engine that automates model selection and hyperparameter optimization with optional agent-based augmentation.
+Chapter 9 covers **AutoMLEngine** -- the engine that automates model selection and hyperparameter optimization.

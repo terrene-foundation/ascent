@@ -6,7 +6,7 @@
 
 ## Prerequisites
 
-- Python 3.10+ installed
+- Python 3.11+ installed
 - Kailash ML installed (`pip install kailash-ml`)
 - Completed [Chapter 11: ModelRegistry](11_model_registry.md)
 - Understanding of ConnectionManager and model registration workflow
@@ -18,14 +18,22 @@
 
 InferenceServer does not load models directly -- it reads from ModelRegistry. When you call `predict()`, the server fetches the model artifact from the registry, deserializes it, and runs inference. This means every model served through InferenceServer has full version tracking, metrics, and lifecycle management.
 
+> **The newest version is served by default:** Without a `version`, the server uses the newest registered version, whatever its stage. As soon as you register version 2, it answers every request, even if nobody has approved it. To serve only approved models, look up the production version and pass its number, as step 9 of the code shows.
+
+> **Only serve models you trust:** The server unpickles the model file, which can run code stored in it.
+
 - **What**: A prediction server backed by ModelRegistry for model resolution
-- **Why**: Decouples the serving layer from model storage, enabling version management, A/B testing, and rollback
+- **Why**: Decouples the serving layer from model storage, so you can choose a version and go back to an older one
 - **How**: `server.predict("model_name", features={...})` resolves the model from the registry, loads it, and calls `.predict()`
 - **When**: Use for any model that needs versioned, managed serving -- which is every production model
+
+The model signature lists the input features. The server sorts each request into that order, so the order of your dict does not matter. The order in the signature does matter: it must be the order the model was trained on. If it is not, the answers are wrong and there is no error. Always register a signature; without one, the server uses the order of your dict and cannot notice a missing feature.
 
 ### Concept 2: Single vs Batch Prediction
 
 `predict()` handles one record at a time, returning a `PredictionResult` with the prediction, probabilities (for classifiers), model version, and inference time. `predict_batch()` handles multiple records efficiently, returning a list of `PredictionResult` objects.
+
+`predict()` uses the ONNX copy of the model when there is one. `predict_batch()` always runs the original Python model, even though `inference_path` still says `"onnx"`. The two can differ in the last digits.
 
 - **What**: Two prediction APIs for different throughput needs
 - **Why**: Single prediction suits real-time APIs; batch prediction suits offline scoring and bulk processing
@@ -34,7 +42,7 @@ InferenceServer does not load models directly -- it reads from ModelRegistry. Wh
 
 ### Concept 3: Model Caching
 
-`warm_cache()` pre-loads models into memory so subsequent predictions avoid the deserialization overhead. The `cache_size` parameter controls how many models are kept in memory. Cached models serve predictions significantly faster.
+`warm_cache()` pre-loads the newest version of each model into memory so subsequent predictions avoid the deserialization overhead. The `cache_size` parameter controls how many models are kept in memory. Cached models serve predictions significantly faster.
 
 - **What**: An in-memory LRU cache of deserialized model objects
 - **Why**: Deserializing a model from bytes on every prediction is slow; caching amortizes the cost
@@ -147,6 +155,20 @@ async def main() -> None:
         assert len(result.probabilities) == 2
         assert abs(sum(result.probabilities) - 1.0) < 0.01
 
+        # With a signature, the order of your dict does not matter
+        shuffled = await server.predict(
+            "serving_model",
+            features={"feat_c": 1.5, "feat_a": 3.0, "feat_b": 4.0},
+        )
+        assert shuffled.probabilities == result.probabilities
+
+        # A missing feature is an error, not a silent guess
+        try:
+            await server.predict("serving_model", features={"feat_a": 3.0})
+            assert False, "Should reject a record with missing features"
+        except ValueError as e:
+            assert "feat_b" in str(e)
+
         # ── 4. predict() — with specific version ───────────────────
 
         versioned_result = await server.predict(
@@ -204,7 +226,9 @@ async def main() -> None:
         assert isinstance(model_info["versions"], list)
         assert model_info["signature"] is not None
 
-        # ── 9. Multiple versions — latest-serving ───────────────────
+        # ── 9. The newest version is served, even before approval ───
+
+        await registry.promote_model("serving_model", 1, "production")
 
         model_v2 = RandomForestClassifier(n_estimators=50, random_state=42)
         model_v2.fit(
@@ -224,18 +248,23 @@ async def main() -> None:
             signature=signature,
         )
 
-        # predict() without version uses latest
+        # PITFALL: without a version, the newest one is used, whatever
+        # its stage.  Version 2 is only at staging.
+        assert mv2.stage == "staging"
         latest_result = await server.predict(
             "serving_model",
             features={"feat_a": 3.0, "feat_b": 4.0, "feat_c": 1.5},
         )
         assert latest_result.model_version == 2
 
-        # Can still target v1 explicitly
+        # To serve only approved models, pass the production version
+        production = await registry.get_model(
+            "serving_model", stage="production"
+        )
         v1_result = await server.predict(
             "serving_model",
             features={"feat_a": 3.0, "feat_b": 4.0, "feat_c": 1.5},
-            version=1,
+            version=production.version,
         )
         assert v1_result.model_version == 1
 
@@ -259,7 +288,7 @@ asyncio.run(main())
 
 3. **Single prediction**: `predict()` returns a `PredictionResult` with the prediction value, class probabilities (for classifiers), model name, version, inference time in milliseconds, and the inference path (native sklearn or ONNX).
 
-4. **Version pinning**: `predict(..., version=1)` targets a specific model version. Without `version`, the server uses the latest version.
+4. **Version pinning**: `predict(..., version=1)` targets a specific model version. Without `version`, the server uses the newest version, whatever its stage.
 
 5. **Batch prediction**: `predict_batch()` processes multiple records and returns a list of results. Empty input returns an empty list.
 
@@ -269,7 +298,7 @@ asyncio.run(main())
 
 8. **Model info**: `get_model_info()` returns the model name, all version numbers, and the signature -- useful for admin endpoints and health checks.
 
-9. **Multi-version serving**: Registering v2 makes it the latest. `predict()` without version uses v2; `predict(..., version=1)` still serves v1. This enables gradual rollout and A/B testing.
+9. **Multi-version serving**: Registering v2 makes it the newest, so `predict()` without a version uses it at once, although it is still at staging. Passing the production version's number keeps serving v1 until you promote v2. The server does not split traffic between versions; your own code decides which version each request gets.
 
 10. **Serialization**: `PredictionResult.to_dict()` and `from_dict()` support logging and API responses.
 
@@ -280,6 +309,9 @@ asyncio.run(main())
 | Creating InferenceServer without a registry   | Always back with ModelRegistry                    | InferenceServer resolves models from the registry; direct model loading is not supported |
 | Not warming cache for high-traffic models     | Call `warm_cache()` at startup                    | Cold predictions incur deserialization overhead on the first request                     |
 | Passing model object instead of features dict | `predict("model", features={"a": 1.0, "b": 2.0})` | The server accepts feature dictionaries, not raw numpy arrays                            |
+| Calling `predict()` without a version in production | Pass the production version's number     | The newest version is served, even if nobody approved it                                 |
+| Listing signature features in another order   | Use the training order                            | The answers are wrong, with no error                                                     |
+| Misspelling an optional extra feature         | Check your feature names                          | Extra names in a request are ignored without a message                                   |
 | Ignoring `inference_path` in PredictionResult | Check if ONNX path is being used                  | ONNX serving can be faster; knowing the path helps debug performance                     |
 
 ## Exercises
@@ -296,7 +328,8 @@ asyncio.run(main())
 - `predict()` returns a PredictionResult with prediction, probabilities, version, and timing
 - `predict_batch()` handles multiple records efficiently
 - `warm_cache()` pre-loads models for low-latency serving
-- Version pinning enables A/B testing and gradual rollout
+- Without a version, the newest one is served. Pass the production version to serve only approved models
+- List the signature features in the order the model was trained on
 - `get_metrics()` and `get_model_info()` provide model introspection without inference
 - PredictionResult supports serialization for logging and API responses
 

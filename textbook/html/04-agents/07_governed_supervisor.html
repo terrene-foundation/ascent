@@ -33,16 +33,18 @@ Supervisor &mdash; Kailash SDK Textbook</title>
 Supervisor</h1>
 <h2 id="overview">Overview</h2>
 <p>The <strong>GovernedSupervisor</strong> orchestrates multi-agent
-execution under PACT governance. It enforces budget limits, data
-clearance levels, tool allowlists, and audit trails – providing a safe
-operating envelope for autonomous agent teams. This chapter teaches you
-the three-layer progressive API, constraint envelopes, governance
-subsystems, and the <code>SupervisorResult</code> dataclass.</p>
+execution under PACT governance. It holds the budget, the data clearance
+level, the list of allowed tools and the audit trail in one place. It
+checks the budget before each piece of work starts. Your own code must
+respect the tool list and limit what one piece of work can spend. This
+chapter teaches you the three-layer progressive API, constraint
+envelopes, governance subsystems, and the <code>SupervisorResult</code>
+dataclass.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Python 3.10+ installed</li>
-<li>Kailash Kaizen installed
-(<code>pip install kailash-kaizen</code>)</li>
+<li>Kaizen Agents installed (<code>pip install kaizen-agents</code>;
+this also installs Kailash Kaizen)</li>
 <li>Completion of Chapters 1-6 (all individual agent types)</li>
 <li>Familiarity with async/await and <code>asyncio.run()</code></li>
 </ul>
@@ -93,8 +95,8 @@ financial (budget), operational (max children, max depth), temporal
 copy each time, ensuring consumers cannot mutate the supervisor’s
 internal state.</p>
 <ul>
-<li><strong>What</strong>: An immutable snapshot of all constraints
-governing agent execution</li>
+<li><strong>What</strong>: A copy of all constraints governing agent
+execution</li>
 <li><strong>Why</strong>: Centralizing constraints in one object makes
 it possible to inspect, serialize, and audit the full operating
 envelope</li>
@@ -106,7 +108,7 @@ constraints to child agents</li>
 </ul>
 <h3 id="concept-4-governance-subsystems">Concept 4: Governance
 Subsystems</h3>
-<p>Layer 3 exposes seven governance subsystems as read-only proxies:
+<p>Layer 3 exposes eight governance subsystems as read-only proxies:
 audit trail, budget tracker, accountability tracker, cascade manager,
 clearance enforcer, dereliction detector, bypass manager, and vacancy
 manager. Each proxy allows query methods but blocks mutation.</p>
@@ -122,16 +124,15 @@ etc.</li>
 reports, post-run analysis</li>
 </ul>
 <h3 id="concept-5-supervisorresult">Concept 5: SupervisorResult</h3>
-<p><code>SupervisorResult</code> is a frozen (immutable) dataclass
-returned by <code>supervisor.run()</code>. It contains the execution
-outcome, per-task results, budget consumption, audit trail, events, and
-plan. Immutability guarantees that results cannot be tampered with after
-execution.</p>
+<p><code>SupervisorResult</code> is a frozen dataclass returned by
+<code>supervisor.run()</code>. It contains the execution outcome,
+per-task results, budget consumption, audit trail, events, and plan.
+Frozen means that its fields cannot be replaced after execution.</p>
 <ul>
 <li><strong>What</strong>: A frozen dataclass capturing the complete
 outcome of a supervised run</li>
-<li><strong>Why</strong>: Immutability ensures audit integrity – results
-cannot be modified after the fact</li>
+<li><strong>Why</strong>: A frozen result prevents accidental changes,
+such as setting <code>success</code> by mistake</li>
 <li><strong>How</strong>: Access fields like
 <code>result.success</code>, <code>result.budget_consumed</code>,
 <code>result.audit_trail</code></li>
@@ -226,7 +227,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.supervisor <span class="im">import</span> HoldRecord</span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust <span class="im">import</span> ConfidentialityLevel</span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;claude-sonnet-4-20250514&quot;</span>)</span></code></pre></div>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;offline-demo&quot; is only a label for when no model is configured.</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;offline-demo&quot;</span>)</span></code></pre></div>
 <p><code>GovernedSupervisor</code> and <code>SupervisorResult</code> are
 top-level exports from <code>kaizen_agents</code>.
 <code>ConfidentialityLevel</code> comes from the Kailash trust module
@@ -258,7 +260,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    timeout_seconds<span class="op">=</span><span class="fl">600.0</span>,</span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    max_children<span class="op">=</span><span class="dv">15</span>,</span>
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    max_depth<span class="op">=</span><span class="dv">3</span>,</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    policy_source<span class="op">=</span><span class="st">&quot;jack.hong@example.com&quot;</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    policy_source<span class="op">=</span><span class="st">&quot;governance@example.com&quot;</span>,</span>
 <span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> configured.tools <span class="op">==</span> [<span class="st">&quot;read_file&quot;</span>, <span class="st">&quot;grep&quot;</span>, <span class="st">&quot;write_report&quot;</span>]</span>
@@ -378,7 +380,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 <span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a><span class="co"># Vacancy manager</span></span>
 <span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>vacancy <span class="op">=</span> supervisor.vacancy</span>
 <span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> vacancy <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
-<p>Seven governance subsystems, each exposed as a read-only proxy. Query
+<p>Eight governance subsystems, each exposed as a read-only proxy. Query
 methods work; mutation methods are blocked. This enables deep inspection
 without risk.</p>
 <h3 id="supervisorresult">SupervisorResult</h3>
@@ -405,9 +407,10 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a hr
 <span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">AttributeError</span>:</span>
 <span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span></span></code></pre></div>
 <p><code>SupervisorResult</code> is a frozen dataclass – after
-construction, no field can be modified. This guarantees audit integrity.
-The result includes per-task outputs, budget tracking, audit trail,
-events, and modifications.</p>
+construction, no field can be replaced. The lists and dictionaries
+inside it can still be changed, so do not treat it as proof against
+tampering. The result includes per-task outputs, budget tracking, audit
+trail, events, and modifications.</p>
 <h3 id="dry-run-with-default-executor">Dry Run with Default
 Executor</h3>
 <div class="sourceCode" id="cb10"><pre
@@ -427,29 +430,69 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a h
 <p>When no <code>execute_node</code> callback is provided, the
 supervisor uses a default no-op executor. This is useful for plan
 validation – you can see what the supervisor would do without actually
-executing anything. The audit trail is still recorded.</p>
-<h3 id="tool-use-and-cost-recording">Tool Use and Cost Recording</h3>
+executing anything. The audit trail is still recorded.
+<code>asyncio.run()</code> works in a script. In a Jupyter notebook, use
+<code>await _dry_run()</code> instead.</p>
+<h3 id="custom-executor-and-the-budget">Custom Executor and the
+Budget</h3>
 <div class="sourceCode" id="cb11"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>supervisor.record_tool_use(<span class="st">&quot;read_file&quot;</span>, {<span class="st">&quot;path&quot;</span>: <span class="st">&quot;/src/main.py&quot;</span>})</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>supervisor.record_tool_use(</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;grep&quot;</span>, {<span class="st">&quot;pattern&quot;</span>: <span class="st">&quot;TODO&quot;</span>}, blocked<span class="op">=</span><span class="va">True</span>, reason<span class="op">=</span><span class="st">&quot;not in allowed tools&quot;</span></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> costly_executor(spec, inputs):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># A real callback would call a model here. We only pretend to spend $5.</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> spec.tool_ids <span class="op">==</span> [<span class="st">&quot;read_file&quot;</span>], <span class="st">&quot;The allowed tools are passed on&quot;</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">&quot;result&quot;</span>: <span class="st">&quot;report&quot;</span>, <span class="st">&quot;cost&quot;</span>: <span class="fl">5.0</span>}</span>
 <span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>audit_entries <span class="op">=</span> supervisor.audit.to_list()</span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(audit_entries) <span class="op">&gt;</span> <span class="dv">0</span>, <span class="st">&quot;Tool use recorded in audit trail&quot;</span></span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>supervisor.record_cost(<span class="fl">1.50</span>, source<span class="op">=</span><span class="st">&quot;llm_tokens&quot;</span>)</span>
-<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>budget_snap <span class="op">=</span> supervisor.budget.get_snapshot(<span class="st">&quot;root&quot;</span>)</span>
-<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> budget_snap.consumed <span class="op">&gt;=</span> <span class="fl">1.50</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> _budget_run():</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> GovernedSupervisor(model<span class="op">=</span>model, budget_usd<span class="op">=</span><span class="fl">1.0</span>, tools<span class="op">=</span>[<span class="st">&quot;read_file&quot;</span>])</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    first <span class="op">=</span> <span class="cf">await</span> s.run(<span class="st">&quot;Analyze and report&quot;</span>, execute_node<span class="op">=</span>costly_executor)</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    second <span class="op">=</span> <span class="cf">await</span> s.run(<span class="st">&quot;Analyze again&quot;</span>, execute_node<span class="op">=</span>costly_executor)</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> first, second</span>
 <span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Invalid costs are silently ignored (safety guard)</span></span>
-<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>supervisor.record_cost(<span class="op">-</span><span class="fl">1.0</span>, source<span class="op">=</span><span class="st">&quot;invalid&quot;</span>)</span>
-<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>supervisor.record_cost(<span class="bu">float</span>(<span class="st">&quot;inf&quot;</span>), source<span class="op">=</span><span class="st">&quot;invalid&quot;</span>)</span>
-<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>supervisor.record_cost(<span class="bu">float</span>(<span class="st">&quot;nan&quot;</span>), source<span class="op">=</span><span class="st">&quot;invalid&quot;</span>)</span></code></pre></div>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>first_run, second_run <span class="op">=</span> asyncio.run(_budget_run())</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="co"># The first run spent $5 of a $1 budget, and still counts as a success</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> first_run.success <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> first_run.budget_consumed <span class="op">==</span> <span class="fl">5.0</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> first_run.budget_allocated <span class="op">==</span> <span class="fl">1.0</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a><span class="co"># Only the next run is held back</span></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> second_run.success <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> second_run.results <span class="op">==</span> {}</span></code></pre></div>
+<p>For real work, pass an async callback as <code>execute_node</code>.
+It receives the task description in <code>spec.description</code> and
+the allowed tools in <code>spec.tool_ids</code>. It returns its result
+and what it cost.</p>
+<p><strong>Important:</strong> the supervisor checks the budget before a
+node starts. It cannot stop a node that is already running. Here the
+first run spends $5 of a $1 budget and still counts as a success. Only
+the next run is held back. The supervisor also does not block tools
+inside your callback. Your callback must keep to
+<code>spec.tool_ids</code> and limit its own spending.</p>
+<h3 id="tool-use-and-cost-recording">Tool Use and Cost Recording</h3>
+<div class="sourceCode" id="cb12"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>supervisor.record_tool_use(<span class="st">&quot;read_file&quot;</span>, {<span class="st">&quot;path&quot;</span>: <span class="st">&quot;/src/main.py&quot;</span>})</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>supervisor.record_tool_use(</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;grep&quot;</span>, {<span class="st">&quot;pattern&quot;</span>: <span class="st">&quot;TODO&quot;</span>}, blocked<span class="op">=</span><span class="va">True</span>, reason<span class="op">=</span><span class="st">&quot;not in allowed tools&quot;</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>audit_entries <span class="op">=</span> supervisor.audit.to_list()</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(audit_entries) <span class="op">&gt;</span> <span class="dv">0</span>, <span class="st">&quot;Tool use recorded in audit trail&quot;</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>supervisor.record_cost(<span class="fl">1.50</span>, source<span class="op">=</span><span class="st">&quot;llm_tokens&quot;</span>)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>budget_snap <span class="op">=</span> supervisor.budget.get_snapshot(<span class="st">&quot;root&quot;</span>)</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> budget_snap.consumed <span class="op">&gt;=</span> <span class="fl">1.50</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Invalid costs are ignored, with a logged warning (safety guard)</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>supervisor.record_cost(<span class="op">-</span><span class="fl">1.0</span>, source<span class="op">=</span><span class="st">&quot;invalid&quot;</span>)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>supervisor.record_cost(<span class="bu">float</span>(<span class="st">&quot;inf&quot;</span>), source<span class="op">=</span><span class="st">&quot;invalid&quot;</span>)</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>supervisor.record_cost(<span class="bu">float</span>(<span class="st">&quot;nan&quot;</span>), source<span class="op">=</span><span class="st">&quot;invalid&quot;</span>)</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> supervisor.budget.get_snapshot(<span class="st">&quot;root&quot;</span>).consumed <span class="op">==</span> <span class="fl">1.50</span></span></code></pre></div>
 <p>External code (CLI, entrypoints) can record tool invocations and
 costs in the supervisor’s audit trail and budget tracker. Blocked tool
 uses are recorded with a reason. Invalid cost amounts (negative,
-infinite, NaN) are silently ignored as a safety guard.</p>
+infinite, NaN) are ignored, with a logged warning, as a safety
+guard.</p>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -473,14 +516,20 @@ infinite, NaN) are silently ignored as a safety guard.</p>
 <tr>
 <td>Forgetting that <code>tools=[]</code> is default-deny</td>
 <td>Explicitly list all tools the supervisor needs</td>
-<td>No tools are available by default – the supervisor cannot call
-anything not in the list</td>
+<td>The list is empty by default. It is passed to your callback, which
+must keep to it</td>
 </tr>
 <tr>
 <td>Mutating the envelope object</td>
 <td>Treat <code>supervisor.envelope</code> as read-only</td>
 <td>Each access returns a deep copy, so mutations are lost and give a
 false sense of state change</td>
+</tr>
+<tr>
+<td>Expecting the budget to stop a running task</td>
+<td>Limit spending inside your <code>execute_node</code> callback</td>
+<td>The budget is checked before a node starts, so one node can spend
+more than the whole budget</td>
 </tr>
 <tr>
 <td>Using <code>run()</code> synchronously</td>
@@ -514,9 +563,9 @@ under PACT governance</li>
 everything must be explicitly granted</li>
 <li>Budget, timeout, and clearance are strictly validated – no negative,
 infinite, or invalid values</li>
-<li><code>SupervisorResult</code> is frozen (immutable) for audit
-integrity</li>
-<li>Seven governance subsystems are exposed as read-only proxies for
+<li><code>SupervisorResult</code> is frozen, so its fields cannot be
+replaced by accident</li>
+<li>Eight governance subsystems are exposed as read-only proxies for
 deep inspection</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>

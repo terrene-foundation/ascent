@@ -2,12 +2,12 @@
 
 ## Overview
 
-Kailash Kaizen provides five formal multi-agent coordination patterns, each implementing a distinct collaboration model. All patterns inherit from `BaseMultiAgentPattern` and provide a uniform `execute()` interface. This chapter teaches you how to choose between supervisor-worker delegation, democratic consensus, adversarial debate, sequential handoff, and staged pipeline -- and when each pattern is the right tool.
+Kailash Kaizen provides five formal multi-agent coordination patterns, each implementing a distinct collaboration model. All patterns inherit from `BaseMultiAgentPattern`, and each has a `create_*()` function that builds its agents for you. No API key is needed here: we build each pattern and look at its agents. Comments show the calls that need a real model. This chapter teaches you how to choose between supervisor-worker delegation, democratic consensus, adversarial debate, tiered handoff, and staged pipeline -- and when each pattern is the right tool.
 
 ## Prerequisites
 
 - Python 3.10+ installed
-- Kailash Kaizen installed (`pip install kailash-kaizen`)
+- Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-9 (all individual agent types, GovernedSupervisor, Pipeline, ToT)
 - Understanding of multi-agent composition from Chapter 8 (Pipeline)
 
@@ -15,29 +15,29 @@ Kailash Kaizen provides five formal multi-agent coordination patterns, each impl
 
 ### Concept 1: BaseMultiAgentPattern
 
-All orchestration patterns inherit from `BaseMultiAgentPattern`, which provides agent registration, execution lifecycle management, and result aggregation. This base class ensures that every pattern -- regardless of its coordination model -- has the same interface: register agents, call `execute()`, get results.
+All orchestration patterns inherit from `BaseMultiAgentPattern`, which gives every pattern the same basic methods: who takes part, where the agents leave their results, and whether the pattern is complete. The method that runs the pattern is different for each one.
 
 - **What**: An abstract base class that defines the contract for all multi-agent patterns
-- **Why**: A uniform interface makes patterns interchangeable -- you can swap supervisor-worker for consensus without changing the calling code
-- **How**: Subclass `BaseMultiAgentPattern`, implement the coordination logic, call `execute(task)` to run
+- **Why**: You can inspect any pattern in the same way with `get_agents()`, `get_agent_ids()` and `validate_pattern()`
+- **How**: Subclass `BaseMultiAgentPattern` and add your own method that runs the agents
 - **When**: When building a new coordination pattern that is not covered by the five built-in ones
 
 ### Concept 2: Supervisor-Worker Pattern
 
-A supervisor agent delegates tasks to specialized worker agents, then aggregates their results. The supervisor decides what to delegate (using LLM reasoning, not code conditionals), and workers execute independently. A coordinator handles task distribution.
+A supervisor agent splits a request into tasks. Worker agents do the tasks. The supervisor then combines the results. A coordinator watches progress.
 
-- **What**: One supervisor + N workers, where the supervisor plans and workers execute
+- **What**: One supervisor + N workers + one coordinator, where the supervisor plans and workers execute
 - **Why**: Complex analysis benefits from specialist decomposition -- one agent cannot be expert at everything
-- **How**: `create_supervisor_worker_pattern(supervisor, workers)` creates the pattern; `execute(task)` runs it
+- **How**: `create_supervisor_worker_pattern(num_workers=2)` builds the team; `delegate()`, `execute_task()` and `aggregate_results()` run it
 - **When**: When a task naturally decomposes into specialist sub-tasks (e.g., data analysis split across data analyst, model builder, and evaluator)
 
 ### Concept 3: Consensus Pattern
 
-Multiple agents propose solutions, vote on each other's proposals, and an aggregator synthesizes the final decision. This is democratic decision-making for high-stakes scenarios where no single agent's judgment should be definitive.
+One agent makes a proposal, several agents vote on it, and an aggregator reports the final decision. This is democratic decision-making for high-stakes scenarios where no single agent's judgment should be definitive.
 
-- **What**: Proposers generate solutions, voters rank them, an aggregator produces the final verdict
+- **What**: One proposer, N voters, and one aggregator that reports the verdict
 - **Why**: High-stakes decisions (model selection, risk assessment) benefit from diverse perspectives and democratic validation
-- **How**: `create_consensus_pattern(proposers, voters, aggregator)` sets up the pattern
+- **How**: `create_consensus_pattern(num_voters=3)` or `create_consensus_pattern(voter_perspectives=[...])` sets up the pattern
 - **When**: When the cost of a wrong decision is high and multiple independent perspectives reduce risk
 
 ### Concept 4: Debate Pattern
@@ -46,17 +46,17 @@ An adversarial pattern with three fixed roles: a proponent argues FOR a position
 
 - **What**: Proponent + Opponent + Judge in structured argumentation rounds
 - **Why**: Adversarial challenge reveals weaknesses that collaborative agents miss -- if an argument survives opposition, it is more robust
-- **How**: `create_debate_pattern(proponent, opponent, judge, rounds=3)` creates the debate
+- **How**: `create_debate_pattern()` creates the agents; `debate(topic, rounds=2)` runs the debate
 - **When**: Risk assessment, policy review, production readiness evaluation -- any decision where devil's advocacy adds value
 
 ### Concept 5: Handoff and Sequential Pipeline Patterns
 
-Two sequential patterns for ordered execution. **Handoff** passes work between specialists in a relay-race fashion, where each agent handles one phase. **Sequential Pipeline** is similar but uses stage-level processing signatures with explicit input/output transformation at each stage.
+Two patterns that use agents in a fixed order. **Handoff** arranges agents in tiers, like a support desk. Tier 1 looks at the task first. If it cannot handle the task, the next tier gets it. **Sequential Pipeline** runs every stage in order, and each stage gets the output of the stage before it.
 
-- **What**: Ordered agent chains where work flows from one specialist to the next
-- **Why**: Many real-world workflows are inherently sequential -- ML pipelines (data prep, feature engineering, training, evaluation), document processing, approval chains
-- **How**: `create_handoff_pattern(agents)` or `create_sequential_pipeline(stages)` creates the chain
-- **When**: When each step requires a different specialization and order matters
+- **What**: Handoff stops at the first tier that can do the task; a pipeline always runs all stages
+- **Why**: Handoff saves strong, costly models for hard tasks. Pipelines fit work with fixed steps, such as document processing
+- **How**: `create_handoff_pattern(num_tiers=3)` creates the tiers; `create_sequential_pipeline()` with `add_stage()` creates the pipeline
+- **When**: Use handoff when tasks differ in difficulty; use a pipeline when every task needs the same steps
 
 ### Key API
 
@@ -64,15 +64,15 @@ Two sequential patterns for ordered execution. **Handoff** passes work between s
 | ------------------------------------ | ------------------------------------------ | --------------------------- | ---------------------------------- |
 | `BaseMultiAgentPattern`              | --                                         | (abstract)                  | Base class for all patterns        |
 | `SupervisorWorkerPattern`            | --                                         | `SupervisorWorkerPattern`   | Delegation-based coordination      |
-| `create_supervisor_worker_pattern()` | `supervisor`, `workers: list`              | `SupervisorWorkerPattern`   | Factory for supervisor-worker      |
+| `create_supervisor_worker_pattern()` | `num_workers`, `llm_provider`, `model`     | `SupervisorWorkerPattern`   | Factory for supervisor-worker      |
 | `ConsensusPattern`                   | --                                         | `ConsensusPattern`          | Democratic voting coordination     |
-| `create_consensus_pattern()`         | `proposers`, `voters`, `aggregator`        | `ConsensusPattern`          | Factory for consensus              |
+| `create_consensus_pattern()`         | `num_voters`, `voter_perspectives`, ...    | `ConsensusPattern`          | Factory for consensus              |
 | `DebatePattern`                      | --                                         | `DebatePattern`             | Adversarial reasoning coordination |
-| `create_debate_pattern()`            | `proponent`, `opponent`, `judge`, `rounds` | `DebatePattern`             | Factory for debate                 |
-| `HandoffPattern`                     | --                                         | `HandoffPattern`            | Sequential specialist relay        |
-| `create_handoff_pattern()`           | `agents: list`                             | `HandoffPattern`            | Factory for handoff                |
+| `create_debate_pattern()`            | `llm_provider`, `model`, ...               | `DebatePattern`             | Factory for debate                 |
+| `HandoffPattern`                     | --                                         | `HandoffPattern`            | Tiers from easy to hard            |
+| `create_handoff_pattern()`           | `num_tiers`, `tier_configs`, ...           | `HandoffPattern`            | Factory for handoff                |
 | `SequentialPipelinePattern`          | --                                         | `SequentialPipelinePattern` | Stage-based sequential processing  |
-| `create_sequential_pipeline()`       | `stages: list`                             | `SequentialPipelinePattern` | Factory for sequential pipeline    |
+| `create_sequential_pipeline()`       | `stages`, `stage_configs`, ...             | `SequentialPipelinePattern` | Factory for sequential pipeline    |
 
 ### Agent Roles
 
@@ -84,7 +84,7 @@ Each pattern uses specialized agent classes:
 | Consensus           | `ProposerAgent`, `VoterAgent`, `AggregatorAgent`     |
 | Debate              | `ProponentAgent`, `OpponentAgent`, `JudgeAgent`      |
 | Handoff             | `HandoffAgent`                                       |
-| Sequential Pipeline | `PipelineStageAgent`                                 |
+| Sequential Pipeline | `PipelineStageAgent`, or your own stage              |
 
 ## Code Walkthrough
 
@@ -99,6 +99,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+from kaizen import InputField, OutputField, Signature
+from kaizen.core.base_agent import BaseAgent, BaseAgentConfig
 from kaizen_agents.patterns.patterns import (
     # Supervisor-Worker
     SupervisorWorkerPattern,
@@ -106,7 +108,6 @@ from kaizen_agents.patterns.patterns import (
     WorkerAgent,
     CoordinatorAgent,
     create_supervisor_worker_pattern,
-    TaskDelegationSignature,
     # Consensus
     ConsensusPattern,
     ProposerAgent,
@@ -125,16 +126,22 @@ from kaizen_agents.patterns.patterns import (
     create_handoff_pattern,
     # Sequential Pipeline
     SequentialPipelinePattern,
-    PipelineStageAgent,
     create_sequential_pipeline,
     # Base
     BaseMultiAgentPattern,
 )
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
+# "offline-demo" is only a label for when no model is configured.
+model = os.environ.get("DEFAULT_LLM_MODEL", "offline-demo")
+
+# "mock" is an offline provider. For real use, name your provider here,
+# for example "openai" or "anthropic".
+settings = {"llm_provider": "mock", "model": model}
 ```
 
-All patterns and their agent classes are imported from `kaizen_agents.patterns.patterns`. Each pattern has a class (e.g., `SupervisorWorkerPattern`), role-specific agents (e.g., `SupervisorAgent`, `WorkerAgent`), and a factory function (e.g., `create_supervisor_worker_pattern`).
+All patterns and their agent classes are imported from `kaizen_agents.patterns.patterns`. Each pattern has a class (e.g., `SupervisorWorkerPattern`), role-specific agents (e.g., `SupervisorAgent`, `WorkerAgent`), and a factory function (e.g., `create_supervisor_worker_pattern`). Use the factory function: creating `SupervisorAgent`, `VoterAgent` and so on directly is deprecated.
+
+`"mock"` is an offline provider. For real use, name your provider in `settings`, for example `"openai"` or `"anthropic"`.
 
 ### Pattern Hierarchy
 
@@ -146,149 +153,172 @@ assert issubclass(HandoffPattern, BaseMultiAgentPattern)
 assert issubclass(SequentialPipelinePattern, BaseMultiAgentPattern)
 ```
 
-All five patterns inherit from `BaseMultiAgentPattern`. This guarantees a uniform `execute()` interface across all coordination models.
+All five patterns inherit from `BaseMultiAgentPattern`. It provides `get_agents()` and `get_agent_ids()` (who takes part), `shared_memory` (where the agents leave results) and `validate_pattern()` (is the pattern complete?).
 
 ### Supervisor-Worker Pattern
 
 ```python
-# A supervisor delegates tasks to workers and aggregates results.
-# The supervisor decides WHAT to delegate (LLM reasoning, not code).
-#
-# Use case: Complex analysis split across specialist agents.
-#
-#   supervisor = SupervisorAgent(model=model, ...)
-#   workers = [
-#       WorkerAgent(model=model, role="data_analyst", ...),
-#       WorkerAgent(model=model, role="model_builder", ...),
-#   ]
-#   pattern = create_supervisor_worker_pattern(supervisor, workers)
-#   result = await pattern.execute("Analyze and model the dataset")
+team = create_supervisor_worker_pattern(num_workers=2, **settings)
 
-assert SupervisorAgent is not None
-assert WorkerAgent is not None
-assert CoordinatorAgent is not None
-assert TaskDelegationSignature is not None
+assert isinstance(team.supervisor, SupervisorAgent)
+assert all(isinstance(worker, WorkerAgent) for worker in team.workers)
+assert isinstance(team.coordinator, CoordinatorAgent)
+assert team.get_agent_ids() == [
+    "supervisor_1",
+    "worker_1",
+    "worker_2",
+    "coordinator_1",
+]
+assert team.validate_pattern() is True
+
+# With a real model:
+#
+#   tasks = team.delegate("Analyze and model the dataset", num_tasks=2)
+#   for worker in team.workers:
+#       for task in worker.get_assigned_tasks():
+#           worker.execute_task(task)
+#   report = team.aggregate_results(tasks[0]["request_id"])
+#   print(report["final_result"])
 ```
 
-The supervisor uses LLM reasoning to decompose the task and assign sub-tasks to workers. The `CoordinatorAgent` handles distribution logistics. `TaskDelegationSignature` defines the structured delegation I/O.
+The supervisor uses a model to split the task and assign the parts to workers. The `CoordinatorAgent` watches progress. With two workers, the team has four agents: supervisor, two workers, coordinator.
 
 ### Consensus Pattern
 
 ```python
-# Multiple agents propose solutions, vote, then aggregate.
-# Democratic decision-making for high-stakes decisions.
-#
-# Use case: Model selection -- 3 agents each recommend a model,
-# then vote on which recommendation to adopt.
-#
-#   proposers = [ProposerAgent(...) for _ in range(3)]
-#   voters = [VoterAgent(...) for _ in range(3)]
-#   aggregator = AggregatorAgent(...)
-#   pattern = create_consensus_pattern(proposers, voters, aggregator)
-#   result = await pattern.execute("Select the best model for credit scoring")
+panel = create_consensus_pattern(
+    voter_perspectives=["accuracy", "cost", "fairness"],
+    **settings,
+)
 
-assert ProposerAgent is not None
-assert VoterAgent is not None
-assert AggregatorAgent is not None
+assert isinstance(panel.proposer, ProposerAgent)
+assert all(isinstance(voter, VoterAgent) for voter in panel.voters)
+assert [voter.perspective for voter in panel.voters] == ["accuracy", "cost", "fairness"]
+assert isinstance(panel.aggregator, AggregatorAgent)
+
+# With a real model:
+#
+#   proposal = panel.create_proposal("Which model for credit scoring?")
+#   for voter in panel.voters:
+#       voter.vote(proposal)
+#   decision = panel.determine_consensus(proposal["proposal_id"])
+#   print(decision["consensus_reached"], decision["final_decision"])
 ```
 
-Consensus requires 2N+1 agents: N proposers, N voters, and 1 aggregator. Proposers generate diverse solutions, voters rank them, and the aggregator synthesizes the final decision.
+Consensus needs N + 2 agents: one proposer, N voters, and one aggregator. Each voter can judge from its own point of view, such as accuracy, cost or fairness.
 
 ### Debate Pattern
 
 ```python
-# Adversarial: proponent argues FOR, opponent argues AGAINST,
-# judge decides. Forces robust reasoning through challenge.
-#
-# Use case: Risk assessment -- proponent argues the model is safe,
-# opponent challenges with failure scenarios, judge decides.
-#
-#   proponent = ProponentAgent(model=model, position="Model is production-ready")
-#   opponent = OpponentAgent(model=model, position="Model has risks")
-#   judge = JudgeAgent(model=model)
-#   pattern = create_debate_pattern(proponent, opponent, judge, rounds=3)
-#   result = await pattern.execute("Should we deploy the credit scoring model?")
+debate = create_debate_pattern(**settings)
 
-assert ProponentAgent is not None
-assert OpponentAgent is not None
-assert JudgeAgent is not None
+assert isinstance(debate.proponent, ProponentAgent)
+assert isinstance(debate.opponent, OpponentAgent)
+assert isinstance(debate.judge, JudgeAgent)
+
+# With a real model:
+#
+#   result = debate.debate("Should we deploy the credit model?", rounds=2)
+#   print(result["judgment"]["winner"], result["judgment"]["reasoning"])
 ```
 
-Debate is a fixed three-agent pattern: proponent, opponent, judge. The `rounds` parameter controls how many back-and-forth exchanges occur before the judge renders a verdict.
+Debate is a fixed three-agent pattern: proponent, opponent, judge. The `rounds` argument of `debate()` sets how many exchanges take place before the judge decides.
 
 ### Handoff Pattern
 
 ```python
-# Sequential specialists -- each agent handles one phase, then
-# hands off to the next. Like a relay race.
-#
-# Use case: ML pipeline stages -- data prep -> feature eng -> training -> eval
-#
-#   agents = [
-#       HandoffAgent(model=model, role="data_prep"),
-#       HandoffAgent(model=model, role="feature_eng"),
-#       HandoffAgent(model=model, role="trainer"),
-#       HandoffAgent(model=model, role="evaluator"),
-#   ]
-#   pattern = create_handoff_pattern(agents)
-#   result = await pattern.execute("Build an end-to-end model")
+desk = create_handoff_pattern(
+    num_tiers=3,
+    tier_configs={3: {"temperature": 0.0}},
+    **settings,
+)
 
-assert HandoffAgent is not None
+assert sorted(desk.tiers) == [1, 2, 3]
+assert all(isinstance(tier, HandoffAgent) for tier in desk.tiers.values())
+assert desk.tiers[3].config.temperature == 0.0, "Only tier 3 was changed"
+assert desk.tiers[1].config.temperature == 0.7, "The default"
+
+# With a real model:
+#
+#   result = desk.execute_with_handoff("Debug this failing job", max_tier=3)
+#   print(result["final_tier"], result["escalation_count"], result["result"])
 ```
 
-Handoff is the simplest sequential pattern -- each agent receives the previous agent's output and passes its own output to the next.
+Handoff lets a cheap model answer easy questions and passes only the hard ones to a stronger model. `tier_configs` sets the options for each tier.
 
 ### Sequential Pipeline Pattern
 
 ```python
-# Similar to handoff but with stage-level processing signatures.
-# Each stage processes and transforms the output for the next stage.
-#
-#   stages = [
-#       PipelineStageAgent(model=model, stage_name="research"),
-#       PipelineStageAgent(model=model, stage_name="analyze"),
-#       PipelineStageAgent(model=model, stage_name="recommend"),
-#   ]
-#   pipeline = create_sequential_pipeline(stages)
-#   result = await pipeline.execute("Evaluate market opportunity")
+class StageSignature(Signature):
+    """Process one stage of a pipeline."""
 
-assert PipelineStageAgent is not None
+    stage_input: str = InputField(description="Output of the stage before")
+    stage_output: str = OutputField(description="Input for the next stage")
+
+
+class TextStage(BaseAgent):
+    """A pipeline stage that applies one function to the text."""
+
+    def __init__(self, name: str, function) -> None:
+        super().__init__(
+            config=BaseAgentConfig(**settings),
+            signature=StageSignature(),
+            agent_id=name,
+        )
+        self.function = function
+
+    def process_stage(self, stage_input: str, context: str = "", pipeline_id=None):
+        return {
+            "stage_output": self.function(stage_input),
+            "stage_status": "success",
+        }
+
+
+pipeline = create_sequential_pipeline()
+pipeline.add_stage(TextStage("clean", str.strip))
+pipeline.add_stage(TextStage("shout", str.upper))
+assert pipeline.get_agent_ids() == ["clean", "shout"]
+
+outcome = pipeline.execute_pipeline("  market opportunity ")
+assert outcome["final_output"] == "MARKET OPPORTUNITY"
+assert outcome["stage_count"] == 2
+assert outcome["status"] == "success"
 ```
 
-Sequential Pipeline adds stage-level processing signatures to the handoff model. Each `PipelineStageAgent` has a `stage_name` and explicit input/output transformation.
+A stage is a `BaseAgent` with a `process_stage()` method, which returns the stage's output and its status. Our stages use plain Python instead of a model, so the whole pipeline runs here.
 
 ### Choosing the Right Pattern
 
-| Pattern    | Best For                       | Agent Count | Key Characteristic         |
-| ---------- | ------------------------------ | ----------- | -------------------------- |
-| Supervisor | Complex delegated tasks        | 1 + N       | Top-down decomposition     |
-| Consensus  | High-stakes decisions          | 2N + 1      | Democratic validation      |
-| Debate     | Risk assessment, policy review | 3 (fixed)   | Adversarial challenge      |
-| Handoff    | Sequential specialist pipeline | N           | Relay-race execution       |
-| Pipeline   | Data transformation chains     | N           | Stage-level transformation |
+| Pattern    | Best For                       | Agent Count   | Key Characteristic         |
+| ---------- | ------------------------------ | ------------- | -------------------------- |
+| Supervisor | Complex delegated tasks        | N workers + 2 | Top-down decomposition     |
+| Consensus  | High-stakes decisions          | N voters + 2  | Democratic validation      |
+| Debate     | Risk assessment, policy review | 3 (fixed)     | Adversarial challenge      |
+| Handoff    | Easy tasks first, hard ones up | N tiers       | Stops when a tier can help |
+| Pipeline   | Step-by-step processing        | N stages      | Runs every stage           |
 
-All patterns use LLM reasoning for decisions (not code conditionals). The supervisor does not use `if-else` to delegate; it reasons about the task and decides.
+The supervisor count is for `create_supervisor_worker_pattern()`, which adds a supervisor and a coordinator. `Pipeline.supervisor_worker()` in Chapter 8 adds no coordinator, so there it is N workers + 1.
 
 ## Common Mistakes
 
 | Mistake                                   | Correct Pattern                                        | Why                                                                                            |
 | ----------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Using debate for collaborative tasks      | Use consensus or ensemble instead                      | Debate is adversarial by design -- it challenges rather than collaborates                      |
-| Using consensus for simple decisions      | Use a single agent or supervisor-worker                | Consensus overhead (2N+1 agents) is wasted on decisions that do not need multiple perspectives |
-| Hardcoding delegation logic in supervisor | Let the supervisor LLM reason about task decomposition | Code-based delegation violates the LLM-First rule and breaks on novel tasks                    |
-| Using handoff when stages are independent | Use `Pipeline.parallel()` for concurrent execution     | Sequential execution of independent tasks wastes time                                          |
+| Using consensus for simple decisions      | Use a single agent or supervisor-worker                | Consensus overhead (N + 2 agents) is wasted on decisions that do not need multiple perspectives |
+| Hardcoding delegation logic in supervisor | Let the supervisor LLM reason about task decomposition | Fixed rules in code break on tasks you did not expect                                          |
+| Using handoff when every step must run    | Use a sequential pipeline                              | Handoff stops at the first tier that can do the task, so later tiers may never run             |
 
 ## Exercises
 
 1. For each of the five patterns, describe a real-world use case in ML engineering where that pattern would be the best choice. Explain why the other four patterns would be worse fits for each case.
-2. Draw the agent communication diagram for a consensus pattern with 3 proposers, 3 voters, and 1 aggregator. How many total LLM calls are needed if each agent makes one call?
+2. Draw the agent communication diagram for a consensus pattern with 3 voters. How many agents are there, and how many LLM calls are needed if each agent makes one call? Check your agent count with `len(pattern.get_agents())`.
 3. Design a debate pattern for evaluating whether a trained model should be deployed to production. Define the proponent's position, the opponent's position, and what criteria the judge should use. How many rounds would you configure, and why?
 
 ## Key Takeaways
 
 - Five formal patterns cover the full spectrum of multi-agent coordination: supervisor-worker, consensus, debate, handoff, and sequential pipeline
-- All patterns inherit from `BaseMultiAgentPattern` with a uniform `execute()` interface
+- All patterns inherit from `BaseMultiAgentPattern` which provides `get_agents()`, `shared_memory` and `validate_pattern()`
 - Factory functions (`create_*_pattern()`) are the recommended entry point for each pattern
-- Pattern choice depends on the task: delegation for complex decomposition, consensus for high-stakes decisions, debate for adversarial validation, handoff/pipeline for sequential processing
-- All patterns use LLM reasoning for decisions -- deterministic routing is not permitted in agent decision paths
+- Pattern choice depends on the task: delegation for complex decomposition, consensus for high-stakes decisions, debate for adversarial validation, handoff for tasks of different difficulty, pipeline for fixed steps
+- Agent counts: supervisor-worker N + 2, consensus N + 2, debate 3, handoff N tiers, pipeline N stages
 - Agent roles (SupervisorAgent, ProposerAgent, JudgeAgent, etc.) encode the responsibilities specific to each pattern

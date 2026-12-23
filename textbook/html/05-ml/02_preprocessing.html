@@ -37,12 +37,12 @@ a single <code>setup()</code> call. It auto-detects whether your task is
 classification or regression, identifies column types, imputes missing
 values, encodes categoricals, scales numerics, removes outliers, and
 splits into train/test sets. At inference time, <code>transform()</code>
-applies the exact same transformations learned during training.</p>
+applies the same transformations that <code>setup()</code> learned.</p>
 <p>This chapter covers:</p>
 <ul>
 <li>Auto-detection of task type (classification vs regression)</li>
 <li>Column type identification (numeric, categorical)</li>
-<li>Imputation strategies: mean, median, drop</li>
+<li>Imputation strategies: mean, median, mode, drop, knn, iterative</li>
 <li>Categorical encoding: one-hot, ordinal, target encoding</li>
 <li>Normalization (StandardScaler)</li>
 <li>Outlier removal</li>
@@ -63,7 +63,7 @@ applies the exact same transformations learned during training.</p>
 <tbody>
 <tr>
 <td>Python</td>
-<td>3.10+</td>
+<td>3.11+</td>
 </tr>
 <tr>
 <td>kailash-ml</td>
@@ -86,18 +86,19 @@ applies the exact same transformations learned during training.</p>
 <h2 id="concepts">Concepts</h2>
 <h3 id="task-type-detection">Task Type Detection</h3>
 <p>PreprocessingPipeline examines the target column to determine task
-type. If the target has few unique values relative to the dataset size,
-it is classified as <strong>classification</strong>. If the target has
-many unique continuous values, it is <strong>regression</strong>. This
-detection drives downstream decisions like which encoding strategies and
-evaluation metrics are appropriate.</p>
+type. A boolean or string target means <strong>classification</strong>.
+A numeric target with 20 or fewer distinct values also means
+<strong>classification</strong>. A numeric target with more than 20
+distinct values means <strong>regression</strong>. On small datasets,
+check <code>result.task_type</code>: a price column with only 8 rows is
+read as 8 classes.</p>
 <h3 id="imputation-strategies">Imputation Strategies</h3>
-<p>Missing values must be handled before training. Three strategies are
+<p>Missing values must be handled before training. Six strategies are
 available:</p>
 <table>
 <colgroup>
-<col style="width: 10%" />
-<col style="width: 89%" />
+<col style="width: 12%" />
+<col style="width: 87%" />
 </colgroup>
 <thead>
 <tr>
@@ -117,14 +118,27 @@ available:</p>
 (categorical)</td>
 </tr>
 <tr>
+<td><code>mode</code></td>
+<td>Replace nulls with the most frequent value</td>
+</tr>
+<tr>
+<td><code>knn</code></td>
+<td>Estimate numeric nulls from the most similar rows; mode for
+categorical</td>
+</tr>
+<tr>
+<td><code>iterative</code></td>
+<td>Predict numeric nulls from the other numeric columns; mode for
+categorical</td>
+</tr>
+<tr>
 <td><code>drop</code></td>
 <td>Remove rows containing any null value</td>
 </tr>
 </tbody>
 </table>
-<p>The fitted imputation statistics (mean/median values) are stored in
-the pipeline so <code>transform()</code> uses the same values at
-inference time.</p>
+<p>The fitted imputation values are stored in the pipeline so
+<code>transform()</code> uses the same values at inference time.</p>
 <h3 id="categorical-encoding">Categorical Encoding</h3>
 <p>Three encoding strategies convert string columns into numeric
 values:</p>
@@ -160,18 +174,31 @@ values:</p>
 </tbody>
 </table>
 <h3 id="normalization">Normalization</h3>
-<p>When <code>normalize=True</code>, StandardScaler is applied to
-numeric columns, centering them to mean=0 and scaling to std=1. The
-scaler parameters are saved for <code>inverse_transform()</code>.</p>
+<p>When <code>normalize=True</code> (the default), numeric columns are
+scaled. The default method, <code>"zscore"</code>, uses StandardScaler,
+which centers each column to mean 0 and scales it to standard deviation
+1. The scaler is saved for <code>inverse_transform()</code>.</p>
 <h3 id="outlier-removal">Outlier Removal</h3>
-<p>When <code>remove_outliers=True</code>, rows with extreme values
-(beyond the <code>outlier_threshold</code> percentile) are removed. This
-can reduce the dataset size.</p>
+<p>When <code>remove_outliers=True</code>, rows with extreme values are
+removed before the split. A value is extreme when it lies too far
+outside the middle half of its column. The distance allowed is a
+multiple of the interquartile range (IQR), the width of that middle
+half. The default <code>outlier_threshold=0.05</code> allows 1.5 times
+the IQR, and a higher threshold removes fewer rows.</p>
+<h3 id="fitting-and-splitting">Fitting and Splitting</h3>
+<p><code>setup()</code> works out the fill values, encodings, and
+scaling from all rows, and splits into train and test afterwards. The
+test rows therefore influence the training data. With
+<code>target</code> encoding this matters most, because the average for
+each category is worked out from the test rows’ own answers, so test
+scores look too good. For a strict evaluation, set some rows aside
+first, call <code>setup()</code> on the rest, and use
+<code>transform()</code> on the rows you set aside.</p>
 <h2 id="key-api-reference">Key API Reference</h2>
 <table>
 <colgroup>
-<col style="width: 14%" />
-<col style="width: 85%" />
+<col style="width: 12%" />
+<col style="width: 87%" />
 </colgroup>
 <thead>
 <tr>
@@ -185,7 +212,7 @@ can reduce the dataset size.</p>
 <td>Instantiate the pipeline</td>
 </tr>
 <tr>
-<td><code>pipeline.setup(df, target, ...)</code></td>
+<td><code>pipeline.setup(data, target, ...)</code></td>
 <td>Fit and transform: detect types, impute, encode, scale, split</td>
 </tr>
 <tr>
@@ -202,22 +229,23 @@ can reduce the dataset size.</p>
 </tr>
 <tr>
 <td><code>SetupResult</code></td>
-<td>Result of <code>setup()</code> with fields: <code>task_type</code>,
-<code>target_column</code>, <code>numeric_columns</code>,
-<code>categorical_columns</code>, <code>original_shape</code>,
-<code>transformed_shape</code>, <code>train_data</code>,
-<code>test_data</code>, <code>transformers</code>,
-<code>summary</code></td>
+<td>Result of <code>setup()</code>, defined in
+<code>kailash_ml.engines.preprocessing</code>. Fields:
+<code>task_type</code>, <code>target_column</code>,
+<code>numeric_columns</code>, <code>categorical_columns</code>,
+<code>original_shape</code>, <code>transformed_shape</code>,
+<code>train_data</code>, <code>test_data</code>,
+<code>transformers</code>, <code>summary</code></td>
 </tr>
 </tbody>
 </table>
 <h3 id="setup-parameters">setup() Parameters</h3>
 <table>
 <colgroup>
-<col style="width: 26%" />
-<col style="width: 16%" />
-<col style="width: 12%" />
-<col style="width: 44%" />
+<col style="width: 20%" />
+<col style="width: 13%" />
+<col style="width: 9%" />
+<col style="width: 56%" />
 </colgroup>
 <thead>
 <tr>
@@ -229,7 +257,7 @@ can reduce the dataset size.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>df</code></td>
+<td><code>data</code></td>
 <td><code>pl.DataFrame</code></td>
 <td>required</td>
 <td>Input data</td>
@@ -249,14 +277,21 @@ can reduce the dataset size.</p>
 <tr>
 <td><code>seed</code></td>
 <td><code>int</code></td>
-<td><code>None</code></td>
+<td><code>42</code></td>
 <td>Random seed for reproducibility</td>
 </tr>
 <tr>
 <td><code>normalize</code></td>
 <td><code>bool</code></td>
-<td><code>False</code></td>
-<td>Apply StandardScaler</td>
+<td><code>True</code></td>
+<td>Scale numeric columns</td>
+</tr>
+<tr>
+<td><code>normalize_method</code></td>
+<td><code>str</code></td>
+<td><code>"zscore"</code></td>
+<td>One of: <code>zscore</code>, <code>minmax</code>,
+<code>robust</code>, <code>maxabs</code></td>
 </tr>
 <tr>
 <td><code>categorical_encoding</code></td>
@@ -269,8 +304,8 @@ can reduce the dataset size.</p>
 <td><code>imputation_strategy</code></td>
 <td><code>str</code></td>
 <td><code>"mean"</code></td>
-<td>One of: <code>mean</code>, <code>median</code>,
-<code>drop</code></td>
+<td>One of: <code>mean</code>, <code>median</code>, <code>mode</code>,
+<code>drop</code>, <code>knn</code>, <code>iterative</code></td>
 </tr>
 <tr>
 <td><code>remove_outliers</code></td>
@@ -282,7 +317,7 @@ can reduce the dataset size.</p>
 <td><code>outlier_threshold</code></td>
 <td><code>float</code></td>
 <td><code>0.05</code></td>
-<td>Percentile threshold for outliers</td>
+<td>How strict to be; higher removes fewer rows</td>
 </tr>
 </tbody>
 </table>
@@ -303,7 +338,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <h3 id="step-2-setup-with-one-hot-encoding">Step 2: Setup with One-Hot
 Encoding</h3>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.preprocessing <span class="im">import</span> PreprocessingPipeline, SetupResult</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> PreprocessingPipeline</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>pipeline <span class="op">=</span> PreprocessingPipeline()</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> pipeline.setup(</span>
@@ -319,6 +354,10 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.task_type <span class="op">==</span> <span class="st">&quot;classification&quot;</span></span>
 <span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.train_data.height <span class="op">==</span> <span class="dv">8</span>   <span class="co"># 80% of 10</span></span>
 <span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.test_data.height <span class="op">==</span> <span class="dv">2</span>    <span class="co"># 20% of 10</span></span></code></pre></div>
+<blockquote>
+<p><strong>No await needed:</strong> Unlike DataExplorer,
+<code>setup()</code> is an ordinary function, not an async one.</p>
+</blockquote>
 <h3 id="step-3-verify-one-hot-encoding">Step 3: Verify One-Hot
 Encoding</h3>
 <div class="sourceCode" id="cb3"><pre
@@ -352,6 +391,11 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>transformed <span class="op">=</span> pipeline.transform(new_data)</span>
 <span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;department&quot;</span> <span class="kw">not</span> <span class="kw">in</span> transformed.columns  <span class="co"># Same encoding applied</span></span></code></pre></div>
+<blockquote>
+<p><strong>Order matters:</strong> Call <code>setup()</code> before
+<code>transform()</code> or <code>get_config()</code>. On a pipeline
+that is not set up yet, they raise <code>RuntimeError</code>.</p>
+</blockquote>
 <h3 id="step-7-inverse-transform-for-interpretability">Step 7: Inverse
 Transform for Interpretability</h3>
 <div class="sourceCode" id="cb7"><pre
@@ -373,15 +417,18 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 Detection</h3>
 <div class="sourceCode" id="cb9"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>regression_df <span class="op">=</span> pl.DataFrame({</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;sqft&quot;</span>: [<span class="fl">800.0</span>, <span class="fl">1200.0</span>, <span class="fl">1500.0</span>, <span class="fl">1800.0</span>, <span class="fl">2200.0</span>, <span class="fl">2600.0</span>, <span class="fl">3000.0</span>, <span class="fl">3500.0</span>],</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;bedrooms&quot;</span>: [<span class="fl">1.0</span>, <span class="fl">2.0</span>, <span class="fl">2.0</span>, <span class="fl">3.0</span>, <span class="fl">3.0</span>, <span class="fl">4.0</span>, <span class="fl">4.0</span>, <span class="fl">5.0</span>],</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;price&quot;</span>: [<span class="fl">200000.0</span>, <span class="fl">350000.0</span>, <span class="fl">420000.0</span>, <span class="fl">510000.0</span>,</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>              <span class="fl">620000.0</span>, <span class="fl">730000.0</span>, <span class="fl">850000.0</span>, <span class="fl">980000.0</span>],</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>pipeline_reg <span class="op">=</span> PreprocessingPipeline()</span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>result_reg <span class="op">=</span> pipeline_reg.setup(regression_df, target<span class="op">=</span><span class="st">&quot;price&quot;</span>, normalize<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result_reg.task_type <span class="op">==</span> <span class="st">&quot;regression&quot;</span></span></code></pre></div>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;sqft&quot;</span>: [<span class="fl">800.0</span> <span class="op">+</span> <span class="fl">100.0</span> <span class="op">*</span> i <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">30</span>)],</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;bedrooms&quot;</span>: [<span class="fl">1.0</span> <span class="op">+</span> (i <span class="op">//</span> <span class="dv">6</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">30</span>)],</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;price&quot;</span>: [<span class="fl">200000.0</span> <span class="op">+</span> <span class="fl">25000.0</span> <span class="op">*</span> i <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">30</span>)],</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>pipeline_reg <span class="op">=</span> PreprocessingPipeline()</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>result_reg <span class="op">=</span> pipeline_reg.setup(regression_df, target<span class="op">=</span><span class="st">&quot;price&quot;</span>, normalize<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result_reg.task_type <span class="op">==</span> <span class="st">&quot;regression&quot;</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Only 8 distinct prices: read as classes</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>small_reg <span class="op">=</span> PreprocessingPipeline().setup(regression_df.head(<span class="dv">8</span>), target<span class="op">=</span><span class="st">&quot;price&quot;</span>)</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> small_reg.task_type <span class="op">==</span> <span class="st">&quot;classification&quot;</span></span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -453,8 +500,8 @@ values are close to the originals.</p></li>
 workflow: imputation, encoding, scaling, splitting.</li>
 <li>Task type (classification vs regression) is auto-detected from the
 target column.</li>
-<li>Three imputation strategies and three encoding modes cover common
-data preparation needs.</li>
+<li>Six imputation strategies and three encoding modes cover common data
+preparation needs.</li>
 <li>The pipeline stores fitted transformers so <code>transform()</code>
 applies identical processing at inference time.</li>
 <li><code>inverse_transform()</code> reverses scaling for human-readable

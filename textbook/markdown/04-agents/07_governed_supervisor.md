@@ -2,12 +2,12 @@
 
 ## Overview
 
-The **GovernedSupervisor** orchestrates multi-agent execution under PACT governance. It enforces budget limits, data clearance levels, tool allowlists, and audit trails -- providing a safe operating envelope for autonomous agent teams. This chapter teaches you the three-layer progressive API, constraint envelopes, governance subsystems, and the `SupervisorResult` dataclass.
+The **GovernedSupervisor** orchestrates multi-agent execution under PACT governance. It holds the budget, the data clearance level, the list of allowed tools and the audit trail in one place. It checks the budget before each piece of work starts. Your own code must respect the tool list and limit what one piece of work can spend. This chapter teaches you the three-layer progressive API, constraint envelopes, governance subsystems, and the `SupervisorResult` dataclass.
 
 ## Prerequisites
 
 - Python 3.10+ installed
-- Kailash Kaizen installed (`pip install kailash-kaizen`)
+- Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-6 (all individual agent types)
 - Familiarity with async/await and `asyncio.run()`
 
@@ -35,14 +35,14 @@ PACT governance follows a default-deny model: an empty tools list means no tools
 
 The constraint envelope encapsulates all operational limits: financial (budget), operational (max children, max depth), temporal (timeout), and data access (clearance level). It is returned as a deep copy each time, ensuring consumers cannot mutate the supervisor's internal state.
 
-- **What**: An immutable snapshot of all constraints governing agent execution
+- **What**: A copy of all constraints governing agent execution
 - **Why**: Centralizing constraints in one object makes it possible to inspect, serialize, and audit the full operating envelope
 - **How**: `supervisor.envelope` returns a deep copy with `.financial`, `.operational`, `.temporal`, and `.data_access` sections
 - **When**: Use for inspection, logging, or passing constraints to child agents
 
 ### Concept 4: Governance Subsystems
 
-Layer 3 exposes seven governance subsystems as read-only proxies: audit trail, budget tracker, accountability tracker, cascade manager, clearance enforcer, dereliction detector, bypass manager, and vacancy manager. Each proxy allows query methods but blocks mutation.
+Layer 3 exposes eight governance subsystems as read-only proxies: audit trail, budget tracker, accountability tracker, cascade manager, clearance enforcer, dereliction detector, bypass manager, and vacancy manager. Each proxy allows query methods but blocks mutation.
 
 - **What**: Read-only views into the internal governance machinery
 - **Why**: Observability without risk -- you can inspect any governance state without accidentally modifying it
@@ -51,10 +51,10 @@ Layer 3 exposes seven governance subsystems as read-only proxies: audit trail, b
 
 ### Concept 5: SupervisorResult
 
-`SupervisorResult` is a frozen (immutable) dataclass returned by `supervisor.run()`. It contains the execution outcome, per-task results, budget consumption, audit trail, events, and plan. Immutability guarantees that results cannot be tampered with after execution.
+`SupervisorResult` is a frozen dataclass returned by `supervisor.run()`. It contains the execution outcome, per-task results, budget consumption, audit trail, events, and plan. Frozen means that its fields cannot be replaced after execution.
 
 - **What**: A frozen dataclass capturing the complete outcome of a supervised run
-- **Why**: Immutability ensures audit integrity -- results cannot be modified after the fact
+- **Why**: A frozen result prevents accidental changes, such as setting `success` by mistake
 - **How**: Access fields like `result.success`, `result.budget_consumed`, `result.audit_trail`
 - **When**: Always -- every `supervisor.run()` returns a `SupervisorResult`
 
@@ -90,7 +90,8 @@ from kaizen_agents import GovernedSupervisor, SupervisorResult
 from kaizen_agents.supervisor import HoldRecord
 from kailash.trust import ConfidentialityLevel
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
+# "offline-demo" is only a label for when no model is configured.
+model = os.environ.get("DEFAULT_LLM_MODEL", "offline-demo")
 ```
 
 `GovernedSupervisor` and `SupervisorResult` are top-level exports from `kaizen_agents`. `ConfidentialityLevel` comes from the Kailash trust module and defines PACT data clearance levels.
@@ -123,7 +124,7 @@ configured = GovernedSupervisor(
     timeout_seconds=600.0,
     max_children=15,
     max_depth=3,
-    policy_source="jack.hong@example.com",
+    policy_source="governance@example.com",
 )
 
 assert configured.tools == ["read_file", "grep", "write_report"]
@@ -253,7 +254,7 @@ vacancy = supervisor.vacancy
 assert vacancy is not None
 ```
 
-Seven governance subsystems, each exposed as a read-only proxy. Query methods work; mutation methods are blocked. This enables deep inspection without risk.
+Eight governance subsystems, each exposed as a read-only proxy. Query methods work; mutation methods are blocked. This enables deep inspection without risk.
 
 ### SupervisorResult
 
@@ -281,7 +282,7 @@ except AttributeError:
     pass
 ```
 
-`SupervisorResult` is a frozen dataclass -- after construction, no field can be modified. This guarantees audit integrity. The result includes per-task outputs, budget tracking, audit trail, events, and modifications.
+`SupervisorResult` is a frozen dataclass -- after construction, no field can be replaced. The lists and dictionaries inside it can still be changed, so do not treat it as proof against tampering. The result includes per-task outputs, budget tracking, audit trail, events, and modifications.
 
 ### Dry Run with Default Executor
 
@@ -301,7 +302,39 @@ dry_result = asyncio.run(_dry_run())
 assert dry_result.success is True
 ```
 
-When no `execute_node` callback is provided, the supervisor uses a default no-op executor. This is useful for plan validation -- you can see what the supervisor would do without actually executing anything. The audit trail is still recorded.
+When no `execute_node` callback is provided, the supervisor uses a default no-op executor. This is useful for plan validation -- you can see what the supervisor would do without actually executing anything. The audit trail is still recorded. `asyncio.run()` works in a script. In a Jupyter notebook, use `await _dry_run()` instead.
+
+### Custom Executor and the Budget
+
+```python
+async def costly_executor(spec, inputs):
+    # A real callback would call a model here. We only pretend to spend $5.
+    assert spec.tool_ids == ["read_file"], "The allowed tools are passed on"
+    return {"result": "report", "cost": 5.0}
+
+
+async def _budget_run():
+    s = GovernedSupervisor(model=model, budget_usd=1.0, tools=["read_file"])
+    first = await s.run("Analyze and report", execute_node=costly_executor)
+    second = await s.run("Analyze again", execute_node=costly_executor)
+    return first, second
+
+
+first_run, second_run = asyncio.run(_budget_run())
+
+# The first run spent $5 of a $1 budget, and still counts as a success
+assert first_run.success is True
+assert first_run.budget_consumed == 5.0
+assert first_run.budget_allocated == 1.0
+
+# Only the next run is held back
+assert second_run.success is False
+assert second_run.results == {}
+```
+
+For real work, pass an async callback as `execute_node`. It receives the task description in `spec.description` and the allowed tools in `spec.tool_ids`. It returns its result and what it cost.
+
+**Important:** the supervisor checks the budget before a node starts. It cannot stop a node that is already running. Here the first run spends $5 of a $1 budget and still counts as a success. Only the next run is held back. The supervisor also does not block tools inside your callback. Your callback must keep to `spec.tool_ids` and limit its own spending.
 
 ### Tool Use and Cost Recording
 
@@ -318,21 +351,23 @@ supervisor.record_cost(1.50, source="llm_tokens")
 budget_snap = supervisor.budget.get_snapshot("root")
 assert budget_snap.consumed >= 1.50
 
-# Invalid costs are silently ignored (safety guard)
+# Invalid costs are ignored, with a logged warning (safety guard)
 supervisor.record_cost(-1.0, source="invalid")
 supervisor.record_cost(float("inf"), source="invalid")
 supervisor.record_cost(float("nan"), source="invalid")
+assert supervisor.budget.get_snapshot("root").consumed == 1.50
 ```
 
-External code (CLI, entrypoints) can record tool invocations and costs in the supervisor's audit trail and budget tracker. Blocked tool uses are recorded with a reason. Invalid cost amounts (negative, infinite, NaN) are silently ignored as a safety guard.
+External code (CLI, entrypoints) can record tool invocations and costs in the supervisor's audit trail and budget tracker. Blocked tool uses are recorded with a reason. Invalid cost amounts (negative, infinite, NaN) are ignored, with a logged warning, as a safety guard.
 
 ## Common Mistakes
 
 | Mistake                                           | Correct Pattern                                         | Why                                                                                           |
 | ------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Not setting `budget_usd` (or setting it too high) | Start with a conservative budget and increase as needed | Unconstrained budgets defeat the purpose of governance                                        |
-| Forgetting that `tools=[]` is default-deny        | Explicitly list all tools the supervisor needs          | No tools are available by default -- the supervisor cannot call anything not in the list      |
+| Forgetting that `tools=[]` is default-deny        | Explicitly list all tools the supervisor needs          | The list is empty by default. It is passed to your callback, which must keep to it      |
 | Mutating the envelope object                      | Treat `supervisor.envelope` as read-only                | Each access returns a deep copy, so mutations are lost and give a false sense of state change |
+| Expecting the budget to stop a running task | Limit spending inside your `execute_node` callback | The budget is checked before a node starts, so one node can spend more than the whole budget |
 | Using `run()` synchronously                       | `asyncio.run(supervisor.run(task))`                     | `run()` is async -- call it with `await` or `asyncio.run()`                                   |
 
 ## Exercises
@@ -347,8 +382,8 @@ External code (CLI, entrypoints) can record tool invocations and costs in the su
 - Three progressive layers: minimal (model + budget), configured (tools + clearance), advanced (subsystems)
 - PACT default-deny: empty tools, PUBLIC clearance, minimal budget -- everything must be explicitly granted
 - Budget, timeout, and clearance are strictly validated -- no negative, infinite, or invalid values
-- `SupervisorResult` is frozen (immutable) for audit integrity
-- Seven governance subsystems are exposed as read-only proxies for deep inspection
+- `SupervisorResult` is frozen, so its fields cannot be replaced by accident
+- Eight governance subsystems are exposed as read-only proxies for deep inspection
 
 ## Next Chapter
 

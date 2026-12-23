@@ -50,6 +50,8 @@ id, text)</li>
 <li>Data-quality alerts via <code>AlertConfig</code></li>
 <li>Comparing two datasets with <code>compare()</code></li>
 <li>Serialization round-trips for reproducible reporting</li>
+<li>Charts with <code>visualize()</code> and an HTML report with
+<code>to_html()</code></li>
 </ul>
 <h2 id="prerequisites">Prerequisites</h2>
 <table>
@@ -62,7 +64,7 @@ id, text)</li>
 <tbody>
 <tr>
 <td>Python</td>
-<td>3.10+</td>
+<td>3.11+</td>
 </tr>
 <tr>
 <td>kailash-ml</td>
@@ -114,8 +116,8 @@ bytes, head/tail samples, and a type summary dictionary.</li>
 threshold. The eight alert types are:</p>
 <table>
 <colgroup>
-<col style="width: 22%" />
-<col style="width: 77%" />
+<col style="width: 18%" />
+<col style="width: 81%" />
 </colgroup>
 <thead>
 <tr>
@@ -130,7 +132,8 @@ threshold. The eight alert types are:</p>
 </tr>
 <tr>
 <td><code>constant</code></td>
-<td>Column has only one unique value</td>
+<td>Column has only one unique value
+(<code>constant_threshold</code>)</td>
 </tr>
 <tr>
 <td><code>high_skewness</code></td>
@@ -156,7 +159,7 @@ threshold. The eight alert types are:</p>
 </tr>
 <tr>
 <td><code>imbalanced</code></td>
-<td>Class imbalance ratio exceeds
+<td>In a string column, the rarest value’s share is below
 <code>imbalance_ratio_threshold</code></td>
 </tr>
 </tbody>
@@ -193,6 +196,15 @@ DriftMonitor.</p>
 <tr>
 <td><code>explorer.compare(df_a, df_b)</code></td>
 <td>Async. Profile both DataFrames and compute deltas</td>
+</tr>
+<tr>
+<td><code>explorer.visualize(df)</code></td>
+<td>Async. Returns a <code>VisualizationReport</code> whose
+<code>figures</code> are plotly charts</td>
+</tr>
+<tr>
+<td><code>explorer.to_html(df, title=...)</code></td>
+<td>Async. Returns the full report as an HTML string</td>
 </tr>
 <tr>
 <td><code>DataProfile</code></td>
@@ -249,14 +261,23 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div>
 <h3 id="step-2-instantiate-and-profile">Step 2: Instantiate and
 Profile</h3>
+<blockquote>
+<p><strong>Where await works:</strong> In a notebook, you can run these
+lines as they are. In a <code>.py</code> file, <code>await</code>
+outside a function is a syntax error. Put the lines inside
+<code>async def main():</code> and call
+<code>asyncio.run(main())</code>, as the full script
+<code>textbook/python/05-ml/01_data_explorer.py</code> does.</p>
+</blockquote>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.data_explorer <span class="im">import</span> DataExplorer, DataProfile</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>explorer <span class="op">=</span> DataExplorer()</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>profile <span class="op">=</span> <span class="cf">await</span> explorer.profile(df)</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> profile.n_rows <span class="op">==</span> <span class="dv">10</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> profile.n_columns <span class="op">==</span> <span class="dv">5</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> DataExplorer</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.data_explorer <span class="im">import</span> DataProfile</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>explorer <span class="op">=</span> DataExplorer()</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>profile <span class="op">=</span> <span class="cf">await</span> explorer.profile(df)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> profile.n_rows <span class="op">==</span> <span class="dv">10</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> profile.n_columns <span class="op">==</span> <span class="dv">5</span></span></code></pre></div>
 <h3 id="step-3-inspect-column-statistics">Step 3: Inspect Column
 Statistics</h3>
 <p>Each column in <code>profile.columns</code> is a
@@ -278,12 +299,24 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Cardinality</span></span>
 <span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> age_col.cardinality_ratio <span class="op">==</span> age_col.unique_count <span class="op">/</span> age_col.count</span></code></pre></div>
 <h3 id="step-4-check-type-inference">Step 4: Check Type Inference</h3>
+<p>DataExplorer looks at the dtype and at how many distinct values a
+column holds. A number column is <code>constant</code> when it has one
+value, <code>boolean</code> when it holds only 0 and 1, <code>id</code>
+when every row has a different value, <code>categorical</code> when it
+has 10 or fewer distinct values, and <code>numeric</code> otherwise.
+Small samples can therefore give surprising labels.</p>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> age_col.inferred_type <span class="op">==</span> <span class="st">&quot;numeric&quot;</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>dept_col <span class="op">=</span> <span class="bu">next</span>(cp <span class="cf">for</span> cp <span class="kw">in</span> profile.columns <span class="cf">if</span> cp.name <span class="op">==</span> <span class="st">&quot;department&quot;</span>)</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> dept_col.inferred_type <span class="op">==</span> <span class="st">&quot;categorical&quot;</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> dept_col.top_values <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>  <span class="co"># value counts for string columns</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Every age is different, so the column looks like a row identifier</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> age_col.inferred_type <span class="op">==</span> <span class="st">&quot;id&quot;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co"># With more rows, ages repeat but still take many values: numeric</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>ages_df <span class="op">=</span> pl.DataFrame({<span class="st">&quot;age&quot;</span>: [<span class="dv">20</span> <span class="op">+</span> (i <span class="op">%</span> <span class="dv">15</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">40</span>)]})</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>ages_profile <span class="op">=</span> <span class="cf">await</span> explorer.profile(ages_df)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ages_profile.columns[<span class="dv">0</span>].inferred_type <span class="op">==</span> <span class="st">&quot;numeric&quot;</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>dept_col <span class="op">=</span> <span class="bu">next</span>(cp <span class="cf">for</span> cp <span class="kw">in</span> profile.columns <span class="cf">if</span> cp.name <span class="op">==</span> <span class="st">&quot;department&quot;</span>)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> dept_col.inferred_type <span class="op">==</span> <span class="st">&quot;categorical&quot;</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> dept_col.top_values <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>  <span class="co"># value counts for string columns</span></span></code></pre></div>
 <h3 id="step-5-examine-correlation-matrices">Step 5: Examine Correlation
 Matrices</h3>
 <div class="sourceCode" id="cb5"><pre
@@ -293,7 +326,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <h3 id="step-6-configure-strict-alerts">Step 6: Configure Strict
 Alerts</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.data_explorer <span class="im">import</span> AlertConfig</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> AlertConfig</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>strict_config <span class="op">=</span> AlertConfig(</span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    high_null_pct_threshold<span class="op">=</span><span class="fl">0.01</span>,    <span class="co"># Alert at &gt;1% nulls</span></span>
@@ -327,6 +360,19 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>profile_dict <span class="op">=</span> profile.to_dict()</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>restored <span class="op">=</span> DataProfile.from_dict(profile_dict)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> restored.n_rows <span class="op">==</span> profile.n_rows</span></code></pre></div>
+<h3 id="step-10-charts-and-an-html-report">Step 10: Charts and an HTML
+Report</h3>
+<p><code>visualize()</code> returns plotly figures.
+<code>to_html()</code> returns the whole report as one HTML string that
+you can write to a file and open in a browser.</p>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> <span class="cf">await</span> explorer.visualize(df)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;age&quot;</span> <span class="kw">in</span> report.figures          <span class="co"># histogram</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;department&quot;</span> <span class="kw">in</span> report.figures   <span class="co"># bar chart</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;correlation&quot;</span> <span class="kw">in</span> report.figures  <span class="co"># heatmap</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>html <span class="op">=</span> <span class="cf">await</span> explorer.to_html(df, title<span class="op">=</span><span class="st">&quot;Staff Data Profile&quot;</span>)</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;Staff Data Profile&quot;</span> <span class="kw">in</span> html</span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -344,7 +390,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a hr
 <tbody>
 <tr>
 <td>Passing a pandas DataFrame</td>
-<td><code>TypeError</code></td>
+<td><code>AttributeError</code></td>
 <td>Use <code>polars.DataFrame</code> only</td>
 </tr>
 <tr>

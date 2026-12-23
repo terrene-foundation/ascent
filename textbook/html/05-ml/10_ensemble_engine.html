@@ -58,7 +58,7 @@ the task is classification or regression.</p>
 <tbody>
 <tr>
 <td>Python</td>
-<td>3.10+</td>
+<td>3.11+</td>
 </tr>
 <tr>
 <td>kailash-ml</td>
@@ -132,12 +132,24 @@ the training set.</li>
 <li><strong>Meta-model</strong> (e.g., LogisticRegression) learns to
 combine base predictions optimally.</li>
 </ol>
-<p>The meta-model class must be from the allowlist (sklearn prefix).</p>
+<p>The engine loads the meta-model by name, so only known libraries are
+allowed, such as sklearn, LightGBM, XGBoost, CatBoost, and PyTorch.</p>
 <h3 id="task-auto-detection">Task Auto-Detection</h3>
-<p>EnsembleEngine examines the target column. If it has few unique
-integer values, the task is classification. If it has many unique
-continuous values, the task is regression. This determines which metrics
-are computed.</p>
+<p>EnsembleEngine counts the different values in the target column. With
+20 or fewer, the task is classification. With more than 20, it is
+regression. This determines which metrics are computed. A numeric target
+with only a few different values, such as a 1-to-5 rating, is therefore
+treated as classification.</p>
+<h3 id="fitted-models-are-fitted-again">Fitted Models Are Fitted
+Again</h3>
+<p><code>blend()</code> and <code>stack()</code> need models that are
+already fitted, because they score each one. They then fit fresh copies
+on their own training split to build the ensemble.</p>
+<p>Read <code>component_contributions</code> with care. It scores the
+models exactly as you passed them in. If you fitted them on every row,
+they have already seen the test rows, so their scores look too good. The
+scores in <code>metrics</code> are fair, because the engine fits the
+ensemble on its own training split.</p>
 <h2 id="key-api-reference">Key API Reference</h2>
 <table>
 <colgroup>
@@ -324,11 +336,11 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 <tr>
 <td>Non-allowlisted meta_model_class</td>
 <td><code>ValueError</code></td>
-<td>Use sklearn-prefixed classes</td>
+<td>Use a class from an allowed library</td>
 </tr>
 <tr>
 <td>Passing unfitted models</td>
-<td><code>AttributeError</code></td>
+<td><code>NotFittedError</code></td>
 <td>Call <code>.fit()</code> before ensembling</td>
 </tr>
 </tbody>

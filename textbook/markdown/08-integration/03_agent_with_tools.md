@@ -2,13 +2,13 @@
 
 ## Overview
 
-AI agents become powerful when they can use ML engines as tools. Instead of hardcoding an analysis pipeline, you give a **Kaizen agent** access to DataExplorer, ModelVisualizer, and TrainingPipeline as callable tools. The agent decides **when** to call each tool based on its reasoning, not your code logic. This chapter teaches the tool wrapping pattern, the ReAct agent loop, the double opt-in safety protocol, and budget-governed agent deployment.
+AI agents become powerful when they can use ML engines as tools. Instead of hardcoding an analysis pipeline, you give a **Kaizen agent** access to DataExplorer, ModelVisualizer, and TrainingPipeline as callable tools. The agent decides **when** to call each tool based on its reasoning, not your code logic. This chapter teaches the tool wrapping pattern, how to register and test tools, two protocols between agents and engines, and how to run an agent with a budget.
 
 ## Prerequisites
 
 - [Chapter 2: ML to Nexus Deployment](02_ml_to_nexus.md)
 - Kailash Kaizen installed (`pip install kailash-kaizen`)
-- Understanding of AI agent concepts (ReAct, tool use)
+- Understanding of AI agent concepts (tool use)
 
 ## Concepts
 
@@ -23,49 +23,61 @@ A `Signature` declares what the agent receives (InputFields) and what it must pr
 
 ### Concept 2: Tool Wrapping Pattern
 
-ML engines become agent tools by wrapping them in async functions. The function docstring tells the agent what the tool does. The function body calls the engine. The agent decides when to call each tool based on its reasoning.
+ML engines become agent tools by wrapping them in async functions. The function body calls the engine. The description that you register tells the agent what the tool does. The agent decides when to call each tool based on its reasoning.
 
 - **What**: Async functions that wrap ML engine calls for agent consumption
 - **Why**: Tools are dumb data endpoints -- they fetch, compute, or store. The LLM does all the reasoning about when and why to call them
-- **How**: Write an async function with a clear docstring, call the engine inside, return raw results
+- **How**: Write an async function that calls the engine and returns a short text (JSON), then register it in a `ToolRegistry` with a name, a description and its parameters
 - **When**: For every ML engine you want the agent to be able to use
 
-### Concept 3: AgentInfusionProtocol -- Double Opt-In
+### Concept 3: Two Protocols
 
-When ML agents interact with ML engines, both sides must consent. The engine declares "I accept agent guidance" (`MLToolProtocol`). The agent declares "I respect engine constraints" (`AgentInfusionProtocol`). This prevents agents from bypassing engine safety checks.
+A protocol lists the methods that a class must have. `MLToolProtocol` describes what an ML engine offers to an agent (`predict`, `get_metrics`, `get_model_info`). `AgentInfusionProtocol` describes what an agent offers to an ML engine (`suggest_model`, `suggest_features`, `interpret_results`, `interpret_drift`).
 
-- **What**: A bidirectional consent protocol between agents and ML engines
-- **Why**: Without double opt-in, agents could call engines in unsafe ways (e.g., skipping validation)
-- **How**: Engines implement `MLToolProtocol`, agents implement `AgentInfusionProtocol`
-- **When**: Automatically enforced when agents call ML engines through the Kaizen tool protocol
+- **What**: Two lists of methods, one for each side
+- **Why**: You can check with `isinstance()` whether an object has the right methods
+- **How**: Write a class with those methods
+- **When**: When you connect your own agent or engine to Kailash ML
+
+> **Not a security check:** a protocol says which methods exist. It does not ask for consent, and it does not stop an unsafe call. To limit what an agent may do, use PACT governance ([Chapter 4](04_governed_pipeline.md)).
 
 ### Concept 4: Budget-Governed Agents
 
-In production, agents must have a cost budget. The `Delegate` class accepts `budget_usd` to cap LLM API costs. Without a budget, a runaway agent could consume unlimited API credits.
+In production, agents must have a cost budget. The `Delegate` class accepts `budget_usd`. It estimates the cost after each step, and stops when the budget is used up. Without a budget, a runaway agent could consume unlimited API credits.
 
 ### Key API
 
-| Class / Method          | Parameters                                      | Returns    | Description                          |
-| ----------------------- | ----------------------------------------------- | ---------- | ------------------------------------ |
-| `Signature`             | typed fields with `InputField` / `OutputField`  | --         | Agent behavioral contract            |
-| `InputField()`          | `description: str`                              | field      | Declare an input to the agent        |
-| `OutputField()`         | `description: str`                              | field      | Declare an expected output           |
-| `Delegate()`            | `model`, `tools`, `budget_usd`, `system_prompt` | `Delegate` | Budget-governed autonomous agent     |
-| `AgentInfusionProtocol` | --                                              | protocol   | Agent-side consent for engine access |
-| `MLToolProtocol`        | --                                              | protocol   | Engine-side consent for agent access |
+| Class / Method          | Parameters                                                | Returns        | Description                              |
+| ----------------------- | --------------------------------------------------------- | -------------- | ---------------------------------------- |
+| `Signature`             | typed fields with `InputField` / `OutputField`            | --             | Agent behavioral contract                |
+| `InputField()`          | `description: str`                                        | field          | Declare an input to the agent            |
+| `OutputField()`         | `description: str`                                        | field          | Declare an expected output               |
+| `ToolRegistry()`        | --                                                        | `ToolRegistry` | Holds the tools of an agent              |
+| `registry.register()`   | `name`, `description`, `parameters`, `executor`           | `None`         | Add one tool                             |
+| `registry.execute()`    | `name`, `arguments`                                       | `str` (async)  | Run one tool, as the agent does          |
+| `Delegate()`            | `model`, `adapter`, `tools`, `budget_usd`, `system_prompt` | `Delegate`     | Autonomous agent with a budget           |
+| `MLToolProtocol`        | --                                                        | protocol       | Methods an ML engine offers to an agent  |
+| `AgentInfusionProtocol` | --                                                        | protocol       | Methods an agent offers to an ML engine  |
 
 ## Code Walkthrough
 
 ```python
-from __future__ import annotations
-
+import asyncio
+import json
 import os
 
+import polars as pl
 from dotenv import load_dotenv
 
 load_dotenv()
 
-from kaizen import Signature, InputField, OutputField
+from kailash_ml import DataExplorer
+from kailash_ml.types import AgentInfusionProtocol, MLToolProtocol
+from kaizen import InputField, OutputField, Signature
+from kaizen_agents import Delegate
+from kaizen_agents.delegate import ErrorEvent, TextDelta, ToolCallStart
+from kaizen_agents.delegate.adapters import get_adapter_for_model
+from kaizen_agents.delegate.loop import ToolRegistry
 ```
 
 ### Defining an Agent Signature
@@ -95,80 +107,174 @@ assert "analysis" in DataAnalystSignature._signature_outputs
 
 The signature tells the LLM exactly what role it plays, what it receives, and what it must produce. The `__guidelines__` list constrains behavior -- the agent will profile data before analysis because the guideline says so, not because code forces it.
 
-### Tool Wrapping Pattern
+### Wrap ML Engines as Tools
+
+A tool is an async function that returns text. Here each tool calls the DataExplorer engine and returns a short JSON summary. Keep the summary short: the model reads all of it, and every token costs money.
+
+The agent sends a dataset **name**, not the data. So it can only reach the datasets that you put in this dictionary:
 
 ```python
-# ML engines become agent tools by wrapping them in async functions.
-# The agent decides WHEN to call each tool (LLM reasoning, not code logic).
-#
-# Pattern:
-#   async def profile_data(dataset: str) -> dict:
-#       """Profile a dataset using DataExplorer."""
-#       df = loader.load(dataset)
-#       explorer = DataExplorer()
-#       profile = await explorer.profile(df)
-#       return profile.to_dict()
-#
-#   async def create_chart(data: str, chart_type: str) -> str:
-#       """Create a visualization using ModelVisualizer."""
-#       viz = ModelVisualizer()
-#       fig = viz.create(json.loads(data), chart_type=chart_type)
-#       return fig.to_html()
+DATASETS = {
+    "flats_2023": pl.DataFrame(
+        {
+            "price": [410_000.0, 455_000.0, None, 520_000.0, 398_000.0],
+            "area_sqm": [67.0, 82.0, 90.0, 104.0, 65.0],
+        }
+    ),
+    "flats_2024": pl.DataFrame(
+        {
+            "price": [450_000.0, 498_000.0, 560_000.0, 575_000.0, 431_000.0],
+            "area_sqm": [67.0, 84.0, 93.0, 104.0, 66.0],
+        }
+    ),
+}
+
+
+async def profile_data(dataset: str) -> str:
+    """Summarize each column of one dataset."""
+    profile = await DataExplorer().profile(DATASETS[dataset])
+    return json.dumps(
+        {
+            "rows": profile.n_rows,
+            "columns": [
+                {"name": c.name, "mean": c.mean, "missing": c.null_count}
+                for c in profile.columns
+            ],
+        }
+    )
+
+
+async def compare_data(first: str, second: str) -> str:
+    """Compare the column averages of two datasets."""
+    means = []
+    for name in (first, second):
+        profile = await DataExplorer().profile(DATASETS[name])
+        means.append({c.name: c.mean for c in profile.columns})
+    return json.dumps(
+        {column: means[1][column] - means[0][column] for column in means[0]}
+    )
 ```
 
-Each tool is a simple async function with a docstring. The docstring is critical -- the LLM reads it to understand what the tool does. The function body calls the ML engine and returns raw results. No decision logic in the tool.
+### Register the Tools
 
-### ReActAgent with ML Tools
+The model never sees your Python code. It sees the name, the description and the parameters, and decides from them **when** to call each tool:
 
 ```python
-# ReActAgent uses Reason -> Act -> Observe loops:
-#   1. Reason about what to do next
-#   2. Call a tool (Act)
-#   3. Observe the result
-#   4. Decide if done or need more info
-#
-# from kaizen_agents.agents.specialized.react import ReActAgent
-#
-# agent = ReActAgent(
-#     config=agent_config,
-#     tools=[profile_data, create_chart, run_query],
-# )
-# result = await agent.solve("What are the key trends in HDB prices?")
+DATASET_NAME = {"type": "string", "enum": sorted(DATASETS)}
+
+registry = ToolRegistry()
+registry.register(
+    name="profile_data",
+    description="Summarize each column of one dataset",
+    parameters={
+        "type": "object",
+        "properties": {"dataset": DATASET_NAME},
+        "required": ["dataset"],
+    },
+    executor=profile_data,
+)
+registry.register(
+    name="compare_data",
+    description="Show how column averages change from first to second dataset",
+    parameters={
+        "type": "object",
+        "properties": {"first": DATASET_NAME, "second": DATASET_NAME},
+        "required": ["first", "second"],
+    },
+    executor=compare_data,
+)
+
+assert registry.tool_names == ["profile_data", "compare_data"]
 ```
 
-The ReAct loop is the core agent execution pattern. The agent reasons about each step, calls tools as needed, observes results, and decides when it has enough information to answer. All reasoning happens in the LLM, not in code.
+### Test the Tools Without a Model
 
-### Double Opt-In Safety
+`execute()` is what the agent uses when the model asks for a tool. Test your tools this way first. It is free and needs no API key:
 
 ```python
-from kailash_ml.types import AgentInfusionProtocol, MLToolProtocol
+async def test_tools() -> None:
+    summary = json.loads(
+        await registry.execute("profile_data", {"dataset": "flats_2023"})
+    )
+    assert summary["rows"] == 5
+    price = summary["columns"][0]
+    assert price["name"] == "price"
+    assert price["missing"] == 1
 
-assert AgentInfusionProtocol is not None
-assert MLToolProtocol is not None
+    change = json.loads(
+        await registry.execute(
+            "compare_data", {"first": "flats_2023", "second": "flats_2024"}
+        )
+    )
+    assert change["price"] > 0, "Prices went up"
+
+
+asyncio.run(test_tools())
 ```
 
-Both protocols exist in the type system. When an agent calls an ML engine through the Kaizen tool protocol, both sides verify consent before the call proceeds.
+> **In a notebook:** `asyncio.run()` fails there, because a notebook already runs an event loop. Write `await test_tools()` instead.
 
-### Production Pattern: Budget-Governed Analyst
+### Check an Object Against a Protocol
 
 ```python
-# from kaizen_agents import Delegate
-#
-# delegate = Delegate(
-#     model=os.environ["DEFAULT_LLM_MODEL"],
-#     tools=[profile_data, create_chart, run_query],
-#     budget_usd=2.0,  # MANDATORY: cap LLM costs
-#     system_prompt="You are a data analyst. Use tools to answer questions.",
-# )
-#
-# async for event in delegate.run("Analyze the credit scoring dataset"):
-#     handle_event(event)
+class CreditModelTools:
+    """An example class with the three methods of MLToolProtocol."""
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
-assert len(model) > 0
+    async def predict(self, model_name, features, *, options=None):
+        return {"prediction": 0, "probabilities": [0.9, 0.1], "model_version": "1"}
+
+    async def get_metrics(self, model_name, version=None, *, options=None):
+        return {"metrics": {"accuracy": 0.91}, "version": "1"}
+
+    async def get_model_info(self, model_name, *, options=None):
+        return {"name": model_name, "stage": "production"}
+
+
+assert isinstance(CreditModelTools(), MLToolProtocol)
+assert not isinstance(CreditModelTools(), AgentInfusionProtocol)
 ```
 
-In production, always use `Delegate` with `budget_usd` set. The Delegate handles the ReAct loop, tool dispatch, and budget tracking automatically. Without a budget, a complex analysis could run up costs indefinitely.
+### Run the Agent with a Budget
+
+`Delegate` runs the loop: ask the model, run the tool it chose, send the result back, repeat. Always set `budget_usd`. `get_adapter_for_model()` picks the provider from the model name. The live call runs only if you have set a model and its API key in `.env`:
+
+```python
+live_model = os.environ.get("DEFAULT_LLM_MODEL", "")
+key_names = ["OPENAI_API_KEY"]
+if live_model.startswith("claude-"):
+    key_names = ["ANTHROPIC_API_KEY"]
+elif live_model.startswith("gemini-"):
+    key_names = ["GOOGLE_API_KEY", "GEMINI_API_KEY"]
+
+
+async def ask(agent: Delegate, question: str) -> None:
+    """Print the tools the agent uses, then its answer."""
+    async for event in agent.run(question):
+        match event:
+            case ToolCallStart(name=name):
+                print(f"[tool {name}]")
+            case TextDelta(text=text):
+                print(text, end="")
+            case ErrorEvent(error=error):
+                raise RuntimeError(error)
+    print()
+
+
+if live_model and any(os.environ.get(name) for name in key_names):
+    analyst = Delegate(
+        model=live_model,
+        adapter=get_adapter_for_model(live_model),
+        tools=registry,
+        system_prompt="You are a data analyst. Use the tools to answer questions.",
+        max_turns=5,
+        budget_usd=0.10,
+    )
+    asyncio.run(ask(analyst, "How did flat prices change from 2023 to 2024?"))
+else:
+    print("Live call skipped: set DEFAULT_LLM_MODEL and its API key in .env to try it.")
+```
+
+Pass a `ToolRegistry`, as above. `Delegate` also accepts a plain list of functions without an error, but the agent then has no tools at all.
 
 ## Common Mistakes
 
@@ -177,22 +283,23 @@ In production, always use `Delegate` with `budget_usd` set. The Delegate handles
 | Decision logic in tools        | Tools fetch/compute only; LLM decides  | Logic in tools is invisible to the LLM's reasoning trace   |
 | Missing `budget_usd`           | Always set `budget_usd` on Delegate    | Runaway agents can consume unlimited API credits           |
 | Hardcoded tool selection       | Let the LLM choose which tools to call | Hardcoded selection defeats the purpose of agent reasoning |
-| No docstring on tool functions | Every tool needs a clear docstring     | The LLM reads docstrings to understand tool capabilities   |
+| Vague tool description         | Register a clear description           | The LLM reads it to decide when to call the tool           |
+| A list of functions as `tools` | Pass a `ToolRegistry`                  | The list is accepted, but the agent gets no tools          |
 
 ## Exercises
 
 1. Define a Signature for a "Model Diagnostician" agent that takes a model name and a dataset, and outputs a diagnostic report and improvement recommendations. What `__guidelines__` would you include?
-2. Write three tool wrapper functions: one for DataExplorer profiling, one for TrainingPipeline training, and one for ModelVisualizer charting. Each should be an async function with a clear docstring.
-3. Why is `budget_usd` mandatory in production? Calculate the worst-case cost of a ReAct agent with 20 reasoning steps using a model that costs $0.015 per 1K output tokens, assuming 500 tokens per step.
+2. Write three tool wrapper functions: one for DataExplorer profiling, one for TrainingPipeline training, and one for ModelVisualizer charting. Each should be an async function that returns text. Register each one with a clear description.
+3. Why is `budget_usd` mandatory in production? Calculate the worst-case output cost of an agent with 20 reasoning steps using a model that costs $0.015 per 1K output tokens, assuming 500 tokens per step.
 
 ## Key Takeaways
 
 - Agent signatures declare inputs, outputs, intent, and guidelines -- the LLM does the reasoning
-- ML engines become agent tools via async wrapper functions with clear docstrings
+- ML engines become agent tools via async wrapper functions, registered with a clear description
 - Tools are dumb data endpoints: they fetch, compute, and return. They never decide.
-- AgentInfusionProtocol enforces double opt-in safety between agents and ML engines
+- MLToolProtocol and AgentInfusionProtocol list methods. They are not a security check
 - Always set `budget_usd` on production agents to cap LLM API costs
-- ReAct (Reason, Act, Observe) is the core agent execution loop
+- The core agent loop is: reason, call a tool, observe the result, repeat
 
 ## Next Chapter
 

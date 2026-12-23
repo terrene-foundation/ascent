@@ -35,16 +35,17 @@
 <strong>select</strong> the best subset. The <code>generate()</code>
 method produces interaction terms, polynomial features, and binned
 columns from your existing numeric columns. The <code>select()</code>
-method ranks all features (original and generated) using importance,
-correlation, or mutual information, then picks the top-k.</p>
+method ranks the numeric features (original and generated) using
+importance or mutual information, then picks the top-k.</p>
 <p>This chapter covers:</p>
 <ul>
 <li>Defining a <code>FeatureSchema</code> to declare your feature
 columns</li>
 <li>Generating candidates with interaction, polynomial, and binning
 strategies</li>
-<li>Selecting the best features using importance, correlation, or mutual
+<li>Selecting the best features using importance or mutual
 information</li>
+<li>Checking correlation with the target using polars</li>
 <li>Understanding <code>GeneratedFeatures</code>,
 <code>GeneratedColumn</code>, <code>SelectedFeatures</code>, and
 <code>FeatureRank</code></li>
@@ -90,8 +91,8 @@ process:</p>
 <li><strong>Generate</strong> – Cast a wide net. Create many candidate
 features (interactions, polynomials, bins) without worrying about
 usefulness.</li>
-<li><strong>Select</strong> – Narrow down. Rank all features (original +
-generated) by predictive value and keep only the best.</li>
+<li><strong>Select</strong> – Narrow down. Rank the numeric features
+(original + generated) by predictive value and keep only the best.</li>
 </ol>
 <p>This separation keeps the generation logic reusable across different
 targets and lets you compare selection methods on the same candidate
@@ -148,7 +149,7 @@ pool.</p>
 </tr>
 <tr>
 <td><code>correlation</code></td>
-<td>Computes absolute Pearson correlation with the target</td>
+<td>Do not use: scores every feature 0.0 in kailash-ml 0.9.0</td>
 </tr>
 <tr>
 <td><code>mutual_info</code></td>
@@ -156,6 +157,9 @@ pool.</p>
 </tr>
 </tbody>
 </table>
+<p>The <code>correlation</code> method gives no error, but its ranking
+means nothing. Step 5 shows how to check correlation with polars
+instead. Binned columns hold text labels, so no method ranks them.</p>
 <h3 id="featureschema">FeatureSchema</h3>
 <p><code>FeatureSchema</code> declares which columns are features and
 their expected dtypes. The <code>entity_id_column</code> identifies the
@@ -295,29 +299,31 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Rankings are sorted by score descending</span></span>
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(selected.rankings) <span class="op">-</span> <span class="dv">1</span>):</span>
 <span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> selected.rankings[i].score <span class="op">&gt;=</span> selected.rankings[i <span class="op">+</span> <span class="dv">1</span>].score</span></code></pre></div>
-<h3 id="step-5-try-other-selection-methods">Step 5: Try Other Selection
-Methods</h3>
+<h3 id="step-5-mutual-information-and-correlation">Step 5: Mutual
+Information and Correlation</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Correlation-based</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>selected_corr <span class="op">=</span> engineer.select(</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Mutual information</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>selected_mi <span class="op">=</span> engineer.select(</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    candidates.data, candidates,</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    target<span class="op">=</span><span class="st">&quot;churned&quot;</span>, method<span class="op">=</span><span class="st">&quot;correlation&quot;</span>, top_k<span class="op">=</span><span class="dv">5</span>,</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    target<span class="op">=</span><span class="st">&quot;churned&quot;</span>, method<span class="op">=</span><span class="st">&quot;mutual_info&quot;</span>, top_k<span class="op">=</span><span class="dv">5</span>,</span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Mutual information</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>selected_mi <span class="op">=</span> engineer.select(</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    candidates.data, candidates,</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    target<span class="op">=</span><span class="st">&quot;churned&quot;</span>, method<span class="op">=</span><span class="st">&quot;mutual_info&quot;</span>, top_k<span class="op">=</span><span class="dv">5</span>,</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Correlation of each original feature with the target, using polars</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>correlations <span class="op">=</span> {</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    name: <span class="bu">abs</span>(candidates.data.select(pl.corr(name, <span class="st">&quot;churned&quot;</span>)).item())</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name <span class="kw">in</span> [<span class="st">&quot;age&quot;</span>, <span class="st">&quot;income&quot;</span>, <span class="st">&quot;tenure_months&quot;</span>, <span class="st">&quot;num_products&quot;</span>]</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
 <h3 id="step-6-serialization">Step 6: Serialization</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># All result types support to_dict() / from_dict()</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>gc_dict <span class="op">=</span> candidates.generated_columns[<span class="dv">0</span>].to_dict()</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>gc_restored <span class="op">=</span> GeneratedColumn.from_dict(gc_dict)</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>sf_dict <span class="op">=</span> selected.to_dict()</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>sf_restored <span class="op">=</span> SelectedFeatures.from_dict(sf_dict)</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> sf_restored.n_selected <span class="op">==</span> selected.n_selected</span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.feature_engineer <span class="im">import</span> GeneratedColumn, SelectedFeatures</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co"># All result types support to_dict() / from_dict()</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>gc_dict <span class="op">=</span> candidates.generated_columns[<span class="dv">0</span>].to_dict()</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>gc_restored <span class="op">=</span> GeneratedColumn.from_dict(gc_dict)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>sf_dict <span class="op">=</span> selected.to_dict()</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>sf_restored <span class="op">=</span> SelectedFeatures.from_dict(sf_dict)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> sf_restored.n_selected <span class="op">==</span> selected.n_selected</span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -341,8 +347,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <tr>
 <td>Using an invalid selection method</td>
 <td><code>ValueError</code></td>
-<td>Use <code>importance</code>, <code>correlation</code>, or
-<code>mutual_info</code></td>
+<td>Use <code>importance</code> or <code>mutual_info</code></td>
 </tr>
 <tr>
 <td>Forgetting <code>entity_id_column</code> in schema</td>
@@ -368,9 +373,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <code>binning</code>. Which strategy produces features that rank highest
 for your target?</p></li>
 <li><p><strong>Selection method agreement</strong>: Run
-<code>importance</code>, <code>correlation</code>, and
-<code>mutual_info</code> selection on the same candidate pool. Do the
-top-5 features agree? When might they disagree?</p></li>
+<code>importance</code> and <code>mutual_info</code> selection on the
+same candidate pool, and compare both with the correlations from Step 5.
+Do the top-5 features agree? When might they disagree?</p></li>
 <li><p><strong>max_features control</strong>: Create a
 <code>FeatureEngineer(max_features=3)</code> and run
 <code>select()</code> without specifying <code>top_k</code>. Verify that
@@ -382,8 +387,8 @@ at most 3 features are selected.</p></li>
 then <code>select()</code>.</li>
 <li>Three generation strategies (interactions, polynomial, binning)
 create diverse candidates.</li>
-<li>Three selection methods (importance, correlation, mutual_info) rank
-features by predictive value.</li>
+<li>Two selection methods (importance, mutual_info) rank numeric
+features by predictive value. Check correlation with polars.</li>
 <li>Each generated column has metadata: strategy, source columns, naming
 convention.</li>
 <li>Rankings distinguish between <code>original</code> and
@@ -395,7 +400,7 @@ on.</li>
 <h2 id="next-chapter">Next Chapter</h2>
 <p>Chapter 5 covers <strong>FeatureStore</strong> – the engine that
 registers feature schemas, stores computed features in a database, and
-retrieves them with point-in-time correctness.</p>
+reads them back by entity or by time.</p>
 
   <footer>
     <p>Kailash SDK Textbook &mdash; Terrene Open Academy &mdash; Terrene Foundation</p>

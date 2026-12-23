@@ -15,12 +15,12 @@ Connections define how data flows between nodes in a workflow. Every connection 
 
 ### Concept 1: Default Port Routing
 
-When you call `connect("source", "target")` with no extra arguments, Kailash uses `"data"` as both the output port name and the input port name. This is the simplest wiring pattern and works when the source node produces a single output and the target expects a single input.
+When you call `connect("source", "target")` with no extra arguments, Kailash uses `"data"` as both the output port name and the input port name. The names must match the code: the source node sets a variable called `data`, and the target node reads an input called `data`.
 
 - **What**: Implicit port routing using the `"data"` convention
 - **Why**: Reduces boilerplate for the common case where each node has one input and one output
 - **How**: Internally, `connect()` sets `from_output="data"` and `to_input="data"` when no mapping or port names are provided
-- **When**: Use default ports for linear pipelines where each node consumes and produces a single data stream
+- **When**: Use default ports when both nodes really use the name `data`. If the source sets `output` instead, map it: `mapping={"output": "data"}`
 
 ### Concept 2: Mapping-Based Connections
 
@@ -46,7 +46,7 @@ For single-port wiring with explicit names, use `from_output` and `to_input` key
 
 ### Concept 5: Fan-Out
 
-A single node can connect to multiple downstream nodes. Each `connect()` call creates an independent connection. Fan-out is how you broadcast one node's output to several consumers running in parallel.
+A single node can connect to multiple downstream nodes. Each `connect()` call creates an independent connection. Fan-out is how you broadcast one node's output to several consumers.
 
 ## Key API
 
@@ -61,15 +61,26 @@ A single node can connect to multiple downstream nodes. Each `connect()` call cr
 ```python
 from __future__ import annotations
 
-from kailash import WorkflowBuilder
-from kailash.sdk_exceptions import ConnectionError, WorkflowValidationError
+from kailash import LocalRuntime, WorkflowBuilder
+from kailash.sdk_exceptions import ConnectionError
+from kailash.security import SecurityConfig, set_security_config
+
+# ── Setup: memory limit ─────────────────────────────────────────────
+# PythonCodeNode limits memory to 512 MB by default. On Linux the limit
+# covers the whole Python program, and the libraries the SDK loads can
+# need more than that. Then a node fails, even if its code is tiny. Set a
+# higher limit once, before you run a workflow. Do not remove the limit:
+# it stops code that uses too much memory.
+
+set_security_config(SecurityConfig(memory_limit=16 * 1024**3))  # 16 GB
 
 # ── 1. Default connection: "data" → "data" ─────────────────────────
 # When no mapping is specified, connect() uses "data" as both the
-# output port and input port.
+# output port and input port. The names must match the code: node "a" sets a
+# variable called data, and node "b" reads an input called data.
 
 builder = WorkflowBuilder()
-builder.add_node("PythonCodeNode", "a", {"code": "output = 42", "output_type": "int"})
+builder.add_node("PythonCodeNode", "a", {"code": "data = 42", "output_type": "int"})
 builder.add_node(
     "PythonCodeNode",
     "b",
@@ -148,7 +159,7 @@ assert builder4.connections[0]["to_node"] == "y"
 
 builder5 = WorkflowBuilder()
 builder5.add_node(
-    "PythonCodeNode", "source", {"code": "output = 10", "output_type": "int"}
+    "PythonCodeNode", "source", {"code": "data = 10", "output_type": "int"}
 )
 builder5.add_node(
     "PythonCodeNode",
@@ -166,7 +177,16 @@ builder5.connect("source", "triple")
 assert len(builder5.connections) == 2, "Fan-out: one source, two targets"
 
 wf5 = builder5.build(name="fan-out")
-assert len(wf5.node_instances) == 3
+assert len(wf5.nodes) == 3
+
+# Run it: both targets receive the same value
+with LocalRuntime() as runtime:
+    results5, _ = runtime.execute(wf5)
+
+assert results5["double"]["output"] == 20
+assert results5["triple"]["output"] == 30
+print(f"Fan-out: double={results5['double']['output']}")
+print(f"Fan-out: triple={results5['triple']['output']}")
 
 # ── 6. Edge case: self-connection ───────────────────────────────────
 
@@ -179,7 +199,7 @@ except ConnectionError:
 # ── 7. Edge case: duplicate connection ──────────────────────────────
 
 builder6 = WorkflowBuilder()
-builder6.add_node("PythonCodeNode", "p", {"code": "output = 1", "output_type": "int"})
+builder6.add_node("PythonCodeNode", "p", {"code": "data = 1", "output_type": "int"})
 builder6.add_node(
     "PythonCodeNode",
     "q",
@@ -206,7 +226,7 @@ print("PASS: 00-core/04_connections")
 
 4. **Low-level add_connection()**: `add_connection("x", "output", "y", "n")` takes four positional arguments (from_node, from_output, to_node, to_input). This is the underlying API that `connect()` delegates to.
 
-5. **Fan-out**: Two separate `connect()` calls from `"source"` to `"double"` and `"triple"` create a fan-out pattern. Both downstream nodes receive the same output from `"source"` and execute independently.
+5. **Fan-out**: Two separate `connect()` calls from `"source"` to `"double"` and `"triple"` create a fan-out pattern. The example runs the workflow and checks that both downstream nodes receive the same value from `"source"`. The memory limit at the top of the script is explained in [Chapter 2](02_node_types.md).
 
 6. **Self-connection guard**: Connecting a node to itself raises `ConnectionError`. This prevents infinite loops in the execution graph.
 

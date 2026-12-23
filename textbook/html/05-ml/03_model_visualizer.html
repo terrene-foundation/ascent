@@ -59,7 +59,7 @@ permutation-based)</li>
 <tbody>
 <tr>
 <td>Python</td>
-<td>3.10+</td>
+<td>3.11+</td>
 </tr>
 <tr>
 <td>kailash-ml</td>
@@ -93,7 +93,8 @@ can:</p>
 <ul>
 <li>Display inline in Jupyter: just return the figure</li>
 <li>Save to HTML: <code>fig.write_html("chart.html")</code></li>
-<li>Save as image: <code>fig.write_image("chart.png")</code></li>
+<li>Save as image: <code>fig.write_image("chart.png")</code> (needs the
+<code>kaleido</code> package)</li>
 <li>Customize: <code>fig.update_layout(title="Custom Title")</code></li>
 </ul>
 <h3 id="feature-importance-methods">Feature Importance Methods</h3>
@@ -106,12 +107,14 @@ XGBoost)</li>
 <code>abs(model.coef_)</code> (LogisticRegression, Ridge, Lasso)</li>
 <li><strong>Permutation-based</strong> – When neither attribute exists
 but <code>X</code> and <code>y</code> are provided, permutation
-importance is computed as a fallback</li>
+importance is computed as a fallback: each feature is shuffled in turn
+to see how much the score drops. The model must be a fitted scikit-learn
+estimator</li>
 </ol>
 <h2 id="key-api-reference">Key API Reference</h2>
 <table>
 <colgroup>
-<col style="width: 41%" />
+<col style="width: 42%" />
 <col style="width: 37%" />
 <col style="width: 20%" />
 </colgroup>
@@ -139,7 +142,7 @@ importance is computed as a fallback</li>
 <td>Plotly Figure with AP in title</td>
 </tr>
 <tr>
-<td><code>viz.feature_importance(model, feature_names, top_n=20, X=None, y=None)</code></td>
+<td><code>viz.feature_importance(model, feature_names, top_n=20, *, X=None, y=None)</code></td>
 <td>Fitted model, feature name list, optional limit and fallback
 data</td>
 <td>Plotly Figure (horizontal bar)</td>
@@ -165,7 +168,7 @@ data</td>
 <td>Plotly Figure (grouped bars)</td>
 </tr>
 <tr>
-<td><code>viz.training_history(metrics, x_label="Epoch")</code></td>
+<td><code>viz.training_history(metrics, x_label="Epoch", y_label="Value")</code></td>
 <td>Dict of series_name -&gt; values list</td>
 <td>Plotly Figure (multi-line)</td>
 </tr>
@@ -175,23 +178,30 @@ data</td>
 <h3 id="step-1-create-a-modelvisualizer">Step 1: Create a
 ModelVisualizer</h3>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.model_visualizer <span class="im">import</span> ModelVisualizer</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> ModelVisualizer</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>viz <span class="op">=</span> ModelVisualizer()</span></code></pre></div>
+<p>Creating a <code>ModelVisualizer</code> prints an
+<code>ExperimentalWarning</code>. This is expected: the API may still
+change in a later release.</p>
 <h3 id="step-2-train-a-classifier">Step 2: Train a Classifier</h3>
 <div class="sourceCode" id="cb2"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> make_classification</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.ensemble <span class="im">import</span> RandomForestClassifier</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> train_test_split</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>X_cls, y_cls <span class="op">=</span> make_classification(n_samples<span class="op">=</span><span class="dv">200</span>, n_features<span class="op">=</span><span class="dv">5</span>, random_state<span class="op">=</span><span class="dv">42</span>)</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>feature_names <span class="op">=</span> [<span class="ss">f&quot;feat_</span><span class="sc">{</span>i<span class="sc">}</span><span class="ss">&quot;</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)]</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>X_train, X_test, y_train, y_test <span class="op">=</span> train_test_split(X_cls, y_cls, test_size<span class="op">=</span><span class="fl">0.3</span>)</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>clf <span class="op">=</span> RandomForestClassifier(n_estimators<span class="op">=</span><span class="dv">20</span>, random_state<span class="op">=</span><span class="dv">42</span>)</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>clf.fit(X_train, y_train)</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>y_pred <span class="op">=</span> clf.predict(X_test)</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>y_proba <span class="op">=</span> clf.predict_proba(X_test)[:, <span class="dv">1</span>]</span></code></pre></div>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>X_cls, y_cls <span class="op">=</span> make_classification(</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    n_samples<span class="op">=</span><span class="dv">200</span>, n_features<span class="op">=</span><span class="dv">5</span>, n_informative<span class="op">=</span><span class="dv">3</span>, random_state<span class="op">=</span><span class="dv">42</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>feature_names <span class="op">=</span> [<span class="ss">f&quot;feat_</span><span class="sc">{</span>i<span class="sc">}</span><span class="ss">&quot;</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)]</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>X_train, X_test, y_train, y_test <span class="op">=</span> train_test_split(</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    X_cls, y_cls, test_size<span class="op">=</span><span class="fl">0.3</span>, random_state<span class="op">=</span><span class="dv">42</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>clf <span class="op">=</span> RandomForestClassifier(n_estimators<span class="op">=</span><span class="dv">20</span>, random_state<span class="op">=</span><span class="dv">42</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>clf.fit(X_train, y_train)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>y_pred <span class="op">=</span> clf.predict(X_test)</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>y_proba <span class="op">=</span> clf.predict_proba(X_test)[:, <span class="dv">1</span>]</span></code></pre></div>
 <h3 id="step-3-confusion-matrix">Step 3: Confusion Matrix</h3>
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>fig_cm <span class="op">=</span> viz.confusion_matrix(y_test, y_pred)</span>
@@ -219,7 +229,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> LogisticRegression</span>
 <span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>lr <span class="op">=</span> LogisticRegression(random_state<span class="op">=</span><span class="dv">42</span>, max_iter<span class="op">=</span><span class="dv">200</span>)</span>
 <span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>lr.fit(X_train, y_train)</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>fig_fi_lr <span class="op">=</span> viz.feature_importance(lr, feature_names)</span></code></pre></div>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>fig_fi_lr <span class="op">=</span> viz.feature_importance(lr, feature_names)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="co"># No built-in importances? Pass X and y to measure them by shuffling</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.neighbors <span class="im">import</span> KNeighborsClassifier</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>knn <span class="op">=</span> KNeighborsClassifier(n_neighbors<span class="op">=</span><span class="dv">5</span>)</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>knn.fit(X_train, y_train)</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>fig_perm <span class="op">=</span> viz.feature_importance(knn, feature_names, X<span class="op">=</span>X_test, y<span class="op">=</span>y_test)</span></code></pre></div>
 <h3 id="step-7-learning-curve">Step 7: Learning Curve</h3>
 <div class="sourceCode" id="cb7"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>fig_lc <span class="op">=</span> viz.learning_curve(</span>
@@ -234,37 +250,43 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.datasets <span class="im">import</span> make_regression</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.ensemble <span class="im">import</span> RandomForestRegressor</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>X_reg, y_reg <span class="op">=</span> make_regression(n_samples<span class="op">=</span><span class="dv">100</span>, n_features<span class="op">=</span><span class="dv">3</span>, noise<span class="op">=</span><span class="fl">10.0</span>)</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>reg <span class="op">=</span> RandomForestRegressor(n_estimators<span class="op">=</span><span class="dv">20</span>, random_state<span class="op">=</span><span class="dv">42</span>)</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>reg.fit(X_reg[:<span class="dv">80</span>], y_reg[:<span class="dv">80</span>])</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>y_reg_pred <span class="op">=</span> reg.predict(X_reg[<span class="dv">80</span>:])</span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>fig_res <span class="op">=</span> viz.residuals(y_reg[<span class="dv">80</span>:], y_reg_pred)</span></code></pre></div>
-<h3 id="step-9-metric-comparison">Step 9: Metric Comparison</h3>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>X_reg, y_reg <span class="op">=</span> make_regression(</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    n_samples<span class="op">=</span><span class="dv">100</span>, n_features<span class="op">=</span><span class="dv">3</span>, noise<span class="op">=</span><span class="fl">10.0</span>, random_state<span class="op">=</span><span class="dv">42</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>reg <span class="op">=</span> RandomForestRegressor(n_estimators<span class="op">=</span><span class="dv">20</span>, random_state<span class="op">=</span><span class="dv">42</span>)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>reg.fit(X_reg[:<span class="dv">80</span>], y_reg[:<span class="dv">80</span>])</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>y_reg_pred <span class="op">=</span> reg.predict(X_reg[<span class="dv">80</span>:])</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>fig_res <span class="op">=</span> viz.residuals(y_reg[<span class="dv">80</span>:], y_reg_pred)</span></code></pre></div>
+<h3 id="step-9-calibration-curve">Step 9: Calibration Curve</h3>
 <div class="sourceCode" id="cb9"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>comparison_results <span class="op">=</span> {</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;RandomForest&quot;</span>: {<span class="st">&quot;accuracy&quot;</span>: <span class="fl">0.95</span>, <span class="st">&quot;f1&quot;</span>: <span class="fl">0.93</span>, <span class="st">&quot;precision&quot;</span>: <span class="fl">0.94</span>},</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;LogisticRegression&quot;</span>: {<span class="st">&quot;accuracy&quot;</span>: <span class="fl">0.88</span>, <span class="st">&quot;f1&quot;</span>: <span class="fl">0.85</span>, <span class="st">&quot;precision&quot;</span>: <span class="fl">0.87</span>},</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;GradientBoosting&quot;</span>: {<span class="st">&quot;accuracy&quot;</span>: <span class="fl">0.97</span>, <span class="st">&quot;f1&quot;</span>: <span class="fl">0.96</span>, <span class="st">&quot;precision&quot;</span>: <span class="fl">0.95</span>},</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>fig_mc <span class="op">=</span> viz.metric_comparison(comparison_results)</span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> fig_mc.layout.barmode <span class="op">==</span> <span class="st">&quot;group&quot;</span></span></code></pre></div>
-<h3 id="step-10-training-history">Step 10: Training History</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>fig_cal <span class="op">=</span> viz.calibration_curve(y_test, y_proba, n_bins<span class="op">=</span><span class="dv">5</span>)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> fig_cal.layout.title.text <span class="op">==</span> <span class="st">&quot;Calibration Curve&quot;</span></span></code></pre></div>
+<h3 id="step-10-metric-comparison">Step 10: Metric Comparison</h3>
 <div class="sourceCode" id="cb10"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> {</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;train_loss&quot;</span>: [<span class="fl">0.9</span>, <span class="fl">0.7</span>, <span class="fl">0.5</span>, <span class="fl">0.35</span>, <span class="fl">0.25</span>, <span class="fl">0.18</span>, <span class="fl">0.12</span>, <span class="fl">0.08</span>],</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;val_loss&quot;</span>: [<span class="fl">1.0</span>, <span class="fl">0.8</span>, <span class="fl">0.65</span>, <span class="fl">0.55</span>, <span class="fl">0.5</span>, <span class="fl">0.48</span>, <span class="fl">0.47</span>, <span class="fl">0.46</span>],</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>fig_th <span class="op">=</span> viz.training_history(history)</span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> fig_th.layout.xaxis.title.text <span class="op">==</span> <span class="st">&quot;Epoch&quot;</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>comparison_results <span class="op">=</span> {</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;RandomForest&quot;</span>: {<span class="st">&quot;accuracy&quot;</span>: <span class="fl">0.95</span>, <span class="st">&quot;f1&quot;</span>: <span class="fl">0.93</span>, <span class="st">&quot;precision&quot;</span>: <span class="fl">0.94</span>},</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;LogisticRegression&quot;</span>: {<span class="st">&quot;accuracy&quot;</span>: <span class="fl">0.88</span>, <span class="st">&quot;f1&quot;</span>: <span class="fl">0.85</span>, <span class="st">&quot;precision&quot;</span>: <span class="fl">0.87</span>},</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;GradientBoosting&quot;</span>: {<span class="st">&quot;accuracy&quot;</span>: <span class="fl">0.97</span>, <span class="st">&quot;f1&quot;</span>: <span class="fl">0.96</span>, <span class="st">&quot;precision&quot;</span>: <span class="fl">0.95</span>},</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>fig_mc <span class="op">=</span> viz.metric_comparison(comparison_results)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> fig_mc.layout.barmode <span class="op">==</span> <span class="st">&quot;group&quot;</span></span></code></pre></div>
+<h3 id="step-11-training-history">Step 11: Training History</h3>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> {</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;train_loss&quot;</span>: [<span class="fl">0.9</span>, <span class="fl">0.7</span>, <span class="fl">0.5</span>, <span class="fl">0.35</span>, <span class="fl">0.25</span>, <span class="fl">0.18</span>, <span class="fl">0.12</span>, <span class="fl">0.08</span>],</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;val_loss&quot;</span>: [<span class="fl">1.0</span>, <span class="fl">0.8</span>, <span class="fl">0.65</span>, <span class="fl">0.55</span>, <span class="fl">0.5</span>, <span class="fl">0.48</span>, <span class="fl">0.47</span>, <span class="fl">0.46</span>],</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>fig_th <span class="op">=</span> viz.training_history(history)</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> fig_th.layout.xaxis.title.text <span class="op">==</span> <span class="st">&quot;Epoch&quot;</span></span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
-<table style="width:100%;">
+<table>
 <colgroup>
-<col style="width: 33%" />
-<col style="width: 25%" />
-<col style="width: 41%" />
+<col style="width: 29%" />
+<col style="width: 34%" />
+<col style="width: 36%" />
 </colgroup>
 <thead>
 <tr>
@@ -297,7 +319,8 @@ fallback</td>
 </tr>
 <tr>
 <td>Forgetting to train the model first</td>
-<td><code>AttributeError</code> on <code>.predict()</code></td>
+<td><code>NotFittedError</code> from scikit-learn on
+<code>.predict()</code></td>
 <td>Call <code>model.fit()</code> before visualization</td>
 </tr>
 </tbody>
@@ -318,7 +341,7 @@ what does this indicate? What would you try next?</p></li>
 <ul>
 <li>ModelVisualizer is stateless – pass in data, get back a Plotly
 Figure.</li>
-<li>Eight visualization methods cover the most common ML evaluation
+<li>The nine charts in this chapter cover the most common ML evaluation
 needs.</li>
 <li>Feature importance supports three backends: tree-based,
 coefficient-based, and permutation-based.</li>

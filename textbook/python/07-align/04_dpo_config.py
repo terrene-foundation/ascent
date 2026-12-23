@@ -122,8 +122,13 @@ except AttributeError:
     pass  # Expected: frozen dataclass
 
 # ── 8. max_length and max_prompt_length relationship ────────────────
-# max_prompt_length should be less than max_length to leave room for
-# chosen/rejected completions.
+# max_length is the limit, in tokens, for the prompt and the completion
+# together. Prompts must be shorter, to leave room for the chosen/rejected
+# completions.
+#
+# DPOConfig also has a max_prompt_length field, but TRL 1.0 has no such
+# setting. So do not rely on it to cut long prompts. Check your prompt
+# lengths when you prepare the data.
 
 cfg = DPOConfig(max_length=2048, max_prompt_length=512)
 assert (
@@ -133,9 +138,12 @@ completion_budget = cfg.max_length - cfg.max_prompt_length
 assert completion_budget == 1536, "Completion budget = max_length - max_prompt_length"
 
 # ── 9. DPO in AlignmentConfig with loss_type variants ──────────────
-# kailash-align supports DPO loss variants via loss_type on AlignmentConfig.
+# AlignmentConfig has a loss_type field for DPO variants. It stores the name
+# that you give. It does NOT check the name.
 
-model_id = os.environ.get("DEFAULT_LLM_MODEL", "meta-llama/Llama-3.1-8B")
+# Fine-tuning needs a Hugging Face model id, so this is not the same setting
+# as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.
+model_id = os.environ.get("SFT_BASE_MODEL", "TinyLlama/TinyLlama-1.1B-Chat-v1.0")
 
 # Standard DPO
 standard_dpo = AlignmentConfig(
@@ -154,13 +162,18 @@ ipo_config = AlignmentConfig(
 )
 assert ipo_config.loss_type == "ipo"
 
-# SimPO variant
+# SimPO: the config accepts the name, but TRL 1.0 has no "simpo" DPO loss
 simpo_config = AlignmentConfig(
     method="dpo",
     base_model_id=model_id,
     loss_type="simpo",
 )
 assert simpo_config.loss_type == "simpo"
+
+# Even a spelling mistake is accepted, and validate() does not warn you.
+typo_config = AlignmentConfig(method="dpo", base_model_id=model_id, loss_type="ipoo")
+assert typo_config.loss_type == "ipoo"
+assert typo_config.validate() == []
 
 # ── 10. DPO method registry metadata ───────────────────────────────
 
@@ -185,5 +198,19 @@ combo = AlignmentConfig(
 )
 assert combo.sft.num_train_epochs == 2
 assert combo.dpo.beta == 0.1
+
+# ── 12. Settings that TRL 1.0 does not have ─────────────────────────
+# These checks show the two points above. See also 01_alignment_config.py,
+# section 12: with these versions, training stops with an error.
+
+import inspect
+
+import trl
+
+assert "max_prompt_length" not in inspect.signature(trl.DPOConfig).parameters
+
+dpo_trainer_source = inspect.getsource(trl.DPOTrainer)
+assert '"ipo"' in dpo_trainer_source
+assert "simpo" not in dpo_trainer_source
 
 print("PASS: 07-align/04_dpo_config")

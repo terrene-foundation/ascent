@@ -24,12 +24,14 @@ import numpy as np
 from sklearn.datasets import make_classification, make_regression
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
 
 from kailash_ml.engines.model_visualizer import ModelVisualizer
 
 # ── 1. Instantiate ModelVisualizer ──────────────────────────────────
 # ModelVisualizer is stateless — no connection or initialization needed.
-# It requires plotly to be installed.
+# It requires plotly to be installed.  Creating it prints an
+# ExperimentalWarning: the API may still change in a later release.
 
 viz = ModelVisualizer()
 assert isinstance(viz, ModelVisualizer)
@@ -207,14 +209,17 @@ except ValueError:
     pass  # Expected: must contain at least one series
 
 # ── 16. Feature importance fallback to permutation importance ────────
-# When model has no feature_importances_ or coef_, but X and y provided
+# A nearest-neighbours model has no feature_importances_ or coef_.  Pass
+# X and y, and each feature is shuffled in turn to see how much the score
+# drops.  The model must be a fitted scikit-learn estimator.
 
-fig_perm = viz.feature_importance(
-    BareModel(),
-    ["a", "b", "c"],
-    X=np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12]]),
-    y=np.array([0, 0, 1, 1]),
-)
+knn = KNeighborsClassifier(n_neighbors=5)
+knn.fit(X_train, y_train)
+assert not hasattr(knn, "feature_importances_")
+assert not hasattr(knn, "coef_")
+
+fig_perm = viz.feature_importance(knn, feature_names, X=X_test, y=y_test)
 assert fig_perm is not None
+assert len(fig_perm.data[0].y) == len(feature_names)
 
 print("PASS: 05-ml/03_model_visualizer")

@@ -32,18 +32,18 @@ Agent &mdash; Kailash SDK Textbook</title>
 <h1 id="chapter-9-tree-of-thoughts-agent">Chapter 9: Tree-of-Thoughts
 Agent</h1>
 <h2 id="overview">Overview</h2>
-<p>The <strong>ToTAgent</strong> (Tree-of-Thoughts) explores multiple
-reasoning paths in parallel, evaluates each independently, and selects
-the best one. Unlike Chain-of-Thought (one linear path) or ReAct (one
-iterative path), ToT generates N diverse approaches simultaneously,
-scores them, and picks the winner. This chapter teaches you the
-four-phase ToT pattern, path evaluation criteria, best-path selection,
-and configuration for controlling exploration breadth.</p>
+<p>The <strong>ToTAgent</strong> (Tree-of-Thoughts) explores several
+separate reasoning paths, scores each one, and selects the one with the
+highest score. Unlike Chain-of-Thought (one linear path) or ReAct (one
+iterative path), ToT generates N approaches, scores them, and picks the
+winner. This chapter teaches you the four-phase ToT pattern, path
+evaluation criteria, best-path selection, and configuration for
+controlling exploration breadth.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Python 3.10+ installed</li>
-<li>Kailash Kaizen installed
-(<code>pip install kailash-kaizen</code>)</li>
+<li>Kaizen Agents installed (<code>pip install kaizen-agents</code>;
+this also installs Kailash Kaizen)</li>
 <li>Completion of Chapters 3-4 (ReAct and Chain-of-Thought)</li>
 <li>Understanding of the difference between single-path and multi-path
 reasoning</li>
@@ -51,14 +51,14 @@ reasoning</li>
 <h2 id="concepts">Concepts</h2>
 <h3 id="concept-1-multi-path-exploration">Concept 1: Multi-Path
 Exploration</h3>
-<p>Tree-of-Thoughts explores N reasoning paths in parallel rather than
+<p>Tree-of-Thoughts explores N separate reasoning paths rather than
 committing to a single approach. Each path represents a different
 strategy for solving the same problem. After generation, paths are
 evaluated and the best one is selected. This is analogous to
 brainstorming multiple solutions before choosing.</p>
 <ul>
-<li><strong>What</strong>: Parallel generation of N diverse reasoning
-paths for the same problem</li>
+<li><strong>What</strong>: Generation of N separate reasoning paths for
+the same problem</li>
 <li><strong>Why</strong>: Complex problems often have multiple valid
 approaches – exploring several increases the chance of finding the best
 one</li>
@@ -89,13 +89,14 @@ Criteria</h3>
 <p>Each path is evaluated on four weighted criteria: Completeness
 (reasoning length &gt; 20 chars, weight 0.3), No errors (no “error” key,
 weight 0.3), Structured steps (non-empty steps list, weight 0.2), and
-Reasoning quality (reasoning &gt; 100 chars, weight 0.2). A perfect path
-scores 1.0.</p>
+Reasoning quality (reasoning &gt; 100 chars, weight 0.2). A path that
+meets all four scores 1.0. These are simple rules about length and
+structure. They do not judge whether the reasoning is right.</p>
 <ul>
 <li><strong>What</strong>: A weighted scoring function that assesses
 path quality on four dimensions</li>
-<li><strong>Why</strong>: Automated scoring removes subjective bias and
-enables consistent best-path selection</li>
+<li><strong>Why</strong>: Fixed rules give the same score every time,
+but a long wrong answer can still win</li>
 <li><strong>How</strong>: Each criterion contributes its weight if met;
 scores sum to a maximum of 1.0</li>
 <li><strong>When</strong>: Called automatically during the Evaluate
@@ -106,18 +107,19 @@ Guards</h3>
 <p><code>ToTAgentConfig</code> includes safety guards:
 <code>num_paths</code> cannot exceed <code>max_paths</code> (default
 20). High temperature (0.9) encourages diverse path generation. The
-<code>evaluation_criteria</code> parameter selects the scoring strategy
-(default: “quality”).</p>
+<code>evaluation_criteria</code> setting is only mentioned in the
+evaluation text; it does not change the score.</p>
 <ul>
 <li><strong>What</strong>: Validation rules that prevent
 misconfiguration and ensure sensible exploration bounds</li>
 <li><strong>Why</strong>: Unbounded path generation wastes tokens and
 time – <code>max_paths</code> caps the cost</li>
-<li><strong>How</strong>: The agent validates
-<code>num_paths &lt;= max_paths</code> at construction time; violation
-raises <code>ValueError</code></li>
-<li><strong>When</strong>: Always validated at instantiation – invalid
-configs are caught before any LLM call</li>
+<li><strong>How</strong>: <code>ToTAgent</code> checks
+<code>num_paths &lt;= max_paths</code> when you create it; violation
+raises <code>ValueError</code>. <code>ToTAgentConfig</code> alone does
+not check it</li>
+<li><strong>When</strong>: When the agent is created, before any LLM
+call</li>
 </ul>
 <h3 id="key-api">Key API</h3>
 <table style="width:100%;">
@@ -208,7 +210,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.core.base_agent <span class="im">import</span> BaseAgent</span>
 <span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;claude-sonnet-4-20250514&quot;</span>)</span></code></pre></div>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;offline-demo&quot; is only a label for when no model is configured.</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;offline-demo&quot;</span>)</span></code></pre></div>
 <p>The module exports the agent, config, signature, and two TypedDicts
 (<code>ToTPath</code> and <code>ToTEvaluation</code>) that provide type
 safety for paths and their evaluations.</p>
@@ -253,23 +256,30 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.num_paths <span class="op">==</span> <span class="dv">5</span>, <span class="st">&quot;Generate 5 reasoning paths by default&quot;</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.max_paths <span class="op">==</span> <span class="dv">20</span>, <span class="st">&quot;Safety limit: max 20 paths&quot;</span></span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.evaluation_criteria <span class="op">==</span> <span class="st">&quot;quality&quot;</span>, <span class="st">&quot;Default: quality-based evaluation&quot;</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.parallel_execution <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;Parallel generation by default&quot;</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.temperature <span class="op">==</span> <span class="fl">0.9</span>, <span class="st">&quot;High temperature for diverse paths&quot;</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Custom configuration</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>custom_config <span class="op">=</span> ToTAgentConfig(</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    num_paths<span class="op">=</span><span class="dv">10</span>,</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    max_paths<span class="op">=</span><span class="dv">20</span>,</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    evaluation_criteria<span class="op">=</span><span class="st">&quot;creativity&quot;</span>,</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    parallel_execution<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> custom_config.num_paths <span class="op">==</span> <span class="dv">10</span></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> custom_config.evaluation_criteria <span class="op">==</span> <span class="st">&quot;creativity&quot;</span></span></code></pre></div>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># In this version the paths are still generated one after another</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.parallel_execution <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;On by default&quot;</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.temperature <span class="op">==</span> <span class="fl">0.9</span>, <span class="st">&quot;High temperature for diverse paths&quot;</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co"># The config does not check that num_paths fits within max_paths.</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># ToTAgent checks it (see section 6).</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>unchecked <span class="op">=</span> ToTAgentConfig(num_paths<span class="op">=</span><span class="dv">25</span>, max_paths<span class="op">=</span><span class="dv">20</span>)</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> unchecked.num_paths <span class="op">&gt;</span> unchecked.max_paths</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Custom configuration</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>custom_config <span class="op">=</span> ToTAgentConfig(</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    num_paths<span class="op">=</span><span class="dv">10</span>,</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    max_paths<span class="op">=</span><span class="dv">20</span>,</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    evaluation_criteria<span class="op">=</span><span class="st">&quot;creativity&quot;</span>,</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    parallel_execution<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> custom_config.num_paths <span class="op">==</span> <span class="dv">10</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> custom_config.evaluation_criteria <span class="op">==</span> <span class="st">&quot;creativity&quot;</span></span></code></pre></div>
 <p>Notable defaults: <code>temperature=0.9</code> is much higher than
 other agents (0.1-0.7) because diverse paths require creative variation.
-<code>parallel_execution=True</code> generates all paths concurrently
-for speed. <code>num_paths=5</code> balances exploration breadth against
-token cost.</p>
+In this version, <code>parallel_execution=True</code> still generates
+the paths one after another, so do not expect it to be faster.
+<code>num_paths=5</code> balances exploration breadth against token
+cost.</p>
 <h3 id="agent-instantiation-and-validation">Agent Instantiation and
 Validation</h3>
 <div class="sourceCode" id="cb5"><pre
@@ -321,15 +331,21 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>error_eval <span class="op">=</span> agent._evaluate_path(error_path, <span class="st">&quot;test task&quot;</span>)</span>
 <span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> error_eval[<span class="st">&quot;score&quot;</span>] <span class="op">==</span> <span class="fl">0.7</span>, <span class="st">&quot;Error costs 0.3&quot;</span></span>
 <span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Empty path: scores 0.0</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Empty path: still gets 0.3, because it has no &quot;error&quot; key</span></span>
 <span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>empty_path <span class="op">=</span> {<span class="st">&quot;path_id&quot;</span>: <span class="dv">3</span>, <span class="st">&quot;reasoning&quot;</span>: <span class="st">&quot;&quot;</span>}</span>
 <span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>empty_eval <span class="op">=</span> agent._evaluate_path(empty_path, <span class="st">&quot;test task&quot;</span>)</span>
-<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> empty_eval[<span class="st">&quot;score&quot;</span>] <span class="op">==</span> <span class="fl">0.0</span>, <span class="st">&quot;Empty path scores 0.0&quot;</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> empty_eval[<span class="st">&quot;score&quot;</span>] <span class="op">==</span> <span class="fl">0.3</span>, <span class="st">&quot;Only the no-errors points&quot;</span></span>
 <span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="co"># Short path: partial score</span></span>
-<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>short_path <span class="op">=</span> {<span class="st">&quot;path_id&quot;</span>: <span class="dv">4</span>, <span class="st">&quot;reasoning&quot;</span>: <span class="st">&quot;Brief reasoning about the problem&quot;</span>}</span>
-<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>short_eval <span class="op">=</span> agent._evaluate_path(short_path, <span class="st">&quot;test task&quot;</span>)</span>
-<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="fl">0.0</span> <span class="op">&lt;</span> short_eval[<span class="st">&quot;score&quot;</span>] <span class="op">&lt;</span> <span class="fl">1.0</span>, <span class="st">&quot;Short path gets partial score&quot;</span></span></code></pre></div>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="co"># Failed path: this is what the agent records when a path cannot be</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="co"># generated. It meets none of the four criteria.</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>failed_path <span class="op">=</span> {<span class="st">&quot;path_id&quot;</span>: <span class="dv">5</span>, <span class="st">&quot;reasoning&quot;</span>: <span class="st">&quot;&quot;</span>, <span class="st">&quot;error&quot;</span>: <span class="st">&quot;model call failed&quot;</span>}</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>failed_eval <span class="op">=</span> agent._evaluate_path(failed_path, <span class="st">&quot;test task&quot;</span>)</span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> failed_eval[<span class="st">&quot;score&quot;</span>] <span class="op">==</span> <span class="fl">0.0</span>, <span class="st">&quot;Failed path scores 0.0&quot;</span></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a><span class="co"># Short path: partial score</span></span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>short_path <span class="op">=</span> {<span class="st">&quot;path_id&quot;</span>: <span class="dv">4</span>, <span class="st">&quot;reasoning&quot;</span>: <span class="st">&quot;Brief reasoning about the problem&quot;</span>}</span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>short_eval <span class="op">=</span> agent._evaluate_path(short_path, <span class="st">&quot;test task&quot;</span>)</span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> short_eval[<span class="st">&quot;score&quot;</span>] <span class="op">==</span> <span class="fl">0.6</span>, <span class="st">&quot;More than 20 chars and no errors&quot;</span></span></code></pre></div>
 <p>The four evaluation criteria and their weights:</p>
 <table>
 <thead>
@@ -363,8 +379,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 </tbody>
 </table>
 <p>A path with long reasoning, steps, and no errors scores 1.0. An empty
-reasoning string scores 0.0 (fails all criteria). An error costs 0.3
-even if everything else is perfect.</p>
+path still gets 0.3, because it has no <code>"error"</code> key. A
+failed path, which has an <code>"error"</code> key and no reasoning,
+scores 0.0. An error costs 0.3 even if everything else is perfect.</p>
 <h3 id="best-path-selection">Best Path Selection</h3>
 <div class="sourceCode" id="cb7"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>evaluations <span class="op">=</span> [</span>
@@ -472,14 +489,15 @@ verify the error message mentions “exceeds”.</li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
-<li>ToT explores N diverse reasoning paths in parallel, then evaluates
-and selects the best</li>
+<li>ToT explores N separate reasoning paths, then scores them and
+selects the highest score</li>
 <li>Four phases: Generate, Evaluate, Select, Execute – each phase has
 distinct responsibilities</li>
 <li>Path evaluation uses four weighted criteria: completeness, no
 errors, structured steps, reasoning quality</li>
-<li>High temperature (0.9) is essential for generating diverse
-paths</li>
+<li>High temperature (0.9) helps to generate different paths</li>
+<li>The score rewards length and structure, not correctness, so read the
+winning answer yourself</li>
 <li><code>num_paths</code> is guarded by <code>max_paths</code> to
 prevent runaway token costs</li>
 <li>The full result includes all paths and evaluations for transparency

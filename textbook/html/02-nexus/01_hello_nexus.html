@@ -30,14 +30,13 @@
 
 <h1 id="chapter-1-hello-nexus">Chapter 1: Hello Nexus</h1>
 <h2 id="overview">Overview</h2>
-<p>Nexus is the Kailash SDK’s multi-channel deployment platform. It
-provides a single entry point that exposes workflows simultaneously as
-HTTP APIs, CLI commands, and MCP tools for AI agents. This chapter
-introduces the core Nexus concepts: creating an instance, registering
-workflows, using the <code>@handler</code> decorator, and understanding
-the preset system. By the end, you will know how to set up a Nexus
-application and register your first handlers without starting a
-server.</p>
+<p>Nexus is the Kailash SDK’s deployment platform. You register a
+workflow once, and it becomes an HTTP API that web clients and a small
+CLI client can call. This chapter introduces the core Nexus concepts:
+creating an instance, registering workflows, using the
+<code>@handler</code> decorator, and understanding the preset system. By
+the end, you will know how to set up a Nexus application and register
+your first handlers without starting a server.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Kailash Core SDK installed (<code>pip install kailash</code>)</li>
@@ -49,16 +48,19 @@ server.</p>
 </ul>
 <h2 id="concepts">Concepts</h2>
 <h3 id="what-is-nexus">What Is Nexus?</h3>
-<p>Nexus is analogous to web frameworks like FastAPI, but with a key
-difference: instead of exposing only HTTP endpoints, Nexus exposes every
-registered workflow across <strong>three channels</strong>
-simultaneously:</p>
+<p>Nexus is analogous to web frameworks like FastAPI, but you register
+whole workflows instead of single routes:</p>
 <table>
+<colgroup>
+<col style="width: 11%" />
+<col style="width: 19%" />
+<col style="width: 69%" />
+</colgroup>
 <thead>
 <tr>
 <th>Channel</th>
 <th>Protocol</th>
-<th>Endpoint Pattern</th>
+<th>How to Call It</th>
 </tr>
 </thead>
 <tbody>
@@ -70,22 +72,23 @@ simultaneously:</p>
 <tr>
 <td>CLI</td>
 <td>Command-line</td>
-<td><code>nexus run {name} --param value</code></td>
-</tr>
-<tr>
-<td>MCP</td>
-<td>Model Context Protocol</td>
-<td>Tool <code>workflow_{name}</code></td>
+<td><code>python -m nexus.cli run {name} --param key=value</code></td>
 </tr>
 </tbody>
 </table>
-<p>This means you write the workflow once and it becomes available to
-web clients, terminal users, and AI agents at the same time.</p>
+<p>The CLI is a small client. It sends its request to a Nexus server
+that is already running. In this version it runs an
+<code>@handler</code> function but prints nothing, so use HTTP to see
+the answer.</p>
+<blockquote>
+<p><strong>AI agents (MCP):</strong> the log also prints “MCP Tool:
+workflow_greet” when you register. In this version that is not true: no
+MCP server is running, and agents cannot reach your handlers through
+Nexus. Chapter 3 shows how to offer a tool to agents.</p>
+</blockquote>
 <h3 id="why-use-nexus">Why Use Nexus?</h3>
-<p>Without Nexus, deploying a workflow requires writing separate HTTP
-routes, CLI argument parsers, and MCP tool registrations. Nexus
-eliminates this boilerplate by auto-generating all three interfaces from
-a single registration call.</p>
+<p>Without Nexus, deploying a workflow means writing an HTTP route for
+each one. Nexus creates the routes from a single registration call.</p>
 <h3 id="how-does-registration-work">How Does Registration Work?</h3>
 <p>Nexus provides two registration mechanisms:</p>
 <ol type="1">
@@ -131,7 +134,7 @@ graph.</p>
 <td><code>app.register(name, workflow)</code></td>
 <td><code>name: str</code>, <code>workflow: Workflow</code></td>
 <td><code>None</code></td>
-<td>Register a workflow on all channels</td>
+<td>Register a workflow</td>
 </tr>
 <tr>
 <td><code>@app.handler(name, description)</code></td>
@@ -143,13 +146,13 @@ graph.</p>
 <td><code>app._registry</code></td>
 <td>–</td>
 <td><code>HandlerRegistry</code></td>
-<td>Access the handler registry</td>
+<td><code>list_workflows()</code>, <code>list_handlers()</code></td>
 </tr>
 <tr>
 <td><code>app.start()</code></td>
 <td>–</td>
 <td><code>None</code></td>
-<td>Start listening on all channels (blocking)</td>
+<td>Start the HTTP server (blocking)</td>
 </tr>
 <tr>
 <td><code>get_preset(name)</code></td>
@@ -197,10 +200,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>workflow <span class="op">=</span> builder.build(name<span class="op">=</span><span class="st">&quot;greeter&quot;</span>)</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>app.register(<span class="st">&quot;greet&quot;</span>, workflow)</span></code></pre></div>
-<p><code>register()</code> makes the workflow available on all channels.
-After this call, the workflow is accessible at
-<code>POST /workflows/greet/execute</code> (HTTP), as a CLI command, and
-as an MCP tool.</p>
+<p>After <code>register()</code>, and once the server runs, the workflow
+is accessible at <code>POST /workflows/greet/execute</code>.</p>
 <h3 id="step-3-register-via-handler">Step 3: Register via <span
 class="citation" data-cites="handler">@handler</span></h3>
 <div class="sourceCode" id="cb3"><pre
@@ -217,10 +218,14 @@ simple functions. Nexus inspects the function signature to derive:</p>
 <h3 id="step-4-inspect-the-registry">Step 4: Inspect the Registry</h3>
 <div class="sourceCode" id="cb4"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>registry <span class="op">=</span> app._registry</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;Registered entries: </span><span class="sc">{</span>registry<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div>
-<p>The handler registry tracks all registered workflows and handlers.
-Both the workflow-based <code>greet</code> and the function-based
-<code>add</code> appear in the registry.</p>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">set</span>(registry.list_workflows()) <span class="op">==</span> {<span class="st">&quot;greet&quot;</span>, <span class="st">&quot;add&quot;</span>}</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> [h.name <span class="cf">for</span> h <span class="kw">in</span> registry.list_handlers()] <span class="op">==</span> [<span class="st">&quot;add&quot;</span>]</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> app._mcp_server <span class="kw">is</span> <span class="va">None</span>  <span class="co"># No MCP server</span></span></code></pre></div>
+<p>Nexus wraps each handler in a workflow. So
+<code>list_workflows()</code> shows both <code>greet</code> and
+<code>add</code>, while <code>list_handlers()</code> shows only the
+function-based <code>add</code>.</p>
 <h3 id="step-5-use-presets">Step 5: Use Presets</h3>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus <span class="im">import</span> get_preset, PRESETS</span>
@@ -231,9 +236,11 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    enable_durability<span class="op">=</span><span class="va">False</span>,</span>
 <span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <p>Presets provide one-line middleware configuration. The
-<code>"lightweight"</code> preset adds CORS and security headers. Other
-presets (<code>"standard"</code>, <code>"saas"</code>,
-<code>"enterprise"</code>) add progressively more middleware.</p>
+<code>"lightweight"</code> preset adds CORS and security headers. The
+other presets (<code>"standard"</code>, <code>"saas"</code>,
+<code>"enterprise"</code>) also add CSRF protection. No preset checks
+logins or limits the number of requests, so read Chapter 6 before you
+put an app on a network.</p>
 <blockquote>
 <p><strong>Important:</strong> <code>app.start()</code> is not called in
 this tutorial because it blocks the process, listening for incoming
@@ -295,14 +302,16 @@ process and discuss when each approach is appropriate.</p></li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
-<li>Nexus is a multi-channel deployment platform: one registration
-exposes workflows via HTTP, CLI, and MCP simultaneously.</li>
+<li>Nexus is a deployment platform: one registration makes a workflow
+available over HTTP, and to the CLI client.</li>
+<li>In this version, AI agents cannot reach your handlers through
+Nexus.</li>
 <li><code>register(name, workflow)</code> registers existing workflows;
 <code>@handler</code> registers async functions directly.</li>
 <li>The <code>@handler</code> decorator derives parameters from Python
 type annotations automatically.</li>
-<li>Presets provide one-line middleware stacks (lightweight, standard,
-saas, enterprise).</li>
+<li>Presets provide one-line middleware stacks. None of them checks
+logins.</li>
 <li>Never call <code>start()</code> until all handlers are
 registered.</li>
 </ul>

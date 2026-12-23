@@ -4,17 +4,20 @@
 # ════════════════════════════════════════════════════════════════════════
 # Kailash SDK Textbook — DataFlow / Transaction Management
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Use transaction management for atomic operations with
-#            commit, rollback, and isolation level control
+# OBJECTIVE: Change several records as one unit, with commit, rollback
+#            and savepoints
 # LEVEL: Advanced
 # PARITY: Full — Rust has DataFlowTransaction with RAII rollback
-# VALIDATES: TransactionManager, transaction() context manager,
-#            commit/rollback semantics, rollback_all(), get_active_transactions()
+# VALIDATES: ConnectionManager.transaction() on a DataFlow database,
+#            commit/rollback semantics, row counts, SAVEPOINT,
+#            the limits of db.transactions
 #
 # Run: uv run python textbook/python/01-dataflow/07_transactions.py
 # ════════════════════════════════════════════════════════════════════════
 """
-from __future__ import annotations
+
+# (Do not add "from __future__ import annotations" here: DataFlow needs the
+# real field types. See 01_dataflow_model.py.)
 
 import asyncio
 import os
@@ -22,168 +25,198 @@ import tempfile
 
 from dataflow import DataFlow
 from dataflow.features.transactions import TransactionManager
+from kailash.db import ConnectionManager
 
 # ── Setup ───────────────────────────────────────────────────────────
+# A transaction does not clear DataFlow's cache of query results. With
+# cache_enabled=False, we always read the real balances.
 
-db_path = os.path.join(tempfile.gettempdir(), "textbook_dataflow_07.db")
-db = DataFlow(database_url=f"sqlite:///{db_path}")
+tmp_dir = tempfile.TemporaryDirectory()
+db_url = f"sqlite:///{os.path.join(tmp_dir.name, 'textbook_dataflow_07.db')}"
+db = DataFlow(database_url=db_url, cache_enabled=False)
 
 
 @db.model
 class Account:
+    id: str
     owner: str
     balance: float
     currency: str = "SGD"
+
+
+async def balance(account_id: str) -> float:
+    """Read a balance from the database."""
+    return (await db.express.read("Account", account_id))["balance"]
+
+
+# DataFlow names the table for Account "accounts". Each "?" stands for a
+# value. Never paste values into the SQL text yourself.
+
+DEBIT = "UPDATE accounts SET balance = balance - ? WHERE id = ? AND balance >= ?"
+CREDIT = "UPDATE accounts SET balance = balance + ? WHERE id = ?"
+
+
+async def change_one(tx, problem: str, sql: str, *values) -> None:
+    """Run an UPDATE and raise ValueError unless it changed exactly one row.
+
+    An UPDATE that matches no row is not an error for the database. Without
+    this check, a transfer to an account that does not exist would take the
+    sender's money and still commit.
+    """
+    # On SQLite, tx.execute() returns a cursor; rowcount is the number of
+    # rows changed. (PostgreSQL returns text such as "UPDATE 1" instead.)
+    cursor = await tx.execute(sql, *values)
+    if cursor.rowcount != 1:
+        raise ValueError(problem)
+
+
+async def transfer(
+    conn: ConnectionManager, source: str, target: str, amount: float
+) -> None:
+    """Move money between two accounts, or change nothing at all."""
+    # A negative amount would move money the wrong way
+    if not amount > 0:
+        raise ValueError("Amount must be positive")
+
+    async with conn.transaction() as tx:
+        await change_one(
+            tx, "Insufficient funds or unknown sender", DEBIT, amount, source, amount
+        )
+        await change_one(tx, "Unknown recipient", CREDIT, amount, target)
+
+
+async def assert_rejected(
+    conn: ConnectionManager, source: str, target: str, amount: float, reason: str
+) -> None:
+    """Check that a transfer fails for this reason and changes no balance."""
+    before = (await balance("alice"), await balance("bob"))
+    message = "no error"
+    try:
+        await transfer(conn, source, target, amount)
+    except ValueError as e:
+        message = str(e)
+    after = (await balance("alice"), await balance("bob"))
+    assert after == before, "A balance changed"
+    assert message == reason
 
 
 async def main():
     await db.initialize()
 
     # Seed data
-    await db.express.create(
-        "Account", {"owner": "Alice", "balance": 1000.0, "currency": "SGD"}
-    )
-    await db.express.create(
-        "Account", {"owner": "Bob", "balance": 500.0, "currency": "SGD"}
-    )
-
-    # ── 1. ACCESS — db.transactions property ────────────────────────
-    # TransactionManager is accessed via db.transactions.
-
-    txn_mgr = db.transactions
-    assert isinstance(txn_mgr, TransactionManager)
-    print("TransactionManager accessible via db.transactions")
-
-    # ── 2. TRANSACTION — context manager for atomic operations ──────
-    # transaction() yields a transaction context dict with:
-    #   id, isolation_level, status, operations
-    #
-    # On normal exit: status becomes "committed"
-    # On exception:   status becomes "rolled_back"
-
-    with txn_mgr.transaction() as txn:
-        assert txn["status"] == "active"
-        assert txn["isolation_level"] == "READ_COMMITTED", "Default isolation"
-        assert "id" in txn
-
-        # Track operations inside the transaction
-        txn["operations"].append({"type": "debit", "account": "Alice", "amount": 200})
-        txn["operations"].append({"type": "credit", "account": "Bob", "amount": 200})
-
-        print(f"Transaction {txn['id']}: {len(txn['operations'])} operations")
-
-    # After the context manager exits normally, status is "committed"
-    assert txn["status"] == "committed"
-    print("Transaction committed successfully")
-
-    # ── 3. ISOLATION LEVELS ─────────────────────────────────────────
-    # Specify isolation level when creating a transaction.
-
-    with txn_mgr.transaction(isolation_level="SERIALIZABLE") as txn:
-        assert txn["isolation_level"] == "SERIALIZABLE"
-        txn["operations"].append({"type": "audit", "details": "balance check"})
-
-    assert txn["status"] == "committed"
-    print("SERIALIZABLE transaction committed")
-
-    # ── 4. ROLLBACK on exception ────────────────────────────────────
-    # If an exception occurs inside the context manager, the transaction
-    # is automatically rolled back.
-
-    try:
-        with txn_mgr.transaction() as txn:
-            txn["operations"].append(
-                {"type": "debit", "account": "Alice", "amount": 9999}
-            )
-            # Simulate a business rule violation
-            raise ValueError("Insufficient funds")
-    except ValueError:
-        pass  # Expected
-
-    assert txn["status"] == "rolled_back"
-    assert txn.get("error") == "Insufficient funds"
-    print("Transaction rolled back on exception")
-
-    # ── 5. ACTIVE TRANSACTIONS — monitoring ─────────────────────────
-    # get_active_transactions() returns currently active transactions.
-    # After a transaction completes (commit or rollback), it is removed.
-
-    active = txn_mgr.get_active_transactions()
-    assert len(active) == 0, "No active transactions after all completed"
-
-    # ── 6. ROLLBACK ALL — emergency operation ───────────────────────
-    # rollback_all() rolls back every active transaction at once.
-    # Useful for emergency shutdown or cleanup.
-
-    result = txn_mgr.rollback_all()
-    assert result["success"] is True
-    assert result["count"] == 0, "No active transactions to roll back"
-    assert isinstance(result["rolled_back_transactions"], list)
-    print(f"Emergency rollback: {result['count']} transactions affected")
-
-    # ── 7. Nested transaction pattern ───────────────────────────────
-    # Transactions are independent — nesting creates separate contexts.
-
-    with txn_mgr.transaction() as outer:
-        outer["operations"].append({"type": "outer_op"})
-
-        with txn_mgr.transaction() as inner:
-            inner["operations"].append({"type": "inner_op"})
-
-        # Inner committed, outer still active
-        assert inner["status"] == "committed"
-
-    assert outer["status"] == "committed"
-    print("Nested transactions: both committed independently")
-
-    # ── 8. Edge case: exception in nested transaction ───────────────
-    # Inner rollback does not affect the outer transaction.
-
-    with txn_mgr.transaction() as outer:
-        outer["operations"].append({"type": "outer_op"})
-
-        try:
-            with txn_mgr.transaction() as inner:
-                inner["operations"].append({"type": "risky_op"})
-                raise RuntimeError("Inner failure")
-        except RuntimeError:
-            pass  # Inner rolled back
-
-        assert inner["status"] == "rolled_back"
-        # Outer continues
-        outer["operations"].append({"type": "recovery_op"})
-
-    assert outer["status"] == "committed"
-    print("Inner rollback did not affect outer transaction")
-
-    # ── 9. Transaction context data ─────────────────────────────────
-    # The transaction context dict can carry arbitrary operation logs.
-
-    with txn_mgr.transaction(isolation_level="READ_COMMITTED") as txn:
-        txn["operations"].append(
-            {
-                "type": "transfer",
-                "from": "Alice",
-                "to": "Bob",
-                "amount": 100.0,
-                "currency": "SGD",
-            }
+    for account_id, owner, amount in [
+        ("alice", "Alice", 1000.0),
+        ("bob", "Bob", 500.0),
+    ]:
+        await db.express.create(
+            "Account", {"id": account_id, "owner": owner, "balance": amount}
         )
 
-    assert len(txn["operations"]) == 1
-    assert txn["operations"][0]["type"] == "transfer"
-    assert txn["operations"][0]["amount"] == 100.0
-    print("Transaction carries structured operation metadata")
+    # ── 1. CHOOSE the right tool ────────────────────────────────────
+    # DataFlow has a TransactionManager at db.transactions. In this version
+    # it does not work with SQLite: begin() raises RuntimeError.
+
+    assert isinstance(db.transactions, TransactionManager)
+    try:
+        async with db.transactions.begin():
+            pass
+        assert False, "Should have raised RuntimeError"
+    except RuntimeError as e:
+        assert "no database connection available" in str(e)
+        print("db.transactions does not work with SQLite")
+
+    # Also be careful with it on PostgreSQL. In this version, calls to
+    # db.express do NOT join the transaction, so a rollback does not undo
+    # them. Instead, open a ConnectionManager on the same database. Its
+    # transaction() works with SQLite and PostgreSQL.
+
+    conn = ConnectionManager(db_url)
+    await conn.initialize()
+
+    # ── 2. COMMIT — all changes are saved together ──────────────────
+    # Run every change through tx.execute(). Do not call db.express or
+    # conn.execute() inside the block: they are not part of the
+    # transaction.
+
+    async with conn.transaction() as tx:
+        await change_one(tx, "Debit failed", DEBIT, 200.0, "alice", 200.0)
+        await change_one(tx, "Credit failed", CREDIT, 200.0, "bob")
+
+    # The block ended normally, so both changes were saved
+    assert await balance("alice") == 800.0
+    assert await balance("bob") == 700.0
+    print("Committed: alice=800.0, bob=700.0")
+
+    # ── 3. ROLLBACK — an exception undoes everything ────────────────
+    # If an exception leaves the block, the database undoes every change
+    # made in it. The exception then continues, so you can handle it.
+
+    # Alice is debited first, but "carol" has no account. The credit changes
+    # no row, so transfer() raises, and Alice gets her money back.
+    await assert_rejected(conn, "alice", "carol", 25.0, "Unknown recipient")
+
+    # Alice does not have this much money
+    await assert_rejected(
+        conn, "alice", "bob", 9999.0, "Insufficient funds or unknown sender"
+    )
+
+    # These are refused before a transaction starts
+    await assert_rejected(conn, "alice", "bob", 0.0, "Amount must be positive")
+    await assert_rejected(conn, "alice", "bob", -50.0, "Amount must be positive")
+
+    assert await balance("alice") == 800.0
+    assert await balance("bob") == 700.0
+    print("Rolled back: no balance changed")
+
+    # ── 4. ISOLATION — other transactions at the same time ──────────
+    # The isolation level sets how much a transaction is affected by others
+    # that run at the same time. transaction() has no setting for it:
+    #   - SQLite allows one writer at a time, which is the strictest level
+    #   - PostgreSQL uses its default, "READ COMMITTED"
+    # Our DEBIT checks the balance and changes it in one UPDATE. So two
+    # transfers at the same time cannot both spend the same money.
+
+    # ── 5. SAVEPOINT — undo part of a transaction ───────────────────
+    # A savepoint marks a place you can return to. Changes made before the
+    # savepoint are kept.
+
+    async with conn.transaction() as tx:
+        await change_one(tx, "Credit failed", CREDIT, 50.0, "alice")
+
+        await tx.execute("SAVEPOINT before_bonus")
+        await change_one(tx, "Credit failed", CREDIT, 1_000_000.0, "bob")  # a mistake
+        await tx.execute("ROLLBACK TO SAVEPOINT before_bonus")
+
+        await change_one(tx, "Credit failed", CREDIT, 25.0, "bob")
+
+    assert await balance("alice") == 850.0, "Change before the savepoint is kept"
+    assert await balance("bob") == 725.0, "Only the correct bonus is saved"
+    print("Savepoint: the mistake was undone, the rest was committed")
+
+    # ── 6. Edge case: a transaction inside a transaction ────────────
+    # Do not open a second transaction() inside the first. SQLite refuses
+    # it. The error leaves the outer block too, so everything is undone.
+
+    try:
+        async with conn.transaction() as outer:
+            await change_one(outer, "Credit failed", CREDIT, 1.0, "alice")
+            async with conn.transaction():
+                pass
+        assert False, "Should have raised OperationalError"
+    except Exception as e:
+        assert type(e).__name__ == "OperationalError"
+        assert "within a transaction" in str(e)
+
+    assert await balance("alice") == 850.0, "The outer change was undone"
+    print("Nested transaction refused: use a savepoint instead")
 
     # ── Cleanup ─────────────────────────────────────────────────────
-    await db.stop()
+    await conn.close()
+    await db.close_async()
 
 
 asyncio.run(main())
 
-try:
-    os.unlink(db_path)
-except OSError:
-    pass
+tmp_dir.cleanup()
 
 print("PASS: 01-dataflow/07_transactions")

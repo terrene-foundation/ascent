@@ -7,8 +7,8 @@
 # OBJECTIVE: Generate and select features using the two-step pattern:
 #            generate() produces candidates, select() ranks and picks
 #            the best subset.  Covers interaction, polynomial, binning,
-#            and temporal strategies, plus importance, correlation, and
-#            mutual information selection methods.
+#            and temporal strategies, plus importance and mutual
+#            information selection, and a correlation check with polars.
 # LEVEL: Intermediate
 # PARITY: Python-only (kailash-ml has no Rust counterpart)
 # VALIDATES: FeatureEngineer, GeneratedFeatures, GeneratedColumn,
@@ -159,7 +159,9 @@ assert len(selected.selected_columns) + len(selected.dropped_columns) == len(
     selected.rankings
 )
 
-# ── 7. Correlation-based selection ──────────────────────────────────
+# ── 7. Correlation: use polars, not select() ─────────────────────────
+# select() accepts method="correlation", but in kailash-ml 0.9.0 it scores
+# every feature 0.0.  You get no error, only a ranking that means nothing.
 
 selected_corr = engineer.select(
     candidates.data,
@@ -171,6 +173,16 @@ selected_corr = engineer.select(
 
 assert selected_corr.method == "correlation"
 assert len(selected_corr.selected_columns) <= 5
+# If this line fails, the ranking has been fixed in your version
+assert all(rank.score == 0.0 for rank in selected_corr.rankings)
+
+# polars computes the correlation of each feature with the target directly.
+# Values near 0 mean no straight-line link; values near 1 mean a strong one.
+correlations = {
+    name: abs(candidates.data.select(pl.corr(name, "churned")).item())
+    for name in ["age", "income", "tenure_months", "num_products"]
+}
+assert all(0.0 < value <= 1.0 for value in correlations.values())
 
 # ── 8. Mutual information selection ─────────────────────────────────
 

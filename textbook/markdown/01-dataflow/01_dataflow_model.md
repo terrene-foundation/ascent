@@ -18,7 +18,7 @@ The `@db.model` decorator transforms a plain Python class into a DataFlow model.
 
 - **What**: A decorator that converts a Python class into a database-backed model with auto-generated CRUD operations
 - **Why**: Eliminates boilerplate for table creation, column mapping, and CRUD node generation -- you declare your schema once and DataFlow handles the rest
-- **How**: The decorator reads the class's type annotations and default values, registers the model internally, and generates typed nodes (e.g., `CreateProduct`, `ReadProduct`, `ListProduct`)
+- **How**: The decorator reads the class's type annotations and default values, registers the model internally, and generates typed nodes (e.g., `ProductCreateNode`, `ProductReadNode`, `ProductListNode`)
 - **When**: Use `@db.model` for every entity you want to persist. This is the standard entry point for all DataFlow data operations
 
 ### Concept 2: Field Types and Defaults
@@ -26,9 +26,9 @@ The `@db.model` decorator transforms a plain Python class into a DataFlow model.
 Model fields use standard Python type annotations: `str`, `int`, `float`, `bool`, and `datetime`. Fields without a default value are **required** -- they must be provided when creating a record. Fields with a default value are **optional** -- the default is applied automatically if the field is omitted.
 
 - **What**: Python type annotations that map to database column types, with optional default values
-- **Why**: Type annotations provide both documentation and runtime validation, ensuring data integrity at the model level
+- **Why**: DataFlow needs the types to create the right columns and to save records
 - **How**: `str` maps to TEXT, `int` to INTEGER, `float` to REAL, `bool` to BOOLEAN. Defaults are stored in model metadata and applied during record creation
-- **When**: Always declare types for every field. Use defaults for fields that have a sensible fallback (e.g., `active: bool = True`)
+- **When**: Always declare types for every field, and never write them in quotes. Use defaults for fields that have a sensible fallback (e.g., `active: bool = True`)
 
 ### Concept 3: Model Registration and Inspection
 
@@ -36,17 +36,19 @@ After decorating a class, you can inspect registered models and their fields usi
 
 ### Concept 4: Initialization
 
-`db.initialize()` is an async method that creates database tables, runs any pending migrations, and sets up the connection pool. You must call it before performing any CRUD operations. After initialization, all registered models have corresponding tables in the database.
+`db.initialize()` is an async method that creates the database tables for your models. Call it once, before your first operation.
+
+On SQLite, this version of `initialize()` logs `Database connection validation failed` and returns `False`, even when the database works. Do not rely on the return value there. Save a record and read it back, as the example does.
 
 ```mermaid
 flowchart LR
     A["@db.model class Product"] --> B[Decorator scans annotations]
     B --> C[Register model metadata]
     C --> D[Auto-generate CRUD nodes]
-    D --> E[CreateProduct]
-    D --> F[ReadProduct]
-    D --> G[UpdateProduct]
-    D --> H[ListProduct]
+    D --> E[ProductCreateNode]
+    D --> F[ProductReadNode]
+    D --> G[ProductUpdateNode]
+    D --> H[ProductListNode]
     C --> I[db.initialize: create table]
 ```
 
@@ -58,13 +60,15 @@ flowchart LR
 | `@db.model`             | (class)             | decorated class | Register a class as a database model     |
 | `db.get_models()`       | --                  | `dict`          | All registered model names and metadata  |
 | `db.get_model_fields()` | `model_name: str`   | `dict`          | Field definitions for a model            |
-| `db.initialize()`       | --                  | `bool` (async)  | Create tables and set up connection pool |
-| `db.stop()`             | --                  | `None` (async)  | Close connections and clean up           |
+| `db.initialize()`       | --                  | `bool` (async)  | Create tables. Returns `False` on SQLite in this version, even when all is well |
+| `db.close_async()`      | --                  | `None` (async)  | Close connections and clean up           |
 
 ## Code Walkthrough
 
 ```python
-from __future__ import annotations
+# Do not add "from __future__ import annotations" to a file with DataFlow
+# models. It turns every field type into text, and then this version of
+# DataFlow cannot save records (see section 7).
 
 import asyncio
 import os
@@ -72,14 +76,17 @@ import tempfile
 
 from dataflow import DataFlow
 
-# -- 1. Create a DataFlow instance ------------------------------------------
+# -- 1. Create a DataFlow instance -------------------------------------------
 # DataFlow connects to a database. SQLite is simplest for tutorials.
 # In production, use PostgreSQL via DATABASE_URL environment variable.
+# cache_enabled=False always reads the real data. The next tutorial,
+# 02_express_crud.py, shows why this matters.
 
-db_path = os.path.join(tempfile.gettempdir(), "textbook_dataflow_01.db")
-db = DataFlow(database_url=f"sqlite:///{db_path}")
+tmp_dir = tempfile.TemporaryDirectory()
+db_path = os.path.join(tmp_dir.name, "textbook_dataflow_01.db")
+db = DataFlow(database_url=f"sqlite:///{db_path}", cache_enabled=False)
 
-# -- 2. Define a model with @db.model ---------------------------------------
+# -- 2. Define a model with @db.model ----------------------------------------
 # The decorator registers the class, creates CRUD nodes, and maps
 # Python type annotations to database column types.
 #
@@ -112,7 +119,7 @@ assert fields["in_stock"]["default"] is True
 print(f"Registered models: {list(registered_models.keys())}")
 print(f"Product fields: {list(fields.keys())}")
 
-# -- 3. Multiple models -----------------------------------------------------
+# -- 3. Multiple models ------------------------------------------------------
 
 @db.model
 class Customer:
@@ -132,16 +139,23 @@ assert len(all_models) >= 3, "Three models registered"
 assert "Customer" in all_models
 assert "Order" in all_models
 
-# -- 4. Initialize -- create tables in the database -------------------------
-# initialize() is async -- it creates tables, runs migrations,
-# and sets up the connection pool.
+# -- 4. Initialize the database ----------------------------------------------
+# initialize() is async. It creates a table for every model.
+#
+# On SQLite, this version of initialize() logs "Database connection
+# validation failed" and returns False, even when the database works. So do
+# not rely on the return value there. Save a record and read it back.
 
 async def main():
-    success = await db.initialize()
-    assert success, "DataFlow initialization should succeed"
+    await db.initialize()
 
-    # After initialize, tables exist and CRUD is available
-    print(f"DataFlow initialized with {len(all_models)} models")
+    # "id" is not declared in Customer, so the database assigns a number
+    await db.express.create("Customer", {"email": "ann@example.com", "name": "Ann"})
+    customers = await db.express.list("Customer")
+    assert len(customers) == 1, "The database works"
+    assert customers[0]["name"] == "Ann"
+    assert customers[0]["tier"] == "free", "Default value applied"
+    print(f"DataFlow is ready with {len(all_models)} models")
 
     # -- 5. Table name mapping -----------------------------------------------
     # By default, class names are converted to snake_case table names:
@@ -151,13 +165,13 @@ async def main():
     # Override with __tablename__ class attribute if needed.
 
     # Cleanup
-    await db.stop()
+    await db.close_async()
 
 asyncio.run(main())
 
-# -- 6. Edge case: custom table name ----------------------------------------
+# -- 6. Edge case: custom table name -----------------------------------------
 
-db2 = DataFlow(database_url=f"sqlite:///{db_path}")
+db2 = DataFlow(database_url=f"sqlite:///{db_path}", cache_enabled=False)
 
 @db2.model
 class AuditLog:
@@ -169,11 +183,27 @@ class AuditLog:
 model_info = db2._models.get("AuditLog", {})
 assert model_info.get("table_name") == "custom_audit_logs"
 
-# Cleanup temp file
-try:
-    os.unlink(db_path)
-except OSError:
-    pass
+# -- 7. Edge case: field types written as text -------------------------------
+# "str" in quotes is text, not a type. "from __future__ import annotations"
+# does the same to every field, without showing it. create() then fails. It
+# does not raise an error: it returns a dictionary with "success": False.
+
+@db2.model
+class TextTypes:
+    id: "str"
+    name: "str"
+
+async def try_text_types():
+    result = await db2.express.create("TextTypes", {"id": "t1", "name": "Ann"})
+    await db2.close_async()
+    return result
+
+failed = asyncio.run(try_text_types())
+assert failed["success"] is False, "Nothing was saved"
+print("Field types written as text: create() failed")
+
+# Cleanup: remove the temporary folder
+tmp_dir.cleanup()
 
 print("PASS: 01-dataflow/01_dataflow_model")
 ```
@@ -190,18 +220,20 @@ print("PASS: 01-dataflow/01_dataflow_model")
 
 5. **Multiple models**: You can register as many models as you need on the same DataFlow instance. Each one gets its own table and CRUD nodes.
 
-6. **Initialization**: `await db.initialize()` creates the actual database tables for all registered models and sets up the connection pool. This is an async operation -- wrap it in `asyncio.run()` for scripts.
+6. **Initialization**: `await db.initialize()` creates the database tables for all registered models. This is an async operation. In a script, put `await` inside an `async def` function and start it with `asyncio.run()`. In a Jupyter cell, you can use `await` directly. The example then saves a customer and lists it, to check that the database works.
 
 7. **Table name mapping**: By default, `Product` becomes the `products` table (snake_case, pluralized). Override this with `__tablename__ = "custom_name"` on the class.
 
-8. **Cleanup**: Always call `await db.stop()` to close database connections gracefully.
+8. **Field types written as text**: `id: "str"` is text, not a type. `create()` then returns `"success": False` and saves nothing. The line `from __future__ import annotations` has the same effect on every field, so leave it out of files with DataFlow models.
+
+9. **Cleanup**: Always call `await db.close_async()` to close the database connections. Without it, the program does not end.
 
 ## Common Mistakes
 
 | Mistake                                   | Correct Pattern                               | Why                                                                                                |
 | ----------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Using `db.express` before `initialize()`  | Call `await db.initialize()` first            | Tables don't exist yet. CRUD operations will fail with a "table not found" error.                  |
-| Forgetting `await` on `db.initialize()`   | `success = await db.initialize()`             | `initialize()` is async. Without `await`, you get a coroutine object instead of executing it.      |
+| Adding `from __future__ import annotations` | Leave it out of files with DataFlow models    | It turns field types into text. Then `create()` fails without raising an error                     |
+| Forgetting `await` on `db.initialize()`   | `await db.initialize()`                       | `initialize()` is async. Without `await`, you get a coroutine object instead of executing it.      |
 | Using `pandas` types as field annotations | Use `str`, `int`, `float`, `bool`, `datetime` | DataFlow uses standard Python types, not pandas dtypes. `pd.Int64Dtype` is not a valid annotation. |
 | Hardcoding database paths in production   | `database_url=os.environ["DATABASE_URL"]`     | Hardcoded paths break across environments. Use environment variables for all connection strings.   |
 
@@ -217,7 +249,8 @@ print("PASS: 01-dataflow/01_dataflow_model")
 - `@db.model` registers a class as a database model with auto-generated CRUD
 - Python type annotations (`str`, `int`, `float`, `bool`) map directly to database column types
 - Fields without defaults are required; fields with defaults are optional
-- `db.initialize()` must be called (async) before any CRUD operations
+- `db.initialize()` (async) creates the tables; on SQLite, test the database with a real query, not with its return value
+- Never write field types in quotes, and do not use `from __future__ import annotations` with DataFlow models
 - `db.get_models()` and `db.get_model_fields()` provide runtime schema introspection
 - Override table names with `__tablename__` when the default snake_case convention does not fit
 

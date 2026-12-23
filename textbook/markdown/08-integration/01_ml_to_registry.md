@@ -2,7 +2,7 @@
 
 ## Overview
 
-The most common Kailash integration pattern connects **kailash-ml** training to the **ModelRegistry** for versioned model management. You train a model with `TrainingPipeline`, serialize it, register it in the registry with metrics, and promote it through governance stages to production. This chapter teaches the end-to-end pattern: train, serialize, register, and promote.
+The most common Kailash integration pattern connects **kailash-ml** training to the **ModelRegistry** for versioned model management. You train a model with `TrainingPipeline`, which scores it and saves it in the registry if it is good enough. Then you promote it to production. This chapter teaches the end-to-end pattern: train, register, promote, and load.
 
 ## Prerequisites
 
@@ -20,18 +20,20 @@ Kailash's ML lifecycle follows four stages:
 | Stage    | Framework        | What Happens                            |
 | -------- | ---------------- | --------------------------------------- |
 | Train    | TrainingPipeline | Fit a model on data, produce metrics    |
-| Register | ModelRegistry    | Store versioned artifact with metrics   |
+| Register | TrainingPipeline | Save the version if its scores pass     |
 | Promote  | ModelRegistry    | Governance gate: staging -> production  |
 | Serve    | InferenceServer  | Load model, serve predictions via Nexus |
 
 - **What**: A four-stage pipeline connecting training to serving through versioned governance
 - **Why**: Without registration and promotion, models go directly from training to production without review, creating untracked production deployments
-- **How**: `TrainingPipeline.train()` -> `pickle.dumps()` -> `ModelRegistry.register_model()` -> `ModelRegistry.promote_model()`
+- **How**: `TrainingPipeline.train()` registers the model at the `staging` stage; `ModelRegistry.promote_model()` moves it to `production`
 - **When**: Every time a model is trained and intended for production use
 
 ### Concept 2: Artifact Serialization
 
-ModelRegistry stores model artifacts as **bytes**, not model objects. You must serialize the trained model (typically with `pickle.dumps()`) before registration. This decouples the registry from any specific ML framework.
+ModelRegistry stores model artifacts as **bytes**, not model objects. `TrainingPipeline` does this for you. If you train a model yourself, turn it into bytes with `pickle.dumps()` before you register it.
+
+> **Only use models you trust:** Loading a pickle file can run any code stored in it. `register_model()` loads the bytes too. Never register or load a model file from someone you do not trust.
 
 - **What**: Converting a trained model object to a byte array for storage
 - **Why**: The registry is framework-agnostic -- it stores bytes, not sklearn/xgboost/torch objects
@@ -40,128 +42,203 @@ ModelRegistry stores model artifacts as **bytes**, not model objects. You must s
 
 ### Concept 3: MetricSpec
 
-Metrics are registered alongside the model artifact using `MetricSpec` objects. Each spec has a `name` and a `value`. These metrics are used for promotion decisions -- you compare versions by their registered metrics.
+Metrics are registered alongside the model artifact using `MetricSpec` objects. Each spec has a `name` and a `value`. These metrics help you decide what to promote -- you compare versions by their registered metrics.
+
+### Concept 4: A Stage Is a Label
+
+Registering a new version does not change which version is at `production`. But `get_model("credit_scorer")` without a stage returns the newest version, even if nobody has approved it. When you load a model for real use, always ask for `stage="production"`.
 
 ### Key API
 
-| Method / Class              | Parameters                                             | Returns         | Description                       |
-| --------------------------- | ------------------------------------------------------ | --------------- | --------------------------------- |
-| `TrainingPipeline()`        | --                                                     | `Pipeline`      | Create a training pipeline        |
-| `ModelRegistry(conn)`       | `conn: ConnectionManager`                              | `ModelRegistry` | Create a registry backed by DB    |
-| `registry.register_model()` | `name`, `artifact: bytes`, `metrics: list[MetricSpec]` | `ModelVersion`  | Register a versioned model        |
-| `registry.promote_model()`  | `name`, `version`, `target_stage`, `reason`            | `None`          | Promote through governance stages |
-| `MetricSpec()`              | `name: str`, `value: float`                            | `MetricSpec`    | A single metric name-value pair   |
+| Method / Class                          | Returns          | Description                                                                          |
+| --------------------------------------- | ---------------- | ------------------------------------------------------------------------------------ |
+| `TrainingPipeline(feature_store, registry)` | `TrainingPipeline` | Create a pipeline. `feature_store` can be `None` when you pass the data yourself |
+| `await pipeline.train(data, schema, model_spec, eval_spec, experiment_name)` | `TrainingResult` | Train, score, and register if the scores pass |
+| `ModelRegistry(conn, artifact_store)`   | `ModelRegistry`  | Details go in the database, model files in the artifact store                        |
+| `await registry.promote_model(name, version, target_stage, reason=...)` | `ModelVersion` | Move a version to another stage |
+| `await registry.get_model(name, version=None, stage=None)` | `ModelVersion` | Look up a version; the newest one if you name neither |
+| `await registry.load_artifact(name, version)` | `bytes`    | Read the model file                                                                  |
+| `await registry.register_model(name, artifact, metrics=...)` | `ModelVersion` | Register a model that you trained yourself |
+| `MetricSpec(name, value)`               | `MetricSpec`     | One metric                                                                           |
 
 ## Code Walkthrough
 
-```python
-from __future__ import annotations
+The full script is `textbook/python/08-integration/01_ml_to_registry.py`. In it, `work_dir` is a temporary folder.
 
+> **Where await works:** In a notebook, you can run these lines as they are. In a `.py` file, `await` outside a function is a syntax error. Put the lines inside `async def main(work_dir):` and call `asyncio.run(main(...))`, as the full script does.
+
+```python
 import asyncio
-import os
 import pickle
 import tempfile
+from pathlib import Path
 
+import numpy as np
 import polars as pl
-from kailash_ml import (
-    TrainingPipeline,
-    ModelRegistry,
-)
-from kailash_ml.types import MetricSpec, ModelSignature
+
 from kailash.db.connection import ConnectionManager
+from kailash_ml import (
+    FeatureField,
+    FeatureSchema,
+    MetricSpec,
+    ModelRegistry,
+    TrainingPipeline,
+)
+from kailash_ml.engines.model_registry import LocalFileArtifactStore
+from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec
 ```
 
 ### Create Training Data
 
 ```python
+rng = np.random.default_rng(42)
+income = rng.normal(5.0, 1.5, 200)
+debt_ratio = rng.uniform(0.0, 1.0, 200)
+risk = 4.0 * debt_ratio - 0.6 * income + rng.normal(0.0, 0.4, 200)
+
 df = pl.DataFrame(
     {
-        "feature_1": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
-        "feature_2": [0.1, 0.4, 0.9, 1.6, 2.5, 3.6, 4.9, 6.4, 8.1, 10.0],
-        "target": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+        "applicant_id": [f"a{i}" for i in range(200)],
+        "income": income,
+        "debt_ratio": debt_ratio,
+        "defaulted": (risk > np.median(risk)).astype(int),
     }
 )
 
-assert df.shape == (10, 3)
+assert df.shape == (200, 4)
+
+# The schema names the feature columns and the id column.  The one column
+# left over, "defaulted", is the target the model learns to predict.
+schema = FeatureSchema(
+    name="credit_features",
+    features=[
+        FeatureField(name="income", dtype="float64"),
+        FeatureField(name="debt_ratio", dtype="float64"),
+    ],
+    entity_id_column="applicant_id",
+)
 ```
 
-A minimal binary classification dataset. In production, you would load real data via `ASCENTDataLoader` or a DataFlow query.
+A small, made-up classification dataset of 200 loan applicants. The schema names the features and the ID. The one column left over, `defaulted`, is the target.
 
-### Train and Serialize
+### Open the Registry
 
 ```python
-# Pattern: train -> get model bytes -> register
-# pipeline = TrainingPipeline()
-# model, metrics = pipeline.train(data=df, target="target", spec=ModelSpec(...))
-# model_bytes = pickle.dumps(model)
+conn = ConnectionManager(f"sqlite:///{work_dir / 'registry.db'}")
+await conn.initialize()
 
-# For demonstration, create a minimal model artifact
-trained_model = {"type": "logistic_regression", "weights": [0.5, 0.3]}
-model_bytes = pickle.dumps(trained_model)
-
-assert isinstance(model_bytes, bytes), "Model must be serialized to bytes"
+registry = ModelRegistry(conn, LocalFileArtifactStore(work_dir / "artifacts"))
 ```
 
-The critical step is `pickle.dumps()` -- ModelRegistry expects bytes, not a model object. In production, the full `TrainingPipeline.train()` call produces a real sklearn/xgboost model.
-
-### Register in ModelRegistry
+### Train and Register
 
 ```python
-async def main():
-    db_path = os.path.join(tempfile.gettempdir(), "textbook_integration_01.db")
-    conn = ConnectionManager(f"sqlite:///{db_path}")
-    await conn.initialize()
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+result = await pipeline.train(
+    data=df,
+    schema=schema,
+    model_spec=ModelSpec(
+        model_class="sklearn.linear_model.LogisticRegression",
+        hyperparameters={"max_iter": 500},
+    ),
+    eval_spec=EvalSpec(
+        metrics=["accuracy", "auc"],
+        min_threshold={"accuracy": 0.75},
+    ),
+    experiment_name="credit_scorer",
+)
 
-    registry = ModelRegistry(conn)
-    await registry.initialize()
-
-    # Register with metrics
-    version = await registry.register_model(
-        name="credit_scorer",
-        artifact=model_bytes,
-        metrics=[
-            MetricSpec(name="accuracy", value=0.85),
-            MetricSpec(name="auc", value=0.92),
-        ],
-    )
-
-    assert version is not None, "Registration returns a version"
-    print(f"Registered version: {version}")
+assert result.threshold_met is True
+assert result.registered is True
+assert result.metrics["accuracy"] >= 0.75
+print(f"Trained: accuracy={result.metrics['accuracy']:.2f}")
 ```
 
-ModelRegistry is backed by a database via `ConnectionManager`. The `register_model()` call stores the artifact bytes and associated metrics, returning a version object.
+`train()` keeps some rows aside, trains on the rest, and scores the model on the rows it has not seen. `min_threshold` is the quality gate.
+
+### Look at the Registered Version
+
+```python
+version = result.model_version
+assert version is not None
+assert version.name == "credit_scorer"
+assert version.version == 1
+assert version.stage == "staging"
+assert {m.name for m in version.metrics} == {"accuracy", "auc"}
+print(f"Registered: {version.name} v{version.version} ({version.stage})")
+
+# A model that misses the threshold is not registered
+rejected = await pipeline.train(
+    data=df,
+    schema=schema,
+    model_spec=ModelSpec(
+        model_class="sklearn.dummy.DummyClassifier",
+        hyperparameters={"strategy": "most_frequent"},
+    ),
+    eval_spec=EvalSpec(metrics=["accuracy"], min_threshold={"accuracy": 0.75}),
+    experiment_name="credit_scorer",
+)
+assert rejected.registered is False
+assert rejected.model_version is None
+```
 
 ### Promote to Production
 
 ```python
-    await registry.promote_model(
-        name="credit_scorer",
-        version=version.version,
-        target_stage="production",
-        reason="Passed all validation checks",
-    )
+promoted = await registry.promote_model(
+    name="credit_scorer",
+    version=version.version,
+    target_stage="production",
+    reason="Accuracy is above the 0.75 threshold",
+)
+assert promoted.stage == "production"
 
-    print("Model promoted to production")
+# Always ask for the production stage by name.  Without it,
+# get_model() returns the newest version, whatever its stage.
+in_production = await registry.get_model("credit_scorer", stage="production")
+assert in_production.version == 1
+print("Model promoted to production")
 ```
 
-Promotion is the governance gate. The `reason` field documents why this model was approved for production -- essential for audit trails.
+Registering and promoting are two separate steps. The gap between them is where a person or a check reviews the model. The registry does not check who calls `promote_model()`, so your own process must decide that. The `reason` is saved with the change.
+
+### Load the Production Model
+
+```python
+artifact = await registry.load_artifact("credit_scorer", in_production.version)
+assert isinstance(artifact, bytes)
+model = pickle.loads(artifact)
+safe_applicant, risky_applicant = [9.0, 0.05], [1.5, 0.95]
+assert model.predict([safe_applicant, risky_applicant]).tolist() == [0, 1]
+```
+
+### Register a Model You Trained Yourself
+
+```python
+manual = await registry.register_model(
+    name="credit_scorer",
+    artifact=pickle.dumps(model),
+    metrics=[
+        MetricSpec(name="accuracy", value=result.metrics["accuracy"]),
+    ],
+)
+assert manual.version == 2
+assert manual.stage == "staging"
+
+# The newest version is now the one nobody has approved
+newest = await registry.get_model("credit_scorer")
+assert (newest.version, newest.stage) == (2, "staging")
+
+await conn.close()
+```
 
 ### The Complete Integration Pattern
 
-The full pipeline from training to serving:
-
 ```
-TrainingPipeline.train()
-    -> pickle.dumps()
-        -> ModelRegistry.register_model()
-            -> ModelRegistry.promote_model()
-                -> InferenceServer.predict()
+TrainingPipeline.train()            train, score, register at staging
+    -> ModelRegistry.promote_model()    move to production
+        -> InferenceServer.predict()    answer with the production version
 ```
-
-1. **Train** with kailash-ml TrainingPipeline
-2. **Register** the serialized model with metrics in ModelRegistry
-3. **Promote** through the governance gate (staging -> production)
-4. **Serve** via InferenceServer deployed through Nexus
 
 ## Exercises
 
@@ -172,11 +249,13 @@ TrainingPipeline.train()
 ## Key Takeaways
 
 - The ML lifecycle in Kailash is: Train -> Register -> Promote -> Serve
-- ModelRegistry stores model artifacts as bytes -- always use `pickle.dumps()` before registration
+- `TrainingPipeline.train()` registers a model only if its scores pass the threshold
+- ModelRegistry stores model artifacts as bytes -- use `pickle.dumps()` if you register a model yourself
+- Ask for `stage="production"`; without it you get the newest version, approved or not
 - MetricSpec attaches named metrics to registered versions for comparison
-- Promotion is a governance gate that requires explicit approval with a documented reason
+- Promotion is a separate step, so that someone can review the model first
 - ModelRegistry is database-backed via ConnectionManager for production persistence
 
 ## Next Chapter
 
-[Chapter 2: ML to Nexus Deployment](02_ml_to_nexus.md) -- Deploy trained models via ONNX export and Nexus multi-channel serving.
+[Chapter 2: ML to Nexus Deployment](02_ml_to_nexus.md) -- Check a model's ONNX copy, serve it, and put it behind Nexus.

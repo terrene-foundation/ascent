@@ -146,6 +146,7 @@ versions = policy_reg.list_versions("cartpole_ppo")
 assert len(versions) == 2
 
 # Get latest version
+# "Latest" means the highest version number, not the best reward.
 latest = policy_reg.get_latest_version("cartpole_ppo")
 assert latest is not None
 assert latest.version == 2
@@ -157,6 +158,23 @@ assert specific is not None
 assert specific.version == 1
 assert specific.mean_reward == 200.0
 
+# To get the best version, compare the rewards yourself.  Here version 3 is
+# newer but worse.
+v3 = PolicyVersion(
+    name="cartpole_ppo",
+    version=3,
+    algorithm="PPO",
+    artifact_path="/tmp/models/cartpole_ppo_v3",
+    mean_reward=120.0,
+)
+policy_reg.register_version(v3)
+assert policy_reg.get_latest_version("cartpole_ppo").version == 3
+best = max(policy_reg.list_versions("cartpole_ppo"), key=lambda v: v.mean_reward)
+assert best.version == 2
+
+# Specs and versions are kept in memory only.  A new registry, even with the
+# same root_dir, starts empty, so keep your own record of what you trained.
+
 # Non-existent version
 missing = policy_reg.get_version("cartpole_ppo", 99)
 assert missing is None
@@ -166,6 +184,18 @@ pv_dict = v2.to_dict()
 assert pv_dict["name"] == "cartpole_ppo"
 assert pv_dict["version"] == 2
 assert pv_dict["mean_reward"] == 450.0
+
+# load_model() needs a spec with the same name, or it cannot load the policy
+policy_reg.register_version(
+    PolicyVersion(
+        name="no_spec", version=1, algorithm="PPO", artifact_path="/tmp/none"
+    )
+)
+try:
+    policy_reg.load_model("no_spec")
+    assert False, "Should raise ValueError without a spec"
+except ValueError as e:
+    assert "no spec registered" in str(e).lower()
 
 # ── 5. Edge case: invalid algorithm ──────────────────────────────────
 
@@ -259,7 +289,15 @@ with tempfile.TemporaryDirectory() as rl_dir:
         sb3_available = False
 
     if sb3_available and gymnasium_available:
-        # Train with minimal timesteps for speed
+        # Register the spec first: load_and_evaluate() needs it (section 4)
+        policy_reg.register_spec(PolicySpec(name="tutorial_cartpole", algorithm="PPO"))
+
+        # Train with minimal timesteps for speed.
+        #
+        # PITFALL: every run saves to the same file, <root_dir>/<policy_name>
+        # or save_path.  Training again under the same name overwrites the
+        # old model, although the registry still lists both versions.  Give
+        # each run its own save_path.
         train_config = RLTrainingConfig(
             algorithm="PPO",
             policy_type="MlpPolicy",

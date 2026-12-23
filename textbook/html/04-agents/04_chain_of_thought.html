@@ -42,8 +42,8 @@ reasoning strategies.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Python 3.10+ installed</li>
-<li>Kailash Kaizen installed
-(<code>pip install kailash-kaizen</code>)</li>
+<li>Kaizen Agents installed (<code>pip install kaizen-agents</code>;
+this also installs Kailash Kaizen)</li>
 <li>Completion of Chapters 1-3 (Delegate, SimpleQA, ReAct)</li>
 <li>Understanding of the difference between single-shot and multi-cycle
 strategies</li>
@@ -85,9 +85,10 @@ prompt alone without fetching external information</li>
 <h3 id="concept-3-verification">Concept 3: Verification</h3>
 <p>When <code>enable_verification=True</code>, the agent adds a
 <code>verified</code> boolean to the result. If confidence meets or
-exceeds the threshold, the answer is marked as verified. Below
-threshold, a warning is added. This provides a programmatic quality gate
-on CoT outputs.</p>
+exceeds the threshold, the answer is marked as verified. This only
+compares the model’s own confidence score with a number. It does not
+check that the answer is right. Below threshold, a warning is added.
+This provides a programmatic quality gate on CoT outputs.</p>
 <ul>
 <li><strong>What</strong>: A post-processing step that compares
 confidence against the configured threshold</li>
@@ -178,14 +179,15 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents.specialized.chain_of_thought <span class="im">import</span> (</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    ChainOfThoughtAgent,</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents <span class="im">import</span> ChainOfThoughtAgent</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents.specialized.chain_of_thought <span class="im">import</span> (</span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    ChainOfThoughtConfig,</span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    ChainOfThoughtSignature,</span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.core.base_agent <span class="im">import</span> BaseAgent</span>
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;claude-sonnet-4-20250514&quot;</span>)</span></code></pre></div>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;offline-demo&quot; is only a label for when no model is configured.</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;offline-demo&quot;</span>)</span></code></pre></div>
 <h3
 id="chainofthoughtsignature-five-step-structure">ChainOfThoughtSignature
 – Five-Step Structure</h3>
@@ -202,9 +204,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;final_answer&quot;</span> <span class="kw">in</span> ChainOfThoughtSignature._signature_outputs</span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;confidence&quot;</span> <span class="kw">in</span> ChainOfThoughtSignature._signature_outputs</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="co"># context is optional (has default)</span></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>context_field <span class="op">=</span> ChainOfThoughtSignature._signature_inputs[<span class="st">&quot;context&quot;</span>]</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> context_field.required <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Each field is stored as a dictionary. context has a default, so it is</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="co"># optional. problem has no default, so it is required.</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>context_field <span class="op">=</span> ChainOfThoughtSignature._signature_inputs[<span class="st">&quot;context&quot;</span>]</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> context_field[<span class="st">&quot;required&quot;</span>] <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>problem_field <span class="op">=</span> ChainOfThoughtSignature._signature_inputs[<span class="st">&quot;problem&quot;</span>]</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> problem_field[<span class="st">&quot;required&quot;</span>] <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
 <p>Two inputs (<code>problem</code> required, <code>context</code>
 optional) and seven outputs (five steps, final answer, confidence). The
 five steps follow a fixed reasoning progression: understand, identify
@@ -314,9 +320,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 <span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>    enable_verification<span class="op">=</span><span class="va">False</span>,</span>
 <span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> no_verify_agent.cot_config.enable_verification <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
-<p>Verification adds a programmatic quality gate. When disabled, the
-<code>verified</code> and <code>warning</code> fields are absent from
-the result.</p>
+<p>Verification adds a simple confidence check. When it is disabled, the
+<code>verified</code> field is absent. A low-confidence answer still
+gets a <code>warning</code>.</p>
 <h3 id="cot-vs-react-when-to-use-which">CoT vs ReAct: When to Use
 Which</h3>
 <table>
@@ -392,10 +398,10 @@ failure</td>
 <td>Text-parsed confidence is a placeholder, not a model assessment</td>
 </tr>
 <tr>
-<td>Disabling verification in production</td>
-<td>Keep <code>enable_verification=True</code></td>
-<td>Without verification, low-confidence answers pass through
-unchecked</td>
+<td>Treating <code>verified</code> as proof</td>
+<td>Check important answers another way</td>
+<td><code>verified</code> only means the model reported enough
+confidence</td>
 </tr>
 </tbody>
 </table>

@@ -35,10 +35,10 @@ Pipeline</h1>
 <p>The most common Kailash integration pattern connects
 <strong>kailash-ml</strong> training to the
 <strong>ModelRegistry</strong> for versioned model management. You train
-a model with <code>TrainingPipeline</code>, serialize it, register it in
-the registry with metrics, and promote it through governance stages to
-production. This chapter teaches the end-to-end pattern: train,
-serialize, register, and promote.</p>
+a model with <code>TrainingPipeline</code>, which scores it and saves it
+in the registry if it is good enough. Then you promote it to production.
+This chapter teaches the end-to-end pattern: train, register, promote,
+and load.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Kailash ML installed (<code>pip install kailash-ml</code>)</li>
@@ -71,8 +71,8 @@ Lifecycle in Kailash</h3>
 </tr>
 <tr>
 <td>Register</td>
-<td>ModelRegistry</td>
-<td>Store versioned artifact with metrics</td>
+<td>TrainingPipeline</td>
+<td>Save the version if its scores pass</td>
 </tr>
 <tr>
 <td>Promote</td>
@@ -92,19 +92,25 @@ serving through versioned governance</li>
 <li><strong>Why</strong>: Without registration and promotion, models go
 directly from training to production without review, creating untracked
 production deployments</li>
-<li><strong>How</strong>: <code>TrainingPipeline.train()</code> -&gt;
-<code>pickle.dumps()</code> -&gt;
-<code>ModelRegistry.register_model()</code> -&gt;
-<code>ModelRegistry.promote_model()</code></li>
+<li><strong>How</strong>: <code>TrainingPipeline.train()</code>
+registers the model at the <code>staging</code> stage;
+<code>ModelRegistry.promote_model()</code> moves it to
+<code>production</code></li>
 <li><strong>When</strong>: Every time a model is trained and intended
 for production use</li>
 </ul>
 <h3 id="concept-2-artifact-serialization">Concept 2: Artifact
 Serialization</h3>
 <p>ModelRegistry stores model artifacts as <strong>bytes</strong>, not
-model objects. You must serialize the trained model (typically with
-<code>pickle.dumps()</code>) before registration. This decouples the
-registry from any specific ML framework.</p>
+model objects. <code>TrainingPipeline</code> does this for you. If you
+train a model yourself, turn it into bytes with
+<code>pickle.dumps()</code> before you register it.</p>
+<blockquote>
+<p><strong>Only use models you trust:</strong> Loading a pickle file can
+run any code stored in it. <code>register_model()</code> loads the bytes
+too. Never register or load a model file from someone you do not
+trust.</p>
+</blockquote>
 <ul>
 <li><strong>What</strong>: Converting a trained model object to a byte
 array for storage</li>
@@ -117,161 +123,236 @@ bytes, not sklearn/xgboost/torch objects</li>
 <h3 id="concept-3-metricspec">Concept 3: MetricSpec</h3>
 <p>Metrics are registered alongside the model artifact using
 <code>MetricSpec</code> objects. Each spec has a <code>name</code> and a
-<code>value</code>. These metrics are used for promotion decisions – you
+<code>value</code>. These metrics help you decide what to promote – you
 compare versions by their registered metrics.</p>
+<h3 id="concept-4-a-stage-is-a-label">Concept 4: A Stage Is a Label</h3>
+<p>Registering a new version does not change which version is at
+<code>production</code>. But <code>get_model("credit_scorer")</code>
+without a stage returns the newest version, even if nobody has approved
+it. When you load a model for real use, always ask for
+<code>stage="production"</code>.</p>
 <h3 id="key-api">Key API</h3>
 <table>
 <colgroup>
-<col style="width: 20%" />
-<col style="width: 41%" />
+<col style="width: 28%" />
 <col style="width: 11%" />
-<col style="width: 25%" />
+<col style="width: 60%" />
 </colgroup>
 <thead>
 <tr>
 <th>Method / Class</th>
-<th>Parameters</th>
 <th>Returns</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>TrainingPipeline()</code></td>
-<td>–</td>
-<td><code>Pipeline</code></td>
-<td>Create a training pipeline</td>
+<td><code>TrainingPipeline(feature_store, registry)</code></td>
+<td><code>TrainingPipeline</code></td>
+<td>Create a pipeline. <code>feature_store</code> can be
+<code>None</code> when you pass the data yourself</td>
 </tr>
 <tr>
-<td><code>ModelRegistry(conn)</code></td>
-<td><code>conn: ConnectionManager</code></td>
+<td><code>await pipeline.train(data, schema, model_spec, eval_spec, experiment_name)</code></td>
+<td><code>TrainingResult</code></td>
+<td>Train, score, and register if the scores pass</td>
+</tr>
+<tr>
+<td><code>ModelRegistry(conn, artifact_store)</code></td>
 <td><code>ModelRegistry</code></td>
-<td>Create a registry backed by DB</td>
+<td>Details go in the database, model files in the artifact store</td>
 </tr>
 <tr>
-<td><code>registry.register_model()</code></td>
-<td><code>name</code>, <code>artifact: bytes</code>,
-<code>metrics: list[MetricSpec]</code></td>
+<td><code>await registry.promote_model(name, version, target_stage, reason=...)</code></td>
 <td><code>ModelVersion</code></td>
-<td>Register a versioned model</td>
+<td>Move a version to another stage</td>
 </tr>
 <tr>
-<td><code>registry.promote_model()</code></td>
-<td><code>name</code>, <code>version</code>, <code>target_stage</code>,
-<code>reason</code></td>
-<td><code>None</code></td>
-<td>Promote through governance stages</td>
+<td><code>await registry.get_model(name, version=None, stage=None)</code></td>
+<td><code>ModelVersion</code></td>
+<td>Look up a version; the newest one if you name neither</td>
 </tr>
 <tr>
-<td><code>MetricSpec()</code></td>
-<td><code>name: str</code>, <code>value: float</code></td>
+<td><code>await registry.load_artifact(name, version)</code></td>
+<td><code>bytes</code></td>
+<td>Read the model file</td>
+</tr>
+<tr>
+<td><code>await registry.register_model(name, artifact, metrics=...)</code></td>
+<td><code>ModelVersion</code></td>
+<td>Register a model that you trained yourself</td>
+</tr>
+<tr>
+<td><code>MetricSpec(name, value)</code></td>
 <td><code>MetricSpec</code></td>
-<td>A single metric name-value pair</td>
+<td>One metric</td>
 </tr>
 </tbody>
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
+<p>The full script is
+<code>textbook/python/08-integration/01_ml_to_registry.py</code>. In it,
+<code>work_dir</code> is a temporary folder.</p>
+<blockquote>
+<p><strong>Where await works:</strong> In a notebook, you can run these
+lines as they are. In a <code>.py</code> file, <code>await</code>
+outside a function is a syntax error. Put the lines inside
+<code>async def main(work_dir):</code> and call
+<code>asyncio.run(main(...))</code>, as the full script does.</p>
+</blockquote>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> __future__ <span class="im">import</span> annotations</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pickle</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> polars <span class="im">as</span> pl</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> (</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    TrainingPipeline,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    ModelRegistry,</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.types <span class="im">import</span> MetricSpec, ModelSignature</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.db.connection <span class="im">import</span> ConnectionManager</span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pickle</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> polars <span class="im">as</span> pl</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.db.connection <span class="im">import</span> ConnectionManager</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml <span class="im">import</span> (</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    FeatureField,</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    FeatureSchema,</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    MetricSpec,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    ModelRegistry,</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    TrainingPipeline,</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.model_registry <span class="im">import</span> LocalFileArtifactStore</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash_ml.engines.training_pipeline <span class="im">import</span> EvalSpec, ModelSpec</span></code></pre></div>
 <h3 id="create-training-data">Create Training Data</h3>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pl.DataFrame(</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    {</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;feature_1&quot;</span>: [<span class="fl">1.0</span>, <span class="fl">2.0</span>, <span class="fl">3.0</span>, <span class="fl">4.0</span>, <span class="fl">5.0</span>, <span class="fl">6.0</span>, <span class="fl">7.0</span>, <span class="fl">8.0</span>, <span class="fl">9.0</span>, <span class="fl">10.0</span>],</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;feature_2&quot;</span>: [<span class="fl">0.1</span>, <span class="fl">0.4</span>, <span class="fl">0.9</span>, <span class="fl">1.6</span>, <span class="fl">2.5</span>, <span class="fl">3.6</span>, <span class="fl">4.9</span>, <span class="fl">6.4</span>, <span class="fl">8.1</span>, <span class="fl">10.0</span>],</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;target&quot;</span>: [<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>],</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> df.shape <span class="op">==</span> (<span class="dv">10</span>, <span class="dv">3</span>)</span></code></pre></div>
-<p>A minimal binary classification dataset. In production, you would
-load real data via <code>ASCENTDataLoader</code> or a DataFlow
-query.</p>
-<h3 id="train-and-serialize">Train and Serialize</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">42</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>income <span class="op">=</span> rng.normal(<span class="fl">5.0</span>, <span class="fl">1.5</span>, <span class="dv">200</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>debt_ratio <span class="op">=</span> rng.uniform(<span class="fl">0.0</span>, <span class="fl">1.0</span>, <span class="dv">200</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>risk <span class="op">=</span> <span class="fl">4.0</span> <span class="op">*</span> debt_ratio <span class="op">-</span> <span class="fl">0.6</span> <span class="op">*</span> income <span class="op">+</span> rng.normal(<span class="fl">0.0</span>, <span class="fl">0.4</span>, <span class="dv">200</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pl.DataFrame(</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    {</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;applicant_id&quot;</span>: [<span class="ss">f&quot;a</span><span class="sc">{</span>i<span class="sc">}</span><span class="ss">&quot;</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>)],</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;income&quot;</span>: income,</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;debt_ratio&quot;</span>: debt_ratio,</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;defaulted&quot;</span>: (risk <span class="op">&gt;</span> np.median(risk)).astype(<span class="bu">int</span>),</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> df.shape <span class="op">==</span> (<span class="dv">200</span>, <span class="dv">4</span>)</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># The schema names the feature columns and the id column.  The one column</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># left over, &quot;defaulted&quot;, is the target the model learns to predict.</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>schema <span class="op">=</span> FeatureSchema(</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;credit_features&quot;</span>,</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    features<span class="op">=</span>[</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>        FeatureField(name<span class="op">=</span><span class="st">&quot;income&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>),</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>        FeatureField(name<span class="op">=</span><span class="st">&quot;debt_ratio&quot;</span>, dtype<span class="op">=</span><span class="st">&quot;float64&quot;</span>),</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>    entity_id_column<span class="op">=</span><span class="st">&quot;applicant_id&quot;</span>,</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<p>A small, made-up classification dataset of 200 loan applicants. The
+schema names the features and the ID. The one column left over,
+<code>defaulted</code>, is the target.</p>
+<h3 id="open-the-registry">Open the Registry</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Pattern: train -&gt; get model bytes -&gt; register</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># pipeline = TrainingPipeline()</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># model, metrics = pipeline.train(data=df, target=&quot;target&quot;, spec=ModelSpec(...))</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># model_bytes = pickle.dumps(model)</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co"># For demonstration, create a minimal model artifact</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>trained_model <span class="op">=</span> {<span class="st">&quot;type&quot;</span>: <span class="st">&quot;logistic_regression&quot;</span>, <span class="st">&quot;weights&quot;</span>: [<span class="fl">0.5</span>, <span class="fl">0.3</span>]}</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>model_bytes <span class="op">=</span> pickle.dumps(trained_model)</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(model_bytes, <span class="bu">bytes</span>), <span class="st">&quot;Model must be serialized to bytes&quot;</span></span></code></pre></div>
-<p>The critical step is <code>pickle.dumps()</code> – ModelRegistry
-expects bytes, not a model object. In production, the full
-<code>TrainingPipeline.train()</code> call produces a real
-sklearn/xgboost model.</p>
-<h3 id="register-in-modelregistry">Register in ModelRegistry</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>conn <span class="op">=</span> ConnectionManager(<span class="ss">f&quot;sqlite:///</span><span class="sc">{</span>work_dir <span class="op">/</span> <span class="st">&#39;registry.db&#39;</span><span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.initialize()</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>registry <span class="op">=</span> ModelRegistry(conn, LocalFileArtifactStore(work_dir <span class="op">/</span> <span class="st">&quot;artifacts&quot;</span>))</span></code></pre></div>
+<h3 id="train-and-register">Train and Register</h3>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> main():</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    db_path <span class="op">=</span> os.path.join(tempfile.gettempdir(), <span class="st">&quot;textbook_integration_01.db&quot;</span>)</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    conn <span class="op">=</span> ConnectionManager(<span class="ss">f&quot;sqlite:///</span><span class="sc">{</span>db_path<span class="sc">}</span><span class="ss">&quot;</span>)</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> conn.initialize()</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    registry <span class="op">=</span> ModelRegistry(conn)</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> registry.initialize()</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Register with metrics</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    version <span class="op">=</span> <span class="cf">await</span> registry.register_model(</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        name<span class="op">=</span><span class="st">&quot;credit_scorer&quot;</span>,</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>        artifact<span class="op">=</span>model_bytes,</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>        metrics<span class="op">=</span>[</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>            MetricSpec(name<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>, value<span class="op">=</span><span class="fl">0.85</span>),</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>            MetricSpec(name<span class="op">=</span><span class="st">&quot;auc&quot;</span>, value<span class="op">=</span><span class="fl">0.92</span>),</span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>        ],</span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> version <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>, <span class="st">&quot;Registration returns a version&quot;</span></span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;Registered version: </span><span class="sc">{</span>version<span class="sc">}</span><span class="ss">&quot;</span>)</span></code></pre></div>
-<p>ModelRegistry is backed by a database via
-<code>ConnectionManager</code>. The <code>register_model()</code> call
-stores the artifact bytes and associated metrics, returning a version
-object.</p>
-<h3 id="promote-to-production">Promote to Production</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>pipeline <span class="op">=</span> TrainingPipeline(feature_store<span class="op">=</span><span class="va">None</span>, registry<span class="op">=</span>registry)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> <span class="cf">await</span> pipeline.train(</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>df,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>schema,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    model_spec<span class="op">=</span>ModelSpec(</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        model_class<span class="op">=</span><span class="st">&quot;sklearn.linear_model.LogisticRegression&quot;</span>,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        hyperparameters<span class="op">=</span>{<span class="st">&quot;max_iter&quot;</span>: <span class="dv">500</span>},</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>EvalSpec(</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        metrics<span class="op">=</span>[<span class="st">&quot;accuracy&quot;</span>, <span class="st">&quot;auc&quot;</span>],</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        min_threshold<span class="op">=</span>{<span class="st">&quot;accuracy&quot;</span>: <span class="fl">0.75</span>},</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;credit_scorer&quot;</span>,</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.threshold_met <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.registered <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> result.metrics[<span class="st">&quot;accuracy&quot;</span>] <span class="op">&gt;=</span> <span class="fl">0.75</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;Trained: accuracy=</span><span class="sc">{</span>result<span class="sc">.</span>metrics[<span class="st">&#39;accuracy&#39;</span>]<span class="sc">:.2f}</span><span class="ss">&quot;</span>)</span></code></pre></div>
+<p><code>train()</code> keeps some rows aside, trains on the rest, and
+scores the model on the rows it has not seen. <code>min_threshold</code>
+is the quality gate.</p>
+<h3 id="look-at-the-registered-version">Look at the Registered
+Version</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> registry.promote_model(</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>        name<span class="op">=</span><span class="st">&quot;credit_scorer&quot;</span>,</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        version<span class="op">=</span>version.version,</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        target_stage<span class="op">=</span><span class="st">&quot;production&quot;</span>,</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>        reason<span class="op">=</span><span class="st">&quot;Passed all validation checks&quot;</span>,</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">&quot;Model promoted to production&quot;</span>)</span></code></pre></div>
-<p>Promotion is the governance gate. The <code>reason</code> field
-documents why this model was approved for production – essential for
-audit trails.</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>version <span class="op">=</span> result.model_version</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> version <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> version.name <span class="op">==</span> <span class="st">&quot;credit_scorer&quot;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> version.version <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> version.stage <span class="op">==</span> <span class="st">&quot;staging&quot;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> {m.name <span class="cf">for</span> m <span class="kw">in</span> version.metrics} <span class="op">==</span> {<span class="st">&quot;accuracy&quot;</span>, <span class="st">&quot;auc&quot;</span>}</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;Registered: </span><span class="sc">{</span>version<span class="sc">.</span>name<span class="sc">}</span><span class="ss"> v</span><span class="sc">{</span>version<span class="sc">.</span>version<span class="sc">}</span><span class="ss"> (</span><span class="sc">{</span>version<span class="sc">.</span>stage<span class="sc">}</span><span class="ss">)&quot;</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co"># A model that misses the threshold is not registered</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>rejected <span class="op">=</span> <span class="cf">await</span> pipeline.train(</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>df,</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    schema<span class="op">=</span>schema,</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    model_spec<span class="op">=</span>ModelSpec(</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>        model_class<span class="op">=</span><span class="st">&quot;sklearn.dummy.DummyClassifier&quot;</span>,</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>        hyperparameters<span class="op">=</span>{<span class="st">&quot;strategy&quot;</span>: <span class="st">&quot;most_frequent&quot;</span>},</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    eval_spec<span class="op">=</span>EvalSpec(metrics<span class="op">=</span>[<span class="st">&quot;accuracy&quot;</span>], min_threshold<span class="op">=</span>{<span class="st">&quot;accuracy&quot;</span>: <span class="fl">0.75</span>}),</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    experiment_name<span class="op">=</span><span class="st">&quot;credit_scorer&quot;</span>,</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> rejected.registered <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> rejected.model_version <span class="kw">is</span> <span class="va">None</span></span></code></pre></div>
+<h3 id="promote-to-production">Promote to Production</h3>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>promoted <span class="op">=</span> <span class="cf">await</span> registry.promote_model(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;credit_scorer&quot;</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    version<span class="op">=</span>version.version,</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    target_stage<span class="op">=</span><span class="st">&quot;production&quot;</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    reason<span class="op">=</span><span class="st">&quot;Accuracy is above the 0.75 threshold&quot;</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> promoted.stage <span class="op">==</span> <span class="st">&quot;production&quot;</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Always ask for the production stage by name.  Without it,</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="co"># get_model() returns the newest version, whatever its stage.</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>in_production <span class="op">=</span> <span class="cf">await</span> registry.get_model(<span class="st">&quot;credit_scorer&quot;</span>, stage<span class="op">=</span><span class="st">&quot;production&quot;</span>)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> in_production.version <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;Model promoted to production&quot;</span>)</span></code></pre></div>
+<p>Registering and promoting are two separate steps. The gap between
+them is where a person or a check reviews the model. The registry does
+not check who calls <code>promote_model()</code>, so your own process
+must decide that. The <code>reason</code> is saved with the change.</p>
+<h3 id="load-the-production-model">Load the Production Model</h3>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>artifact <span class="op">=</span> <span class="cf">await</span> registry.load_artifact(<span class="st">&quot;credit_scorer&quot;</span>, in_production.version)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(artifact, <span class="bu">bytes</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> pickle.loads(artifact)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>safe_applicant, risky_applicant <span class="op">=</span> [<span class="fl">9.0</span>, <span class="fl">0.05</span>], [<span class="fl">1.5</span>, <span class="fl">0.95</span>]</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> model.predict([safe_applicant, risky_applicant]).tolist() <span class="op">==</span> [<span class="dv">0</span>, <span class="dv">1</span>]</span></code></pre></div>
+<h3 id="register-a-model-you-trained-yourself">Register a Model You
+Trained Yourself</h3>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>manual <span class="op">=</span> <span class="cf">await</span> registry.register_model(</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;credit_scorer&quot;</span>,</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    artifact<span class="op">=</span>pickle.dumps(model),</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    metrics<span class="op">=</span>[</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>        MetricSpec(name<span class="op">=</span><span class="st">&quot;accuracy&quot;</span>, value<span class="op">=</span>result.metrics[<span class="st">&quot;accuracy&quot;</span>]),</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> manual.version <span class="op">==</span> <span class="dv">2</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> manual.stage <span class="op">==</span> <span class="st">&quot;staging&quot;</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="co"># The newest version is now the one nobody has approved</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>newest <span class="op">=</span> <span class="cf">await</span> registry.get_model(<span class="st">&quot;credit_scorer&quot;</span>)</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> (newest.version, newest.stage) <span class="op">==</span> (<span class="dv">2</span>, <span class="st">&quot;staging&quot;</span>)</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.close()</span></code></pre></div>
 <h3 id="the-complete-integration-pattern">The Complete Integration
 Pattern</h3>
-<p>The full pipeline from training to serving:</p>
-<pre><code>TrainingPipeline.train()
-    -&gt; pickle.dumps()
-        -&gt; ModelRegistry.register_model()
-            -&gt; ModelRegistry.promote_model()
-                -&gt; InferenceServer.predict()</code></pre>
-<ol type="1">
-<li><strong>Train</strong> with kailash-ml TrainingPipeline</li>
-<li><strong>Register</strong> the serialized model with metrics in
-ModelRegistry</li>
-<li><strong>Promote</strong> through the governance gate (staging -&gt;
-production)</li>
-<li><strong>Serve</strong> via InferenceServer deployed through
-Nexus</li>
-</ol>
+<pre><code>TrainingPipeline.train()            train, score, register at staging
+    -&gt; ModelRegistry.promote_model()    move to production
+        -&gt; InferenceServer.predict()    answer with the production version</code></pre>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
 <li>Create a ModelRegistry backed by an in-memory SQLite database.
@@ -287,19 +368,22 @@ on a test set, and only promote if accuracy exceeds a threshold.</li>
 <ul>
 <li>The ML lifecycle in Kailash is: Train -&gt; Register -&gt; Promote
 -&gt; Serve</li>
-<li>ModelRegistry stores model artifacts as bytes – always use
-<code>pickle.dumps()</code> before registration</li>
+<li><code>TrainingPipeline.train()</code> registers a model only if its
+scores pass the threshold</li>
+<li>ModelRegistry stores model artifacts as bytes – use
+<code>pickle.dumps()</code> if you register a model yourself</li>
+<li>Ask for <code>stage="production"</code>; without it you get the
+newest version, approved or not</li>
 <li>MetricSpec attaches named metrics to registered versions for
 comparison</li>
-<li>Promotion is a governance gate that requires explicit approval with
-a documented reason</li>
+<li>Promotion is a separate step, so that someone can review the model
+first</li>
 <li>ModelRegistry is database-backed via ConnectionManager for
 production persistence</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p><a href="02_ml_to_nexus.html">Chapter 2: ML to Nexus Deployment</a> –
-Deploy trained models via ONNX export and Nexus multi-channel
-serving.</p>
+Check a model’s ONNX copy, serve it, and put it behind Nexus.</p>
 
   <footer>
     <p>Kailash SDK Textbook &mdash; Terrene Open Academy &mdash; Terrene Foundation</p>

@@ -2,7 +2,7 @@
 
 ## Overview
 
-All the pieces -- addresses, clearances, postures, compartments, envelopes -- come together in the **5-step access algorithm**. This is the single function that decides whether a role can access a knowledge item. It is fail-closed: if any step fails or any error occurs, access is denied. This chapter walks through every step with concrete examples.
+Addresses, clearances, postures and compartments come together in the **5-step access algorithm**. The function `can_access()` decides whether a role can access a knowledge item. It is fail-closed: if a step fails or no access path is found, access is denied. It does not look at envelopes. Those limit actions, and `GovernanceEngine.verify_action()` checks them. This chapter walks through every step with concrete examples.
 
 ## Prerequisites
 
@@ -13,13 +13,13 @@ All the pieces -- addresses, clearances, postures, compartments, envelopes -- co
 
 ### The Five Steps
 
-| Step | Check                                      | Failure Means                                  |
-| ---- | ------------------------------------------ | ---------------------------------------------- |
-| 1    | Clearance exists and vetting is ACTIVE     | No valid clearance for this role               |
-| 2    | Effective clearance >= item classification | Role cannot see data at this level             |
-| 3    | Role holds all required compartments       | Missing need-to-know compartment               |
-| 4a-e | Structural or policy path exists           | Check same-unit, downward, upward, KSP, bridge |
-| 5    | Fail-closed default                        | No access path found                           |
+| Step | Check                                                                        | Failure Means                                    |
+| ---- | ---------------------------------------------------------------------------- | ------------------------------------------------ |
+| 1    | Clearance exists and vetting is ACTIVE                                       | No valid clearance for this role                 |
+| 2    | Effective clearance >= item classification                                   | Role cannot see data at this level               |
+| 3    | For SECRET and TOP_SECRET items: role holds all compartments of the item     | Missing need-to-know compartment                 |
+| 4    | Look for an access path (4a to 4e)                                           | Go on to step 5                                  |
+| 5    | Fail-closed default                                                          | No access path found                             |
 
 ### Fail-Closed Design
 
@@ -29,11 +29,15 @@ If no step explicitly grants access, the answer is DENY. There is no "default al
 
 Step 4 checks multiple access paths in order:
 
-- **4a**: Same unit -- role is in the same department/team as the item
-- **4b**: Downward visibility -- role is above the item's unit in the hierarchy
-- **4c**: Upward visibility -- role is below but has explicit upward access
+- **4a**: Same unit -- the role is inside the department or team that owns the item. A team member can also read items owned by the department above the team.
+- **4b**: Downward visibility -- the role is above the item's unit in the hierarchy
+- **4c**: Team inherits department -- the item's owner is part of the role's own address. Step 4a already covers the usual cases.
 - **4d**: Knowledge Share Policy (KSP) -- cross-unit sharing agreement
 - **4e**: Bridge -- role-to-role cross-boundary access
+
+The first path that matches allows the request. If a KSP or a bridge does not allow it, the search goes on to the next one. If no path matches at all, the answer is `step_failed == 5`. In this version `step_failed` is never 4.
+
+> **Security warning:** step 3 leaves two things out in this version. It does not look at `nda_signed`, and it does not check compartments on items below SECRET. Step 5 of the walkthrough shows both.
 
 ## Key API
 
@@ -106,7 +110,7 @@ eng_doc = KnowledgeItem(
 ```python
 decision = can_access(
     role_address="D1-R1-T1-R1-R1", knowledge_item=eng_doc,
-    posture=TrustPosture.DELEGATED, compiled_org=compiled,
+    posture=TrustPosture.AUTONOMOUS, compiled_org=compiled,
     clearances={}, ksps=[], bridges=[],  # Empty clearances
 )
 assert decision.allowed is False
@@ -124,18 +128,38 @@ finance_report = KnowledgeItem(
 # Developer has RESTRICTED clearance, report is CONFIDENTIAL
 decision = can_access(
     role_address="D1-R1-T1-R1-R1", knowledge_item=finance_report,
-    posture=TrustPosture.DELEGATED, compiled_org=compiled,
+    posture=TrustPosture.AUTONOMOUS, compiled_org=compiled,
     clearances=clearances, ksps=[], bridges=[],
 )
 assert decision.allowed is False
 assert decision.step_failed == 2
+
+# CTO has SECRET clearance, but the TOOL posture caps it at RESTRICTED
+decision = can_access(
+    role_address="D1-R1", knowledge_item=finance_report,
+    posture=TrustPosture.TOOL, compiled_org=compiled,
+    clearances=clearances, ksps=[], bridges=[],
+)
+assert decision.step_failed == 2
+
+# The SUPERVISED ceiling is CONFIDENTIAL. The same request passes step 2
+# and stops at step 5: the CTO has no path to a Finance document.
+decision = can_access(
+    role_address="D1-R1", knowledge_item=finance_report,
+    posture=TrustPosture.SUPERVISED, compiled_org=compiled,
+    clearances=clearances, ksps=[], bridges=[],
+)
+assert decision.step_failed == 5
 ```
 
 ### Step 5: Step 3 Failure -- Missing Compartments
 
+Step 3 runs only for SECRET and TOP_SECRET items.
+
 ```python
 secret_doc = KnowledgeItem(
-    item_id="secret-plan", classification=ConfidentialityLevel.SECRET,
+    item_id="doc-secret-plan",
+    classification=ConfidentialityLevel.SECRET,
     owning_unit_address="D1",
     compartments=frozenset({"engineering-internal"}),
 )
@@ -143,12 +167,44 @@ secret_doc = KnowledgeItem(
 # CFO has SECRET but compartment "financial-records", not "engineering-internal"
 decision = can_access(
     role_address="D2-R1", knowledge_item=secret_doc,
-    posture=TrustPosture.DELEGATED, compiled_org=compiled,
+    posture=TrustPosture.AUTONOMOUS, compiled_org=compiled,
     clearances=clearances, ksps=[], bridges=[],
 )
 assert decision.allowed is False
 assert decision.step_failed == 3
+assert decision.audit_details["missing_compartments"] == ["engineering-internal"]
 ```
+
+Step 3 does not check two things that you may expect:
+
+```python
+# 1. nda_signed is a record only. The CTO clearance has the default,
+#    nda_signed=False, and the CTO can still open the secret doc.
+assert clearances["D1-R1"].nda_signed is False
+decision = can_access(
+    role_address="D1-R1", knowledge_item=secret_doc,
+    posture=TrustPosture.AUTONOMOUS, compiled_org=compiled,
+    clearances=clearances, ksps=[], bridges=[],
+)
+assert decision.allowed is True
+
+# 2. The CTO does not hold "hr-cases", but this item is only CONFIDENTIAL,
+#    so its compartment is not checked.
+hr_case = KnowledgeItem(
+    item_id="doc-hr-case",
+    classification=ConfidentialityLevel.CONFIDENTIAL,
+    owning_unit_address="D1",
+    compartments=frozenset({"hr-cases"}),
+)
+decision = can_access(
+    role_address="D1-R1", knowledge_item=hr_case,
+    posture=TrustPosture.AUTONOMOUS, compiled_org=compiled,
+    clearances=clearances, ksps=[], bridges=[],
+)
+assert decision.allowed is True
+```
+
+If your rules need a signed NDA, check it in your own code before you call `can_access()`. If an item must stay inside a compartment, classify it as SECRET or TOP_SECRET.
 
 ### Step 6: Step 4a -- Same Unit Access
 
@@ -156,7 +212,7 @@ assert decision.step_failed == 3
 # Developer accessing a document owned by their own team
 decision = can_access(
     role_address="D1-R1-T1-R1-R1", knowledge_item=eng_doc,
-    posture=TrustPosture.DELEGATED, compiled_org=compiled,
+    posture=TrustPosture.AUTONOMOUS, compiled_org=compiled,
     clearances=clearances, ksps=[], bridges=[],
 )
 assert decision.allowed is True
@@ -168,7 +224,7 @@ assert decision.allowed is True
 # CTO at D1-R1 can see everything under D1-R1-*
 decision = can_access(
     role_address="D1-R1", knowledge_item=eng_doc,
-    posture=TrustPosture.DELEGATED, compiled_org=compiled,
+    posture=TrustPosture.AUTONOMOUS, compiled_org=compiled,
     clearances=clearances, ksps=[], bridges=[],
 )
 assert decision.allowed is True
@@ -180,7 +236,7 @@ assert decision.allowed is True
 # CFO trying to access engineering doc -- different department, no policy
 decision = can_access(
     role_address="D2-R1", knowledge_item=eng_doc,
-    posture=TrustPosture.DELEGATED, compiled_org=compiled,
+    posture=TrustPosture.AUTONOMOUS, compiled_org=compiled,
     clearances=clearances, ksps=[], bridges=[],
 )
 assert decision.allowed is False
@@ -194,24 +250,27 @@ from kailash.trust.pact import explain_access
 
 trace = explain_access(
     role_address="D1-R1-T1-R1-R1", knowledge_item=eng_doc,
-    posture=TrustPosture.DELEGATED, compiled_org=compiled,
+    posture=TrustPosture.AUTONOMOUS, compiled_org=compiled,
     clearances=clearances, ksps=[], bridges=[],
 )
 print(trace)
-# Shows Step 1: PASS, Step 2: PASS, ... Step 4a: ALLOWED
+# Shows PASS for steps 1 and 2, SKIPPED for step 3 (the item is not SECRET),
+# then "Step 4a: same unit -- YES" and the result: ALLOWED
 ```
 
 ## Common Mistakes
 
 1. **Passing empty clearances** -- The most common integration bug. If the clearances dict is empty, every access check fails at Step 1.
 
-2. **Confusing posture with clearance** -- Posture is system-wide and dynamic. Clearance is per-role and static. Both must pass for access.
+2. **Confusing posture with clearance** -- You pass the posture with each access check, and it can change from call to call. Clearance is stored for each role. The lower of the two decides.
 
-3. **Not checking `step_failed`** -- The `AccessDecision` tells you exactly which step failed. Use this for debugging, not just checking `allowed`.
+3. **Relying on `nda_signed` to block access** -- It is a record. In this version the access check does not read it.
+
+4. **Not checking `step_failed`** -- The `AccessDecision` tells you exactly which step failed. Use this for debugging, not just checking `allowed`.
 
 ## Exercises
 
-1. **All Five Steps**: Create scenarios that trigger failure at each of the five steps. Verify with `assert decision.step_failed == N`.
+1. **Every Kind of Denial**: Create scenarios that are denied at Steps 1, 2, 3 and 5. Verify with `assert decision.step_failed == N`.
 
 2. **Posture Sweep**: Take a single access request and run it at all five posture levels. Document which postures allow access and which deny it.
 

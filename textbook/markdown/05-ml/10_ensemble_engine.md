@@ -19,7 +19,7 @@ This chapter covers:
 
 | Requirement    | Details                  |
 | -------------- | ------------------------ |
-| Python         | 3.10+                    |
+| Python         | 3.11+                    |
 | kailash-ml     | `pip install kailash-ml` |
 | sklearn        | For base model training  |
 | Prior chapters | 1-9                      |
@@ -48,11 +48,17 @@ Stacking uses a two-level architecture:
 1. **Base models** generate cross-validated predictions on the training set.
 2. **Meta-model** (e.g., LogisticRegression) learns to combine base predictions optimally.
 
-The meta-model class must be from the allowlist (sklearn prefix).
+The engine loads the meta-model by name, so only known libraries are allowed, such as sklearn, LightGBM, XGBoost, CatBoost, and PyTorch.
 
 ### Task Auto-Detection
 
-EnsembleEngine examines the target column. If it has few unique integer values, the task is classification. If it has many unique continuous values, the task is regression. This determines which metrics are computed.
+EnsembleEngine counts the different values in the target column. With 20 or fewer, the task is classification. With more than 20, it is regression. This determines which metrics are computed. A numeric target with only a few different values, such as a 1-to-5 rating, is therefore treated as classification.
+
+### Fitted Models Are Fitted Again
+
+`blend()` and `stack()` need models that are already fitted, because they score each one. They then fit fresh copies on their own training split to build the ensemble.
+
+Read `component_contributions` with care. It scores the models exactly as you passed them in. If you fitted them on every row, they have already seen the test rows, so their scores look too good. The scores in `metrics` are fair, because the engine fits the ensemble on its own training split.
 
 ## Key API Reference
 
@@ -181,8 +187,8 @@ reg_blend = engine.blend(
 | Empty model list for blend/stack | `ValueError`     | Provide at least one model          |
 | Invalid blend method             | `ValueError`     | Use `"soft"` or `"hard"`            |
 | Weight length mismatch           | `ValueError`     | Match weights count to models count |
-| Non-allowlisted meta_model_class | `ValueError`     | Use sklearn-prefixed classes        |
-| Passing unfitted models          | `AttributeError` | Call `.fit()` before ensembling     |
+| Non-allowlisted meta_model_class | `ValueError`     | Use a class from an allowed library |
+| Passing unfitted models          | `NotFittedError` | Call `.fit()` before ensembling     |
 
 ## Exercises
 

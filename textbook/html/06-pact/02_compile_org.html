@@ -243,7 +243,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 prevent mutation:</p>
 <div class="sourceCode" id="cb7"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    compiled.nodes[<span class="st">&quot;INJECTED&quot;</span>] <span class="op">=</span> some_node</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    compiled.nodes[<span class="st">&quot;INJECTED&quot;</span>] <span class="op">=</span> compiled.get_node(<span class="st">&quot;D1&quot;</span>)</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">TypeError</span>:</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Read-only: prevents runtime tampering</span></span></code></pre></div>
 <h3 id="step-8-compilation-errors">Step 8: Compilation Errors</h3>

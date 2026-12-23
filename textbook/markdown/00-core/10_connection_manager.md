@@ -41,6 +41,8 @@ ConnectionManager follows a strict three-phase lifecycle: create the instance wi
 - **How**: `async with conn.transaction() as tx:` -- use `tx.execute()` inside; commit on exit, rollback on exception
 - **When**: Use for any operation requiring multiple writes: transfers, multi-table updates, cascading inserts
 
+An `UPDATE` that matches no row is **not** an error. If you credit an account that does not exist, the transaction still commits, and the money is gone. After each `UPDATE`, check that it changed exactly one row, and raise an exception if it did not. The exception makes the transaction roll back.
+
 ### Concept 4: Infrastructure Stores
 
 ConnectionManager is the foundation for all database-backed infrastructure in Kailash. The infrastructure module provides specialized stores (event sourcing, checkpointing, dead-letter queues, execution history, idempotency) that each take a ConnectionManager and create their own tables.
@@ -57,7 +59,7 @@ ConnectionManager is the foundation for all database-backed infrastructure in Ka
 | `ConnectionManager()` | `url: str`                               | `ConnectionManager` | Create with a database URL                 |
 | `initialize()`        | --                                       | `None`              | Open the connection pool                   |
 | `close()`             | --                                       | `None`              | Release all resources (safe to call twice) |
-| `execute()`           | `query: str`, `*params`                  | `None`              | Run DDL/DML with dialect translation       |
+| `execute()`           | `query: str`, `*params`                  | cursor or `str`     | Run DDL/DML. SQLite: a cursor with `rowcount`. PostgreSQL: text such as `"UPDATE 1"` |
 | `fetch()`             | `query: str`, `*params`                  | `list[dict]`        | Query rows, returned as list of dicts      |
 | `fetchone()`          | `query: str`, `*params`                  | `dict or None`      | Query single row or None                   |
 | `transaction()`       | --                                       | Context manager     | Atomic multi-statement transaction         |
@@ -74,6 +76,8 @@ import asyncio
 from kailash.db import ConnectionManager, DatabaseType, detect_dialect
 
 # ── 1. Dialect detection ───────────────────────────────────────────
+# ConnectionManager auto-detects the database type from the URL.
+# Supported dialects: SQLite, PostgreSQL, MySQL.
 
 sqlite_dialect = detect_dialect("sqlite:///local.db")
 assert sqlite_dialect.database_type == DatabaseType.SQLITE
@@ -84,32 +88,46 @@ assert pg_dialect.database_type == DatabaseType.POSTGRESQL
 mysql_dialect = detect_dialect("mysql://user:pass@localhost/mydb")
 assert mysql_dialect.database_type == DatabaseType.MYSQL
 
+print(f"SQLite: {sqlite_dialect.database_type.value}")
+print(f"PostgreSQL: {pg_dialect.database_type.value}")
+print(f"MySQL: {mysql_dialect.database_type.value}")
+
 
 # ── 2. ConnectionManager lifecycle ─────────────────────────────────
+# Create with a URL, initialize to open the connection pool, then
+# close when done. Always use async — ConnectionManager is async-only.
+
 
 async def test_lifecycle():
+    """Demonstrate the basic lifecycle: create, initialize, close."""
     conn = ConnectionManager("sqlite:///:memory:")
 
     # Before initialize(), the pool is None
-    assert conn._pool is None
+    assert conn._pool is None, "Pool starts as None"
     assert conn.url == "sqlite:///:memory:"
     assert conn.dialect.database_type == DatabaseType.SQLITE
 
     # Initialize creates the connection pool
     await conn.initialize()
-    assert conn._pool is not None
+    assert conn._pool is not None, "Pool is created after initialize()"
 
     # Close releases all resources
     await conn.close()
-    assert conn._pool is None
+    assert conn._pool is None, "Pool is None after close()"
+
 
 asyncio.run(test_lifecycle())
+print("Lifecycle: create -> initialize -> close")
 
 
 # ── 3. Execute queries ─────────────────────────────────────────────
-# Use canonical ? placeholders — ConnectionManager translates them.
+# execute() runs DDL/DML statements with dialect placeholder translation.
+# Use canonical ? placeholders — ConnectionManager translates them to
+# the target dialect automatically ($1 for PostgreSQL, %s for MySQL).
+
 
 async def test_execute():
+    """Create a table, insert rows, query them."""
     conn = ConnectionManager("sqlite:///:memory:")
     await conn.initialize()
 
@@ -131,29 +149,41 @@ async def test_execute():
 
     # fetch() returns a list of dicts
     rows = await conn.fetch("SELECT * FROM users ORDER BY id")
-    assert len(rows) == 3
+    assert len(rows) == 3, "Three rows inserted"
     assert rows[0]["name"] == "Alice"
+    assert rows[1]["name"] == "Bob"
+    assert rows[2]["name"] == "Carol"
+    print(f"Fetched {len(rows)} users: {[r['name'] for r in rows]}")
 
     # fetch() with parameters
     high_scorers = await conn.fetch("SELECT * FROM users WHERE score > ?", 90.0)
-    assert len(high_scorers) == 2
+    assert len(high_scorers) == 2, "Alice and Carol score above 90"
+    print(f"High scorers: {[r['name'] for r in high_scorers]}")
 
     # fetchone() returns a single dict or None
     alice = await conn.fetchone("SELECT * FROM users WHERE name = ?", "Alice")
     assert alice is not None
     assert alice["score"] == 95.5
+    print(f"Alice: {alice}")
 
     nobody = await conn.fetchone("SELECT * FROM users WHERE name = ?", "Nobody")
-    assert nobody is None
+    assert nobody is None, "fetchone() returns None when no match"
+    print("fetchone() with no match returns None")
 
     await conn.close()
+
 
 asyncio.run(test_execute())
 
 
 # ── 4. Transactions ────────────────────────────────────────────────
+# transaction() provides an async context manager for multi-statement
+# atomic operations. On success, changes are committed. On exception,
+# changes are rolled back.
+
 
 async def test_transactions():
+    """Demonstrate commit and rollback behavior."""
     conn = ConnectionManager("sqlite:///:memory:")
     await conn.initialize()
 
@@ -163,16 +193,23 @@ async def test_transactions():
 
     # Successful transaction: transfer 25 from account 1 to account 2
     async with conn.transaction() as tx:
-        await tx.execute(
+        debit = await tx.execute(
             "UPDATE accounts SET balance = balance - ? WHERE id = ?", 25.0, 1
         )
-        await tx.execute(
+        credit = await tx.execute(
             "UPDATE accounts SET balance = balance + ? WHERE id = ?", 25.0, 2
         )
+        # An UPDATE that matches no row is not an error. Check that each one
+        # changed exactly one row, or money could vanish when an id is wrong.
+        # (On SQLite, execute() returns a cursor with a rowcount. PostgreSQL
+        # returns text such as "UPDATE 1" instead, so compare with that there.)
+        if debit.rowcount != 1 or credit.rowcount != 1:
+            raise ValueError("Transfer failed: account not found")
 
     rows = await conn.fetch("SELECT * FROM accounts ORDER BY id")
-    assert rows[0]["balance"] == 75.0
-    assert rows[1]["balance"] == 75.0
+    assert rows[0]["balance"] == 75.0, "Account 1 debited"
+    assert rows[1]["balance"] == 75.0, "Account 2 credited"
+    print(f"After transfer: {rows}")
 
     # Failed transaction: rollback on error
     try:
@@ -182,59 +219,142 @@ async def test_transactions():
             )
             raise ValueError("Simulated business logic error")
     except ValueError:
-        pass  # Transaction rolled back
+        pass  # Expected — transaction rolled back
 
     rows_after = await conn.fetch("SELECT * FROM accounts ORDER BY id")
     assert rows_after[0]["balance"] == 75.0, "Rollback preserved original balance"
+    print(f"After rollback: {rows_after}")
+
+    # Wrong recipient: account 99 does not exist. The debit works, but the
+    # credit changes no row. The check raises, so the debit is undone.
+    try:
+        async with conn.transaction() as tx:
+            debit = await tx.execute(
+                "UPDATE accounts SET balance = balance - ? WHERE id = ?", 25.0, 1
+            )
+            credit = await tx.execute(
+                "UPDATE accounts SET balance = balance + ? WHERE id = ?", 25.0, 99
+            )
+            assert credit.rowcount == 0, "No row changed, and no error either"
+            if debit.rowcount != 1 or credit.rowcount != 1:
+                raise ValueError("Transfer failed: account not found")
+        assert False, "The transfer should have been refused"
+    except ValueError:
+        pass  # Expected — no money was lost
+
+    account1 = await conn.fetchone("SELECT balance FROM accounts WHERE id = ?", 1)
+    assert account1["balance"] == 75.0, "Account 1 kept its money"
+
+    # Always use tx, not conn, inside the block. On SQLite, conn.execute()
+    # saves the open transaction at once. A later error cannot undo it.
+    try:
+        async with conn.transaction() as tx:
+            await tx.execute("UPDATE accounts SET balance = 0 WHERE id = ?", 2)
+            await conn.execute("UPDATE accounts SET balance = 1 WHERE id = ?", 1)
+            raise ValueError("Too late: the changes are already saved")
+    except ValueError:
+        pass
+
+    rows_wrong = await conn.fetch("SELECT balance FROM accounts ORDER BY id")
+    assert [r["balance"] for r in rows_wrong] == [1.0, 0.0], "Nothing was undone"
+    print("Using conn inside a transaction broke the rollback")
 
     await conn.close()
+
 
 asyncio.run(test_transactions())
 
 
 # ── 5. Uninitialized access raises RuntimeError ────────────────────
+# Calling execute/fetch/fetchone before initialize() raises RuntimeError
+# with a clear message.
+
 
 async def test_uninitialized():
+    """Verify that uninitialized access is caught."""
     conn = ConnectionManager("sqlite:///:memory:")
 
     try:
         await conn.execute("SELECT 1")
+        assert False, "Should have raised RuntimeError"
     except RuntimeError as e:
         assert "not initialized" in str(e).lower()
+        print(f"Uninitialized access caught: {e}")
+
+    try:
+        await conn.fetch("SELECT 1")
+        assert False, "Should have raised RuntimeError"
+    except RuntimeError as e:
+        print("fetch() also caught")
+
+    try:
+        await conn.fetchone("SELECT 1")
+        assert False, "Should have raised RuntimeError"
+    except RuntimeError as e:
+        print("fetchone() also caught")
+
 
 asyncio.run(test_uninitialized())
 
 
 # ── 6. Index creation helper ───────────────────────────────────────
+# create_index() wraps CREATE INDEX IF NOT EXISTS portably.
+
 
 async def test_create_index():
+    """Create an index on an existing table."""
     conn = ConnectionManager("sqlite:///:memory:")
     await conn.initialize()
 
     await conn.execute(
         "CREATE TABLE items (id INTEGER PRIMARY KEY, category TEXT, price REAL)"
     )
+    await conn.execute(
+        "INSERT INTO items (id, category, price) VALUES (?, ?, ?)", 1, "A", 10.0
+    )
 
-    # Idempotent — safe to call multiple times
+    # Create an index — idempotent, safe to call multiple times
     await conn.create_index("idx_items_category", "items", "category")
-    await conn.create_index("idx_items_category", "items", "category")
+    await conn.create_index(
+        "idx_items_category", "items", "category"
+    )  # No error on duplicate
 
+    # Verify the index works by querying
     rows = await conn.fetch("SELECT * FROM items WHERE category = ?", "A")
-    assert isinstance(rows, list)
+    assert len(rows) == 1
+    print("Index created and query works")
 
     await conn.close()
+
 
 asyncio.run(test_create_index())
 
 
 # ── 7. Infrastructure stores — the bigger picture ──────────────────
+# ConnectionManager is the foundation for all database-backed
+# infrastructure in Kailash. The infrastructure module provides:
+#
+#   DBEventStoreBackend   — Workflow event sourcing
+#   DBCheckpointStore     — Node-level checkpointing for recovery
+#   DBDeadLetterQueue     — Failed message storage
+#   DBExecutionStore      — Workflow execution history
+#   DBIdempotencyStore    — Exactly-once execution guarantees
+#   StoreFactory          — Auto-detects URL and creates all stores
+#
+# Each store takes a ConnectionManager and calls initialize() to
+# create its own tables.
 
 from kailash.infrastructure import StoreFactory
 
+
 async def test_store_factory():
+    """Show how StoreFactory wraps ConnectionManager."""
+    # StoreFactory auto-detects the database from environment or URL.
+    # Here we use the explicit URL constructor for demonstration.
     conn = ConnectionManager("sqlite:///:memory:")
     await conn.initialize()
 
+    # The infrastructure stores all accept a ConnectionManager
     from kailash.infrastructure import DBEventStoreBackend, DBExecutionStore
 
     event_store = DBEventStoreBackend(conn)
@@ -243,12 +363,18 @@ async def test_store_factory():
     exec_store = DBExecutionStore(conn)
     await exec_store.initialize()
 
+    print("Infrastructure stores initialized on shared ConnectionManager")
+
     await conn.close()
+
 
 asyncio.run(test_store_factory())
 
 
 # ── 8. Placeholder translation ─────────────────────────────────────
+# The dialect layer translates canonical ? placeholders to the target
+# dialect's format. This means you write queries once and they work
+# across SQLite, PostgreSQL, and MySQL.
 
 from kailash.db import SQLiteDialect, PostgresDialect, MySQLDialect
 
@@ -264,21 +390,28 @@ mysql_translated = mysql_d.translate_query(query)
 
 # SQLite keeps ? as-is
 assert "?" in sqlite_translated
+print(f"SQLite:      {sqlite_translated}")
 
 # PostgreSQL uses $1, $2, ...
 assert "$1" in pg_translated and "$2" in pg_translated
+print(f"PostgreSQL:  {pg_translated}")
 
 # MySQL uses %s
 assert "%s" in mysql_translated
-
+print(f"MySQL:       {mysql_translated}")
 
 # ── 9. Double close is safe ────────────────────────────────────────
+# Calling close() on an already-closed ConnectionManager is a no-op.
+
 
 async def test_double_close():
+    """Verify that double-close does not raise."""
     conn = ConnectionManager("sqlite:///:memory:")
     await conn.initialize()
     await conn.close()
-    await conn.close()  # No error
+    await conn.close()  # Should not raise
+    print("Double close is safe")
+
 
 asyncio.run(test_double_close())
 
@@ -293,7 +426,7 @@ print("PASS: 00-core/10_connection_manager")
 
 3. **Execute and fetch**: `execute()` runs DDL/DML statements. `fetch()` returns rows as a list of dicts. `fetchone()` returns one dict or `None`. All methods translate `?` placeholders to the target dialect automatically.
 
-4. **Transactions**: `async with conn.transaction() as tx:` provides atomic multi-statement execution. Use `tx.execute()` inside the block. On success, changes commit. On any exception, changes roll back -- the database returns to its prior state.
+4. **Transactions**: `async with conn.transaction() as tx:` provides atomic multi-statement execution. Use `tx.execute()` inside the block. On success, changes commit. On any exception, changes roll back -- the database returns to its prior state. The transfer checks `rowcount` after each `UPDATE`, so a wrong account number cannot make money disappear.
 
 5. **Uninitialized guard**: Calling `execute()`, `fetch()`, or `fetchone()` before `initialize()` raises `RuntimeError` with a clear message. This prevents silent failures from forgotten initialization.
 
@@ -312,13 +445,14 @@ print("PASS: 00-core/10_connection_manager")
 | Forgetting `await conn.initialize()`          | Always initialize before queries            | Operations on an uninitialized manager raise `RuntimeError`                                 |
 | Using `$1` or `%s` placeholders directly      | Use canonical `?` placeholders              | Dialect translation handles the conversion; hardcoded placeholders break on other databases |
 | Not using transactions for multi-write ops    | `async with conn.transaction() as tx:`      | Without transactions, a failure between writes leaves data inconsistent                     |
-| Calling `conn.execute()` inside a transaction | Use `tx.execute()` (the transaction object) | `conn.execute()` runs outside the transaction, bypassing atomicity                          |
+| Calling `conn.execute()` inside a transaction | Use `tx.execute()` (the transaction object) | On SQLite, `conn.execute()` saves the open transaction at once, so a later error cannot undo it. On other databases it runs outside the transaction |
+| Not checking how many rows changed            | Raise an error unless `rowcount == 1`       | An `UPDATE` that matches no row succeeds silently                                           |
 
 ## Exercises
 
 1. Create a ConnectionManager with an in-memory SQLite database. Create a `products` table, insert three rows, and use `fetch()` with a `WHERE` clause to query products above a price threshold.
 
-2. Write a transaction that transfers a quantity from one inventory item to another. Simulate a failure mid-transaction and verify the rollback preserves the original quantities.
+2. Write a transaction that transfers a quantity from one inventory item to another. Raise an error if either `UPDATE` does not change exactly one row. Simulate a failure mid-transaction and verify the rollback preserves the original quantities.
 
 3. Use `detect_dialect()` to inspect the placeholder translation for all three supported databases. Write a helper function that logs the translated query for debugging purposes.
 
@@ -329,9 +463,10 @@ print("PASS: 00-core/10_connection_manager")
 - Use canonical `?` placeholders; dialect translation to `$1`/`%s` is automatic
 - `fetch()` returns list of dicts; `fetchone()` returns one dict or None
 - Transactions provide atomic multi-statement execution with automatic rollback on error
+- Check the row count after every `UPDATE`: matching no row is not an error
 - Infrastructure stores (event sourcing, checkpointing, etc.) are built on ConnectionManager
 - Double-close is safe; uninitialized access raises a clear RuntimeError
 
 ## Next Chapter
 
-This concludes the Core SDK section. Continue to [Section 01: DataFlow](../01-dataflow/) for zero-config database operations, or jump to [Section 03: Kaizen](../03-kaizen/) for the AI agent framework.
+This concludes the Core SDK section. Continue to [Section 01: DataFlow](../01-dataflow/01_dataflow_model.md) for zero-config database operations, or jump to [Section 03: Kaizen](../03-kaizen/01_signatures.md) for the AI agent framework.

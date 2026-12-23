@@ -31,7 +31,14 @@ from kailash_align import (
 )
 from kailash_align.method_registry import METHOD_REGISTRY
 
-model_id = os.environ.get("DEFAULT_LLM_MODEL", "meta-llama/Llama-3.1-8B")
+# Fine-tuning needs a Hugging Face model id, so this is not the same setting
+# as the chat model in DEFAULT_LLM_MODEL. This tutorial does not load it.
+model_id = os.environ.get("SFT_BASE_MODEL", "TinyLlama/TinyLlama-1.1B-Chat-v1.0")
+
+# Before you start: this chapter teaches the settings. With the versions of
+# this textbook, training itself stops with an error for every method. See
+# 01_alignment_config.py, section 12. ORPO and Online DPO do not even have a
+# trainer in the main TRL package (section 9 below).
 
 # ── 1. KTOConfig — Unpaired binary feedback ────────────────────────
 # KTO works with (prompt, completion, label) triples instead of
@@ -256,5 +263,18 @@ for method in ("kto", "orpo", "grpo", "rloo", "online_dpo"):
     cfg = AlignmentConfig(method=method, base_model_id=model_id)
     sub = getattr(cfg, method)
     assert sub is not None, f"{method} config should be auto-created"
+
+# ── 9. ORPO and Online DPO have no trainer here ─────────────────────
+# The config objects exist, but TRL 1.0 does not have these trainers in its
+# main package. If you have preference pairs, use DPO instead of ORPO. If
+# you have reward functions, use GRPO instead of Online DPO.
+
+for method in ("orpo", "online_dpo"):
+    cfg = AlignmentConfig(method=method, base_model_id=model_id)
+    try:
+        cfg.get_method_config(method).to_trl_config(output_dir="unused")
+        assert False, f"{method} has a trainer now, so update this section"
+    except ImportError as e:
+        assert "cannot import name" in str(e)
 
 print("PASS: 07-align/05_advanced_methods")

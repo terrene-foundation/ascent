@@ -33,10 +33,10 @@
 <p>Server-Sent Events (SSE) provide one-way real-time streaming from
 server to client over HTTP. Nexus uses SSE to stream EventBus events to
 browser dashboards, monitoring tools, and other clients. This chapter
-covers the <code>register_sse_endpoint()</code> function, the
-<code>EventBus</code> class, event publishing and subscription, and how
-SSE filtering works. SSE is the bridge between Nexus’s internal event
-system and external consumers.</p>
+covers the <code>register_sse_endpoint()</code> function and its limits,
+the <code>EventBus</code> class, event publishing and subscription, and
+how SSE filtering works. SSE is the bridge between Nexus’s internal
+event system and external consumers.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Completed Chapters 1-3 (Nexus basics, HTTP/MCP transports)</li>
@@ -57,10 +57,17 @@ and asynchronous consumers (SSE endpoint, subscribers). The bus
 maintains a bounded history (default 256 events) and supports filtered
 subscriptions.</p>
 <h3 id="why-is-sse-opt-in">Why Is SSE Opt-In?</h3>
-<p>SSE requires an active EventBus dispatch loop and adds an HTTP
-endpoint. Not every application needs real-time event streaming, so SSE
-is registered explicitly via
-<code>register_sse_endpoint(app)</code>.</p>
+<p>SSE adds an HTTP endpoint, and it needs a running EventBus. Not every
+application needs real-time event streaming, so you turn it on
+yourself.</p>
+<blockquote>
+<p><strong>Known problems in this version:</strong>
+<code>register_sse_endpoint(app)</code> adds
+<code>GET /events/stream</code>, but this route answers every request
+with a 422 error. Also, <code>app.start()</code> does not start the
+EventBus. Step 8 shows both problems, and a small route of your own that
+works.</p>
+</blockquote>
 <h2 id="key-api">Key API</h2>
 <table>
 <colgroup>
@@ -82,7 +89,7 @@ is registered explicitly via
 <td><code>register_sse_endpoint(app)</code></td>
 <td><code>app: Nexus</code></td>
 <td><code>None</code></td>
-<td>Add <code>GET /events/stream</code> to the HTTP transport</td>
+<td>Add <code>GET /events/stream</code> (answers 422: see Step 8)</td>
 </tr>
 <tr>
 <td><code>EventBus.sse_url()</code></td>
@@ -161,8 +168,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Nexus(api_port<span class="op">=</span><span class="dv">8000</span>, enable_durability<span class="op">=</span><span class="va">False</span>)</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>register_sse_endpoint(app)</span></code></pre></div>
-<p>This adds <code>GET /events/stream</code> to the HTTP transport. The
-endpoint streams events from the EventBus in SSE format.</p>
+<p>This adds the route <code>GET /events/stream</code>. It should stream
+events from the EventBus in SSE format, but in this version it answers
+with a 422 error. Step 8 shows a route that works.</p>
 <h3 id="step-2-eventbus-sse-url">Step 2: EventBus SSE URL</h3>
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus.events <span class="im">import</span> EventBus</span>
@@ -229,8 +237,102 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>history_filtered <span class="op">=</span> bus.get_history(event_type<span class="op">=</span><span class="st">&quot;handler.called&quot;</span>, limit<span class="op">=</span><span class="dv">10</span>)</span></code></pre></div>
 <p><code>get_history()</code> reads from the internal bounded deque with
-optional filters. The history is populated by the dispatch loop in
-production.</p>
+optional filters. The dispatch loop fills the history, so it stays empty
+until <code>bus.start()</code> runs.</p>
+<h3 id="step-8-make-the-stream-work">Step 8: Make the Stream Work</h3>
+<p>First see the problem. This function asks the built-in route for its
+status code, inside this process:</p>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> httpx</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> answer_of_built_in_route() <span class="op">-&gt;</span> <span class="bu">int</span>:</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Ask GET /events/stream for its status code, without opening a port.&quot;&quot;&quot;</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> run() <span class="op">-&gt;</span> <span class="bu">int</span>:</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>        transport <span class="op">=</span> httpx.ASGITransport(app<span class="op">=</span>app.fastapi_app)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">async</span> <span class="cf">with</span> httpx.AsyncClient(</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>            transport<span class="op">=</span>transport, base_url<span class="op">=</span><span class="st">&quot;http://localhost&quot;</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>        ) <span class="im">as</span> client:</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>            response <span class="op">=</span> <span class="cf">await</span> client.get(<span class="st">&quot;/events/stream&quot;</span>)</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> response.status_code</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> asyncio.run(asyncio.wait_for(run(), timeout<span class="op">=</span><span class="dv">10</span>))</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> answer_of_built_in_route() <span class="op">==</span> <span class="dv">422</span>  <span class="co"># An error, not a stream</span></span></code></pre></div>
+<p>So add your own route, and start the bus together with the
+server:</p>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> contextlib <span class="im">import</span> asynccontextmanager</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nexus.sse <span class="im">import</span> _sse_generator</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.requests <span class="im">import</span> Request</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.responses <span class="im">import</span> StreamingResponse</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> add_live_events(app: Nexus, path: <span class="bu">str</span> <span class="op">=</span> <span class="st">&quot;/events/live&quot;</span>) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Add a working SSE route, and run the EventBus with the server.&quot;&quot;&quot;</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> live_events(request: Request) <span class="op">-&gt;</span> StreamingResponse:</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>        event_type <span class="op">=</span> request.query_params.get(<span class="st">&quot;event_type&quot;</span>)</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>        stream <span class="op">=</span> _sse_generator(app, event_type<span class="op">=</span>event_type)</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> StreamingResponse(stream, media_type<span class="op">=</span><span class="st">&quot;text/event-stream&quot;</span>)</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>    server <span class="op">=</span> app.fastapi_app</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>    server.add_api_route(path, live_events, methods<span class="op">=</span>[<span class="st">&quot;GET&quot;</span>], response_model<span class="op">=</span><span class="va">None</span>)</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>    <span class="co"># The lifespan is the code that a server runs when it starts and stops</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    original_lifespan <span class="op">=</span> server.router.lifespan_context</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">@asynccontextmanager</span></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> lifespan_with_bus(server_app):</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">async</span> <span class="cf">with</span> original_lifespan(server_app) <span class="im">as</span> state:</span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a>            <span class="cf">await</span> app._event_bus.start()</span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>            <span class="cf">try</span>:</span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>                <span class="cf">yield</span> state</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a>            <span class="cf">finally</span>:</span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a>                <span class="cf">await</span> app._event_bus.stop()</span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a>    server.router.lifespan_context <span class="op">=</span> lifespan_with_bus</span></code></pre></div>
+<p>Call <code>add_live_events(app)</code> before
+<code>app.start()</code>. Clients then connect to
+<code>GET /events/live</code>, or to
+<code>GET /events/live?event_type=handler.called</code> for one type of
+event.</p>
+<p>This check runs the startup steps of an app without opening a port.
+Without <code>add_live_events()</code>, the event is not delivered:</p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> events_delivered(live: <span class="bu">bool</span>) <span class="op">-&gt;</span> <span class="bu">int</span>:</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Run an app&#39;s startup steps, publish one event, count what arrives.&quot;&quot;&quot;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    demo <span class="op">=</span> Nexus(enable_durability<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> live:</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>        add_live_events(demo)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="st">&quot;/events/live&quot;</span> <span class="kw">in</span> [route.path <span class="cf">for</span> route <span class="kw">in</span> demo.fastapi_app.routes]</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> run() <span class="op">-&gt;</span> <span class="bu">int</span>:</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>        inbox <span class="op">=</span> demo._event_bus.subscribe()  <span class="co"># The SSE generator does the same</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>        server <span class="op">=</span> demo.fastapi_app</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">async</span> <span class="cf">with</span> server.router.lifespan_context(server):</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>            demo._event_bus.publish(event)</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>            <span class="cf">await</span> asyncio.sleep(<span class="fl">0.2</span>)</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> inbox.qsize()</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> asyncio.run(run())</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> events_delivered(live<span class="op">=</span><span class="va">False</span>) <span class="op">==</span> <span class="dv">0</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> events_delivered(live<span class="op">=</span><span class="va">True</span>) <span class="op">==</span> <span class="dv">1</span></span></code></pre></div>
+<blockquote>
+<p><strong>Security warning:</strong> everyone who can reach the port
+can read this stream. Before you publish private data, add a login check
+(Chapter 6).</p>
+</blockquote>
+<blockquote>
+<p><strong>In a notebook:</strong> <code>asyncio.run()</code> fails
+there, because a notebook already runs an event loop. Run this step as a
+<code>.py</code> file.</p>
+</blockquote>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -252,9 +354,14 @@ production.</p>
 <td>Run the dispatch loop or check the queue directly</td>
 </tr>
 <tr>
-<td>Forgetting to call <code>register_sse_endpoint(app)</code></td>
-<td>No SSE endpoint is created</td>
-<td>SSE is opt-in; register explicitly</td>
+<td>Relying on <code>register_sse_endpoint(app)</code></td>
+<td><code>/events/stream</code> answers 422</td>
+<td>Add your own route, as in Step 8</td>
+</tr>
+<tr>
+<td>Not starting the EventBus</td>
+<td>Clients connect but get no events</td>
+<td>Start it with the server, as in Step 8</td>
 </tr>
 <tr>
 <td>Not handling SSE keepalives</td>
@@ -288,7 +395,10 @@ survive, demonstrating the bounded deque behavior.</p></li>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
 <li><code>register_sse_endpoint(app)</code> adds
-<code>GET /events/stream</code> for real-time event streaming.</li>
+<code>GET /events/stream</code>, but in this version the route answers
+422. Add your own route.</li>
+<li><code>app.start()</code> does not start the EventBus. Start it with
+the server.</li>
 <li><code>EventBus.sse_url()</code> returns the canonical SSE path
 <code>"/events/stream"</code>.</li>
 <li>Events are published via <code>bus.publish()</code> (sync,
@@ -297,8 +407,8 @@ thread-safe).</li>
 comments.</li>
 <li>Optional <code>?event_type=</code> query parameter enables
 server-side filtering.</li>
-<li>EventBus stores bounded history (default 256 events) with LRU
-eviction.</li>
+<li>EventBus stores bounded history (default 256 events) and drops the
+oldest first.</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p><a href="05_middleware.html">Chapter 5: Middleware</a> – Add middleware

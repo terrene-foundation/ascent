@@ -2,7 +2,7 @@
 
 ## Overview
 
-Multi-tenant applications serve multiple organizations from a single deployment, and each tenant's data must be isolated. DataFlow's `TenantContextSwitch` provides **sync and async context managers** that set the active tenant for a block of code, automatically restore the previous context on exit (even after exceptions), and enforce tenant registration and lifecycle rules. This chapter teaches you how to register tenants, switch contexts, nest switches, deactivate tenants, and monitor switching statistics.
+Multi-tenant applications serve multiple organizations from a single deployment, and each tenant's data must be kept apart. DataFlow's `TenantContextSwitch` provides **sync and async context managers** that set the active tenant for a block of code, automatically restore the previous context on exit (even after exceptions), and enforce tenant registration and lifecycle rules. A switch does not filter your queries: you must do that yourself. This chapter teaches you how to register tenants, switch contexts, nest switches, deactivate tenants, and use the current tenant to filter your queries.
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ Multi-tenant applications serve multiple organizations from a single deployment,
 The `TenantContextSwitch` is accessed via `db.tenant_context`. It manages a registry of tenants and provides context managers (`switch()` for sync, `aswitch()` for async) that set the active tenant for the duration of a code block.
 
 - **What**: A manager that tracks registered tenants and provides safe context-switching between them
-- **Why**: Without explicit tenant context, queries could accidentally return or modify another tenant's data. Context managers guarantee that the tenant is set on entry and restored on exit
+- **Why**: Your code needs to know which tenant it is working for. Context managers guarantee that the tenant is set on entry and restored on exit
 - **How**: Uses Python's `contextvars` module to store the current tenant ID. Context managers save the current value, set the new one, and restore the original on exit -- even if an exception occurs
 - **When**: Use tenant context switching in any multi-tenant application -- SaaS platforms, shared infrastructure, white-label products
 
@@ -43,6 +43,19 @@ Context switches nest correctly. If you switch to tenant A, then switch to tenan
 
 Tenants can be deactivated with `ctx.deactivate_tenant(id)` and reactivated with `ctx.activate_tenant(id)`. A deactivated tenant remains registered but cannot be switched to -- attempts raise `ValueError`. This is useful for suspending tenants without losing their configuration.
 
+### Concept 6: Keeping the Data Apart
+
+> **Warning**: a switch alone does **not** separate the data. In this version, `list()` and `count()` return the records of all tenants, even inside a switch, and even with `DataFlow(multi_tenant=True)`.
+
+Do two things yourself:
+
+1. Save `tenant_id` with every record.
+2. Filter every `list()` and `count()` by `tenant_id`.
+
+Take the value from `ctx.require_tenant()`, never from what a user typed. Test it: create records for two tenants and check that each sees only its own.
+
+Calls that use an id (`read()`, `update()`, `delete()`) do not work inside a switch on SQLite in this version. `read()` raises an error. `update()` and `delete()` change nothing, although `delete()` returns `True`.
+
 ### Key API
 
 | Method / Property            | Parameters                                      | Returns                | Description                                       |
@@ -66,7 +79,8 @@ Tenants can be deactivated with `ctx.deactivate_tenant(id)` and reactivated with
 ## Code Walkthrough
 
 ```python
-from __future__ import annotations
+# (Do not add "from __future__ import annotations" here: DataFlow needs the
+# real field types. See 01_dataflow_model.py.)
 
 import asyncio
 import os
@@ -76,11 +90,15 @@ from dataflow import DataFlow, TenantContextSwitch, TenantInfo, get_current_tena
 
 # -- Setup -------------------------------------------------------------------
 
-db_path = os.path.join(tempfile.gettempdir(), "textbook_dataflow_08.db")
-db = DataFlow(database_url=f"sqlite:///{db_path}")
+tmp_dir = tempfile.TemporaryDirectory()
+db_path = os.path.join(tmp_dir.name, "textbook_dataflow_08.db")
+# cache_enabled=False: always read the real data (see 02_express_crud.py)
+db = DataFlow(database_url=f"sqlite:///{db_path}", cache_enabled=False)
 
 @db.model
 class Project:
+    id: str
+    tenant_id: str
     name: str
     status: str = "active"
 
@@ -90,7 +108,8 @@ async def main():
     # -- 1. ACCESS -- db.tenant_context property -----------------------------
     # TenantContextSwitch is accessed via db.tenant_context.
     # It provides sync and async context managers for safely switching
-    # between tenant contexts with guaranteed isolation.
+    # between tenant contexts. It only remembers who the current tenant is.
+    # It does not reliably filter your queries (see section 13).
 
     ctx = db.tenant_context
     assert isinstance(ctx, TenantContextSwitch)
@@ -280,15 +299,47 @@ async def main():
     assert ctx.get_current_tenant() is None
     print("Exception safety: context restored after error")
 
+    # -- 13. Keeping the data apart ------------------------------------------
+    # A switch alone does NOT separate the data. In this version, list() and
+    # count() return the records of all tenants, even inside a switch, and
+    # even with DataFlow(multi_tenant=True). So do two things yourself:
+    #   - save tenant_id with every record
+    #   - filter every list() and count() by tenant_id
+    # Take the value from require_tenant(), never from what a user typed.
+
+    for tenant in ("acme", "globex"):
+        with ctx.switch(tenant):
+            await db.express.create(
+                "Project",
+                {
+                    "id": f"{tenant}-1",
+                    "tenant_id": ctx.require_tenant(),
+                    "name": f"Plan of {tenant}",
+                },
+            )
+
+    with ctx.switch("globex"):
+        everyone = await db.express.list("Project")
+        assert len(everyone) == 2, "Without a filter, globex also sees acme!"
+
+        only_mine = {"tenant_id": ctx.require_tenant()}
+        own = await db.express.list("Project", filter=only_mine)
+        assert [p["id"] for p in own] == ["globex-1"], "Only its own project"
+        assert await db.express.count("Project", filter=only_mine) == 1
+
+        # Calls that use an id do not work inside a switch on SQLite in this
+        # version: read() raises an error, and update() and delete() change
+        # nothing, although delete() returns True. Always check the result.
+        report = await db.express.update("Project", "globex-1", {"name": "New"})
+        assert report["rows_affected"] == 0, "Nothing changed"
+    print("Data kept apart by filtering on tenant_id")
+
     # -- Cleanup -------------------------------------------------------------
-    await db.stop()
+    await db.close_async()
 
 asyncio.run(main())
 
-try:
-    os.unlink(db_path)
-except OSError:
-    pass
+tmp_dir.cleanup()
 
 print("PASS: 01-dataflow/08_multi_tenant")
 ```
@@ -319,10 +370,13 @@ print("PASS: 01-dataflow/08_multi_tenant")
 
 12. **Exception safety**: Even when an exception occurs inside a nested switch, the context manager restores the previous tenant. This guarantees that errors never corrupt the tenant context.
 
+13. **Keeping the data apart**: Both tenants save a project with their `tenant_id`. Inside the `globex` switch, `list()` without a filter returns both projects. With `filter={"tenant_id": ctx.require_tenant()}`, it returns only the project of `globex`.
+
 ## Common Mistakes
 
 | Mistake                                         | Correct Pattern                                              | Why                                                                                            |
 | ----------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Relying on `switch()` to filter queries         | Save `tenant_id` and filter every `list()` and `count()` by it | A switch only remembers the tenant. Without a filter, one tenant sees the data of all others. |
 | Setting tenant context with a global variable   | Use `ctx.switch()` or `ctx.aswitch()` context managers       | Global variables are not restored on exit or exception. Context managers guarantee cleanup.    |
 | Switching without registering first             | Call `ctx.register_tenant(id, name)` before `ctx.switch(id)` | Unregistered tenant IDs raise `ValueError`. Registration is required for safety.               |
 | Using `switch()` in async code                  | Use `aswitch()` in `async def` functions                     | `switch()` is synchronous. In async code, `aswitch()` integrates correctly with `contextvars`. |
@@ -330,13 +384,14 @@ print("PASS: 01-dataflow/08_multi_tenant")
 
 ## Exercises
 
-1. Register three tenants and write a loop that switches to each tenant in sequence, creates a `Project` record, and prints the current tenant inside each switch. Verify that no tenant context leaks between iterations.
-2. Write a function decorated with `require_tenant()` at the top that creates a record. Call it both inside and outside a `switch()` block to verify the enforcement behavior.
+1. Register three tenants and write a loop that switches to each tenant in sequence, creates a `Project` record with the right `tenant_id`, and lists only the projects of that tenant. Verify that no tenant sees another tenant's project.
+2. Write a function that calls `ctx.require_tenant()` first and then creates a record. Call it both inside and outside a `switch()` block to verify the enforcement behavior.
 3. Deactivate a tenant, attempt to switch to it (catching the error), reactivate it, and switch successfully. Print the stats before and after the full cycle.
 
 ## Key Takeaways
 
-- `db.tenant_context` provides the `TenantContextSwitch` for multi-tenant isolation
+- `db.tenant_context` provides the `TenantContextSwitch`, which tracks the current tenant
+- A switch does not filter queries: save `tenant_id` and filter every `list()` and `count()` by it
 - Tenants must be registered before they can be switched to
 - `switch()` and `aswitch()` are sync/async context managers that guarantee context restoration on exit
 - Nested switches form a proper stack -- inner exit restores the outer tenant, not None

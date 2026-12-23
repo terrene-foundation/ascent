@@ -34,16 +34,18 @@ Multi-Agent Orchestration Patterns</h1>
 <h2 id="overview">Overview</h2>
 <p>Kailash Kaizen provides five formal multi-agent coordination
 patterns, each implementing a distinct collaboration model. All patterns
-inherit from <code>BaseMultiAgentPattern</code> and provide a uniform
-<code>execute()</code> interface. This chapter teaches you how to choose
-between supervisor-worker delegation, democratic consensus, adversarial
-debate, sequential handoff, and staged pipeline – and when each pattern
-is the right tool.</p>
+inherit from <code>BaseMultiAgentPattern</code>, and each has a
+<code>create_*()</code> function that builds its agents for you. No API
+key is needed here: we build each pattern and look at its agents.
+Comments show the calls that need a real model. This chapter teaches you
+how to choose between supervisor-worker delegation, democratic
+consensus, adversarial debate, tiered handoff, and staged pipeline – and
+when each pattern is the right tool.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Python 3.10+ installed</li>
-<li>Kailash Kaizen installed
-(<code>pip install kailash-kaizen</code>)</li>
+<li>Kaizen Agents installed (<code>pip install kaizen-agents</code>;
+this also installs Kailash Kaizen)</li>
 <li>Completion of Chapters 1-9 (all individual agent types,
 GovernedSupervisor, Pipeline, ToT)</li>
 <li>Understanding of multi-agent composition from Chapter 8
@@ -53,55 +55,54 @@ GovernedSupervisor, Pipeline, ToT)</li>
 <h3 id="concept-1-basemultiagentpattern">Concept 1:
 BaseMultiAgentPattern</h3>
 <p>All orchestration patterns inherit from
-<code>BaseMultiAgentPattern</code>, which provides agent registration,
-execution lifecycle management, and result aggregation. This base class
-ensures that every pattern – regardless of its coordination model – has
-the same interface: register agents, call <code>execute()</code>, get
-results.</p>
+<code>BaseMultiAgentPattern</code>, which gives every pattern the same
+basic methods: who takes part, where the agents leave their results, and
+whether the pattern is complete. The method that runs the pattern is
+different for each one.</p>
 <ul>
 <li><strong>What</strong>: An abstract base class that defines the
 contract for all multi-agent patterns</li>
-<li><strong>Why</strong>: A uniform interface makes patterns
-interchangeable – you can swap supervisor-worker for consensus without
-changing the calling code</li>
-<li><strong>How</strong>: Subclass <code>BaseMultiAgentPattern</code>,
-implement the coordination logic, call <code>execute(task)</code> to
-run</li>
+<li><strong>Why</strong>: You can inspect any pattern in the same way
+with <code>get_agents()</code>, <code>get_agent_ids()</code> and
+<code>validate_pattern()</code></li>
+<li><strong>How</strong>: Subclass <code>BaseMultiAgentPattern</code>
+and add your own method that runs the agents</li>
 <li><strong>When</strong>: When building a new coordination pattern that
 is not covered by the five built-in ones</li>
 </ul>
 <h3 id="concept-2-supervisor-worker-pattern">Concept 2:
 Supervisor-Worker Pattern</h3>
-<p>A supervisor agent delegates tasks to specialized worker agents, then
-aggregates their results. The supervisor decides what to delegate (using
-LLM reasoning, not code conditionals), and workers execute
-independently. A coordinator handles task distribution.</p>
+<p>A supervisor agent splits a request into tasks. Worker agents do the
+tasks. The supervisor then combines the results. A coordinator watches
+progress.</p>
 <ul>
-<li><strong>What</strong>: One supervisor + N workers, where the
-supervisor plans and workers execute</li>
+<li><strong>What</strong>: One supervisor + N workers + one coordinator,
+where the supervisor plans and workers execute</li>
 <li><strong>Why</strong>: Complex analysis benefits from specialist
 decomposition – one agent cannot be expert at everything</li>
 <li><strong>How</strong>:
-<code>create_supervisor_worker_pattern(supervisor, workers)</code>
-creates the pattern; <code>execute(task)</code> runs it</li>
+<code>create_supervisor_worker_pattern(num_workers=2)</code> builds the
+team; <code>delegate()</code>, <code>execute_task()</code> and
+<code>aggregate_results()</code> run it</li>
 <li><strong>When</strong>: When a task naturally decomposes into
 specialist sub-tasks (e.g., data analysis split across data analyst,
 model builder, and evaluator)</li>
 </ul>
 <h3 id="concept-3-consensus-pattern">Concept 3: Consensus Pattern</h3>
-<p>Multiple agents propose solutions, vote on each other’s proposals,
-and an aggregator synthesizes the final decision. This is democratic
+<p>One agent makes a proposal, several agents vote on it, and an
+aggregator reports the final decision. This is democratic
 decision-making for high-stakes scenarios where no single agent’s
 judgment should be definitive.</p>
 <ul>
-<li><strong>What</strong>: Proposers generate solutions, voters rank
-them, an aggregator produces the final verdict</li>
+<li><strong>What</strong>: One proposer, N voters, and one aggregator
+that reports the verdict</li>
 <li><strong>Why</strong>: High-stakes decisions (model selection, risk
 assessment) benefit from diverse perspectives and democratic
 validation</li>
 <li><strong>How</strong>:
-<code>create_consensus_pattern(proposers, voters, aggregator)</code>
-sets up the pattern</li>
+<code>create_consensus_pattern(num_voters=3)</code> or
+<code>create_consensus_pattern(voter_perspectives=[...])</code> sets up
+the pattern</li>
 <li><strong>When</strong>: When the cost of a wrong decision is high and
 multiple independent perspectives reduce risk</li>
 </ul>
@@ -116,30 +117,31 @@ argumentation rounds</li>
 <li><strong>Why</strong>: Adversarial challenge reveals weaknesses that
 collaborative agents miss – if an argument survives opposition, it is
 more robust</li>
-<li><strong>How</strong>:
-<code>create_debate_pattern(proponent, opponent, judge, rounds=3)</code>
-creates the debate</li>
+<li><strong>How</strong>: <code>create_debate_pattern()</code> creates
+the agents; <code>debate(topic, rounds=2)</code> runs the debate</li>
 <li><strong>When</strong>: Risk assessment, policy review, production
 readiness evaluation – any decision where devil’s advocacy adds
 value</li>
 </ul>
 <h3 id="concept-5-handoff-and-sequential-pipeline-patterns">Concept 5:
 Handoff and Sequential Pipeline Patterns</h3>
-<p>Two sequential patterns for ordered execution.
-<strong>Handoff</strong> passes work between specialists in a relay-race
-fashion, where each agent handles one phase. <strong>Sequential
-Pipeline</strong> is similar but uses stage-level processing signatures
-with explicit input/output transformation at each stage.</p>
+<p>Two patterns that use agents in a fixed order.
+<strong>Handoff</strong> arranges agents in tiers, like a support desk.
+Tier 1 looks at the task first. If it cannot handle the task, the next
+tier gets it. <strong>Sequential Pipeline</strong> runs every stage in
+order, and each stage gets the output of the stage before it.</p>
 <ul>
-<li><strong>What</strong>: Ordered agent chains where work flows from
-one specialist to the next</li>
-<li><strong>Why</strong>: Many real-world workflows are inherently
-sequential – ML pipelines (data prep, feature engineering, training,
-evaluation), document processing, approval chains</li>
-<li><strong>How</strong>: <code>create_handoff_pattern(agents)</code> or
-<code>create_sequential_pipeline(stages)</code> creates the chain</li>
-<li><strong>When</strong>: When each step requires a different
-specialization and order matters</li>
+<li><strong>What</strong>: Handoff stops at the first tier that can do
+the task; a pipeline always runs all stages</li>
+<li><strong>Why</strong>: Handoff saves strong, costly models for hard
+tasks. Pipelines fit work with fixed steps, such as document
+processing</li>
+<li><strong>How</strong>:
+<code>create_handoff_pattern(num_tiers=3)</code> creates the tiers;
+<code>create_sequential_pipeline()</code> with <code>add_stage()</code>
+creates the pipeline</li>
+<li><strong>When</strong>: Use handoff when tasks differ in difficulty;
+use a pipeline when every task needs the same steps</li>
 </ul>
 <h3 id="key-api">Key API</h3>
 <table>
@@ -172,7 +174,8 @@ specialization and order matters</li>
 </tr>
 <tr>
 <td><code>create_supervisor_worker_pattern()</code></td>
-<td><code>supervisor</code>, <code>workers: list</code></td>
+<td><code>num_workers</code>, <code>llm_provider</code>,
+<code>model</code></td>
 <td><code>SupervisorWorkerPattern</code></td>
 <td>Factory for supervisor-worker</td>
 </tr>
@@ -184,8 +187,7 @@ specialization and order matters</li>
 </tr>
 <tr>
 <td><code>create_consensus_pattern()</code></td>
-<td><code>proposers</code>, <code>voters</code>,
-<code>aggregator</code></td>
+<td><code>num_voters</code>, <code>voter_perspectives</code>, …</td>
 <td><code>ConsensusPattern</code></td>
 <td>Factory for consensus</td>
 </tr>
@@ -197,8 +199,7 @@ specialization and order matters</li>
 </tr>
 <tr>
 <td><code>create_debate_pattern()</code></td>
-<td><code>proponent</code>, <code>opponent</code>, <code>judge</code>,
-<code>rounds</code></td>
+<td><code>llm_provider</code>, <code>model</code>, …</td>
 <td><code>DebatePattern</code></td>
 <td>Factory for debate</td>
 </tr>
@@ -206,11 +207,11 @@ specialization and order matters</li>
 <td><code>HandoffPattern</code></td>
 <td>–</td>
 <td><code>HandoffPattern</code></td>
-<td>Sequential specialist relay</td>
+<td>Tiers from easy to hard</td>
 </tr>
 <tr>
 <td><code>create_handoff_pattern()</code></td>
-<td><code>agents: list</code></td>
+<td><code>num_tiers</code>, <code>tier_configs</code>, …</td>
 <td><code>HandoffPattern</code></td>
 <td>Factory for handoff</td>
 </tr>
@@ -222,7 +223,7 @@ specialization and order matters</li>
 </tr>
 <tr>
 <td><code>create_sequential_pipeline()</code></td>
-<td><code>stages: list</code></td>
+<td><code>stages</code>, <code>stage_configs</code>, …</td>
 <td><code>SequentialPipelinePattern</code></td>
 <td>Factory for sequential pipeline</td>
 </tr>
@@ -263,7 +264,7 @@ specialization and order matters</li>
 </tr>
 <tr>
 <td>Sequential Pipeline</td>
-<td><code>PipelineStageAgent</code></td>
+<td><code>PipelineStageAgent</code>, or your own stage</td>
 </tr>
 </tbody>
 </table>
@@ -278,45 +279,54 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.patterns.patterns <span class="im">import</span> (</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Supervisor-Worker</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    SupervisorWorkerPattern,</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    SupervisorAgent,</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    WorkerAgent,</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    CoordinatorAgent,</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    create_supervisor_worker_pattern,</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    TaskDelegationSignature,</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Consensus</span></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    ConsensusPattern,</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    ProposerAgent,</span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    VoterAgent,</span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    AggregatorAgent,</span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    create_consensus_pattern,</span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Debate</span></span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    DebatePattern,</span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    ProponentAgent,</span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    OpponentAgent,</span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    JudgeAgent,</span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    create_debate_pattern,</span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Handoff</span></span>
-<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    HandoffPattern,</span>
-<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    HandoffAgent,</span>
-<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>    create_handoff_pattern,</span>
-<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Sequential Pipeline</span></span>
-<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>    SequentialPipelinePattern,</span>
-<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>    PipelineStageAgent,</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen <span class="im">import</span> InputField, OutputField, Signature</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.core.base_agent <span class="im">import</span> BaseAgent, BaseAgentConfig</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.patterns.patterns <span class="im">import</span> (</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Supervisor-Worker</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    SupervisorWorkerPattern,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    SupervisorAgent,</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    WorkerAgent,</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    CoordinatorAgent,</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    create_supervisor_worker_pattern,</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Consensus</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    ConsensusPattern,</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    ProposerAgent,</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    VoterAgent,</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    AggregatorAgent,</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    create_consensus_pattern,</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Debate</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    DebatePattern,</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    ProponentAgent,</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    OpponentAgent,</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    JudgeAgent,</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    create_debate_pattern,</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Handoff</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    HandoffPattern,</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>    HandoffAgent,</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>    create_handoff_pattern,</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Sequential Pipeline</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>    SequentialPipelinePattern,</span>
 <span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>    create_sequential_pipeline,</span>
 <span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Base</span></span>
 <span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>    BaseMultiAgentPattern,</span>
 <span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;claude-sonnet-4-20250514&quot;</span>)</span></code></pre></div>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;offline-demo&quot; is only a label for when no model is configured.</span></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;offline-demo&quot;</span>)</span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;mock&quot; is an offline provider. For real use, name your provider here,</span></span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a><span class="co"># for example &quot;openai&quot; or &quot;anthropic&quot;.</span></span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> {<span class="st">&quot;llm_provider&quot;</span>: <span class="st">&quot;mock&quot;</span>, <span class="st">&quot;model&quot;</span>: model}</span></code></pre></div>
 <p>All patterns and their agent classes are imported from
 <code>kaizen_agents.patterns.patterns</code>. Each pattern has a class
 (e.g., <code>SupervisorWorkerPattern</code>), role-specific agents
 (e.g., <code>SupervisorAgent</code>, <code>WorkerAgent</code>), and a
-factory function (e.g.,
-<code>create_supervisor_worker_pattern</code>).</p>
+factory function (e.g., <code>create_supervisor_worker_pattern</code>).
+Use the factory function: creating <code>SupervisorAgent</code>,
+<code>VoterAgent</code> and so on directly is deprecated.</p>
+<p><code>"mock"</code> is an offline provider. For real use, name your
+provider in <code>settings</code>, for example <code>"openai"</code> or
+<code>"anthropic"</code>.</p>
 <h3 id="pattern-hierarchy">Pattern Hierarchy</h3>
 <div class="sourceCode" id="cb2"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">issubclass</span>(SupervisorWorkerPattern, BaseMultiAgentPattern)</span>
@@ -324,115 +334,141 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">issubclass</span>(DebatePattern, BaseMultiAgentPattern)</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">issubclass</span>(HandoffPattern, BaseMultiAgentPattern)</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">issubclass</span>(SequentialPipelinePattern, BaseMultiAgentPattern)</span></code></pre></div>
-<p>All five patterns inherit from <code>BaseMultiAgentPattern</code>.
-This guarantees a uniform <code>execute()</code> interface across all
-coordination models.</p>
+<p>All five patterns inherit from <code>BaseMultiAgentPattern</code>. It
+provides <code>get_agents()</code> and <code>get_agent_ids()</code> (who
+takes part), <code>shared_memory</code> (where the agents leave results)
+and <code>validate_pattern()</code> (is the pattern complete?).</p>
 <h3 id="supervisor-worker-pattern">Supervisor-Worker Pattern</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A supervisor delegates tasks to workers and aggregates results.</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># The supervisor decides WHAT to delegate (LLM reasoning, not code).</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Use case: Complex analysis split across specialist agents.</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co">#   supervisor = SupervisorAgent(model=model, ...)</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   workers = [</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co">#       WorkerAgent(model=model, role=&quot;data_analyst&quot;, ...),</span></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">#       WorkerAgent(model=model, role=&quot;model_builder&quot;, ...),</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="co">#   ]</span></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co">#   pattern = create_supervisor_worker_pattern(supervisor, workers)</span></span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="co">#   result = await pattern.execute(&quot;Analyze and model the dataset&quot;)</span></span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>team <span class="op">=</span> create_supervisor_worker_pattern(num_workers<span class="op">=</span><span class="dv">2</span>, <span class="op">**</span>settings)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(team.supervisor, SupervisorAgent)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">all</span>(<span class="bu">isinstance</span>(worker, WorkerAgent) <span class="cf">for</span> worker <span class="kw">in</span> team.workers)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(team.coordinator, CoordinatorAgent)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> team.get_agent_ids() <span class="op">==</span> [</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;supervisor_1&quot;</span>,</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;worker_1&quot;</span>,</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;worker_2&quot;</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;coordinator_1&quot;</span>,</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> team.validate_pattern() <span class="kw">is</span> <span class="va">True</span></span>
 <span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> SupervisorAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> WorkerAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> CoordinatorAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> TaskDelegationSignature <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
-<p>The supervisor uses LLM reasoning to decompose the task and assign
-sub-tasks to workers. The <code>CoordinatorAgent</code> handles
-distribution logistics. <code>TaskDelegationSignature</code> defines the
-structured delegation I/O.</p>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="co"># With a real model:</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="co">#   tasks = team.delegate(&quot;Analyze and model the dataset&quot;, num_tasks=2)</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co">#   for worker in team.workers:</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="co">#       for task in worker.get_assigned_tasks():</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="co">#           worker.execute_task(task)</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="co">#   report = team.aggregate_results(tasks[0][&quot;request_id&quot;])</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="co">#   print(report[&quot;final_result&quot;])</span></span></code></pre></div>
+<p>The supervisor uses a model to split the task and assign the parts to
+workers. The <code>CoordinatorAgent</code> watches progress. With two
+workers, the team has four agents: supervisor, two workers,
+coordinator.</p>
 <h3 id="consensus-pattern">Consensus Pattern</h3>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Multiple agents propose solutions, vote, then aggregate.</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Democratic decision-making for high-stakes decisions.</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Use case: Model selection -- 3 agents each recommend a model,</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co"># then vote on which recommendation to adopt.</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   proposers = [ProposerAgent(...) for _ in range(3)]</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   voters = [VoterAgent(...) for _ in range(3)]</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   aggregator = AggregatorAgent(...)</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co">#   pattern = create_consensus_pattern(proposers, voters, aggregator)</span></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co">#   result = await pattern.execute(&quot;Select the best model for credit scoring&quot;)</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ProposerAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> VoterAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> AggregatorAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
-<p>Consensus requires 2N+1 agents: N proposers, N voters, and 1
-aggregator. Proposers generate diverse solutions, voters rank them, and
-the aggregator synthesizes the final decision.</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>panel <span class="op">=</span> create_consensus_pattern(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    voter_perspectives<span class="op">=</span>[<span class="st">&quot;accuracy&quot;</span>, <span class="st">&quot;cost&quot;</span>, <span class="st">&quot;fairness&quot;</span>],</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>settings,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(panel.proposer, ProposerAgent)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">all</span>(<span class="bu">isinstance</span>(voter, VoterAgent) <span class="cf">for</span> voter <span class="kw">in</span> panel.voters)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> [voter.perspective <span class="cf">for</span> voter <span class="kw">in</span> panel.voters] <span class="op">==</span> [<span class="st">&quot;accuracy&quot;</span>, <span class="st">&quot;cost&quot;</span>, <span class="st">&quot;fairness&quot;</span>]</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(panel.aggregator, AggregatorAgent)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># With a real model:</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="co">#   proposal = panel.create_proposal(&quot;Which model for credit scoring?&quot;)</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="co">#   for voter in panel.voters:</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="co">#       voter.vote(proposal)</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="co">#   decision = panel.determine_consensus(proposal[&quot;proposal_id&quot;])</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="co">#   print(decision[&quot;consensus_reached&quot;], decision[&quot;final_decision&quot;])</span></span></code></pre></div>
+<p>Consensus needs N + 2 agents: one proposer, N voters, and one
+aggregator. Each voter can judge from its own point of view, such as
+accuracy, cost or fairness.</p>
 <h3 id="debate-pattern">Debate Pattern</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Adversarial: proponent argues FOR, opponent argues AGAINST,</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co"># judge decides. Forces robust reasoning through challenge.</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Use case: Risk assessment -- proponent argues the model is safe,</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co"># opponent challenges with failure scenarios, judge decides.</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   proponent = ProponentAgent(model=model, position=&quot;Model is production-ready&quot;)</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   opponent = OpponentAgent(model=model, position=&quot;Model has risks&quot;)</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   judge = JudgeAgent(model=model)</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co">#   pattern = create_debate_pattern(proponent, opponent, judge, rounds=3)</span></span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="co">#   result = await pattern.execute(&quot;Should we deploy the credit scoring model?&quot;)</span></span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ProponentAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> OpponentAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> JudgeAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>debate <span class="op">=</span> create_debate_pattern(<span class="op">**</span>settings)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(debate.proponent, ProponentAgent)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(debate.opponent, OpponentAgent)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(debate.judge, JudgeAgent)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># With a real model:</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   result = debate.debate(&quot;Should we deploy the credit model?&quot;, rounds=2)</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co">#   print(result[&quot;judgment&quot;][&quot;winner&quot;], result[&quot;judgment&quot;][&quot;reasoning&quot;])</span></span></code></pre></div>
 <p>Debate is a fixed three-agent pattern: proponent, opponent, judge.
-The <code>rounds</code> parameter controls how many back-and-forth
-exchanges occur before the judge renders a verdict.</p>
+The <code>rounds</code> argument of <code>debate()</code> sets how many
+exchanges take place before the judge decides.</p>
 <h3 id="handoff-pattern">Handoff Pattern</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Sequential specialists -- each agent handles one phase, then</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co"># hands off to the next. Like a relay race.</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Use case: ML pipeline stages -- data prep -&gt; feature eng -&gt; training -&gt; eval</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="co">#   agents = [</span></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="co">#       HandoffAgent(model=model, role=&quot;data_prep&quot;),</span></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="co">#       HandoffAgent(model=model, role=&quot;feature_eng&quot;),</span></span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co">#       HandoffAgent(model=model, role=&quot;trainer&quot;),</span></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="co">#       HandoffAgent(model=model, role=&quot;evaluator&quot;),</span></span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co">#   ]</span></span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="co">#   pattern = create_handoff_pattern(agents)</span></span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="co">#   result = await pattern.execute(&quot;Build an end-to-end model&quot;)</span></span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> HandoffAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
-<p>Handoff is the simplest sequential pattern – each agent receives the
-previous agent’s output and passes its own output to the next.</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>desk <span class="op">=</span> create_handoff_pattern(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    num_tiers<span class="op">=</span><span class="dv">3</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    tier_configs<span class="op">=</span>{<span class="dv">3</span>: {<span class="st">&quot;temperature&quot;</span>: <span class="fl">0.0</span>}},</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>settings,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">sorted</span>(desk.tiers) <span class="op">==</span> [<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>]</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">all</span>(<span class="bu">isinstance</span>(tier, HandoffAgent) <span class="cf">for</span> tier <span class="kw">in</span> desk.tiers.values())</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> desk.tiers[<span class="dv">3</span>].config.temperature <span class="op">==</span> <span class="fl">0.0</span>, <span class="st">&quot;Only tier 3 was changed&quot;</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> desk.tiers[<span class="dv">1</span>].config.temperature <span class="op">==</span> <span class="fl">0.7</span>, <span class="st">&quot;The default&quot;</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="co"># With a real model:</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="co">#   result = desk.execute_with_handoff(&quot;Debug this failing job&quot;, max_tier=3)</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="co">#   print(result[&quot;final_tier&quot;], result[&quot;escalation_count&quot;], result[&quot;result&quot;])</span></span></code></pre></div>
+<p>Handoff lets a cheap model answer easy questions and passes only the
+hard ones to a stronger model. <code>tier_configs</code> sets the
+options for each tier.</p>
 <h3 id="sequential-pipeline-pattern">Sequential Pipeline Pattern</h3>
 <div class="sourceCode" id="cb7"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Similar to handoff but with stage-level processing signatures.</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Each stage processes and transforms the output for the next stage.</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   stages = [</span></span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="co">#       PipelineStageAgent(model=model, stage_name=&quot;research&quot;),</span></span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="co">#       PipelineStageAgent(model=model, stage_name=&quot;analyze&quot;),</span></span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co">#       PipelineStageAgent(model=model, stage_name=&quot;recommend&quot;),</span></span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   ]</span></span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   pipeline = create_sequential_pipeline(stages)</span></span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="co">#   result = await pipeline.execute(&quot;Evaluate market opportunity&quot;)</span></span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> PipelineStageAgent <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span></code></pre></div>
-<p>Sequential Pipeline adds stage-level processing signatures to the
-handoff model. Each <code>PipelineStageAgent</code> has a
-<code>stage_name</code> and explicit input/output transformation.</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> StageSignature(Signature):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Process one stage of a pipeline.&quot;&quot;&quot;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    stage_input: <span class="bu">str</span> <span class="op">=</span> InputField(description<span class="op">=</span><span class="st">&quot;Output of the stage before&quot;</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    stage_output: <span class="bu">str</span> <span class="op">=</span> OutputField(description<span class="op">=</span><span class="st">&quot;Input for the next stage&quot;</span>)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> TextStage(BaseAgent):</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;A pipeline stage that applies one function to the text.&quot;&quot;&quot;</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, name: <span class="bu">str</span>, function) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>        <span class="bu">super</span>().<span class="fu">__init__</span>(</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>            config<span class="op">=</span>BaseAgentConfig(<span class="op">**</span>settings),</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>            signature<span class="op">=</span>StageSignature(),</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>            agent_id<span class="op">=</span>name,</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.function <span class="op">=</span> function</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> process_stage(<span class="va">self</span>, stage_input: <span class="bu">str</span>, context: <span class="bu">str</span> <span class="op">=</span> <span class="st">&quot;&quot;</span>, pipeline_id<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;stage_output&quot;</span>: <span class="va">self</span>.function(stage_input),</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;stage_status&quot;</span>: <span class="st">&quot;success&quot;</span>,</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>        }</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>pipeline <span class="op">=</span> create_sequential_pipeline()</span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>pipeline.add_stage(TextStage(<span class="st">&quot;clean&quot;</span>, <span class="bu">str</span>.strip))</span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>pipeline.add_stage(TextStage(<span class="st">&quot;shout&quot;</span>, <span class="bu">str</span>.upper))</span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> pipeline.get_agent_ids() <span class="op">==</span> [<span class="st">&quot;clean&quot;</span>, <span class="st">&quot;shout&quot;</span>]</span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>outcome <span class="op">=</span> pipeline.execute_pipeline(<span class="st">&quot;  market opportunity &quot;</span>)</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> outcome[<span class="st">&quot;final_output&quot;</span>] <span class="op">==</span> <span class="st">&quot;MARKET OPPORTUNITY&quot;</span></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> outcome[<span class="st">&quot;stage_count&quot;</span>] <span class="op">==</span> <span class="dv">2</span></span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> outcome[<span class="st">&quot;status&quot;</span>] <span class="op">==</span> <span class="st">&quot;success&quot;</span></span></code></pre></div>
+<p>A stage is a <code>BaseAgent</code> with a
+<code>process_stage()</code> method, which returns the stage’s output
+and its status. Our stages use plain Python instead of a model, so the
+whole pipeline runs here.</p>
 <h3 id="choosing-the-right-pattern">Choosing the Right Pattern</h3>
-<table style="width:100%;">
+<table>
 <colgroup>
 <col style="width: 12%" />
-<col style="width: 38%" />
-<col style="width: 14%" />
-<col style="width: 33%" />
+<col style="width: 37%" />
+<col style="width: 16%" />
+<col style="width: 32%" />
 </colgroup>
 <thead>
 <tr>
@@ -446,13 +482,13 @@ handoff model. Each <code>PipelineStageAgent</code> has a
 <tr>
 <td>Supervisor</td>
 <td>Complex delegated tasks</td>
-<td>1 + N</td>
+<td>N workers + 2</td>
 <td>Top-down decomposition</td>
 </tr>
 <tr>
 <td>Consensus</td>
 <td>High-stakes decisions</td>
-<td>2N + 1</td>
+<td>N voters + 2</td>
 <td>Democratic validation</td>
 </tr>
 <tr>
@@ -463,21 +499,22 @@ handoff model. Each <code>PipelineStageAgent</code> has a
 </tr>
 <tr>
 <td>Handoff</td>
-<td>Sequential specialist pipeline</td>
-<td>N</td>
-<td>Relay-race execution</td>
+<td>Easy tasks first, hard ones up</td>
+<td>N tiers</td>
+<td>Stops when a tier can help</td>
 </tr>
 <tr>
 <td>Pipeline</td>
-<td>Data transformation chains</td>
-<td>N</td>
-<td>Stage-level transformation</td>
+<td>Step-by-step processing</td>
+<td>N stages</td>
+<td>Runs every stage</td>
 </tr>
 </tbody>
 </table>
-<p>All patterns use LLM reasoning for decisions (not code conditionals).
-The supervisor does not use <code>if-else</code> to delegate; it reasons
-about the task and decides.</p>
+<p>The supervisor count is for
+<code>create_supervisor_worker_pattern()</code>, which adds a supervisor
+and a coordinator. <code>Pipeline.supervisor_worker()</code> in Chapter
+8 adds no coordinator, so there it is N workers + 1.</p>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table style="width:100%;">
 <colgroup>
@@ -502,19 +539,19 @@ collaborates</td>
 <tr>
 <td>Using consensus for simple decisions</td>
 <td>Use a single agent or supervisor-worker</td>
-<td>Consensus overhead (2N+1 agents) is wasted on decisions that do not
+<td>Consensus overhead (N + 2 agents) is wasted on decisions that do not
 need multiple perspectives</td>
 </tr>
 <tr>
 <td>Hardcoding delegation logic in supervisor</td>
 <td>Let the supervisor LLM reason about task decomposition</td>
-<td>Code-based delegation violates the LLM-First rule and breaks on
-novel tasks</td>
+<td>Fixed rules in code break on tasks you did not expect</td>
 </tr>
 <tr>
-<td>Using handoff when stages are independent</td>
-<td>Use <code>Pipeline.parallel()</code> for concurrent execution</td>
-<td>Sequential execution of independent tasks wastes time</td>
+<td>Using handoff when every step must run</td>
+<td>Use a sequential pipeline</td>
+<td>Handoff stops at the first tier that can do the task, so later tiers
+may never run</td>
 </tr>
 </tbody>
 </table>
@@ -524,8 +561,9 @@ novel tasks</td>
 engineering where that pattern would be the best choice. Explain why the
 other four patterns would be worse fits for each case.</li>
 <li>Draw the agent communication diagram for a consensus pattern with 3
-proposers, 3 voters, and 1 aggregator. How many total LLM calls are
-needed if each agent makes one call?</li>
+voters. How many agents are there, and how many LLM calls are needed if
+each agent makes one call? Check your agent count with
+<code>len(pattern.get_agents())</code>.</li>
 <li>Design a debate pattern for evaluating whether a trained model
 should be deployed to production. Define the proponent’s position, the
 opponent’s position, and what criteria the judge should use. How many
@@ -536,15 +574,17 @@ rounds would you configure, and why?</li>
 <li>Five formal patterns cover the full spectrum of multi-agent
 coordination: supervisor-worker, consensus, debate, handoff, and
 sequential pipeline</li>
-<li>All patterns inherit from <code>BaseMultiAgentPattern</code> with a
-uniform <code>execute()</code> interface</li>
+<li>All patterns inherit from <code>BaseMultiAgentPattern</code> which
+provides <code>get_agents()</code>, <code>shared_memory</code> and
+<code>validate_pattern()</code></li>
 <li>Factory functions (<code>create_*_pattern()</code>) are the
 recommended entry point for each pattern</li>
 <li>Pattern choice depends on the task: delegation for complex
 decomposition, consensus for high-stakes decisions, debate for
-adversarial validation, handoff/pipeline for sequential processing</li>
-<li>All patterns use LLM reasoning for decisions – deterministic routing
-is not permitted in agent decision paths</li>
+adversarial validation, handoff for tasks of different difficulty,
+pipeline for fixed steps</li>
+<li>Agent counts: supervisor-worker N + 2, consensus N + 2, debate 3,
+handoff N tiers, pipeline N stages</li>
 <li>Agent roles (SupervisorAgent, ProposerAgent, JudgeAgent, etc.)
 encode the responsibilities specific to each pattern</li>
 </ul>

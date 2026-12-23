@@ -145,7 +145,7 @@ every structural unit has an accountable head.</p>
 </tr>
 <tr>
 <td><code>Address.lowest_common_ancestor(a, b)</code></td>
-<td>Deepest shared prefix of two addresses</td>
+<td>Deepest role that both addresses report to</td>
 </tr>
 </tbody>
 </table>
@@ -232,7 +232,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> prefix.is_ancestor_of(prefix)</span></code></pre></div>
 <h3 id="step-7-lowest-common-ancestor">Step 7: Lowest Common
 Ancestor</h3>
-<p>Find the deepest shared prefix between two addresses:</p>
+<p>Find the deepest role that both addresses report to:</p>
 <div class="sourceCode" id="cb7"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>addr_a <span class="op">=</span> Address.parse(<span class="st">&quot;D1-R1-D2-R1-T1-R1&quot;</span>)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>addr_b <span class="op">=</span> Address.parse(<span class="st">&quot;D1-R1-D2-R1-T2-R1&quot;</span>)</span>

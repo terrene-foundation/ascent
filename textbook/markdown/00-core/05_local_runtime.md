@@ -9,13 +9,13 @@ Once you have a built `Workflow`, you need a **runtime** to execute it. `LocalRu
 - Python 3.10+ installed
 - Kailash SDK installed (`pip install kailash`)
 - Completed [Chapter 1: WorkflowBuilder Basics](01_workflow_builder.md) and [Chapter 4: Connections](04_connections.md)
-- Understanding of `WorkflowBuilder.build()` producing an immutable `Workflow`
+- Understanding of `WorkflowBuilder.build()` producing a `Workflow`
 
 ## Concepts
 
 ### Concept 1: The Runtime Abstraction
 
-A runtime takes an immutable `Workflow` and executes it. Kailash provides two runtimes: `LocalRuntime` (synchronous, for scripts and CLI tools) and `AsyncLocalRuntime` (asynchronous, for servers and Docker). `LocalRuntime` wraps the async internals with its own event loop, so you never need `await`.
+A runtime takes a `Workflow` and executes it. Kailash provides two runtimes: `LocalRuntime` (synchronous, for scripts and CLI tools) and `AsyncLocalRuntime` (asynchronous, for servers and Docker). `LocalRuntime` wraps the async internals with its own event loop, so you never need `await`.
 
 - **What**: A synchronous executor that runs workflows on the local machine
 - **Why**: Provides a simple `execute(workflow)` call without requiring async boilerplate
@@ -30,6 +30,8 @@ A runtime takes an immutable `Workflow` and executes it. Kailash provides two ru
 - **Why**: The dict provides access to every node's output, not just the final one, enabling inspection and debugging
 - **How**: Results are collected as each node completes; the dict is built incrementally during execution
 - **When**: Always -- every call to `execute()` returns this tuple
+
+A failed node does not always raise an error. If a node fails and no other node uses its output, `execute()` still returns normally. That node's result then has `"failed": True` and an `"error"` text instead of an output. Check the results before you use them.
 
 ### Concept 3: Context Manager Pattern
 
@@ -63,12 +65,22 @@ You can pass `parameters={node_id: {param: value}}` to `execute()` to inject val
 ```python
 from __future__ import annotations
 
-from kailash import WorkflowBuilder, LocalRuntime
+from kailash import LocalRuntime, Workflow, WorkflowBuilder
+from kailash.security import SecurityConfig, set_security_config
 
+# ── Setup: memory limit ─────────────────────────────────────────────
+# PythonCodeNode limits memory to 512 MB by default. On Linux the limit
+# covers the whole Python program, and the libraries the SDK loads can
+# need more than that. Then a node fails, even if its code is tiny. Set a
+# higher limit once, before you run a workflow. Do not remove the limit:
+# it stops code that uses too much memory.
+
+set_security_config(SecurityConfig(memory_limit=16 * 1024**3))  # 16 GB
 
 # ── Helper: build a simple workflow ─────────────────────────────────
 
-def build_math_workflow() -> "Workflow":
+
+def build_math_workflow() -> Workflow:
     """Two-node workflow: generate a number, then double it."""
     builder = WorkflowBuilder()
     builder.add_node(
@@ -91,18 +103,26 @@ def build_math_workflow() -> "Workflow":
 
 # ── 1. Basic execution ──────────────────────────────────────────────
 # LocalRuntime.execute() returns (results_dict, run_id).
-# Results are keyed by node_id.
+# Results are keyed by node_id. Open the runtime in a "with" block: it
+# closes the event loop and other resources for you, even after an error.
 
 workflow = build_math_workflow()
 
-runtime = LocalRuntime()
-results, run_id = runtime.execute(workflow)
-runtime.close()
+with LocalRuntime() as runtime:
+    results, run_id = runtime.execute(workflow)
 
 assert isinstance(results, dict), "Results is a dict"
 assert run_id is not None, "run_id is always returned"
 assert "generate" in results, "Each node produces output"
 assert "double" in results
+
+# Each result holds the node's settings and every variable its code set
+assert results["generate"]["output"] == 21
+assert results["double"]["output"] == 42
+
+print(f"Run ID: {run_id}")
+print(f"Generate: {results['generate']['output']}")
+print(f"Double: {results['double']['output']}")
 
 # ── 2. Context manager pattern (recommended) ────────────────────────
 # Ensures proper cleanup of the runtime's event loop and resources.
@@ -132,7 +152,9 @@ wf_greet = builder.build(name="param-demo")
 with LocalRuntime() as rt:
     results3, _ = rt.execute(wf_greet, parameters={"greet": {"name": "Kailash"}})
 
-greet_output = results3.get("greet", {})
+greet_output = results3["greet"]["output"]
+assert greet_output == "Hello, Kailash!"
+print(f"Greeting: {greet_output}")
 
 # ── 4. Multiple executions on same runtime ──────────────────────────
 # A single runtime instance can execute multiple workflows.
@@ -145,7 +167,9 @@ with LocalRuntime() as rt:
 assert id1 != id2, "Each execution gets a unique run_id"
 
 # ── 5. Return structure ─────────────────────────────────────────────
-# execute() returns a (dict, str) tuple. The dict is keyed by node_id.
+# DIV-008: In Rust, execute() returns ExecutionResult { results, run_id,
+# metadata } with nodes_executed, levels_executed, duration. Python
+# returns a simpler (dict, str) tuple.
 
 assert isinstance(results, dict)
 assert isinstance(run_id, (str, type(None)))
@@ -158,6 +182,24 @@ with LocalRuntime() as rt:
 
 assert isinstance(empty_results, dict)
 assert len(empty_results) == 0, "Empty workflow produces no results"
+
+# ── 7. Edge case: a node that fails ─────────────────────────────────
+# If a node fails and no other node uses its output, execute() does NOT
+# raise an error. The result of that node has the key "failed" instead.
+# So check the results, and do not trust a run only because it finished.
+
+bad_builder = WorkflowBuilder()
+bad_builder.add_node(
+    "PythonCodeNode", "divide", {"code": "output = 1 / 0", "output_type": "float"}
+)
+
+with LocalRuntime() as rt:
+    bad_results, _ = rt.execute(bad_builder.build(name="failing-node"))
+
+assert bad_results["divide"]["failed"] is True
+assert "division by zero" in bad_results["divide"]["error"]
+assert "output" not in bad_results["divide"], "There is no output to use"
+print("The run finished, but the results show that a node failed")
 
 print("PASS: 00-core/05_local_runtime")
 ```
@@ -176,11 +218,16 @@ print("PASS: 00-core/05_local_runtime")
 
 6. **Empty workflow**: Executing a workflow with zero nodes is valid. It returns an empty dict and a run ID.
 
+7. **A node that fails**: The code divides by zero. No other node needs the output, so `execute()` raises nothing. The only sign is `failed` and `error` in the results.
+
+The memory limit at the top of the script is explained in [Chapter 2](02_node_types.md).
+
 ## Common Mistakes
 
 | Mistake                                            | Correct Pattern                      | Why                                                                                      |
 | -------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------- |
 | `runtime.execute(builder)` (no `.build()`)         | `runtime.execute(builder.build())`   | The runtime expects a `Workflow`, not a `WorkflowBuilder`. Missing `.build()` is a crash |
+| Trusting a run because it finished                 | Check each result for `"failed"`     | A failed node with no followers raises nothing                                           |
 | Forgetting to call `close()`                       | Use `with LocalRuntime() as rt:`     | Leaked runtimes hold event loops and connection pools open indefinitely                  |
 | Unpacking only results: `results = rt.execute(wf)` | `results, run_id = rt.execute(wf)`   | `execute()` returns a tuple; assigning to one variable gives you the tuple, not the dict |
 | Using `LocalRuntime` in async code                 | Use `AsyncLocalRuntime` with `await` | `LocalRuntime` creates its own event loop, which conflicts with an existing one          |
@@ -198,6 +245,7 @@ print("PASS: 00-core/05_local_runtime")
 - `LocalRuntime` is the synchronous runtime for scripts, CLI tools, and notebooks
 - `execute()` returns `(results_dict, run_id)` -- results are keyed by node ID
 - Always use the context manager pattern (`with LocalRuntime() as rt:`) for automatic cleanup
+- `execute()` can finish even though a node failed: look for `"failed"` in the results
 - Parameter overrides let you reuse workflows with different inputs without rebuilding
 - A single runtime can execute multiple workflows; each gets a unique run ID
 - Empty workflows execute successfully and return an empty results dict

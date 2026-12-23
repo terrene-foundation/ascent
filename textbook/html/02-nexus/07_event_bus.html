@@ -32,11 +32,11 @@
 <h2 id="overview">Overview</h2>
 <p>The EventBus is Nexus’s internal event system for event-driven
 architectures. It provides thread-safe publishing, async subscriptions
-with optional filtering, bounded history with LRU eviction, and
-round-trip serialization. This chapter provides a deep dive into the
-<code>NexusEventType</code> enum, <code>NexusEvent</code> dataclass, the
-<code>EventBus</code> lifecycle (start/stop), and how Nexus integrates
-the EventBus internally.</p>
+with optional filtering, bounded history that drops the oldest events
+first, and round-trip serialization. This chapter provides a deep dive
+into the <code>NexusEventType</code> enum, <code>NexusEvent</code>
+dataclass, the <code>EventBus</code> lifecycle (start/stop), and how
+Nexus integrates the EventBus internally.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Completed Chapters 1-6 (especially Chapter 4: SSE Transport for
@@ -58,7 +58,7 @@ is a dotted string matching the Rust SDK’s event types:</p>
 <tr>
 <th>Event Type</th>
 <th>Value</th>
-<th>When Published</th>
+<th>Meaning</th>
 </tr>
 </thead>
 <tbody>
@@ -94,6 +94,8 @@ is a dotted string matching the Rust SDK’s event types:</p>
 </tr>
 </tbody>
 </table>
+<p>Nexus publishes <code>HANDLER_REGISTERED</code> for you. Publish the
+other types from your own code, as Step 3 shows.</p>
 <h3 id="janus-queue-bridge">Janus Queue Bridge</h3>
 <p>The EventBus uses a <code>janus.Queue</code> to bridge synchronous
 publishers (any thread) and asynchronous consumers (SSE endpoint,
@@ -304,10 +306,27 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 <span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">&quot;result&quot;</span>: x <span class="op">*</span> y}</span>
 <span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>handler_def <span class="op">=</span> app._registry.get_handler(<span class="st">&quot;multiply&quot;</span>)</span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> handler_def.name <span class="op">==</span> <span class="st">&quot;multiply&quot;</span></span></code></pre></div>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> handler_def.name <span class="op">==</span> <span class="st">&quot;multiply&quot;</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> run_app_bus_briefly():</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> app._event_bus.start()</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> asyncio.sleep(<span class="fl">0.1</span>)</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> app._event_bus.stop()</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>asyncio.run(run_app_bus_briefly())</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>registered <span class="op">=</span> app._event_bus.get_history(event_type<span class="op">=</span><span class="st">&quot;handler.registered&quot;</span>)</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> [e[<span class="st">&quot;data&quot;</span>][<span class="st">&quot;handler_name&quot;</span>] <span class="cf">for</span> e <span class="kw">in</span> registered] <span class="op">==</span> [<span class="st">&quot;multiply&quot;</span>]</span></code></pre></div>
 <p>Nexus creates an EventBus internally (capacity=256). The
 HandlerRegistry publishes <code>HANDLER_REGISTERED</code> events
 automatically.</p>
+<p>In this version, <code>app.start()</code> does not start this bus.
+Chapter 4 shows how to start it together with your server.</p>
+<blockquote>
+<p><strong>In a notebook:</strong> <code>asyncio.run()</code> fails
+there, because a notebook already runs an event loop. Write
+<code>await run_app_bus_briefly()</code> instead.</p>
+</blockquote>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>

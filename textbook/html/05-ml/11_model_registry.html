@@ -38,7 +38,7 @@ chapter covers registration, version management, lifecycle promotion,
 artifact retrieval, comparison, serialization, and edge cases.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
-<li>Python 3.10+ installed</li>
+<li>Python 3.11+ installed</li>
 <li>Kailash ML installed (<code>pip install kailash-ml</code>)</li>
 <li>Completed <a href="10_ensemble_engine.html">Chapter 10:
 EnsembleEngine</a></li>
@@ -52,11 +52,16 @@ serialization</li>
 and Stages</h3>
 <p>Every registered model gets an auto-incrementing version number and
 starts at the <code>"staging"</code> stage. The lifecycle stages are:
-<code>staging</code> (newly registered), <code>shadow</code> (receiving
-production traffic for comparison), <code>production</code> (serving
+<code>staging</code> (newly registered), <code>shadow</code> (being
+compared with the production model), <code>production</code> (serving
 live predictions), and <code>archived</code> (retired). Promoting a new
 version to production automatically archives the current production
 version.</p>
+<p>A stage is only a label. Moving a version to <code>shadow</code> does
+not send it any traffic, and registering a new version can still change
+what is served: <code>InferenceServer</code> uses the newest version,
+whatever its stage, unless you name one. Chapter 13 shows how to serve
+the production version.</p>
 <ul>
 <li><strong>What</strong>: A versioning and lifecycle system for trained
 model artifacts</li>
@@ -72,9 +77,15 @@ from internal analytics to customer-facing APIs</li>
 <p><code>register_model()</code> takes <code>artifact=bytes</code>, not
 a model object. You serialize the model (e.g., with
 <code>pickle.dumps()</code>) before registering. Artifacts are stored
-via a pluggable <code>ArtifactStore</code> –
-<code>LocalFileArtifactStore</code> for local development, with cloud
-backends available for production.</p>
+via a pluggable <code>ArtifactStore</code> – kailash-ml includes
+<code>LocalFileArtifactStore</code>, which writes to a folder. For other
+storage, you write your own class with the same methods.</p>
+<blockquote>
+<p><strong>Only use models you trust:</strong> A pickle file can run any
+code when it is loaded. <code>register_model()</code> and
+<code>import_mlflow()</code> also load it, to try an ONNX export. Never
+register or import a model file from someone you do not trust.</p>
+</blockquote>
 <ul>
 <li><strong>What</strong>: Byte-level storage of serialized model
 artifacts</li>
@@ -107,15 +118,18 @@ to compare or promote</li>
 </ul>
 <h3 id="concept-4-version-comparison-and-mlflow-export">Concept 4:
 Version Comparison and MLflow Export</h3>
-<p><code>compare()</code> computes metric deltas between two versions
-and identifies the better one. <code>export_mlflow()</code> writes
-MLmodel metadata and the pickled artifact in MLflow-compatible format
-for interoperability. <code>import_mlflow()</code> reads it back.</p>
+<p><code>compare()</code> computes metric deltas between two versions.
+Its <code>better_version</code> answer only adds up the deltas: a metric
+missing from one version counts as 0, and every metric is treated as
+“higher is better”. Read the deltas yourself before you decide.
+<code>export_mlflow()</code> writes MLmodel metadata and the pickled
+artifact in MLflow-compatible format for interoperability.
+<code>import_mlflow()</code> reads it back.</p>
 <ul>
 <li><strong>What</strong>: Built-in comparison and interoperability
 features</li>
-<li><strong>Why</strong>: Comparison automates the “is v2 better than
-v1?” decision; MLflow export enables tool integration</li>
+<li><strong>Why</strong>: Comparison puts the numbers for “is v2 better
+than v1?” side by side; MLflow export enables tool integration</li>
 <li><strong>How</strong>: <code>compare("model", 1, 2)</code> returns a
 dict with <code>deltas</code> and <code>better_version</code>;
 <code>export_mlflow()</code> writes to disk</li>
@@ -184,7 +198,7 @@ integrating with MLflow-based tooling (export)</li>
 <td><code>name</code>, <code>version_a</code>,
 <code>version_b</code></td>
 <td><code>dict</code></td>
-<td>Metric deltas and better version</td>
+<td>Metric deltas and their sum’s winner</td>
 </tr>
 <tr>
 <td><code>load_artifact()</code></td>
@@ -356,51 +370,53 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-145"><a href="#cb1-145" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> comparison[<span class="st">&quot;version_a&quot;</span>] <span class="op">==</span> <span class="dv">1</span></span>
 <span id="cb1-146"><a href="#cb1-146" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> comparison[<span class="st">&quot;version_b&quot;</span>] <span class="op">==</span> <span class="dv">2</span></span>
 <span id="cb1-147"><a href="#cb1-147" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="st">&quot;deltas&quot;</span> <span class="kw">in</span> comparison</span>
-<span id="cb1-148"><a href="#cb1-148" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="st">&quot;better_version&quot;</span> <span class="kw">in</span> comparison</span>
-<span id="cb1-149"><a href="#cb1-149" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-150"><a href="#cb1-150" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 11. load_artifact() — retrieve model bytes ──────────────</span></span>
+<span id="cb1-148"><a href="#cb1-148" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Version 2 has the higher accuracy, but no f1 score, so the sum of</span></span>
+<span id="cb1-149"><a href="#cb1-149" aria-hidden="true" tabindex="-1"></a>        <span class="co"># the deltas favours version 1.  Read the deltas yourself.</span></span>
+<span id="cb1-150"><a href="#cb1-150" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> comparison[<span class="st">&quot;better_version&quot;</span>] <span class="op">==</span> <span class="dv">1</span></span>
 <span id="cb1-151"><a href="#cb1-151" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-152"><a href="#cb1-152" aria-hidden="true" tabindex="-1"></a>        loaded_bytes <span class="op">=</span> <span class="cf">await</span> registry.load_artifact(<span class="st">&quot;churn_model&quot;</span>, <span class="dv">1</span>)</span>
-<span id="cb1-153"><a href="#cb1-153" aria-hidden="true" tabindex="-1"></a>        loaded_model <span class="op">=</span> pickle.loads(loaded_bytes)</span>
-<span id="cb1-154"><a href="#cb1-154" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">hasattr</span>(loaded_model, <span class="st">&quot;predict&quot;</span>)</span>
-<span id="cb1-155"><a href="#cb1-155" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-156"><a href="#cb1-156" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 12. MLflow export/import ────────────────────────────────</span></span>
+<span id="cb1-152"><a href="#cb1-152" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 11. load_artifact() — retrieve model bytes ──────────────</span></span>
+<span id="cb1-153"><a href="#cb1-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-154"><a href="#cb1-154" aria-hidden="true" tabindex="-1"></a>        loaded_bytes <span class="op">=</span> <span class="cf">await</span> registry.load_artifact(<span class="st">&quot;churn_model&quot;</span>, <span class="dv">1</span>)</span>
+<span id="cb1-155"><a href="#cb1-155" aria-hidden="true" tabindex="-1"></a>        loaded_model <span class="op">=</span> pickle.loads(loaded_bytes)</span>
+<span id="cb1-156"><a href="#cb1-156" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">hasattr</span>(loaded_model, <span class="st">&quot;predict&quot;</span>)</span>
 <span id="cb1-157"><a href="#cb1-157" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-158"><a href="#cb1-158" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> export_dir:</span>
-<span id="cb1-159"><a href="#cb1-159" aria-hidden="true" tabindex="-1"></a>            export_path <span class="op">=</span> <span class="cf">await</span> registry.export_mlflow(</span>
-<span id="cb1-160"><a href="#cb1-160" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;churn_model&quot;</span>, <span class="dv">1</span>, export_dir</span>
-<span id="cb1-161"><a href="#cb1-161" aria-hidden="true" tabindex="-1"></a>            )</span>
-<span id="cb1-162"><a href="#cb1-162" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> (export_path <span class="op">/</span> <span class="st">&quot;MLmodel&quot;</span>).exists()</span>
-<span id="cb1-163"><a href="#cb1-163" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> (export_path <span class="op">/</span> <span class="st">&quot;model.pkl&quot;</span>).exists()</span>
-<span id="cb1-164"><a href="#cb1-164" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-165"><a href="#cb1-165" aria-hidden="true" tabindex="-1"></a>            imported_mv <span class="op">=</span> <span class="cf">await</span> registry.import_mlflow(export_path)</span>
-<span id="cb1-166"><a href="#cb1-166" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> imported_mv.stage <span class="op">==</span> <span class="st">&quot;staging&quot;</span></span>
-<span id="cb1-167"><a href="#cb1-167" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-168"><a href="#cb1-168" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 13. Edge cases ──────────────────────────────────────────</span></span>
+<span id="cb1-158"><a href="#cb1-158" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 12. MLflow export/import ────────────────────────────────</span></span>
+<span id="cb1-159"><a href="#cb1-159" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-160"><a href="#cb1-160" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> tempfile.TemporaryDirectory() <span class="im">as</span> export_dir:</span>
+<span id="cb1-161"><a href="#cb1-161" aria-hidden="true" tabindex="-1"></a>            export_path <span class="op">=</span> <span class="cf">await</span> registry.export_mlflow(</span>
+<span id="cb1-162"><a href="#cb1-162" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;churn_model&quot;</span>, <span class="dv">1</span>, export_dir</span>
+<span id="cb1-163"><a href="#cb1-163" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb1-164"><a href="#cb1-164" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> (export_path <span class="op">/</span> <span class="st">&quot;MLmodel&quot;</span>).exists()</span>
+<span id="cb1-165"><a href="#cb1-165" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> (export_path <span class="op">/</span> <span class="st">&quot;model.pkl&quot;</span>).exists()</span>
+<span id="cb1-166"><a href="#cb1-166" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-167"><a href="#cb1-167" aria-hidden="true" tabindex="-1"></a>            imported_mv <span class="op">=</span> <span class="cf">await</span> registry.import_mlflow(export_path)</span>
+<span id="cb1-168"><a href="#cb1-168" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> imported_mv.stage <span class="op">==</span> <span class="st">&quot;staging&quot;</span></span>
 <span id="cb1-169"><a href="#cb1-169" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-170"><a href="#cb1-170" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Invalid stage transition</span></span>
-<span id="cb1-171"><a href="#cb1-171" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
-<span id="cb1-172"><a href="#cb1-172" aria-hidden="true" tabindex="-1"></a>            <span class="cf">await</span> registry.promote_model(</span>
-<span id="cb1-173"><a href="#cb1-173" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;churn_model&quot;</span>, version<span class="op">=</span><span class="dv">2</span>, target_stage<span class="op">=</span><span class="st">&quot;staging&quot;</span></span>
-<span id="cb1-174"><a href="#cb1-174" aria-hidden="true" tabindex="-1"></a>            )</span>
-<span id="cb1-175"><a href="#cb1-175" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
-<span id="cb1-176"><a href="#cb1-176" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> <span class="st">&quot;invalid transition&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span>
-<span id="cb1-177"><a href="#cb1-177" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-178"><a href="#cb1-178" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Model not found</span></span>
-<span id="cb1-179"><a href="#cb1-179" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
-<span id="cb1-180"><a href="#cb1-180" aria-hidden="true" tabindex="-1"></a>            <span class="cf">await</span> registry.get_model(<span class="st">&quot;nonexistent_model&quot;</span>)</span>
-<span id="cb1-181"><a href="#cb1-181" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> ModelNotFoundError:</span>
-<span id="cb1-182"><a href="#cb1-182" aria-hidden="true" tabindex="-1"></a>            <span class="cf">pass</span>  <span class="co"># Expected</span></span>
-<span id="cb1-183"><a href="#cb1-183" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-184"><a href="#cb1-184" aria-hidden="true" tabindex="-1"></a>        <span class="co"># MetricSpec rejects NaN/Inf</span></span>
-<span id="cb1-185"><a href="#cb1-185" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
-<span id="cb1-186"><a href="#cb1-186" aria-hidden="true" tabindex="-1"></a>            MetricSpec(name<span class="op">=</span><span class="st">&quot;bad&quot;</span>, value<span class="op">=</span><span class="bu">float</span>(<span class="st">&quot;nan&quot;</span>))</span>
-<span id="cb1-187"><a href="#cb1-187" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> <span class="pp">ValueError</span>:</span>
-<span id="cb1-188"><a href="#cb1-188" aria-hidden="true" tabindex="-1"></a>            <span class="cf">pass</span>  <span class="co"># Expected</span></span>
-<span id="cb1-189"><a href="#cb1-189" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-190"><a href="#cb1-190" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> conn.close()</span>
+<span id="cb1-170"><a href="#cb1-170" aria-hidden="true" tabindex="-1"></a>        <span class="co"># ── 13. Edge cases ──────────────────────────────────────────</span></span>
+<span id="cb1-171"><a href="#cb1-171" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-172"><a href="#cb1-172" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Invalid stage transition</span></span>
+<span id="cb1-173"><a href="#cb1-173" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb1-174"><a href="#cb1-174" aria-hidden="true" tabindex="-1"></a>            <span class="cf">await</span> registry.promote_model(</span>
+<span id="cb1-175"><a href="#cb1-175" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;churn_model&quot;</span>, version<span class="op">=</span><span class="dv">2</span>, target_stage<span class="op">=</span><span class="st">&quot;staging&quot;</span></span>
+<span id="cb1-176"><a href="#cb1-176" aria-hidden="true" tabindex="-1"></a>            )</span>
+<span id="cb1-177"><a href="#cb1-177" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb1-178"><a href="#cb1-178" aria-hidden="true" tabindex="-1"></a>            <span class="cf">assert</span> <span class="st">&quot;invalid transition&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e).lower()</span>
+<span id="cb1-179"><a href="#cb1-179" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-180"><a href="#cb1-180" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Model not found</span></span>
+<span id="cb1-181"><a href="#cb1-181" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb1-182"><a href="#cb1-182" aria-hidden="true" tabindex="-1"></a>            <span class="cf">await</span> registry.get_model(<span class="st">&quot;nonexistent_model&quot;</span>)</span>
+<span id="cb1-183"><a href="#cb1-183" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> ModelNotFoundError:</span>
+<span id="cb1-184"><a href="#cb1-184" aria-hidden="true" tabindex="-1"></a>            <span class="cf">pass</span>  <span class="co"># Expected</span></span>
+<span id="cb1-185"><a href="#cb1-185" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-186"><a href="#cb1-186" aria-hidden="true" tabindex="-1"></a>        <span class="co"># MetricSpec rejects NaN/Inf</span></span>
+<span id="cb1-187"><a href="#cb1-187" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb1-188"><a href="#cb1-188" aria-hidden="true" tabindex="-1"></a>            MetricSpec(name<span class="op">=</span><span class="st">&quot;bad&quot;</span>, value<span class="op">=</span><span class="bu">float</span>(<span class="st">&quot;nan&quot;</span>))</span>
+<span id="cb1-189"><a href="#cb1-189" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> <span class="pp">ValueError</span>:</span>
+<span id="cb1-190"><a href="#cb1-190" aria-hidden="true" tabindex="-1"></a>            <span class="cf">pass</span>  <span class="co"># Expected</span></span>
 <span id="cb1-191"><a href="#cb1-191" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-192"><a href="#cb1-192" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span></code></pre></div>
+<span id="cb1-192"><a href="#cb1-192" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> conn.close()</span>
+<span id="cb1-193"><a href="#cb1-193" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-194"><a href="#cb1-194" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span></code></pre></div>
 <h3 id="step-by-step-explanation">Step-by-Step Explanation</h3>
 <ol type="1">
 <li><p><strong>Setup</strong>: ModelRegistry requires a
@@ -436,8 +452,9 @@ production/archived/staging, production to archived/shadow.</p></li>
 production, v1 (the current production version) is automatically
 archived. Only one version can be in production at a time.</p></li>
 <li><p><strong>Comparison</strong>: <code>compare()</code> computes
-metric deltas and identifies the better version based on metric
-improvements.</p></li>
+metric deltas and adds them up to name a <code>better_version</code>.
+Here it names version 1, although version 2 has the higher accuracy,
+because version 2 was saved without an F1 score.</p></li>
 <li><p><strong>Artifact retrieval</strong>: <code>load_artifact()</code>
 returns the original bytes. <code>pickle.loads()</code> reconstructs the
 model.</p></li>
@@ -480,6 +497,17 @@ clear errors.</p></li>
 connections</td>
 </tr>
 <tr>
+<td>Trusting <code>better_version</code> alone</td>
+<td>Record the same metrics, read <code>deltas</code> yourself</td>
+<td>A missing metric counts as 0, and errors count as “higher is
+better”</td>
+</tr>
+<tr>
+<td>Loading or importing model files from others</td>
+<td>Only use models you or your team trained</td>
+<td>A pickle file can run any code when it is loaded</td>
+</tr>
+<tr>
 <td>Using NaN/Inf in MetricSpec</td>
 <td>Validate metrics before creating MetricSpec</td>
 <td>Non-finite values are rejected to prevent corrupt comparisons</td>
@@ -507,8 +535,9 @@ Python objects</li>
 staging</li>
 <li>Promoting to production automatically archives the current
 production version</li>
-<li><code>compare()</code> computes metric deltas for data-driven
-promotion decisions</li>
+<li><code>compare()</code> computes metric deltas; read them yourself,
+because <code>better_version</code> can mislead</li>
+<li>Stages are labels; they do not control which version is served</li>
 <li>MLflow export/import enables interoperability with external ML
 tooling</li>
 <li>MetricSpec rejects NaN/Inf; ModelNotFoundError is raised for missing

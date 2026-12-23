@@ -35,15 +35,14 @@ Agent &mdash; Kailash SDK Textbook</title>
 generation for retrieval-augmented research. It retrieves relevant
 documents from a vector store, augments the LLM prompt with those
 documents, and generates answers with source attribution. As an
-autonomous agent using <code>MultiCycleStrategy</code>, it can
-iteratively refine its search across multiple cycles. This chapter
-teaches you the RAG pattern, vector store management, and
-document-grounded generation.</p>
+autonomous agent using <code>MultiCycleStrategy</code>, it can take
+several cycles to finish its answer. This chapter teaches you the RAG
+pattern, vector store management, and document-grounded generation.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Python 3.10+ installed</li>
-<li>Kailash Kaizen installed
-(<code>pip install kailash-kaizen</code>)</li>
+<li>Kaizen Agents installed (<code>pip install kaizen-agents</code>;
+this also installs Kailash Kaizen)</li>
 <li>Completion of Chapters 1-3 (Delegate, SimpleQA, ReAct)</li>
 <li>Understanding of <code>MultiCycleStrategy</code> and convergence
 detection (Chapter 3)</li>
@@ -72,7 +71,10 @@ papers</li>
 Documents are added with an ID, title, and content. The store converts
 text to embeddings using a configurable model (default:
 <code>all-MiniLM-L6-v2</code>) and finds similar documents by cosine
-similarity.</p>
+similarity. The default model needs the
+<code>sentence-transformers</code> package and is downloaded (about 90
+MB) the first time you add documents. This chapter uses a small offline
+replacement, so nothing is downloaded.</p>
 <ul>
 <li><strong>What</strong>: An in-memory store that maps document
 embeddings to their content for similarity search</li>
@@ -87,21 +89,21 @@ different wording</li>
 store with your domain-specific documents</li>
 </ul>
 <h3 id="concept-3-iterative-research">Concept 3: Iterative Research</h3>
-<p>Unlike single-shot RAG implementations, <code>RAGResearchAgent</code>
-uses <code>MultiCycleStrategy</code> for autonomous research. It can
-iteratively query, fetch, analyze, and refine – searching for additional
-sources when initial results are insufficient. Convergence uses the same
-ADR-013 <code>tool_calls</code> pattern as ReAct.</p>
+<p><code>RAGResearchAgent</code> searches the document store once per
+<code>run()</code>, before the model is called. After that it uses
+<code>MultiCycleStrategy</code>, so the model can take several cycles as
+long as it asks for tools. Convergence uses the same
+<code>tool_calls</code> pattern as ReAct.</p>
 <ul>
-<li><strong>What</strong>: Multi-cycle execution where each cycle can
-refine the search query or fetch additional documents</li>
-<li><strong>Why</strong>: Complex research questions often require
-multiple search passes with refined queries</li>
+<li><strong>What</strong>: One search of your documents, then one or
+more model cycles</li>
+<li><strong>Why</strong>: Complex research questions may need more steps
+than a single model call</li>
 <li><strong>How</strong>: The agent’s <code>tool_calls</code> field
 signals whether more research is needed (non-empty) or complete
 (empty)</li>
-<li><strong>When</strong>: Automatically – the agent decides when it has
-enough sources to synthesize a confident answer</li>
+<li><strong>When</strong>: Automatically. To search your documents again
+with a better question, call <code>run()</code> again</li>
 </ul>
 <h3 id="concept-4-source-attribution">Concept 4: Source Attribution</h3>
 <p>RAG outputs include source references (<code>sources</code> list) and
@@ -203,21 +205,26 @@ of every RAG response</li>
 class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> __future__ <span class="im">import</span> annotations</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dotenv <span class="im">import</span> load_dotenv</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> re</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> zlib</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents.specialized.rag_research <span class="im">import</span> (</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    RAGResearchAgent,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    RAGConfig,</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    RAGSignature,</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    SAMPLE_AI_DOCUMENTS,</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.core.base_agent <span class="im">import</span> BaseAgent</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.strategies.multi_cycle <span class="im">import</span> MultiCycleStrategy</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;claude-sonnet-4-20250514&quot;</span>)</span></code></pre></div>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dotenv <span class="im">import</span> load_dotenv</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents <span class="im">import</span> RAGResearchAgent</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents.specialized.rag_research <span class="im">import</span> (</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    RAGConfig,</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    RAGSignature,</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    SAMPLE_AI_DOCUMENTS,</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.core.base_agent <span class="im">import</span> BaseAgent</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.retrieval.vector_store <span class="im">import</span> SimpleVectorStore</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.strategies.multi_cycle <span class="im">import</span> MultiCycleStrategy</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;offline-demo&quot; is only a label for when no model is configured.</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;offline-demo&quot;</span>)</span></code></pre></div>
 <p>The RAG module exports the agent, config, signature, and a set of
 sample documents for testing. <code>MultiCycleStrategy</code> is
 imported to verify autonomous execution.</p>
@@ -232,7 +239,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;relevant_excerpts&quot;</span> <span class="kw">in</span> RAGSignature._signature_outputs</span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> (</span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;tool_calls&quot;</span> <span class="kw">in</span> RAGSignature._signature_outputs</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>), <span class="st">&quot;ADR-013: tool_calls for convergence (web_search, fetch_url, etc.)&quot;</span></span></code></pre></div>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>), <span class="st">&quot;tool_calls says whether more research is needed&quot;</span></span></code></pre></div>
 <p>The RAG signature takes a <code>query</code> input and produces five
 outputs: the synthesized <code>answer</code>, <code>sources</code>
 (document IDs), <code>confidence</code>, <code>relevant_excerpts</code>
@@ -285,112 +292,178 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <code>id</code>, <code>title</code>, and <code>content</code> with
 substantial text. In production, you replace these with your own
 domain-specific corpus.</p>
-<h3 id="agent-instantiation">Agent Instantiation</h3>
+<h3 id="the-vector-store-and-its-embedding-model">The Vector Store and
+Its Embedding Model</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>agent <span class="op">=</span> RAGResearchAgent(</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    llm_provider<span class="op">=</span><span class="st">&quot;mock&quot;</span>,</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span>model,</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>default_store <span class="op">=</span> SimpleVectorStore()</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> default_store.embedding_model_name <span class="op">==</span> <span class="st">&quot;all-MiniLM-L6-v2&quot;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> default_store.embeddings_model <span class="kw">is</span> <span class="va">None</span>, <span class="st">&quot;Loaded only when first needed&quot;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(agent, RAGResearchAgent)</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(agent, BaseAgent)</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    agent.strategy, MultiCycleStrategy</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>), <span class="st">&quot;RAG MUST use MultiCycleStrategy for autonomous research&quot;</span></span></code></pre></div>
-<p>RAGResearchAgent uses <code>MultiCycleStrategy</code> – it is
-autonomous, not interactive. The agent initializes a vector store with
-the sample documents automatically.</p>
-<h3 id="vector-store-management">Vector Store Management</h3>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> WordCountEmbedder:</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Counts the words of each text. No download, but no meaning either.&quot;&quot;&quot;</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    size <span class="op">=</span> <span class="dv">2048</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> encode(<span class="va">self</span>, texts, convert_to_numpy<span class="op">=</span><span class="va">True</span>, show_progress_bar<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>        vectors <span class="op">=</span> np.zeros((<span class="bu">len</span>(texts), <span class="va">self</span>.size))</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> row, text <span class="kw">in</span> <span class="bu">enumerate</span>(texts):</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> word <span class="kw">in</span> re.findall(<span class="vs">r&quot;</span><span class="dv">\w</span><span class="op">+</span><span class="vs">&quot;</span>, text.lower()):</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>                column <span class="op">=</span> zlib.crc32(word.encode()) <span class="op">%</span> <span class="va">self</span>.size</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>                vectors[row, column] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> vectors</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>store <span class="op">=</span> SimpleVectorStore(embedding_model<span class="op">=</span><span class="st">&quot;word-count&quot;</span>)</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>store.embeddings_model <span class="op">=</span> WordCountEmbedder()  <span class="co"># Already set, so no download</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>store.add_documents(SAMPLE_AI_DOCUMENTS)</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="co"># search() returns the best matches first, each with a similarity score.</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="co"># Matches below similarity_threshold are left out.</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>hits <span class="op">=</span> store.search(<span class="st">&quot;neural networks with multiple layers&quot;</span>, top_k<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> hit <span class="kw">in</span> hits:</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f&quot;</span><span class="sc">{</span>hit[<span class="st">&#39;id&#39;</span>]<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>hit[<span class="st">&#39;title&#39;</span>]<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>hit[<span class="st">&#39;similarity&#39;</span>]<span class="sc">:.2f}</span><span class="ss">&quot;</span>)</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> hits[<span class="dv">0</span>][<span class="st">&quot;id&quot;</span>] <span class="op">==</span> <span class="st">&quot;doc2&quot;</span>, <span class="st">&quot;Deep Learning Fundamentals&quot;</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> hits[<span class="dv">0</span>][<span class="st">&quot;similarity&quot;</span>] <span class="op">&gt;=</span> <span class="fl">0.3</span>, <span class="st">&quot;The default threshold&quot;</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="co"># Our embedder only finds shared words. This question is about computer</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="co"># vision, but uses none of the words in that document, so nothing is found.</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="co"># A real embedding model is trained to match texts by meaning.</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> store.search(<span class="st">&quot;how do computers see&quot;</span>, top_k<span class="op">=</span><span class="dv">3</span>) <span class="op">==</span> []</span></code></pre></div>
+<p>To search by meaning, a vector store turns each text into a list of
+numbers, called an <strong>embedding</strong>. Texts with similar
+numbers count as similar. Creating a <code>SimpleVectorStore</code>
+downloads nothing. Adding documents to the default store does: it needs
+the <code>sentence-transformers</code> package and internet access, and
+it fails without them.</p>
+<p>To avoid the download, we give the store our own small embedder. It
+needs one method, <code>encode()</code>, that returns one row of numbers
+per text. It only counts words, so it finds shared words and not shared
+meaning. A real embedding model is trained to match texts by
+meaning.</p>
+<p><code>search()</code> returns the best matches first, each with a
+similarity score. Matches below <code>similarity_threshold</code> are
+left out.</p>
+<h3 id="agent-instantiation">Agent Instantiation</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent.get_document_count() <span class="op">==</span> <span class="dv">5</span>, <span class="st">&quot;Sample docs loaded by default&quot;</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Add a custom document</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>agent.add_document(</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    doc_id<span class="op">=</span><span class="st">&quot;doc6&quot;</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span><span class="st">&quot;Quantum Computing&quot;</span>,</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    content<span class="op">=</span><span class="st">&quot;Quantum computing uses quantum mechanics principles such as &quot;</span></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;superposition and entanglement to perform computations that would be &quot;</span></span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;intractable for classical computers.&quot;</span>,</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent.get_document_count() <span class="op">==</span> <span class="dv">6</span></span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Clear all documents</span></span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>agent.clear_documents()</span>
-<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent.get_document_count() <span class="op">==</span> <span class="dv">0</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>agent <span class="op">=</span> RAGResearchAgent(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    llm_provider<span class="op">=</span><span class="st">&quot;mock&quot;</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span>model,</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    vector_store<span class="op">=</span>store,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(agent, RAGResearchAgent)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(agent, BaseAgent)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    agent.strategy, MultiCycleStrategy</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>), <span class="st">&quot;RAG MUST use MultiCycleStrategy for autonomous research&quot;</span></span></code></pre></div>
+<p>RAGResearchAgent uses <code>MultiCycleStrategy</code> – it is
+autonomous, not interactive. The agent uses the store you pass with
+<code>vector_store=</code> as it is. If you leave
+<code>vector_store</code> out, the agent creates a default store, adds
+the sample documents and downloads the embedding model.</p>
+<h3 id="vector-store-management">Vector Store Management</h3>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent.vector_store <span class="kw">is</span> store</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent.get_document_count() <span class="op">==</span> <span class="dv">5</span>, <span class="st">&quot;The sample documents we added&quot;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Add a custom document</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>agent.add_document(</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    doc_id<span class="op">=</span><span class="st">&quot;doc6&quot;</span>,</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    title<span class="op">=</span><span class="st">&quot;Quantum Computing&quot;</span>,</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    content<span class="op">=</span><span class="st">&quot;Quantum computing uses quantum mechanics principles such as &quot;</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;superposition and entanglement to perform computations that would be &quot;</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;intractable for classical computers.&quot;</span>,</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent.get_document_count() <span class="op">==</span> <span class="dv">6</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="co"># The new document can be found at once</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>found <span class="op">=</span> agent.vector_store.search(<span class="st">&quot;superposition and entanglement&quot;</span>, top_k<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> found[<span class="dv">0</span>][<span class="st">&quot;id&quot;</span>] <span class="op">==</span> <span class="st">&quot;doc6&quot;</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Clear all documents</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>agent.clear_documents()</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent.get_document_count() <span class="op">==</span> <span class="dv">0</span></span></code></pre></div>
 <p>The vector store supports three operations:
 <code>add_document()</code> to insert, <code>get_document_count()</code>
 to inspect, and <code>clear_documents()</code> to reset. Documents are
 embedded on insertion and immediately available for search.</p>
 <h3 id="convergence-detection-for-research">Convergence Detection for
 Research</h3>
-<div class="sourceCode" id="cb7"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Research in progress (needs more sources)</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>result_researching <span class="op">=</span> {</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;tool_calls&quot;</span>: [{<span class="st">&quot;name&quot;</span>: <span class="st">&quot;web_search&quot;</span>, <span class="st">&quot;params&quot;</span>: {<span class="st">&quot;query&quot;</span>: <span class="st">&quot;deep learning&quot;</span>}}],</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent._check_convergence(result_researching) <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Research complete (no more tools needed)</span></span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>result_done <span class="op">=</span> {<span class="st">&quot;tool_calls&quot;</span>: [], <span class="st">&quot;confidence&quot;</span>: <span class="fl">0.9</span>}</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent._check_convergence(result_done) <span class="kw">is</span> <span class="va">True</span></span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Malformed tool_calls -&gt; stop for safety</span></span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>result_malformed <span class="op">=</span> {<span class="st">&quot;tool_calls&quot;</span>: <span class="st">&quot;not a list&quot;</span>}</span>
-<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent._check_convergence(result_malformed) <span class="kw">is</span> <span class="va">True</span></span>
-<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Subjective fallback: high confidence + comprehensive depth</span></span>
-<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>result_subjective <span class="op">=</span> {<span class="st">&quot;confidence&quot;</span>: <span class="fl">0.9</span>, <span class="st">&quot;research_depth&quot;</span>: <span class="st">&quot;comprehensive&quot;</span>}</span>
-<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent._check_convergence(result_subjective) <span class="kw">is</span> <span class="va">True</span></span>
-<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Default: converged (safe fallback)</span></span>
-<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent._check_convergence({}) <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
-<p>RAG uses the same ADR-013 convergence as ReAct. An additional safety
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Research in progress (needs more sources)</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>result_researching <span class="op">=</span> {</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;tool_calls&quot;</span>: [{<span class="st">&quot;name&quot;</span>: <span class="st">&quot;web_search&quot;</span>, <span class="st">&quot;params&quot;</span>: {<span class="st">&quot;query&quot;</span>: <span class="st">&quot;deep learning&quot;</span>}}],</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent._check_convergence(result_researching) <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Research complete (no more tools needed)</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>result_done <span class="op">=</span> {<span class="st">&quot;tool_calls&quot;</span>: [], <span class="st">&quot;confidence&quot;</span>: <span class="fl">0.9</span>}</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent._check_convergence(result_done) <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Malformed tool_calls -&gt; stop for safety</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>result_malformed <span class="op">=</span> {<span class="st">&quot;tool_calls&quot;</span>: <span class="st">&quot;not a list&quot;</span>}</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent._check_convergence(result_malformed) <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Subjective fallback: high confidence + comprehensive depth</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>result_subjective <span class="op">=</span> {<span class="st">&quot;confidence&quot;</span>: <span class="fl">0.9</span>, <span class="st">&quot;research_depth&quot;</span>: <span class="st">&quot;comprehensive&quot;</span>}</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent._check_convergence(result_subjective) <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Default: converged (safe fallback)</span></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent._check_convergence({}) <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
+<p>RAG uses the same convergence rule as ReAct. An additional safety
 check handles malformed <code>tool_calls</code> (e.g., a string instead
 of a list) by defaulting to converged. The subjective fallback also
 considers <code>research_depth</code> for RAG-specific signals.</p>
 <h3 id="input-validation">Input Validation</h3>
-<div class="sourceCode" id="cb8"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>empty_result <span class="op">=</span> agent.run(query<span class="op">=</span><span class="st">&quot;&quot;</span>)</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> empty_result[<span class="st">&quot;error&quot;</span>] <span class="op">==</span> <span class="st">&quot;INVALID_INPUT&quot;</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> empty_result[<span class="st">&quot;sources&quot;</span>] <span class="op">==</span> []</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> empty_result[<span class="st">&quot;confidence&quot;</span>] <span class="op">==</span> <span class="fl">0.0</span></span></code></pre></div>
-<p>Empty queries return immediately with an error, empty sources list,
-and zero confidence.</p>
-<h3 id="return-structure">Return Structure</h3>
 <div class="sourceCode" id="cb9"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># RAGResearchAgent.run() returns:</span></span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co"># {</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co">#     &quot;answer&quot;: &quot;Machine learning is a subset of AI...&quot;,</span></span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co">#     &quot;sources&quot;: [&quot;doc1&quot;, &quot;doc2&quot;],</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="co">#     &quot;confidence&quot;: 0.85,</span></span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co">#     &quot;relevant_excerpts&quot;: [</span></span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co">#         {</span></span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="co">#             &quot;title&quot;: &quot;Introduction to Machine Learning&quot;,</span></span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="co">#             &quot;excerpt&quot;: &quot;Machine learning is a subset of...&quot;,</span></span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="co">#             &quot;similarity&quot;: 0.87,</span></span>
-<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="co">#         }</span></span>
-<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="co">#     ],</span></span>
-<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="co">#     &quot;retrieval_quality&quot;: 0.82,  # average similarity</span></span>
-<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="co"># }</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>empty_result <span class="op">=</span> agent.run(query<span class="op">=</span><span class="st">&quot;&quot;</span>)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> empty_result[<span class="st">&quot;error&quot;</span>] <span class="op">==</span> <span class="st">&quot;INVALID_INPUT&quot;</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> empty_result[<span class="st">&quot;sources&quot;</span>] <span class="op">==</span> []</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> empty_result[<span class="st">&quot;confidence&quot;</span>] <span class="op">==</span> <span class="fl">0.0</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co"># If no document is similar enough, the agent does not call the model.</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co"># (We cleared the store above, so nothing can match.)</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>no_match <span class="op">=</span> agent.run(query<span class="op">=</span><span class="st">&quot;What is machine learning?&quot;</span>)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> no_match[<span class="st">&quot;error&quot;</span>] <span class="op">==</span> <span class="st">&quot;NO_DOCUMENTS&quot;</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> no_match[<span class="st">&quot;sources&quot;</span>] <span class="op">==</span> []</span></code></pre></div>
+<p>Empty queries return immediately with an error, empty sources list,
+and zero confidence. If no document is similar enough, the agent returns
+<code>NO_DOCUMENTS</code> without calling the model. We cleared the
+store above, so nothing can match here.</p>
+<h3 id="return-structure">Return Structure</h3>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># RAGResearchAgent.run() returns:</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co"># {</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co">#     &quot;answer&quot;: &quot;Machine learning is a subset of AI...&quot;,</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co">#     &quot;sources&quot;: [&quot;doc1&quot;, &quot;doc2&quot;],</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co">#     &quot;confidence&quot;: 0.85,</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co">#     &quot;relevant_excerpts&quot;: [</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">#         {</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">#             &quot;title&quot;: &quot;Introduction to Machine Learning&quot;,</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">#             &quot;excerpt&quot;: &quot;Machine learning is a subset of...&quot;,</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co">#             &quot;similarity&quot;: 0.87,</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co">#         }</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="co">#     ],</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="co">#     &quot;retrieval_quality&quot;: 0.82,  # average similarity</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co"># }</span></span></code></pre></div>
 <p>The return dict includes the synthesized answer, source document IDs,
 confidence, detailed excerpts with similarity scores, and an aggregate
 <code>retrieval_quality</code> metric.</p>
 <h3 id="custom-vector-store">Custom Vector Store</h3>
-<div class="sourceCode" id="cb10"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># For production use, provide your own vector store:</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co"># from kaizen.retrieval.vector_store import SimpleVectorStore</span></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co"># store = SimpleVectorStore(embedding_model=&quot;all-mpnet-base-v2&quot;)</span></span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co"># store.add_documents([</span></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">#     {&quot;id&quot;: &quot;d1&quot;, &quot;title&quot;: &quot;My Doc&quot;, &quot;content&quot;: &quot;...&quot;},</span></span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co"># ])</span></span>
-<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co"># agent = RAGResearchAgent(</span></span>
-<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co">#     model=model,</span></span>
-<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="co">#     vector_store=store,</span></span>
-<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="co">#     top_k_documents=5,</span></span>
-<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co"># )</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># For production use, provide your own vector store:</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co"># store = SimpleVectorStore(embedding_model=&quot;all-mpnet-base-v2&quot;)  # Downloads it</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="co"># store.add_documents([</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co">#     {&quot;id&quot;: &quot;d1&quot;, &quot;title&quot;: &quot;My Doc&quot;, &quot;content&quot;: &quot;...&quot;},</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co"># ])</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="co"># agent = RAGResearchAgent(</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="co">#     model=model,</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="co">#     vector_store=store,</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="co">#     top_k_documents=5,</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="co"># )</span></span></code></pre></div>
 <p>For production, create a <code>SimpleVectorStore</code> with your
 chosen embedding model, populate it with domain documents, and pass it
 to the agent constructor.</p>
@@ -437,8 +510,9 @@ cover the query topic</td>
 </table>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
-<li>Create a <code>RAGResearchAgent</code>, clear its default documents,
-and add three custom documents about a topic of your choice. Verify that
+<li>Create a <code>RAGResearchAgent</code> with the offline
+<code>store</code>, clear its default documents, and add three custom
+documents about a topic of your choice. Verify that
 <code>get_document_count()</code> returns 3 after your additions.</li>
 <li>Construct three convergence test cases for
 <code>_check_convergence()</code>: one with active
@@ -453,15 +527,15 @@ and add three custom documents about a topic of your choice. Verify that
 <ul>
 <li>RAG combines vector search with LLM generation for document-grounded
 answers</li>
-<li><code>RAGResearchAgent</code> uses <code>MultiCycleStrategy</code>
-for autonomous iterative research</li>
+<li><code>RAGResearchAgent</code> searches your documents once per run,
+then uses <code>MultiCycleStrategy</code> for the model’s cycles</li>
 <li>The vector store holds document embeddings for semantic similarity
 search</li>
 <li>Source attribution (<code>sources</code>,
 <code>relevant_excerpts</code>, <code>retrieval_quality</code>) makes
 answers verifiable</li>
-<li>Convergence detection uses ADR-013 <code>tool_calls</code> with
-safety handling for malformed data</li>
+<li>Convergence detection uses <code>tool_calls</code> with safety
+handling for malformed data</li>
 <li>Sample documents are for testing – replace with domain-specific
 content for production</li>
 </ul>

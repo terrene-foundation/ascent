@@ -32,18 +32,22 @@ Agent &mdash; Kailash SDK Textbook</title>
 <h1 id="chapter-6-streaming-chat-agent">Chapter 6: Streaming Chat
 Agent</h1>
 <h2 id="overview">Overview</h2>
-<p>The <strong>StreamingChatAgent</strong> provides real-time
-token-by-token output for conversational interfaces. Instead of waiting
-for the complete response, the consumer receives tokens as they are
-generated – creating a “typing” effect. This chapter teaches you the
-streaming pattern, the dual-mode interface (<code>.stream()</code> vs
-<code>.run()</code>), and how to configure chunk sizes for the
-latency-throughput trade-off.</p>
+<p>The <strong>StreamingChatAgent</strong> shows the interface for
+streaming chat. With streaming, you do not wait for the complete
+response. You receive it in small chunks and show each one at once – a
+“typing” effect. This chapter teaches you the streaming pattern, the
+dual-mode interface (<code>.stream()</code> vs <code>.run()</code>), and
+how to configure chunk sizes for the latency-throughput trade-off.</p>
+<p><strong>Important:</strong> in this version of the SDK,
+<code>.stream()</code> does not call a model. It yields one fixed sample
+sentence, whatever message you send. Use this chapter to learn the
+interface. To stream from a real model, use the Delegate from <a
+href="01_delegate.html">Chapter 1</a>.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Python 3.10+ installed</li>
-<li>Kailash Kaizen installed
-(<code>pip install kailash-kaizen</code>)</li>
+<li>Kaizen Agents installed (<code>pip install kaizen-agents</code>;
+this also installs Kailash Kaizen)</li>
 <li>Completion of Chapters 1-4 (Delegate, SimpleQA, ReAct, CoT)</li>
 <li>Familiarity with Python async iterators
 (<code>async for</code>)</li>
@@ -62,21 +66,22 @@ they are generated</li>
 is critical – streaming makes the first token appear in milliseconds
 instead of seconds</li>
 <li><strong>How</strong>:
-<code>async for token in agent.stream("message"): print(token, end="", flush=True)</code></li>
+<code>async for chunk in agent.stream("message"): print(chunk, end="", flush=True)</code></li>
 <li><strong>When</strong>: Use for chat interfaces, real-time
 dashboards, and any UI where incremental display improves the
 experience</li>
 </ul>
 <h3 id="concept-2-streamingstrategy">Concept 2: StreamingStrategy</h3>
-<p><code>StreamingStrategy</code> is the execution strategy that enables
-token-level streaming. When <code>streaming=True</code>, the agent uses
-this strategy. When <code>streaming=False</code>, it falls back to the
-default <code>AsyncSingleShotStrategy</code> and only
+<p><code>StreamingStrategy</code> is the execution strategy behind
+<code>.stream()</code>. In this version it is only a demonstration,
+because its text is fixed. When <code>streaming=True</code>, the agent
+uses this strategy. When <code>streaming=False</code>, it falls back to
+the default <code>AsyncSingleShotStrategy</code> and only
 <code>.run()</code> works – <code>.stream()</code> raises
 <code>ValueError</code>.</p>
 <ul>
-<li><strong>What</strong>: An execution strategy that yields tokens
-incrementally instead of buffering the full response</li>
+<li><strong>What</strong>: An execution strategy that yields text in
+chunks instead of one full response</li>
 <li><strong>Why</strong>: The strategy abstraction cleanly separates
 streaming from non-streaming behavior without conditional logic in the
 agent</li>
@@ -88,16 +93,18 @@ is instantiated with <code>streaming=True</code> (the default)</li>
 </ul>
 <h3 id="concept-3-chunk-size">Concept 3: Chunk Size</h3>
 <p>Chunk size controls the latency-throughput trade-off.
-<code>chunk_size=1</code> yields one token at a time (lowest latency,
-more overhead). Larger values (5, 10, 20) batch tokens for higher
+<code>StreamingStrategy</code> counts words, not model tokens.
+<code>chunk_size=1</code> yields one word at a time (lowest latency,
+more overhead). Larger values (5, 10, 20) batch words for higher
 throughput at the cost of slightly delayed display.</p>
 <ul>
-<li><strong>What</strong>: The number of tokens yielded per iteration of
+<li><strong>What</strong>: The number of words yielded per iteration of
 the async iterator</li>
-<li><strong>Why</strong>: Token-by-token streaming has per-yield
-overhead; batching amortizes this cost</li>
+<li><strong>Why</strong>: Word-by-word streaming has per-yield overhead;
+batching reduces this cost</li>
 <li><strong>How</strong>: Set <code>chunk_size=N</code> in the
-constructor; each <code>async for</code> iteration yields N tokens</li>
+constructor; each <code>async for</code> iteration yields up to N
+words</li>
 <li><strong>When</strong>: Use <code>chunk_size=1</code> for chat UIs,
 larger values for batch processing or high-throughput pipelines</li>
 </ul>
@@ -105,17 +112,17 @@ larger values for batch processing or high-throughput pipelines</li>
 Interface</h3>
 <p>StreamingChatAgent provides two interfaces:
 <code>.stream(message)</code> for streaming output and
-<code>.run(message=...)</code> for standard dict output.
-<code>.run()</code> always works regardless of the streaming setting.
-<code>.stream()</code> requires <code>StreamingStrategy</code> and
-raises <code>ValueError</code> without it.</p>
+<code>.run(message=...)</code> for standard dict output. Use
+<code>.run()</code> with <code>streaming=False</code> to get a real
+answer from a model. <code>.stream()</code> needs
+<code>streaming=True</code> and raises <code>ValueError</code> without
+it.</p>
 <ul>
-<li><strong>What</strong>: Two methods that provide the same answer in
-different delivery modes</li>
+<li><strong>What</strong>: Two methods for two delivery modes</li>
 <li><strong>Why</strong>: Some consumers need streaming (chat UIs),
 others need the full response at once (batch processing, testing)</li>
 <li><strong>How</strong>: <code>.stream()</code> -&gt;
-<code>async for token in ...</code>; <code>.run()</code> -&gt;
+<code>async for chunk in ...</code>; <code>.run()</code> -&gt;
 <code>dict</code> with <code>response</code> key</li>
 <li><strong>When</strong>: Use <code>.stream()</code> for interactive
 interfaces, <code>.run()</code> for programmatic consumption</li>
@@ -148,7 +155,7 @@ interfaces, <code>.run()</code> for programmatic consumption</li>
 <td><code>agent.stream()</code></td>
 <td><code>message: str</code></td>
 <td><code>AsyncIterator[str]</code></td>
-<td>Stream tokens incrementally</td>
+<td>Yield sample text in chunks</td>
 </tr>
 <tr>
 <td><code>agent.run()</code></td>
@@ -173,7 +180,7 @@ interfaces, <code>.run()</code> for programmatic consumption</li>
 <td><code>StreamingStrategy</code></td>
 <td>–</td>
 <td><code>Strategy</code></td>
-<td>Token-level streaming execution strategy</td>
+<td>Demonstration of streaming in chunks</td>
 </tr>
 </tbody>
 </table>
@@ -182,29 +189,32 @@ interfaces, <code>.run()</code> for programmatic consumption</li>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> __future__ <span class="im">import</span> annotations</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dotenv <span class="im">import</span> load_dotenv</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents.specialized.streaming_chat <span class="im">import</span> (</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    StreamingChatAgent,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    StreamingChatConfig,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dotenv <span class="im">import</span> load_dotenv</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents <span class="im">import</span> StreamingChatAgent</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.agents.specialized.streaming_chat <span class="im">import</span> (</span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    ChatSignature,</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.core.base_agent <span class="im">import</span> BaseAgent</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.strategies.streaming <span class="im">import</span> StreamingStrategy</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;claude-sonnet-4-20250514&quot;</span>)</span></code></pre></div>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    StreamingChatConfig,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.core.base_agent <span class="im">import</span> BaseAgent</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen.strategies.streaming <span class="im">import</span> StreamingStrategy</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;offline-demo&quot; is only a label for when no model is configured.</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;offline-demo&quot;</span>)</span></code></pre></div>
 <h3 id="chatsignature-minimal-chat-io">ChatSignature – Minimal Chat
 I/O</h3>
 <div class="sourceCode" id="cb2"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;message&quot;</span> <span class="kw">in</span> ChatSignature._signature_inputs</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;response&quot;</span> <span class="kw">in</span> ChatSignature._signature_outputs</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>message_field <span class="op">=</span> ChatSignature._signature_inputs[<span class="st">&quot;message&quot;</span>]</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> message_field.required <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Each field is stored as a dictionary</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>message_field <span class="op">=</span> ChatSignature._signature_inputs[<span class="st">&quot;message&quot;</span>]</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> message_field[<span class="st">&quot;required&quot;</span>] <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
 <p>The simplest possible signature: one required input
 (<code>message</code>) and one output (<code>response</code>). This
 reflects the natural chat interface – user sends a message, agent sends
@@ -214,7 +224,7 @@ a response.</p>
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>config <span class="op">=</span> StreamingChatConfig()</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.streaming <span class="kw">is</span> <span class="va">True</span>, <span class="st">&quot;Streaming enabled by default&quot;</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.chunk_size <span class="op">==</span> <span class="dv">1</span>, <span class="st">&quot;Token-by-token streaming by default&quot;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.chunk_size <span class="op">==</span> <span class="dv">1</span>, <span class="st">&quot;Word-by-word streaming by default&quot;</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.temperature <span class="op">==</span> <span class="fl">0.7</span>, <span class="st">&quot;Higher temperature for conversational style&quot;</span></span>
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> config.max_tokens <span class="op">==</span> <span class="dv">500</span></span></code></pre></div>
 <p>Notable defaults: <code>streaming=True</code> (opt-out, not opt-in),
@@ -233,7 +243,7 @@ conversational style benefits from some variation.</p>
 <tbody>
 <tr>
 <td>1</td>
-<td>Token-by-token</td>
+<td>Word by word</td>
 <td>Chat UIs (lowest latency)</td>
 </tr>
 <tr>
@@ -264,8 +274,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>), <span class="st">&quot;Streaming mode uses StreamingStrategy&quot;</span></span>
 <span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> agent.chat_config.streaming <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
 <p>With <code>streaming=True</code>, the agent uses
-<code>StreamingStrategy</code> and both <code>.stream()</code> and
-<code>.run()</code> are available.</p>
+<code>StreamingStrategy</code>, so <code>.stream()</code> works.</p>
 <h3 id="non-streaming-mode-agent">Non-Streaming Mode Agent</h3>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>sync_agent <span class="op">=</span> StreamingChatAgent(</span>
@@ -279,45 +288,50 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    sync_agent.strategy, StreamingStrategy</span>
 <span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>), <span class="st">&quot;Non-streaming mode uses default strategy&quot;</span></span>
 <span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="co"># stream() requires StreamingStrategy</span></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="im">import</span> asyncio</span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    asyncio.run(sync_agent.stream(<span class="st">&quot;test&quot;</span>).<span class="fu">__anext__</span>())</span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;stream() should raise ValueError without StreamingStrategy&quot;</span></span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;StreamingStrategy&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e)</span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">StopAsyncIteration</span>:</span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span>  <span class="co"># Also acceptable if strategy validates differently</span></span></code></pre></div>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="co"># stream() requires StreamingStrategy</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> collect(chat_agent: StreamingChatAgent, message: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">list</span>[<span class="bu">str</span>]:</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Print each chunk as it arrives and return them all.&quot;&quot;&quot;</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    chunks <span class="op">=</span> []</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="cf">for</span> chunk <span class="kw">in</span> chat_agent.stream(message):</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(chunk, end<span class="op">=</span><span class="st">&quot;&quot;</span>, flush<span class="op">=</span><span class="va">True</span>)  <span class="co"># flush=True shows it immediately</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>        chunks.append(chunk)</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>()  <span class="co"># Newline after streaming completes</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> chunks</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    asyncio.run(collect(sync_agent, <span class="st">&quot;test&quot;</span>))</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="va">False</span>, <span class="st">&quot;stream() should raise ValueError without StreamingStrategy&quot;</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;StreamingStrategy&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e)</span></code></pre></div>
 <p>With <code>streaming=False</code>, the agent falls back to
 <code>AsyncSingleShotStrategy</code>. Calling <code>.stream()</code>
-raises <code>ValueError</code> with a clear message. <code>.run()</code>
-still works normally.</p>
+raises <code>ValueError</code> with a clear message. To get a model’s
+full answer in one piece, use
+<code>StreamingChatAgent(streaming=False)</code> and
+<code>.run(message=...)</code>. That needs an API key, so we do not call
+it here.</p>
+<p>The <code>collect()</code> function reads a stream.
+<code>asyncio.run()</code> works in a script. In a Jupyter notebook, use
+<code>await collect(...)</code> instead.</p>
 <h3 id="streaming-consumption-pattern">Streaming Consumption
 Pattern</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The standard pattern for consuming streaming output:</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co">#   import asyncio</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co">#   agent = StreamingChatAgent()</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   async def chat():</span></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="co">#       async for token in agent.stream(&quot;What is Python?&quot;):</span></span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co">#           print(token, end=&quot;&quot;, flush=True)</span></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="co">#       print()  # Newline after streaming completes</span></span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="co">#   asyncio.run(chat())</span></span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Key points:</span></span>
-<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="co"># - stream() is async (must be awaited in async context)</span></span>
-<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="co"># - Each yield is a string token or chunk</span></span>
-<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="co"># - flush=True ensures immediate display</span></span>
-<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="co"># - The loop ends when the response is complete</span></span></code></pre></div>
-<p>This is the canonical streaming pattern. <code>flush=True</code> is
-critical – without it, Python buffers the output and the typing effect
-is lost. The newline after the loop ensures the terminal prompt appears
-on a fresh line.</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>chunks <span class="op">=</span> asyncio.run(collect(agent, <span class="st">&quot;What is Python?&quot;</span>))</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(chunks) <span class="op">&gt;</span> <span class="dv">1</span>, <span class="st">&quot;The response arrives in several pieces&quot;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">all</span>(<span class="bu">isinstance</span>(chunk, <span class="bu">str</span>) <span class="cf">for</span> chunk <span class="kw">in</span> chunks)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># This check shows the limit described in section 1: a different question</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="co"># gives the same sample sentence.</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> asyncio.run(collect(agent, <span class="st">&quot;What is 2 + 2?&quot;</span>)) <span class="op">==</span> chunks</span></code></pre></div>
+<p><code>collect()</code> above is the standard streaming pattern.
+<code>.stream()</code> is an async generator, so read it with
+<code>async for</code>. Each item is a string, and the loop ends when
+the response is complete. <code>flush=True</code> shows each chunk
+immediately; without it, Python may hold the output back. The last check
+shows the limit of this version: a different question gives the same
+sample sentence.</p>
 <h3 id="custom-chunk-size">Custom Chunk Size</h3>
 <div class="sourceCode" id="cb7"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>batch_agent <span class="op">=</span> StreamingChatAgent(</span>
@@ -328,9 +342,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 <span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> batch_agent.chat_config.chunk_size <span class="op">==</span> <span class="dv">10</span></span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(batch_agent.strategy, StreamingStrategy)</span></code></pre></div>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(batch_agent.strategy, StreamingStrategy)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>big_chunks <span class="op">=</span> asyncio.run(collect(batch_agent, <span class="st">&quot;What is Python?&quot;</span>))</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(big_chunks) <span class="op">&lt;</span> <span class="bu">len</span>(chunks), <span class="st">&quot;Fewer, larger pieces&quot;</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;&quot;</span>.join(big_chunks) <span class="op">==</span> <span class="st">&quot;&quot;</span>.join(chunks), <span class="st">&quot;The text is the same&quot;</span></span></code></pre></div>
 <p>Larger chunk sizes reduce the number of yields, trading latency for
-throughput. A <code>chunk_size=10</code> agent yields 10 tokens per
+throughput. A <code>chunk_size=10</code> agent yields up to 10 words per
 iteration.</p>
 <h3 id="environment-variable-configuration">Environment Variable
 Configuration</h3>
@@ -350,7 +368,7 @@ variables:</p>
 </tr>
 <tr>
 <td><code>KAIZEN_CHUNK_SIZE</code></td>
-<td>Tokens per chunk</td>
+<td>Words per chunk</td>
 </tr>
 <tr>
 <td><code>KAIZEN_LLM_PROVIDER</code></td>
@@ -380,7 +398,7 @@ variables:</p>
 <tbody>
 <tr>
 <td>Forgetting <code>flush=True</code> in the print loop</td>
-<td><code>print(token, end="", flush=True)</code></td>
+<td><code>print(chunk, end="", flush=True)</code></td>
 <td>Without flush, Python buffers output and the streaming effect is
 invisible</td>
 </tr>
@@ -393,8 +411,8 @@ invisible</td>
 <tr>
 <td>Using <code>chunk_size=1</code> for batch processing</td>
 <td>Use <code>chunk_size=10-20</code> for throughput</td>
-<td>Token-by-token streaming has per-yield overhead that adds up in
-batch workloads</td>
+<td>Word-by-word streaming has per-yield overhead that adds up in batch
+workloads</td>
 </tr>
 <tr>
 <td>Setting <code>temperature=0.1</code> for chat</td>
@@ -421,8 +439,8 @@ uses a higher temperature.</li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
-<li><code>StreamingChatAgent</code> yields tokens incrementally for
-real-time chat interfaces</li>
+<li><code>StreamingChatAgent</code> shows how to read a response in
+chunks, but in this version its text is a fixed sample</li>
 <li>Dual-mode interface: <code>.stream()</code> for streaming,
 <code>.run()</code> for buffered dict output</li>
 <li><code>StreamingStrategy</code> is used when

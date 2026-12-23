@@ -41,10 +41,11 @@ complete event hierarchy.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Python 3.10+ installed</li>
-<li>Kailash Kaizen installed
-(<code>pip install kailash-kaizen</code>)</li>
-<li>A <code>.env</code> file with <code>DEFAULT_LLM_MODEL</code>
-configured (see <code>rules/env-models.md</code>)</li>
+<li>Kaizen Agents installed (<code>pip install kaizen-agents</code>;
+this also installs Kailash Kaizen)</li>
+<li>No API key is needed. For the optional live run at the end, put
+<code>DEFAULT_LLM_MODEL</code> and your provider’s API key in a
+<code>.env</code> file</li>
 <li>Familiarity with async/await in Python</li>
 </ul>
 <h2 id="concepts">Concepts</h2>
@@ -74,8 +75,8 @@ function-calling format via <code>.to_openai_format()</code>. While
 ToolRegistry manages collections of tools, ToolDef represents one
 individual tool definition.</p>
 <ul>
-<li><strong>What</strong>: A frozen dataclass representing a single
-tool’s schema</li>
+<li><strong>What</strong>: A dataclass representing a single tool’s
+schema</li>
 <li><strong>Why</strong>: Separates tool metadata from execution,
 allowing introspection and serialization</li>
 <li><strong>How</strong>: Create with
@@ -105,19 +106,23 @@ consuming Delegate output</li>
 </ul>
 <h3 id="concept-4-budget-tracking">Concept 4: Budget Tracking</h3>
 <p>The Delegate tracks LLM token costs against a configurable USD
-budget. Each LLM turn (not each tool call) incurs token cost. When the
-budget is exhausted, a <code>BudgetExhausted</code> event is emitted and
-execution stops gracefully.</p>
+budget. Each LLM turn (not each tool call) incurs token cost. The cost
+is an estimate, and it is added only when a run has finished. If the
+budget is used up, the next run emits a <code>BudgetExhausted</code>
+event and stops before calling the model. The budget does not stop a run
+that has already started; <code>max_turns</code> limits that.</p>
 <ul>
-<li><strong>What</strong>: Per-session financial constraint on LLM
-usage</li>
-<li><strong>Why</strong>: Prevents runaway costs from autonomous agents
-that make many LLM calls</li>
-<li><strong>How</strong>: Set <code>budget_usd=5.0</code> in the
-Delegate constructor; check <code>consumed_usd</code> and
-<code>budget_remaining</code> at any time</li>
-<li><strong>When</strong>: Always set a budget for autonomous agents –
-it is the primary safety guard against infinite loops</li>
+<li><strong>What</strong>: A spending limit that is checked before each
+run</li>
+<li><strong>Why</strong>: Stops a Delegate from starting new runs after
+its budget is spent</li>
+<li><strong>How</strong>: Set <code>budget_usd=5.0</code> and
+<code>max_turns=5</code> in the Delegate constructor; check
+<code>consumed_usd</code> and <code>budget_remaining</code> at any
+time</li>
+<li><strong>When</strong>: Always set both for autonomous agents. A
+single run can go over the budget, so <code>max_turns</code> is what
+ends a loop</li>
 </ul>
 <h3 id="key-api">Key API</h3>
 <table>
@@ -182,10 +187,11 @@ it is the primary safety guard against infinite loops</li>
 </tr>
 <tr>
 <td><code>Delegate()</code></td>
-<td><code>model: str</code>, <code>tools: ToolRegistry</code>,
-<code>system_prompt: str</code>, <code>budget_usd: float</code></td>
+<td><code>model: str</code>, <code>adapter</code>,
+<code>tools: ToolRegistry</code>, <code>system_prompt: str</code>,
+<code>max_turns: int</code>, <code>budget_usd: float</code></td>
 <td><code>Delegate</code></td>
-<td>Create a Delegate with tools and budget</td>
+<td>Create a Delegate with tools and limits</td>
 </tr>
 <tr>
 <td><code>delegate.run()</code></td>
@@ -200,25 +206,29 @@ it is the primary safety guard against infinite loops</li>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> __future__ <span class="im">import</span> annotations</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dotenv <span class="im">import</span> load_dotenv</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> dotenv <span class="im">import</span> load_dotenv</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents <span class="im">import</span> Delegate</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.delegate.loop <span class="im">import</span> ToolRegistry, ToolDef</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.delegate.events <span class="im">import</span> (</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    DelegateEvent,</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    TextDelta,</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    ToolCallStart,</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    ToolCallEnd,</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    TurnComplete,</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    BudgetExhausted,</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    ErrorEvent,</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;claude-sonnet-4-20250514&quot;</span>)</span></code></pre></div>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>load_dotenv()</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents <span class="im">import</span> Delegate</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.delegate <span class="im">import</span> (</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    BudgetExhausted,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    DelegateEvent,</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    ErrorEvent,</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    TextDelta,</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    ToolCallEnd,</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    ToolCallStart,</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    TurnComplete,</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.delegate.adapters <span class="im">import</span> StreamEvent, get_adapter_for_model</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kaizen_agents.delegate.loop <span class="im">import</span> ToolDef, ToolRegistry</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;offline-demo&quot; is only a label for when no model is configured.</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;offline-demo&quot;</span>)</span></code></pre></div>
 <p>The imports pull in the Delegate itself, the tool registration
 system, and the complete event hierarchy. The model is read from
 environment variables – never hardcoded.</p>
@@ -231,29 +241,35 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(registry.tool_names) <span class="op">==</span> <span class="dv">0</span>, <span class="st">&quot;Fresh registry is empty&quot;</span></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Define an async executor function (tools are always async)</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> read_file_executor(path: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Read a file and return its contents.&quot;&quot;&quot;</span></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f&quot;Contents of </span><span class="sc">{</span>path<span class="sc">}</span><span class="ss">&quot;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Define an async executor function (tools are always async).</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># To keep this tutorial self-contained, our &quot;files&quot; live in a dictionary.</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>FILES <span class="op">=</span> {<span class="st">&quot;app.py&quot;</span>: <span class="st">&quot;print(&#39;hello&#39;)&quot;</span>}</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Register the tool with name, description, schema, and executor</span></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>registry.register(</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;read_file&quot;</span>,</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    description<span class="op">=</span><span class="st">&quot;Read a file from the filesystem&quot;</span>,</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    parameters<span class="op">=</span>{</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;type&quot;</span>: <span class="st">&quot;object&quot;</span>,</span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;properties&quot;</span>: {</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;path&quot;</span>: {<span class="st">&quot;type&quot;</span>: <span class="st">&quot;string&quot;</span>, <span class="st">&quot;description&quot;</span>: <span class="st">&quot;Path to the file&quot;</span>},</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>        },</span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;required&quot;</span>: [<span class="st">&quot;path&quot;</span>],</span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    },</span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>    executor<span class="op">=</span>read_file_executor,</span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> registry.has_tool(<span class="st">&quot;read_file&quot;</span>), <span class="st">&quot;Tool was registered&quot;</span></span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="kw">not</span> registry.has_tool(<span class="st">&quot;nonexistent&quot;</span>), <span class="st">&quot;Unknown tool not found&quot;</span></span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> registry.tool_names <span class="op">==</span> [<span class="st">&quot;read_file&quot;</span>]</span></code></pre></div>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> read_file_executor(path: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Return the contents of a file.&quot;&quot;&quot;</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> path <span class="kw">not</span> <span class="kw">in</span> FILES:</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">FileNotFoundError</span>(path)</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> FILES[path]</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Register the tool with name, description, schema, and executor</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>registry.register(</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;read_file&quot;</span>,</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>    description<span class="op">=</span><span class="st">&quot;Read a file from the filesystem&quot;</span>,</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    parameters<span class="op">=</span>{</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;type&quot;</span>: <span class="st">&quot;object&quot;</span>,</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;properties&quot;</span>: {</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;path&quot;</span>: {<span class="st">&quot;type&quot;</span>: <span class="st">&quot;string&quot;</span>, <span class="st">&quot;description&quot;</span>: <span class="st">&quot;Path to the file&quot;</span>},</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>        },</span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;required&quot;</span>: [<span class="st">&quot;path&quot;</span>],</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>    executor<span class="op">=</span>read_file_executor,</span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> registry.has_tool(<span class="st">&quot;read_file&quot;</span>), <span class="st">&quot;Tool was registered&quot;</span></span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="kw">not</span> registry.has_tool(<span class="st">&quot;nonexistent&quot;</span>), <span class="st">&quot;Unknown tool not found&quot;</span></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> registry.tool_names <span class="op">==</span> [<span class="st">&quot;read_file&quot;</span>]</span></code></pre></div>
 <p>A fresh <code>ToolRegistry</code> starts empty. Each tool
 registration requires four things: a unique name, a human-readable
 description (the LLM reads this to decide when to call the tool), a JSON
@@ -263,30 +279,31 @@ I/O (file reads, API calls, database queries).</p>
 <h3 id="multiple-tool-registration">Multiple Tool Registration</h3>
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> search_executor(query: <span class="bu">str</span>, max_results: <span class="bu">int</span> <span class="op">=</span> <span class="dv">5</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Search for information.&quot;&quot;&quot;</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f&quot;Results for &#39;</span><span class="sc">{</span>query<span class="sc">}</span><span class="ss">&#39; (max </span><span class="sc">{</span>max_results<span class="sc">}</span><span class="ss">)&quot;</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Return the names of files that contain the query.&quot;&quot;&quot;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    hits <span class="op">=</span> [name <span class="cf">for</span> name, text <span class="kw">in</span> FILES.items() <span class="cf">if</span> query <span class="kw">in</span> text]</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">&quot;, &quot;</span>.join(hits[:max_results]) <span class="kw">or</span> <span class="st">&quot;no matches&quot;</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>registry.register(</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;search&quot;</span>,</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    description<span class="op">=</span><span class="st">&quot;Search for information in the codebase&quot;</span>,</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    parameters<span class="op">=</span>{</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;type&quot;</span>: <span class="st">&quot;object&quot;</span>,</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;properties&quot;</span>: {</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;query&quot;</span>: {<span class="st">&quot;type&quot;</span>: <span class="st">&quot;string&quot;</span>, <span class="st">&quot;description&quot;</span>: <span class="st">&quot;Search query&quot;</span>},</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;max_results&quot;</span>: {</span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;type&quot;</span>: <span class="st">&quot;integer&quot;</span>,</span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;description&quot;</span>: <span class="st">&quot;Max results&quot;</span>,</span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;default&quot;</span>: <span class="dv">5</span>,</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>            },</span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>        },</span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;required&quot;</span>: [<span class="st">&quot;query&quot;</span>],</span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    },</span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    executor<span class="op">=</span>search_executor,</span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(registry.tool_names) <span class="op">==</span> <span class="dv">2</span></span>
-<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;search&quot;</span> <span class="kw">in</span> registry.tool_names</span></code></pre></div>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>registry.register(</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;search&quot;</span>,</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    description<span class="op">=</span><span class="st">&quot;Search for information in the codebase&quot;</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    parameters<span class="op">=</span>{</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;type&quot;</span>: <span class="st">&quot;object&quot;</span>,</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;properties&quot;</span>: {</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;query&quot;</span>: {<span class="st">&quot;type&quot;</span>: <span class="st">&quot;string&quot;</span>, <span class="st">&quot;description&quot;</span>: <span class="st">&quot;Search query&quot;</span>},</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;max_results&quot;</span>: {</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;type&quot;</span>: <span class="st">&quot;integer&quot;</span>,</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;description&quot;</span>: <span class="st">&quot;Max results&quot;</span>,</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;default&quot;</span>: <span class="dv">5</span>,</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>            },</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>        },</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;required&quot;</span>: [<span class="st">&quot;query&quot;</span>],</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    executor<span class="op">=</span>search_executor,</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(registry.tool_names) <span class="op">==</span> <span class="dv">2</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;search&quot;</span> <span class="kw">in</span> registry.tool_names</span></code></pre></div>
 <p>Real agents typically have many tools. Each follows the same
 registration pattern. The JSON Schema <code>"required"</code> array
 distinguishes mandatory from optional parameters.</p>
@@ -329,20 +346,58 @@ metadata. It can convert itself to OpenAI format independently of a
 registry – useful for introspection and serialization.</p>
 <h3 id="delegate-with-tool-registry">Delegate with Tool Registry</h3>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>delegate_with_tools <span class="op">=</span> Delegate(</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span>model,</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    tools<span class="op">=</span>registry,</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    system_prompt<span class="op">=</span><span class="st">&quot;You are a code reviewer. Use the available tools.&quot;</span>,</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    budget_usd<span class="op">=</span><span class="fl">5.0</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ScriptedAdapter:</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Replays fixed replies in order. It stands in for a real model.&quot;&quot;&quot;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, replies: <span class="bu">list</span>) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.replies <span class="op">=</span> <span class="bu">list</span>(replies)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.messages: <span class="bu">list</span>[<span class="bu">dict</span>] <span class="op">=</span> []  <span class="co"># What the model was last sent</span></span>
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.tool_registry <span class="kw">is</span> registry</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.tool_registry.has_tool(<span class="st">&quot;read_file&quot;</span>)</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.tool_registry.has_tool(<span class="st">&quot;search&quot;</span>)</span></code></pre></div>
-<p>Pass a pre-built <code>ToolRegistry</code> to the Delegate
-constructor. The Delegate’s AgentLoop uses these tools during its TAOD
-(Think-Act-Observe-Decide) loop: the model decides which tool to call,
-the loop executes it, and the result is fed back to the model.</p>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> stream_chat(<span class="va">self</span>, messages, tools<span class="op">=</span><span class="va">None</span>, <span class="op">**</span>options):</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.messages <span class="op">=</span> <span class="bu">list</span>(messages)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        reply <span class="op">=</span> <span class="va">self</span>.replies.pop(<span class="dv">0</span>)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>        usage <span class="op">=</span> {<span class="st">&quot;prompt_tokens&quot;</span>: <span class="dv">100</span>, <span class="st">&quot;completion_tokens&quot;</span>: <span class="dv">20</span>, <span class="st">&quot;total_tokens&quot;</span>: <span class="dv">120</span>}</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">isinstance</span>(reply, <span class="bu">str</span>):  <span class="co"># A text answer</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>            <span class="cf">yield</span> StreamEvent(event_type<span class="op">=</span><span class="st">&quot;text_delta&quot;</span>, content<span class="op">=</span>reply, delta_text<span class="op">=</span>reply)</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">yield</span> StreamEvent(event_type<span class="op">=</span><span class="st">&quot;done&quot;</span>, content<span class="op">=</span>reply, usage<span class="op">=</span>usage)</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:  <span class="co"># A tool call: (call_id, tool name, arguments)</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>            call_id, name, arguments <span class="op">=</span> reply</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>            call <span class="op">=</span> {</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;id&quot;</span>: call_id,</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;type&quot;</span>: <span class="st">&quot;function&quot;</span>,</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>                <span class="st">&quot;function&quot;</span>: {<span class="st">&quot;name&quot;</span>: name, <span class="st">&quot;arguments&quot;</span>: json.dumps(arguments)},</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>            }</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>            <span class="cf">yield</span> StreamEvent(event_type<span class="op">=</span><span class="st">&quot;tool_call_start&quot;</span>, tool_calls<span class="op">=</span>[call])</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>            <span class="cf">yield</span> StreamEvent(event_type<span class="op">=</span><span class="st">&quot;done&quot;</span>, tool_calls<span class="op">=</span>[call], usage<span class="op">=</span>usage)</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>adapter <span class="op">=</span> ScriptedAdapter(</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>    [</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;call_001&quot;</span>, <span class="st">&quot;read_file&quot;</span>, {<span class="st">&quot;path&quot;</span>: <span class="st">&quot;app.py&quot;</span>}),</span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;call_002&quot;</span>, <span class="st">&quot;read_file&quot;</span>, {<span class="st">&quot;path&quot;</span>: <span class="st">&quot;missing.py&quot;</span>}),</span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;app.py prints hello. missing.py does not exist.&quot;</span>,</span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>delegate_with_tools <span class="op">=</span> Delegate(</span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span>model,</span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>    adapter<span class="op">=</span>adapter,</span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>    tools<span class="op">=</span>registry,</span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>    system_prompt<span class="op">=</span><span class="st">&quot;You are a code reviewer. Use the available tools.&quot;</span>,</span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a>    budget_usd<span class="op">=</span><span class="fl">5.0</span>,</span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.tool_registry <span class="kw">is</span> registry</span>
+<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.tool_registry.has_tool(<span class="st">&quot;read_file&quot;</span>)</span>
+<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.tool_registry.has_tool(<span class="st">&quot;search&quot;</span>)</span>
+<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.budget_remaining <span class="op">==</span> <span class="fl">5.0</span></span></code></pre></div>
+<p>Pass a <code>ToolRegistry</code>, not a list of tool names: a list of
+names adds no tools. A Delegate reaches its model through an
+<strong>adapter</strong>. This one replays fixed replies, so the page
+needs no network and no API key. The Delegate’s AgentLoop uses these
+tools during its TAOD (Think-Act-Observe-Decide) loop: the model decides
+which tool to call, the loop executes it, and the result is fed back to
+the model.</p>
 <h3 id="event-type-system">Event Type System</h3>
 <div class="sourceCode" id="cb7"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>td <span class="op">=</span> TextDelta(text<span class="op">=</span><span class="st">&quot;Hello&quot;</span>)</span>
@@ -427,49 +482,100 @@ monotonic <code>timestamp</code>.</p>
 <h3 id="event-stream-consumption-pattern">Event Stream Consumption
 Pattern</h3>
 <div class="sourceCode" id="cb8"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The standard pattern for consuming Delegate events:</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">#   async for event in delegate.run(&quot;prompt&quot;):</span></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co">#       match event:</span></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="co">#           case TextDelta(text=t):</span></span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co">#               print(t, end=&quot;&quot;)</span></span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="co">#           case ToolCallStart(name=n):</span></span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="co">#               show_spinner(n)</span></span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="co">#           case ToolCallEnd(name=n, result=r):</span></span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="co">#               hide_spinner(n)</span></span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="co">#           case TurnComplete(text=t, usage=u):</span></span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="co">#               print(f&quot;\nTokens: {u}&quot;)</span></span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="co">#           case BudgetExhausted():</span></span>
-<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="co">#               print(&quot;Budget exceeded&quot;)</span></span>
-<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="co">#           case ErrorEvent(error=e):</span></span>
-<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="co">#               print(f&quot;Error: {e}&quot;)</span></span></code></pre></div>
-<p>This is the canonical pattern for consuming Delegate output. Python’s
-structural pattern matching provides exhaustive, type-safe event
-handling.</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> review(agent: Delegate, prompt: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">list</span>[DelegateEvent]:</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Show each event of a run and return them all.&quot;&quot;&quot;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    events <span class="op">=</span> []</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="cf">for</span> event <span class="kw">in</span> agent.run(prompt):</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>        events.append(event)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">match</span> event:</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">case</span> TextDelta(text<span class="op">=</span>text):</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>                <span class="bu">print</span>(text, end<span class="op">=</span><span class="st">&quot;&quot;</span>)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>            <span class="cf">case</span> ToolCallStart(name<span class="op">=</span>name):</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>                <span class="bu">print</span>(<span class="ss">f&quot;[tool </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">]&quot;</span>)</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>            <span class="cf">case</span> ToolCallEnd(result<span class="op">=</span>result):</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>                <span class="bu">print</span>(<span class="ss">f&quot;[result </span><span class="sc">{</span>result<span class="sc">}</span><span class="ss">]&quot;</span>)</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>            <span class="cf">case</span> TurnComplete(usage<span class="op">=</span>usage):</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>                <span class="bu">print</span>(<span class="ss">f&quot;</span><span class="ch">\n</span><span class="ss">Tokens: </span><span class="sc">{</span>usage[<span class="st">&#39;total_tokens&#39;</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>            <span class="cf">case</span> BudgetExhausted():</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>                <span class="bu">print</span>(<span class="st">&quot;Budget exceeded&quot;</span>)</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">case</span> ErrorEvent(error<span class="op">=</span>error):</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>                <span class="bu">print</span>(<span class="ss">f&quot;Error: </span><span class="sc">{</span>error<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> events</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;The next run asks for a missing file on purpose, so an error is logged.&quot;</span>)</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>events <span class="op">=</span> asyncio.run(review(delegate_with_tools, <span class="st">&quot;Review app.py and missing.py&quot;</span>))</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> [e.event_type <span class="cf">for</span> e <span class="kw">in</span> events] <span class="op">==</span> [</span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;tool_call_start&quot;</span>,</span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;tool_call_end&quot;</span>,</span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;tool_call_start&quot;</span>,</span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;tool_call_end&quot;</span>,</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;text_delta&quot;</span>,</span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;turn_complete&quot;</span>,</span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>first_end <span class="op">=</span> events[<span class="dv">1</span>]</span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> first_end.call_id <span class="op">==</span> <span class="st">&quot;call_001&quot;</span></span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> first_end.result <span class="op">==</span> <span class="st">&quot;print(&#39;hello&#39;)&quot;</span>, <span class="st">&quot;The tool&#39;s return value&quot;</span></span></code></pre></div>
+<p>This is the same code you use with a real model. The run asks for a
+missing file on purpose, so an error is logged.
+<code>asyncio.run()</code> works in a script. In a Jupyter notebook,
+write <code>events = await review(...)</code> instead.</p>
 <h3 id="tool-execution-error-handling">Tool Execution Error
 Handling</h3>
 <div class="sourceCode" id="cb9"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>tce_err <span class="op">=</span> ToolCallEnd(</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    call_id<span class="op">=</span><span class="st">&quot;call_002&quot;</span>,</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    name<span class="op">=</span><span class="st">&quot;read_file&quot;</span>,</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    result<span class="op">=</span><span class="st">&quot;&quot;</span>,</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    error<span class="op">=</span><span class="st">&quot;FileNotFoundError: /nonexistent.py&quot;</span>,</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> tce_err.error <span class="op">!=</span> <span class="st">&quot;&quot;</span>, <span class="st">&quot;Error field populated on failure&quot;</span></span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> tce_err.result <span class="op">==</span> <span class="st">&quot;&quot;</span>, <span class="st">&quot;No result on failure&quot;</span></span></code></pre></div>
-<p>When a tool call fails, <code>ToolCallEnd</code> carries the error
-message in its <code>error</code> field. The <code>result</code> field
-is empty on failure. The model receives this error and can decide to
-retry, try a different approach, or report the failure.</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>failed_end <span class="op">=</span> events[<span class="dv">3</span>]</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> failed_end.error <span class="op">==</span> <span class="st">&quot;&quot;</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> json.loads(failed_end.result) <span class="op">==</span> {</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;error&quot;</span>: <span class="st">&quot;Tool &#39;read_file&#39; failed with FileNotFoundError&quot;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co"># The model received that same text as a &quot;tool&quot; message</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> adapter.messages[<span class="op">-</span><span class="dv">1</span>][<span class="st">&quot;role&quot;</span>] <span class="op">==</span> <span class="st">&quot;tool&quot;</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> adapter.messages[<span class="op">-</span><span class="dv">1</span>][<span class="st">&quot;content&quot;</span>] <span class="op">==</span> failed_end.result</span></code></pre></div>
+<p>An exception inside a tool does not stop the run. The Delegate turns
+it into a small JSON error in the <code>result</code> field, and the
+model receives that text. The model can then retry, try a different
+approach, or report the failure. The separate <code>error</code> field
+is filled only when the execution itself was interrupted, so also look
+for an <code>"error"</code> key in the result.</p>
 <h3 id="budget-tracking">Budget Tracking</h3>
 <div class="sourceCode" id="cb10"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.budget_usd <span class="op">==</span> <span class="fl">5.0</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.consumed_usd <span class="op">==</span> <span class="fl">0.0</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.budget_remaining <span class="op">==</span> <span class="fl">5.0</span></span></code></pre></div>
-<p>Budget tracking applies to the full session including tool calls.
-Each LLM turn (not each tool call) incurs token cost. Before any
-execution, <code>consumed_usd</code> is zero and
-<code>budget_remaining</code> equals the full budget.</p>
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> events[<span class="op">-</span><span class="dv">1</span>].usage[<span class="st">&quot;total_tokens&quot;</span>] <span class="op">==</span> <span class="dv">3</span> <span class="op">*</span> <span class="dv">120</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.budget_usd <span class="op">==</span> <span class="fl">5.0</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="fl">0.0</span> <span class="op">&lt;</span> delegate_with_tools.consumed_usd <span class="op">&lt;</span> <span class="fl">5.0</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> delegate_with_tools.budget_remaining <span class="op">&lt;</span> <span class="fl">5.0</span></span></code></pre></div>
+<p>This run called the model three times: two tool requests and one
+answer. Running a tool uses no tokens itself. The cost is added when the
+whole run has finished.</p>
+<h3 id="the-same-delegate-with-a-real-model">The Same Delegate with a
+Real Model</h3>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>live_model <span class="op">=</span> os.environ.get(<span class="st">&quot;DEFAULT_LLM_MODEL&quot;</span>, <span class="st">&quot;&quot;</span>)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>key_names <span class="op">=</span> [<span class="st">&quot;OPENAI_API_KEY&quot;</span>]</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> live_model.startswith(<span class="st">&quot;claude-&quot;</span>):</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    key_names <span class="op">=</span> [<span class="st">&quot;ANTHROPIC_API_KEY&quot;</span>]</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="cf">elif</span> live_model.startswith(<span class="st">&quot;gemini-&quot;</span>):</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    key_names <span class="op">=</span> [<span class="st">&quot;GOOGLE_API_KEY&quot;</span>, <span class="st">&quot;GEMINI_API_KEY&quot;</span>]</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> live_model <span class="kw">and</span> <span class="bu">any</span>(os.environ.get(name) <span class="cf">for</span> name <span class="kw">in</span> key_names):</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    live <span class="op">=</span> Delegate(</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>        model<span class="op">=</span>live_model,</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>        adapter<span class="op">=</span>get_adapter_for_model(live_model),</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>        tools<span class="op">=</span>registry,</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>        system_prompt<span class="op">=</span><span class="st">&quot;You are a code reviewer. Use the available tools.&quot;</span>,</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>        max_turns<span class="op">=</span><span class="dv">5</span>,</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>        budget_usd<span class="op">=</span><span class="fl">0.10</span>,</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>    asyncio.run(review(live, <span class="st">&quot;In one sentence, what does app.py do?&quot;</span>))</span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">&quot;Live call skipped: set DEFAULT_LLM_MODEL and its API key in .env to try it.&quot;</span>)</span></code></pre></div>
+<p><code>get_adapter_for_model()</code> picks the provider from the
+model name and reads its API key from the environment. Always pass the
+adapter: without one, Delegate uses the OpenAI adapter for every model
+name. Claude and Gemini models also need an extra package:
+<code>anthropic</code> or <code>google-generativeai</code>.</p>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <table>
 <colgroup>
@@ -498,17 +604,17 @@ operations</td>
 parameters, causing runtime errors</td>
 </tr>
 <tr>
-<td>Ignoring <code>ToolCallEnd.error</code></td>
-<td>Check <code>if tce.error:</code> before using
+<td>Checking only <code>ToolCallEnd.error</code></td>
+<td>Also look for an <code>"error"</code> key in
 <code>tce.result</code></td>
-<td>Failed tool calls have empty results – using them silently produces
-wrong answers</td>
+<td>A tool that raises an exception leaves <code>error</code> empty and
+puts the message in <code>result</code></td>
 </tr>
 <tr>
-<td>No budget set on autonomous agents</td>
-<td><code>Delegate(model=model, budget_usd=5.0)</code></td>
-<td>Without a budget, a reasoning loop can make unlimited LLM calls and
-incur unbounded costs</td>
+<td>Relying on the budget alone</td>
+<td>Set <code>max_turns</code> as well as <code>budget_usd</code></td>
+<td>The budget is checked before a run, so one long run can spend more
+than the budget</td>
 </tr>
 </tbody>
 </table>
@@ -540,8 +646,8 @@ wire format</li>
 matching for clean consumption</li>
 <li>Six event types cover the full lifecycle: text streaming, tool
 calls, completion, budget, and errors</li>
-<li>Always set <code>budget_usd</code> on autonomous agents to prevent
-runaway costs</li>
+<li>Set both <code>max_turns</code> (limits one run) and
+<code>budget_usd</code> (blocks new runs once it is spent)</li>
 </ul>
 <h2 id="next-chapter">Next Chapter</h2>
 <p><a href="02_simple_qa.html">Chapter 2: SimpleQA Agent</a> – Build a

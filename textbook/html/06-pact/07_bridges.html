@@ -51,36 +51,42 @@ two specific positions in the org chart. Bridges do not cascade to
 subordinates.</p>
 <h3 id="three-bridge-types">Three Bridge Types</h3>
 <table>
-<colgroup>
-<col style="width: 12%" />
-<col style="width: 39%" />
-<col style="width: 48%" />
-</colgroup>
 <thead>
 <tr>
 <th>Type</th>
-<th>Lifetime</th>
-<th>Use Case</th>
+<th>Meant For</th>
+<th>Fields to Set</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>standing</code></td>
-<td>Permanent</td>
-<td>Ongoing cross-functional collaboration</td>
+<td>Ongoing collaboration</td>
+<td><code>max_classification</code></td>
 </tr>
 <tr>
 <td><code>scoped</code></td>
-<td>Permanent but operation-limited</td>
-<td>Access only during specific operations</td>
+<td>Named operations</td>
+<td><code>operational_scope</code></td>
 </tr>
 <tr>
 <td><code>ad_hoc</code></td>
-<td>Temporary (with expiry)</td>
 <td>One-off collaboration</td>
+<td><code>expires_at</code></td>
 </tr>
 </tbody>
 </table>
+<p><code>bridge_type</code> is only a label. The limits come from the
+other fields. A bridge labelled <code>ad_hoc</code> never expires unless
+you set <code>expires_at</code>.</p>
+<blockquote>
+<p><strong>Security warning:</strong> <code>operational_scope</code>
+records which operations the bridge is for. <code>can_access()</code>
+does not check it, because it does not know the current operation. So a
+<code>scoped</code> bridge opens as much as a <code>standing</code> one.
+To limit a bridge, use <code>max_classification</code>,
+<code>bilateral=False</code> and <code>expires_at</code>.</p>
+</blockquote>
 <h3 id="bilateral-vs-unilateral">Bilateral vs Unilateral</h3>
 <ul>
 <li><strong>Bilateral</strong> (<code>bilateral=True</code>): Both roles
@@ -95,6 +101,8 @@ incident reports (role-to-role)</li>
 <li><strong>KSP</strong>: All of Engineering needs access to Finance’s
 quarterly reports (unit-to-unit)</li>
 </ul>
+<p>KSPs are checked before bridges. One path that allows the request is
+enough: a bridge can open an item that a KSP does not.</p>
 <h2 id="key-api">Key API</h2>
 <table>
 <colgroup>
@@ -120,123 +128,186 @@ bilateral flag</td>
 </tbody>
 </table>
 <h2 id="code-walkthrough">Code Walkthrough</h2>
-<h3 id="step-1-create-a-bilateral-standing-bridge">Step 1: Create a
-Bilateral Standing Bridge</h3>
+<h3 id="setup-an-org-with-two-departments">Setup: An Org with Two
+Departments</h3>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust <span class="im">import</span> ConfidentialityLevel</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> PactBridge</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>standing_bridge <span class="op">=</span> PactBridge(</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;bridge-eng-sec&quot;</span>,</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    role_a_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,  <span class="co"># Backend Lead</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    role_b_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>,  <span class="co"># SOC Lead</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    bridge_type<span class="op">=</span><span class="st">&quot;standing&quot;</span>,</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    max_classification<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    bilateral<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    active<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
-<h3 id="step-2-test-bilateral-access">Step 2: Test Bilateral Access</h3>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> (</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    RoleClearance, RoleDefinition, VettingStatus, compile_org,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact.config <span class="im">import</span> DepartmentConfig, OrgDefinition, TeamConfig</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>compiled <span class="op">=</span> compile_org(OrgDefinition(</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    org_id<span class="op">=</span><span class="st">&quot;bridge-demo&quot;</span>, name<span class="op">=</span><span class="st">&quot;Bridge Demo Corp&quot;</span>,</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    departments<span class="op">=</span>[</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        DepartmentConfig(department_id<span class="op">=</span><span class="st">&quot;engineering&quot;</span>, name<span class="op">=</span><span class="st">&quot;Engineering&quot;</span>),</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        DepartmentConfig(department_id<span class="op">=</span><span class="st">&quot;security&quot;</span>, name<span class="op">=</span><span class="st">&quot;Security&quot;</span>),</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    teams<span class="op">=</span>[</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        TeamConfig(<span class="bu">id</span><span class="op">=</span><span class="st">&quot;backend&quot;</span>, name<span class="op">=</span><span class="st">&quot;Backend Team&quot;</span>, workspace<span class="op">=</span><span class="st">&quot;ws&quot;</span>),</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>        TeamConfig(<span class="bu">id</span><span class="op">=</span><span class="st">&quot;soc&quot;</span>, name<span class="op">=</span><span class="st">&quot;SOC Team&quot;</span>, workspace<span class="op">=</span><span class="st">&quot;ws&quot;</span>),</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    roles<span class="op">=</span>[</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>        RoleDefinition(role_id<span class="op">=</span><span class="st">&quot;cto&quot;</span>, name<span class="op">=</span><span class="st">&quot;CTO&quot;</span>, is_primary_for_unit<span class="op">=</span><span class="st">&quot;engineering&quot;</span>),</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>        RoleDefinition(role_id<span class="op">=</span><span class="st">&quot;backend-lead&quot;</span>, name<span class="op">=</span><span class="st">&quot;Backend Lead&quot;</span>,</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>                       reports_to_role_id<span class="op">=</span><span class="st">&quot;cto&quot;</span>, is_primary_for_unit<span class="op">=</span><span class="st">&quot;backend&quot;</span>),</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>        RoleDefinition(role_id<span class="op">=</span><span class="st">&quot;ciso&quot;</span>, name<span class="op">=</span><span class="st">&quot;CISO&quot;</span>, is_primary_for_unit<span class="op">=</span><span class="st">&quot;security&quot;</span>),</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>        RoleDefinition(role_id<span class="op">=</span><span class="st">&quot;soc-lead&quot;</span>, name<span class="op">=</span><span class="st">&quot;SOC Lead&quot;</span>,</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>                       reports_to_role_id<span class="op">=</span><span class="st">&quot;ciso&quot;</span>, is_primary_for_unit<span class="op">=</span><span class="st">&quot;soc&quot;</span>),</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>))</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="co"># Backend Lead is D1-R1-T1-R1, SOC Lead is D2-R1-T1-R1</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>clearances <span class="op">=</span> {</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    address: RoleClearance(</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>        role_address<span class="op">=</span>address,</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>        max_clearance<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>        vetting_status<span class="op">=</span>VettingStatus.ACTIVE,</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> address <span class="kw">in</span> (<span class="st">&quot;D1-R1-T1-R1&quot;</span>, <span class="st">&quot;D2-R1-T1-R1&quot;</span>)</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<h3 id="step-1-create-a-bilateral-standing-bridge">Step 1: Create a
+Bilateral Standing Bridge</h3>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> can_access, KnowledgeItem</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust <span class="im">import</span> TrustPosture</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>eng_doc <span class="op">=</span> KnowledgeItem(</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;doc-backend-architecture&quot;</span>,</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.RESTRICTED,</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1-R1-T1&quot;</span>,</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Without bridge: SOC Lead CANNOT access Backend Team data</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>without <span class="op">=</span> can_access(</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> without.allowed <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># With bridge: SOC Lead CAN access Backend Team data</span></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>with_bridge <span class="op">=</span> can_access(</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[standing_bridge],</span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> with_bridge.allowed <span class="kw">is</span> <span class="va">True</span></span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> with_bridge.audit_details.get(<span class="st">&quot;access_path&quot;</span>) <span class="op">==</span> <span class="st">&quot;bridge&quot;</span></span></code></pre></div>
-<h3 id="step-3-unilateral-bridge">Step 3: Unilateral Bridge</h3>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> PactBridge</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>standing_bridge <span class="op">=</span> PactBridge(</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;bridge-eng-sec&quot;</span>,</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    role_a_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,  <span class="co"># Backend Lead</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    role_b_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>,  <span class="co"># SOC Lead</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    bridge_type<span class="op">=</span><span class="st">&quot;standing&quot;</span>,</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    max_classification<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    bilateral<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    active<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<h3 id="step-2-test-bilateral-access">Step 2: Test Bilateral Access</h3>
 <div class="sourceCode" id="cb3"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>unilateral <span class="op">=</span> PactBridge(</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;bridge-sec-reads-eng&quot;</span>,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    role_a_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>,  <span class="co"># SOC Lead (reader)</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    role_b_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,  <span class="co"># Backend Lead (data owner)</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    bridge_type<span class="op">=</span><span class="st">&quot;standing&quot;</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    max_classification<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    bilateral<span class="op">=</span><span class="va">False</span>,</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    active<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co"># A-&gt;B direction (SOC reads Eng): ALLOWED</span></span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>a_to_b <span class="op">=</span> can_access(</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[unilateral],</span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> a_to_b.allowed <span class="kw">is</span> <span class="va">True</span></span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="co"># B-&gt;A direction (Eng reads SOC): DENIED</span></span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>b_to_a <span class="op">=</span> can_access(</span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>sec_doc,</span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[unilateral],</span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> b_to_a.allowed <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> can_access, KnowledgeItem</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust <span class="im">import</span> TrustPosture</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>eng_doc <span class="op">=</span> KnowledgeItem(</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;doc-backend-architecture&quot;</span>,</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.RESTRICTED,</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1-R1-T1&quot;</span>,  <span class="co"># Backend Team</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>sec_doc <span class="op">=</span> KnowledgeItem(</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;doc-incident-report&quot;</span>,</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.RESTRICTED,</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D2-R1-T1&quot;</span>,  <span class="co"># SOC Team</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Without bridge: SOC Lead CANNOT access Backend Team data</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>without <span class="op">=</span> can_access(</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> without.allowed <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="co"># With bridge: SOC Lead CAN access Backend Team data</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>with_bridge <span class="op">=</span> can_access(</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[standing_bridge],</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> with_bridge.allowed <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> with_bridge.audit_details.get(<span class="st">&quot;access_path&quot;</span>) <span class="op">==</span> <span class="st">&quot;bridge&quot;</span></span></code></pre></div>
+<h3 id="step-3-unilateral-bridge">Step 3: Unilateral Bridge</h3>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>unilateral <span class="op">=</span> PactBridge(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;bridge-sec-reads-eng&quot;</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    role_a_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>,  <span class="co"># SOC Lead (reader)</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    role_b_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,  <span class="co"># Backend Lead (data owner)</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    bridge_type<span class="op">=</span><span class="st">&quot;standing&quot;</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    max_classification<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    bilateral<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    active<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># A-&gt;B direction (SOC reads Eng): ALLOWED</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>a_to_b <span class="op">=</span> can_access(</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[unilateral],</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> a_to_b.allowed <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="co"># B-&gt;A direction (Eng reads SOC): DENIED</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>b_to_a <span class="op">=</span> can_access(</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>sec_doc,</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[unilateral],</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> b_to_a.allowed <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
 <h3 id="step-4-bridge-classification-cap">Step 4: Bridge Classification
 Cap</h3>
-<div class="sourceCode" id="cb4"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>restricted_bridge <span class="op">=</span> PactBridge(</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;bridge-restricted&quot;</span>,</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    role_a_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>,</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    role_b_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    bridge_type<span class="op">=</span><span class="st">&quot;standing&quot;</span>,</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    max_classification<span class="op">=</span>ConfidentialityLevel.RESTRICTED,</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    bilateral<span class="op">=</span><span class="va">True</span>, active<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>confidential_doc <span class="op">=</span> KnowledgeItem(</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;doc-confidential&quot;</span>,</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1-R1-T1&quot;</span>,</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="co"># CONFIDENTIAL doc through RESTRICTED bridge: DENIED</span></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>capped <span class="op">=</span> can_access(</span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>confidential_doc,</span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[restricted_bridge],</span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> capped.allowed <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
-<h3 id="step-5-ad-hoc-bridge-with-expiry">Step 5: Ad-Hoc Bridge with
-Expiry</h3>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> UTC, datetime, timedelta</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>ad_hoc <span class="op">=</span> PactBridge(</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;bridge-adhoc-001&quot;</span>,</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    role_a_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    role_b_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>,</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    bridge_type<span class="op">=</span><span class="st">&quot;ad_hoc&quot;</span>,</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    max_classification<span class="op">=</span>ConfidentialityLevel.RESTRICTED,</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    bilateral<span class="op">=</span><span class="va">True</span>, active<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    expires_at<span class="op">=</span>datetime.now(UTC) <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">4</span>),</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Active: works</span></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="co"># After expiry: treated as non-existent</span></span></code></pre></div>
-<h3 id="step-6-inactive-and-expired-bridges">Step 6: Inactive and
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>restricted_bridge <span class="op">=</span> PactBridge(</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;bridge-restricted&quot;</span>,</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    role_a_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>,</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    role_b_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    bridge_type<span class="op">=</span><span class="st">&quot;standing&quot;</span>,</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    max_classification<span class="op">=</span>ConfidentialityLevel.RESTRICTED,</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    bilateral<span class="op">=</span><span class="va">True</span>, active<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>confidential_doc <span class="op">=</span> KnowledgeItem(</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;doc-confidential&quot;</span>,</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1-R1-T1&quot;</span>,</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="co"># CONFIDENTIAL doc through RESTRICTED bridge: DENIED</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>capped <span class="op">=</span> can_access(</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>confidential_doc,</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[restricted_bridge],</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> capped.allowed <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
+<h3 id="step-5-a-scoped-bridge-does-not-check-the-operation">Step 5: A
+Scoped Bridge Does Not Check the Operation</h3>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>scoped_bridge <span class="op">=</span> PactBridge(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;bridge-scoped&quot;</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    role_a_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>,</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    role_b_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    bridge_type<span class="op">=</span><span class="st">&quot;scoped&quot;</span>,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    max_classification<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    operational_scope<span class="op">=</span>(<span class="st">&quot;incident_response&quot;</span>, <span class="st">&quot;security_audit&quot;</span>),</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    bilateral<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co"># This architecture document has nothing to do with an incident or an</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="co"># audit. The scoped bridge opens it anyway.</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[scoped_bridge],</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
+<h3 id="step-6-ad-hoc-bridge-with-expiry">Step 6: Ad-Hoc Bridge with
+Expiry</h3>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> UTC, datetime, timedelta</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>ad_hoc <span class="op">=</span> PactBridge(</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">id</span><span class="op">=</span><span class="st">&quot;bridge-adhoc-001&quot;</span>,</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    role_a_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    role_b_address<span class="op">=</span><span class="st">&quot;D2-R1-T1-R1&quot;</span>,</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    bridge_type<span class="op">=</span><span class="st">&quot;ad_hoc&quot;</span>,</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    max_classification<span class="op">=</span>ConfidentialityLevel.RESTRICTED,</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    bilateral<span class="op">=</span><span class="va">True</span>, active<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    expires_at<span class="op">=</span>datetime.now(UTC) <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">4</span>),</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Active: works</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="co"># After expiry: treated as non-existent</span></span></code></pre></div>
+<h3 id="step-7-inactive-and-expired-bridges">Step 7: Inactive and
 Expired Bridges</h3>
 <p>Both inactive (<code>active=False</code>) and expired bridges are
 silently skipped during access evaluation. Access fails at Step 5 (no
 path found).</p>
-<h3 id="step-7-bridges-are-role-level">Step 7: Bridges Are
+<h3 id="step-8-bridges-are-role-level">Step 8: Bridges Are
 Role-Level</h3>
 <p>A bridge between Backend Lead and SOC Lead does NOT give the CTO
 access through the bridge. Bridges connect specific positions, not
@@ -246,8 +317,10 @@ hierarchies.</p>
 <li><p><strong>Assuming inheritance</strong> – A bridge to a manager
 does not give their subordinates access. Use KSPs for unit-level
 sharing.</p></li>
-<li><p><strong>Forgetting to set <code>active=True</code></strong> –
-Inactive bridges are skipped silently.</p></li>
+<li><p><strong>Relying on <code>operational_scope</code> to block
+access</strong> – It is a record, not a check. Use
+<code>max_classification</code>, <code>bilateral=False</code> and
+<code>expires_at</code> to limit a bridge.</p></li>
 <li><p><strong>Confusing bridge direction</strong> – In a unilateral
 bridge, <code>role_a</code> is the reader and <code>role_b</code> is the
 data owner’s side. Get the direction right.</p></li>
@@ -258,8 +331,9 @@ data owner’s side. Get the direction right.</p></li>
 type. Verify that bilateral allows both directions while unilateral
 blocks the reverse.</p></li>
 <li><p><strong>Scoped Bridge</strong>: Create a scoped bridge with
-<code>operational_scope=("incident_response",)</code> and explain when
-this would be checked.</p></li>
+<code>operational_scope=("incident_response",)</code>. Test it with an
+item that has nothing to do with incidents. Explain the result, and say
+which fields you would set to limit the bridge.</p></li>
 <li><p><strong>Expiry Behavior</strong>: Create a bridge that expired 1
 minute ago. Verify that <code>can_access()</code> returns denied with
 <code>step_failed == 5</code>.</p></li>
@@ -268,8 +342,8 @@ minute ago. Verify that <code>can_access()</code> returns denied with
 <ul>
 <li>Bridges provide role-to-role access paths (more surgical than
 KSPs)</li>
-<li>Three types: standing (permanent), scoped (operation-limited),
-ad_hoc (temporary)</li>
+<li>Three labels: standing, scoped and ad_hoc. The other fields set the
+real limits</li>
 <li>Bilateral bridges allow both directions; unilateral is one-way</li>
 <li>Bridges have classification caps, just like KSPs</li>
 <li>Bridges do not cascade to subordinates</li>

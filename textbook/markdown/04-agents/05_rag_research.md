@@ -2,12 +2,12 @@
 
 ## Overview
 
-The **RAGResearchAgent** combines vector search with LLM generation for retrieval-augmented research. It retrieves relevant documents from a vector store, augments the LLM prompt with those documents, and generates answers with source attribution. As an autonomous agent using `MultiCycleStrategy`, it can iteratively refine its search across multiple cycles. This chapter teaches you the RAG pattern, vector store management, and document-grounded generation.
+The **RAGResearchAgent** combines vector search with LLM generation for retrieval-augmented research. It retrieves relevant documents from a vector store, augments the LLM prompt with those documents, and generates answers with source attribution. As an autonomous agent using `MultiCycleStrategy`, it can take several cycles to finish its answer. This chapter teaches you the RAG pattern, vector store management, and document-grounded generation.
 
 ## Prerequisites
 
 - Python 3.10+ installed
-- Kailash Kaizen installed (`pip install kailash-kaizen`)
+- Kaizen Agents installed (`pip install kaizen-agents`; this also installs Kailash Kaizen)
 - Completion of Chapters 1-3 (Delegate, SimpleQA, ReAct)
 - Understanding of `MultiCycleStrategy` and convergence detection (Chapter 3)
 
@@ -24,7 +24,7 @@ RAG (Retrieve-Augment-Generate) agents work in three phases: Retrieve relevant d
 
 ### Concept 2: Vector Store
 
-The vector store holds document embeddings for semantic search. Documents are added with an ID, title, and content. The store converts text to embeddings using a configurable model (default: `all-MiniLM-L6-v2`) and finds similar documents by cosine similarity.
+The vector store holds document embeddings for semantic search. Documents are added with an ID, title, and content. The store converts text to embeddings using a configurable model (default: `all-MiniLM-L6-v2`) and finds similar documents by cosine similarity. The default model needs the `sentence-transformers` package and is downloaded (about 90 MB) the first time you add documents. This chapter uses a small offline replacement, so nothing is downloaded.
 
 - **What**: An in-memory store that maps document embeddings to their content for similarity search
 - **Why**: Keyword search misses semantically related content -- vector search finds conceptually similar documents even with different wording
@@ -33,12 +33,12 @@ The vector store holds document embeddings for semantic search. Documents are ad
 
 ### Concept 3: Iterative Research
 
-Unlike single-shot RAG implementations, `RAGResearchAgent` uses `MultiCycleStrategy` for autonomous research. It can iteratively query, fetch, analyze, and refine -- searching for additional sources when initial results are insufficient. Convergence uses the same ADR-013 `tool_calls` pattern as ReAct.
+`RAGResearchAgent` searches the document store once per `run()`, before the model is called. After that it uses `MultiCycleStrategy`, so the model can take several cycles as long as it asks for tools. Convergence uses the same `tool_calls` pattern as ReAct.
 
-- **What**: Multi-cycle execution where each cycle can refine the search query or fetch additional documents
-- **Why**: Complex research questions often require multiple search passes with refined queries
+- **What**: One search of your documents, then one or more model cycles
+- **Why**: Complex research questions may need more steps than a single model call
 - **How**: The agent's `tool_calls` field signals whether more research is needed (non-empty) or complete (empty)
-- **When**: Automatically -- the agent decides when it has enough sources to synthesize a confident answer
+- **When**: Automatically. To search your documents again with a better question, call `run()` again
 
 ### Concept 4: Source Attribution
 
@@ -71,21 +71,26 @@ RAG outputs include source references (`sources` list) and `relevant_excerpts` w
 from __future__ import annotations
 
 import os
+import re
+import zlib
 
+import numpy as np
 from dotenv import load_dotenv
 
 load_dotenv()
 
+from kaizen_agents.agents import RAGResearchAgent
 from kaizen_agents.agents.specialized.rag_research import (
-    RAGResearchAgent,
     RAGConfig,
     RAGSignature,
     SAMPLE_AI_DOCUMENTS,
 )
 from kaizen.core.base_agent import BaseAgent
+from kaizen.retrieval.vector_store import SimpleVectorStore
 from kaizen.strategies.multi_cycle import MultiCycleStrategy
 
-model = os.environ.get("DEFAULT_LLM_MODEL", "claude-sonnet-4-20250514")
+# "offline-demo" is only a label for when no model is configured.
+model = os.environ.get("DEFAULT_LLM_MODEL", "offline-demo")
 ```
 
 The RAG module exports the agent, config, signature, and a set of sample documents for testing. `MultiCycleStrategy` is imported to verify autonomous execution.
@@ -101,7 +106,7 @@ assert "confidence" in RAGSignature._signature_outputs
 assert "relevant_excerpts" in RAGSignature._signature_outputs
 assert (
     "tool_calls" in RAGSignature._signature_outputs
-), "ADR-013: tool_calls for convergence (web_search, fetch_url, etc.)"
+), "tool_calls says whether more research is needed"
 ```
 
 The RAG signature takes a `query` input and produces five outputs: the synthesized `answer`, `sources` (document IDs), `confidence`, `relevant_excerpts` (with similarity scores), and `tool_calls` for convergence detection.
@@ -152,12 +157,59 @@ for doc in SAMPLE_AI_DOCUMENTS:
 
 Five sample AI documents ship with the agent for testing. Each has an `id`, `title`, and `content` with substantial text. In production, you replace these with your own domain-specific corpus.
 
+### The Vector Store and Its Embedding Model
+
+```python
+default_store = SimpleVectorStore()
+assert default_store.embedding_model_name == "all-MiniLM-L6-v2"
+assert default_store.embeddings_model is None, "Loaded only when first needed"
+
+
+class WordCountEmbedder:
+    """Counts the words of each text. No download, but no meaning either."""
+
+    size = 2048
+
+    def encode(self, texts, convert_to_numpy=True, show_progress_bar=False):
+        vectors = np.zeros((len(texts), self.size))
+        for row, text in enumerate(texts):
+            for word in re.findall(r"\w+", text.lower()):
+                column = zlib.crc32(word.encode()) % self.size
+                vectors[row, column] += 1
+        return vectors
+
+
+store = SimpleVectorStore(embedding_model="word-count")
+store.embeddings_model = WordCountEmbedder()  # Already set, so no download
+store.add_documents(SAMPLE_AI_DOCUMENTS)
+
+# search() returns the best matches first, each with a similarity score.
+# Matches below similarity_threshold are left out.
+hits = store.search("neural networks with multiple layers", top_k=3)
+for hit in hits:
+    print(f"{hit['id']} {hit['title']}: {hit['similarity']:.2f}")
+assert hits[0]["id"] == "doc2", "Deep Learning Fundamentals"
+assert hits[0]["similarity"] >= 0.3, "The default threshold"
+
+# Our embedder only finds shared words. This question is about computer
+# vision, but uses none of the words in that document, so nothing is found.
+# A real embedding model is trained to match texts by meaning.
+assert store.search("how do computers see", top_k=3) == []
+```
+
+To search by meaning, a vector store turns each text into a list of numbers, called an **embedding**. Texts with similar numbers count as similar. Creating a `SimpleVectorStore` downloads nothing. Adding documents to the default store does: it needs the `sentence-transformers` package and internet access, and it fails without them.
+
+To avoid the download, we give the store our own small embedder. It needs one method, `encode()`, that returns one row of numbers per text. It only counts words, so it finds shared words and not shared meaning. A real embedding model is trained to match texts by meaning.
+
+`search()` returns the best matches first, each with a similarity score. Matches below `similarity_threshold` are left out.
+
 ### Agent Instantiation
 
 ```python
 agent = RAGResearchAgent(
     llm_provider="mock",
     model=model,
+    vector_store=store,
 )
 
 assert isinstance(agent, RAGResearchAgent)
@@ -167,12 +219,13 @@ assert isinstance(
 ), "RAG MUST use MultiCycleStrategy for autonomous research"
 ```
 
-RAGResearchAgent uses `MultiCycleStrategy` -- it is autonomous, not interactive. The agent initializes a vector store with the sample documents automatically.
+RAGResearchAgent uses `MultiCycleStrategy` -- it is autonomous, not interactive. The agent uses the store you pass with `vector_store=` as it is. If you leave `vector_store` out, the agent creates a default store, adds the sample documents and downloads the embedding model.
 
 ### Vector Store Management
 
 ```python
-assert agent.get_document_count() == 5, "Sample docs loaded by default"
+assert agent.vector_store is store
+assert agent.get_document_count() == 5, "The sample documents we added"
 
 # Add a custom document
 agent.add_document(
@@ -183,6 +236,10 @@ agent.add_document(
     "intractable for classical computers.",
 )
 assert agent.get_document_count() == 6
+
+# The new document can be found at once
+found = agent.vector_store.search("superposition and entanglement", top_k=1)
+assert found[0]["id"] == "doc6"
 
 # Clear all documents
 agent.clear_documents()
@@ -216,7 +273,7 @@ assert agent._check_convergence(result_subjective) is True
 assert agent._check_convergence({}) is True
 ```
 
-RAG uses the same ADR-013 convergence as ReAct. An additional safety check handles malformed `tool_calls` (e.g., a string instead of a list) by defaulting to converged. The subjective fallback also considers `research_depth` for RAG-specific signals.
+RAG uses the same convergence rule as ReAct. An additional safety check handles malformed `tool_calls` (e.g., a string instead of a list) by defaulting to converged. The subjective fallback also considers `research_depth` for RAG-specific signals.
 
 ### Input Validation
 
@@ -225,9 +282,15 @@ empty_result = agent.run(query="")
 assert empty_result["error"] == "INVALID_INPUT"
 assert empty_result["sources"] == []
 assert empty_result["confidence"] == 0.0
+
+# If no document is similar enough, the agent does not call the model.
+# (We cleared the store above, so nothing can match.)
+no_match = agent.run(query="What is machine learning?")
+assert no_match["error"] == "NO_DOCUMENTS"
+assert no_match["sources"] == []
 ```
 
-Empty queries return immediately with an error, empty sources list, and zero confidence.
+Empty queries return immediately with an error, empty sources list, and zero confidence. If no document is similar enough, the agent returns `NO_DOCUMENTS` without calling the model. We cleared the store above, so nothing can match here.
 
 ### Return Structure
 
@@ -255,9 +318,7 @@ The return dict includes the synthesized answer, source document IDs, confidence
 ```python
 # For production use, provide your own vector store:
 #
-# from kaizen.retrieval.vector_store import SimpleVectorStore
-#
-# store = SimpleVectorStore(embedding_model="all-mpnet-base-v2")
+# store = SimpleVectorStore(embedding_model="all-mpnet-base-v2")  # Downloads it
 # store.add_documents([
 #     {"id": "d1", "title": "My Doc", "content": "..."},
 # ])
@@ -282,17 +343,17 @@ For production, create a `SimpleVectorStore` with your chosen embedding model, p
 
 ## Exercises
 
-1. Create a `RAGResearchAgent`, clear its default documents, and add three custom documents about a topic of your choice. Verify that `get_document_count()` returns 3 after your additions.
+1. Create a `RAGResearchAgent` with the offline `store`, clear its default documents, and add three custom documents about a topic of your choice. Verify that `get_document_count()` returns 3 after your additions.
 2. Construct three convergence test cases for `_check_convergence()`: one with active `tool_calls` (web_search), one with empty `tool_calls`, and one with malformed `tool_calls` (a string). Verify each returns the expected boolean.
 3. Compare `RAGConfig` defaults with `ReActConfig` defaults. Why does RAG have a higher `max_cycles` (15 vs 10)?
 
 ## Key Takeaways
 
 - RAG combines vector search with LLM generation for document-grounded answers
-- `RAGResearchAgent` uses `MultiCycleStrategy` for autonomous iterative research
+- `RAGResearchAgent` searches your documents once per run, then uses `MultiCycleStrategy` for the model's cycles
 - The vector store holds document embeddings for semantic similarity search
 - Source attribution (`sources`, `relevant_excerpts`, `retrieval_quality`) makes answers verifiable
-- Convergence detection uses ADR-013 `tool_calls` with safety handling for malformed data
+- Convergence detection uses `tool_calls` with safety handling for malformed data
 - Sample documents are for testing -- replace with domain-specific content for production
 
 ## Next Chapter

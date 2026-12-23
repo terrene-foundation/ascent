@@ -48,6 +48,8 @@ async def main() -> None:
 
         # ── 2. Train and serialize a model ──────────────────────────────
         # register_model() takes artifact=bytes, NOT the model object.
+        # It unpickles the bytes to try an ONNX export, and unpickling runs
+        # code stored in the file.  Only register models you trust.
 
         model = RandomForestClassifier(n_estimators=10, random_state=42)
         model.fit(
@@ -148,6 +150,10 @@ async def main() -> None:
         assert versions[1].version == 1
 
         # ── 9. promote_model() — staging -> shadow ───────────────────────
+        # A stage is only a label: moving a version to "shadow" does not send
+        # it any traffic, and InferenceServer ignores stages unless you look
+        # up the version yourself (see 13_inference_server.py).
+        #
         # Valid transitions:
         #   staging  -> shadow, production, archived
         #   shadow   -> production, archived, staging
@@ -203,9 +209,19 @@ async def main() -> None:
         assert "metrics_a" in comparison
         assert "metrics_b" in comparison
         assert "deltas" in comparison
-        assert "better_version" in comparison
+        # The stored accuracy went from 0.92 to 0.95
+        assert abs(comparison["deltas"]["accuracy"] - 0.03) < 1e-9
+
+        # PITFALL: better_version only adds up all the deltas.  Version 2 was
+        # saved without an f1 score, and a missing metric counts as 0, so the
+        # sum favours version 1.  The sum also treats every metric as "higher
+        # is better", which is wrong for errors such as rmse.  Read the
+        # deltas and decide for yourself.
+        assert comparison["better_version"] == 1
 
         # ── 13. load_artifact() — retrieve model bytes ───────────────────
+        # Unpickling runs code stored in the file.  Only load models that
+        # you or your team registered.
 
         loaded_bytes = await registry.load_artifact("churn_model", 1)
         assert isinstance(loaded_bytes, bytes)
@@ -213,6 +229,8 @@ async def main() -> None:
         assert hasattr(loaded_model, "predict")
 
         # ── 14. MLflow export/import ─────────────────────────────────────
+        # import_mlflow() registers the model, which unpickles it.  Never
+        # import a folder from someone you do not trust.
 
         with tempfile.TemporaryDirectory() as export_dir:
             export_path = await registry.export_mlflow("churn_model", 1, export_dir)

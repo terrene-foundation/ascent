@@ -18,12 +18,12 @@ Filters are passed as a plain dictionary mapping field names to expected values.
 
 - **What**: A dict of field-value pairs that restricts which records are returned
 - **Why**: Fetching all records and filtering in Python is wasteful and slow -- database-level filtering uses indexes and returns only matching rows
-- **How**: The filter dict is translated into SQL WHERE clauses internally. Each key-value pair becomes an equality check, and multiple pairs are joined with AND
-- **When**: Use filters whenever you need a subset of records. For complex queries beyond equality (greater-than, LIKE, OR), use DataFlow's query engine or WorkflowBuilder
+- **How**: The filter dict is translated into SQL WHERE clauses internally. Each key-value pair becomes an equality check, or another comparison if you use an operator such as `$gte`. Multiple pairs are joined with AND
+- **When**: Use filters whenever you need a subset of records. For very complex queries, use a workflow
 
 ### Concept 2: Ordering
 
-The `order_by` parameter accepts a field name as a string. Results are sorted ascending by that field. This is essential for deterministic pagination and for presenting data in a meaningful sequence.
+The `order_by` parameter accepts a list of field names, such as `["salary"]`. Results are sorted ascending. Put `-` in front of a name for highest first: `["-salary"]`. Always pass a list. A plain string such as `order_by="salary"` does **not** sort the rows, and it gives no error. Sorting is essential for pagination and for presenting data in a meaningful sequence.
 
 ### Concept 3: Pagination with Limit and Offset
 
@@ -38,13 +38,14 @@ The `order_by` parameter accepts a field name as a string. Results are sorted as
 
 | Method            | Parameters                                                                      | Returns      | Description                        |
 | ----------------- | ------------------------------------------------------------------------------- | ------------ | ---------------------------------- |
-| `express.list()`  | `model_name`, `filters: dict = None`, `order_by: str = None`, `limit`, `offset` | `list[dict]` | Query records with optional params |
-| `express.count()` | `model_name`, `filters: dict = None`                                            | `int`        | Count matching records             |
+| `express.list()`  | `model_name`, `filter: dict = None`, `order_by: list = None`, `limit=100`, `offset=0` | `list[dict]` | Query records with optional params |
+| `express.count()` | `model_name`, `filter: dict = None`                                             | `int`        | Count matching records             |
 
 ## Code Walkthrough
 
 ```python
-from __future__ import annotations
+# (Do not add "from __future__ import annotations" here: DataFlow needs the
+# real field types. See 01_dataflow_model.py.)
 
 import asyncio
 import os
@@ -54,11 +55,13 @@ from dataflow import DataFlow
 
 # -- Setup -------------------------------------------------------------------
 
-db_path = os.path.join(tempfile.gettempdir(), "textbook_dataflow_03.db")
-db = DataFlow(database_url=f"sqlite:///{db_path}")
+tmp_dir = tempfile.TemporaryDirectory()
+db_path = os.path.join(tmp_dir.name, "textbook_dataflow_03.db")
+db = DataFlow(database_url=f"sqlite:///{db_path}", cache_enabled=False)
 
 @db.model
 class Employee:
+    id: str
     name: str
     department: str
     salary: float
@@ -76,8 +79,8 @@ async def main():
         {"name": "Eve", "department": "Engineering", "salary": 110000.0},
         {"name": "Frank", "department": "Sales", "salary": 68000.0, "active": False},
     ]
-    for emp in employees:
-        await db.express.create("Employee", emp)
+    for number, emp in enumerate(employees, start=1):
+        await db.express.create("Employee", {"id": f"emp-{number}", **emp})
 
     # -- 1. List all ---------------------------------------------------------
 
@@ -85,44 +88,49 @@ async def main():
     assert len(all_emps) == 6, "Six employees created"
 
     # -- 2. Filter by exact value --------------------------------------------
-    # Pass filters as a dict: {field: value}
+    # Pass filter as a dict: {field: value}
 
-    engineers = await db.express.list(
-        "Employee", filters={"department": "Engineering"}
-    )
+    engineers = await db.express.list("Employee", filter={"department": "Engineering"})
     assert len(engineers) == 3, "Three engineers"
 
-    active_only = await db.express.list("Employee", filters={"active": True})
+    active_only = await db.express.list("Employee", filter={"active": True})
     assert len(active_only) == 5, "Five active employees"
 
-    # -- 3. Order by field ---------------------------------------------------
+    # Use an operator for other comparisons: {field: {operator: value}}
+    # $gt, $gte, $lt, $lte, $ne and $in are the common ones.
+    well_paid = await db.express.list("Employee", filter={"salary": {"$gte": 85000.0}})
+    assert len(well_paid) == 3, "Alice, Bob and Eve"
 
-    by_salary = await db.express.list("Employee", order_by="salary")
+    # -- 3. Order by field ---------------------------------------------------
+    # Pass field names in a list. Put "-" in front for highest first.
+    # A plain string such as order_by="salary" does not sort the rows,
+    # and it gives no error, so always use a list.
+
+    by_salary = await db.express.list("Employee", order_by=["salary"])
     salaries = [e["salary"] for e in by_salary]
     assert salaries == sorted(salaries), "Ordered by salary ascending"
 
+    unsorted = await db.express.list("Employee", order_by="salary")
+    assert [e["salary"] for e in unsorted] != sorted(salaries), "Not sorted!"
+
+    highest_first = await db.express.list("Employee", order_by=["-salary"])
+    assert highest_first[0]["name"] == "Eve", "Highest salary comes first"
+
     # -- 4. Limit and offset (pagination) ------------------------------------
 
-    page1 = await db.express.list(
-        "Employee", order_by="name", limit=2, offset=0
-    )
+    page1 = await db.express.list("Employee", order_by=["name"], limit=2, offset=0)
     assert len(page1) == 2, "Page 1: 2 records"
 
-    page2 = await db.express.list(
-        "Employee", order_by="name", limit=2, offset=2
-    )
+    page2 = await db.express.list("Employee", order_by=["name"], limit=2, offset=2)
     assert len(page2) == 2, "Page 2: 2 records"
 
-    # No overlap between pages
-    page1_names = {e["name"] for e in page1}
-    page2_names = {e["name"] for e in page2}
-    assert len(page1_names & page2_names) == 0, "Pages don't overlap"
+    # Sorting by the same field keeps the pages in step: no overlap
+    assert [e["name"] for e in page1] == ["Alice", "Bob"]
+    assert [e["name"] for e in page2] == ["Carol", "Dave"]
 
-    # -- 5. Count with filters -----------------------------------------------
+    # -- 5. Count with a filter ----------------------------------------------
 
-    eng_count = await db.express.count(
-        "Employee", filters={"department": "Engineering"}
-    )
+    eng_count = await db.express.count("Employee", filter={"department": "Engineering"})
     assert eng_count == 3
 
     total = await db.express.count("Employee")
@@ -132,22 +140,19 @@ async def main():
 
     top_engineers = await db.express.list(
         "Employee",
-        filters={"department": "Engineering"},
-        order_by="salary",
+        filter={"department": "Engineering"},
+        order_by=["-salary"],
         limit=2,
     )
-    assert len(top_engineers) == 2
+    assert [e["name"] for e in top_engineers] == ["Eve", "Alice"]
     print(f"Top 2 engineers by salary: {[e['name'] for e in top_engineers]}")
 
     # -- Cleanup -------------------------------------------------------------
-    await db.stop()
+    await db.close_async()
 
 asyncio.run(main())
 
-try:
-    os.unlink(db_path)
-except OSError:
-    pass
+tmp_dir.cleanup()
 
 print("PASS: 01-dataflow/03_list_filters")
 ```
@@ -156,39 +161,39 @@ print("PASS: 01-dataflow/03_list_filters")
 
 1. **Seed data**: Six employees across three departments. One employee (`Frank`) has `active=False` to test boolean filtering. This gives us enough data to verify all query patterns.
 
-2. **List all**: `express.list("Employee")` with no parameters returns every record. This is the baseline -- useful for small datasets but avoid it in production with large tables.
+2. **List all**: `express.list("Employee")` with no parameters returns up to 100 records, because `limit` is 100 by default. This is the baseline -- useful for small datasets but avoid it in production with large tables.
 
-3. **Filter by exact value**: `filters={"department": "Engineering"}` returns only the three Engineering employees. `filters={"active": True}` returns the five active employees. The filter dict uses equality matching -- each key-value pair must match exactly.
+3. **Filter by exact value**: `filter={"department": "Engineering"}` returns only the three Engineering employees. `filter={"active": True}` returns the five active employees. For other comparisons, use an operator: `{"salary": {"$gte": 85000.0}}` means 85000 or more. Common operators are `$gt`, `$gte`, `$lt`, `$lte`, `$ne` and `$in`.
 
-4. **Ordering**: `order_by="salary"` sorts results by salary in ascending order. The assertion verifies that the returned salaries are in non-decreasing order.
+4. **Ordering**: `order_by=["salary"]` sorts results by salary in ascending order, and `["-salary"]` puts the highest first. The example also passes a plain string, to show that the rows then stay unsorted.
 
-5. **Pagination**: `limit=2, offset=0` returns the first two records (page 1). `limit=2, offset=2` skips the first two and returns the next two (page 2). The set intersection check confirms that no record appears on both pages.
+5. **Pagination**: `limit=2, offset=0` returns the first two records (page 1). `limit=2, offset=2` skips the first two and returns the next two (page 2). Both calls sort by the same field, so no record appears on both pages.
 
-6. **Count with filters**: `express.count("Employee", filters={"department": "Engineering"})` returns `3` without fetching the actual records. This is useful for calculating total pages in a pagination UI.
+6. **Count with filters**: `express.count("Employee", filter={"department": "Engineering"})` returns `3` without fetching the actual records. This is useful for calculating total pages in a pagination UI.
 
-7. **Combined query**: All parameters work together. `filters` narrows the dataset, `order_by` sorts it, and `limit` caps the result size. This is the pattern you will use most often in real applications.
+7. **Combined query**: All parameters work together. `filter` narrows the dataset, `order_by` sorts it, and `limit` caps the result size. This is the pattern you will use most often in real applications.
 
 ## Common Mistakes
 
 | Mistake                                      | Correct Pattern                                          | Why                                                                                              |
 | -------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Fetching all records and filtering in Python | Use `filters={"field": value}`                           | Database-level filtering is orders of magnitude faster and uses less memory.                     |
+| Fetching all records and filtering in Python | Use `filter={"field": value}`                           | Database-level filtering is orders of magnitude faster and uses less memory.                     |
 | Paginating without `order_by`                | Always pass `order_by` with `limit`/`offset`             | Without ordering, the database makes no guarantees about row order -- pages may overlap or skip. |
 | Using offset-based pagination on huge tables | Consider cursor-based pagination for very large datasets | High `offset` values cause the database to scan and skip rows, getting slower as offset grows.   |
-| Passing filter values with wrong types       | Match the model's type annotations exactly               | `filters={"active": "true"}` (string) will not match `active: bool = True` (boolean).            |
+| Passing filter values with wrong types       | Match the model's type annotations exactly               | `filter={"active": "true"}` (text) will not match `active: bool = True` (boolean).            |
 
 ## Exercises
 
 1. Seed a `Product` model with 20 products across 4 categories. Write queries to: (a) list all products in a specific category, (b) count products per category using `count()` with filters, and (c) paginate through all products 5 at a time.
 2. What happens when `offset` exceeds the total number of records? Write a test that verifies the behavior.
-3. Combine `filters`, `order_by`, and `limit` to find the 3 highest-salaried active employees. Verify the results are correct.
+3. Combine `filter`, `order_by`, and `limit` to find the 3 highest-salaried active employees. Verify the results are correct.
 
 ## Key Takeaways
 
-- `filters` accepts a dict for equality-based field matching (AND logic for multiple fields)
-- `order_by` sorts results ascending by a single field -- essential for deterministic pagination
+- `filter` accepts a dict of field values or operators (AND logic for multiple fields)
+- `order_by` takes a list of field names; a plain string is ignored without an error
 - `limit` and `offset` implement page-based pagination
-- `count()` accepts the same `filters` parameter as `list()` -- use it for pagination totals
+- `count()` accepts the same `filter` parameter as `list()` -- use it for pagination totals
 - All parameters compose: filter first, then order, then paginate
 - Always use `order_by` alongside `limit`/`offset` to guarantee non-overlapping pages
 

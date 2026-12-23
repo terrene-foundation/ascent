@@ -32,12 +32,13 @@ Enforcement &mdash; Kailash SDK Textbook</title>
 <h1 id="chapter-5-5-step-access-enforcement">Chapter 5: 5-Step Access
 Enforcement</h1>
 <h2 id="overview">Overview</h2>
-<p>All the pieces – addresses, clearances, postures, compartments,
-envelopes – come together in the <strong>5-step access
-algorithm</strong>. This is the single function that decides whether a
-role can access a knowledge item. It is fail-closed: if any step fails
-or any error occurs, access is denied. This chapter walks through every
-step with concrete examples.</p>
+<p>Addresses, clearances, postures and compartments come together in the
+<strong>5-step access algorithm</strong>. The function
+<code>can_access()</code> decides whether a role can access a knowledge
+item. It is fail-closed: if a step fails or no access path is found,
+access is denied. It does not look at envelopes. Those limit actions,
+and <code>GovernanceEngine.verify_action()</code> checks them. This
+chapter walks through every step with concrete examples.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li><a href="03_clearance.html">Chapter 3: Knowledge Clearance</a></li>
@@ -47,9 +48,9 @@ step with concrete examples.</p>
 <h3 id="the-five-steps">The Five Steps</h3>
 <table>
 <colgroup>
-<col style="width: 4%" />
-<col style="width: 45%" />
-<col style="width: 50%" />
+<col style="width: 3%" />
+<col style="width: 59%" />
+<col style="width: 37%" />
 </colgroup>
 <thead>
 <tr>
@@ -71,13 +72,14 @@ step with concrete examples.</p>
 </tr>
 <tr>
 <td>3</td>
-<td>Role holds all required compartments</td>
+<td>For SECRET and TOP_SECRET items: role holds all compartments of the
+item</td>
 <td>Missing need-to-know compartment</td>
 </tr>
 <tr>
-<td>4a-e</td>
-<td>Structural or policy path exists</td>
-<td>Check same-unit, downward, upward, KSP, bridge</td>
+<td>4</td>
+<td>Look for an access path (4a to 4e)</td>
+<td>Go on to step 5</td>
 </tr>
 <tr>
 <td>5</td>
@@ -94,17 +96,29 @@ access logic result in denied access (safe) rather than granted access
 <h3 id="access-paths-step-4">Access Paths (Step 4)</h3>
 <p>Step 4 checks multiple access paths in order:</p>
 <ul>
-<li><strong>4a</strong>: Same unit – role is in the same department/team
-as the item</li>
-<li><strong>4b</strong>: Downward visibility – role is above the item’s
-unit in the hierarchy</li>
-<li><strong>4c</strong>: Upward visibility – role is below but has
-explicit upward access</li>
+<li><strong>4a</strong>: Same unit – the role is inside the department
+or team that owns the item. A team member can also read items owned by
+the department above the team.</li>
+<li><strong>4b</strong>: Downward visibility – the role is above the
+item’s unit in the hierarchy</li>
+<li><strong>4c</strong>: Team inherits department – the item’s owner is
+part of the role’s own address. Step 4a already covers the usual
+cases.</li>
 <li><strong>4d</strong>: Knowledge Share Policy (KSP) – cross-unit
 sharing agreement</li>
 <li><strong>4e</strong>: Bridge – role-to-role cross-boundary
 access</li>
 </ul>
+<p>The first path that matches allows the request. If a KSP or a bridge
+does not allow it, the search goes on to the next one. If no path
+matches at all, the answer is <code>step_failed == 5</code>. In this
+version <code>step_failed</code> is never 4.</p>
+<blockquote>
+<p><strong>Security warning:</strong> step 3 leaves two things out in
+this version. It does not look at <code>nda_signed</code>, and it does
+not check compartments on items below SECRET. Step 5 of the walkthrough
+shows both.</p>
+</blockquote>
 <h2 id="key-api">Key API</h2>
 <table>
 <colgroup>
@@ -195,7 +209,7 @@ Clearance</h3>
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>{}, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],  <span class="co"># Empty clearances</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">False</span></span>
@@ -211,86 +225,140 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Developer has RESTRICTED clearance, report is CONFIDENTIAL</span></span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>finance_report,</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
 <span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.step_failed <span class="op">==</span> <span class="dv">2</span></span></code></pre></div>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.step_failed <span class="op">==</span> <span class="dv">2</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="co"># CTO has SECRET clearance, but the TOOL posture caps it at RESTRICTED</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>, knowledge_item<span class="op">=</span>finance_report,</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.TOOL, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.step_failed <span class="op">==</span> <span class="dv">2</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="co"># The SUPERVISED ceiling is CONFIDENTIAL. The same request passes step 2</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="co"># and stops at step 5: the CTO has no path to a Finance document.</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>, knowledge_item<span class="op">=</span>finance_report,</span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.SUPERVISED, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.step_failed <span class="op">==</span> <span class="dv">5</span></span></code></pre></div>
 <h3 id="step-5-step-3-failure-missing-compartments">Step 5: Step 3
 Failure – Missing Compartments</h3>
+<p>Step 3 runs only for SECRET and TOP_SECRET items.</p>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>secret_doc <span class="op">=</span> KnowledgeItem(</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;secret-plan&quot;</span>, classification<span class="op">=</span>ConfidentialityLevel.SECRET,</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1&quot;</span>,</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    compartments<span class="op">=</span><span class="bu">frozenset</span>({<span class="st">&quot;engineering-internal&quot;</span>}),</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># CFO has SECRET but compartment &quot;financial-records&quot;, not &quot;engineering-internal&quot;</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1&quot;</span>, knowledge_item<span class="op">=</span>secret_doc,</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.step_failed <span class="op">==</span> <span class="dv">3</span></span></code></pre></div>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;doc-secret-plan&quot;</span>,</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.SECRET,</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1&quot;</span>,</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    compartments<span class="op">=</span><span class="bu">frozenset</span>({<span class="st">&quot;engineering-internal&quot;</span>}),</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co"># CFO has SECRET but compartment &quot;financial-records&quot;, not &quot;engineering-internal&quot;</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1&quot;</span>, knowledge_item<span class="op">=</span>secret_doc,</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.step_failed <span class="op">==</span> <span class="dv">3</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.audit_details[<span class="st">&quot;missing_compartments&quot;</span>] <span class="op">==</span> [<span class="st">&quot;engineering-internal&quot;</span>]</span></code></pre></div>
+<p>Step 3 does not check two things that you may expect:</p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. nda_signed is a record only. The CTO clearance has the default,</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co">#    nda_signed=False, and the CTO can still open the secret doc.</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> clearances[<span class="st">&quot;D1-R1&quot;</span>].nda_signed <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>, knowledge_item<span class="op">=</span>secret_doc,</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. The CTO does not hold &quot;hr-cases&quot;, but this item is only CONFIDENTIAL,</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="co">#    so its compartment is not checked.</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>hr_case <span class="op">=</span> KnowledgeItem(</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    item_id<span class="op">=</span><span class="st">&quot;doc-hr-case&quot;</span>,</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    classification<span class="op">=</span>ConfidentialityLevel.CONFIDENTIAL,</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    owning_unit_address<span class="op">=</span><span class="st">&quot;D1&quot;</span>,</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>    compartments<span class="op">=</span><span class="bu">frozenset</span>({<span class="st">&quot;hr-cases&quot;</span>}),</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>, knowledge_item<span class="op">=</span>hr_case,</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
+<p>If your rules need a signed NDA, check it in your own code before you
+call <code>can_access()</code>. If an item must stay inside a
+compartment, classify it as SECRET or TOP_SECRET.</p>
 <h3 id="step-6-step-4a-same-unit-access">Step 6: Step 4a – Same Unit
 Access</h3>
-<div class="sourceCode" id="cb6"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Developer accessing a document owned by their own team</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
-<h3 id="step-7-step-4b-downward-visibility">Step 7: Step 4b – Downward
-Visibility</h3>
 <div class="sourceCode" id="cb7"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># CTO at D1-R1 can see everything under D1-R1-*</span></span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Developer accessing a document owned by their own team</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
 <span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
 <span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
-<h3 id="step-8-step-5-fail-closed-default">Step 8: Step 5 – Fail-Closed
-Default</h3>
+<h3 id="step-7-step-4b-downward-visibility">Step 7: Step 4b – Downward
+Visibility</h3>
 <div class="sourceCode" id="cb8"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># CFO trying to access engineering doc -- different department, no policy</span></span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># CTO at D1-R1 can see everything under D1-R1-*</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
 <span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
 <span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.step_failed <span class="op">==</span> <span class="dv">5</span>  <span class="co"># No access path found</span></span></code></pre></div>
-<h3 id="step-9-explain-access">Step 9: Explain Access</h3>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">True</span></span></code></pre></div>
+<h3 id="step-8-step-5-fail-closed-default">Step 8: Step 5 – Fail-Closed
+Default</h3>
 <div class="sourceCode" id="cb9"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> explain_access</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>trace <span class="op">=</span> explain_access(</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.DELEGATED, compiled_org<span class="op">=</span>compiled,</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(trace)</span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Shows Step 1: PASS, Step 2: PASS, ... Step 4a: ALLOWED</span></span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># CFO trying to access engineering doc -- different department, no policy</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>decision <span class="op">=</span> can_access(</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D2-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.allowed <span class="kw">is</span> <span class="va">False</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> decision.step_failed <span class="op">==</span> <span class="dv">5</span>  <span class="co"># No access path found</span></span></code></pre></div>
+<h3 id="step-9-explain-access">Step 9: Explain Access</h3>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> explain_access</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>trace <span class="op">=</span> explain_access(</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1-R1&quot;</span>, knowledge_item<span class="op">=</span>eng_doc,</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    posture<span class="op">=</span>TrustPosture.AUTONOMOUS, compiled_org<span class="op">=</span>compiled,</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    clearances<span class="op">=</span>clearances, ksps<span class="op">=</span>[], bridges<span class="op">=</span>[],</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(trace)</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Shows PASS for steps 1 and 2, SKIPPED for step 3 (the item is not SECRET),</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co"># then &quot;Step 4a: same unit -- YES&quot; and the result: ALLOWED</span></span></code></pre></div>
 <h2 id="common-mistakes">Common Mistakes</h2>
 <ol type="1">
 <li><p><strong>Passing empty clearances</strong> – The most common
 integration bug. If the clearances dict is empty, every access check
 fails at Step 1.</p></li>
-<li><p><strong>Confusing posture with clearance</strong> – Posture is
-system-wide and dynamic. Clearance is per-role and static. Both must
-pass for access.</p></li>
+<li><p><strong>Confusing posture with clearance</strong> – You pass the
+posture with each access check, and it can change from call to call.
+Clearance is stored for each role. The lower of the two
+decides.</p></li>
+<li><p><strong>Relying on <code>nda_signed</code> to block
+access</strong> – It is a record. In this version the access check does
+not read it.</p></li>
 <li><p><strong>Not checking <code>step_failed</code></strong> – The
 <code>AccessDecision</code> tells you exactly which step failed. Use
 this for debugging, not just checking <code>allowed</code>.</p></li>
 </ol>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
-<li><p><strong>All Five Steps</strong>: Create scenarios that trigger
-failure at each of the five steps. Verify with
+<li><p><strong>Every Kind of Denial</strong>: Create scenarios that are
+denied at Steps 1, 2, 3 and 5. Verify with
 <code>assert decision.step_failed == N</code>.</p></li>
 <li><p><strong>Posture Sweep</strong>: Take a single access request and
 run it at all five posture levels. Document which postures allow access
