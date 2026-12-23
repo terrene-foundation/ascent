@@ -213,7 +213,8 @@ def agent_perform_action(
     # Step 2: Full verification through engine (thread-safe, audited)
     verdict = engine_ref.verify_action(context.role_address, action, details)
     # "held" means a person must approve first, so it must not run either.
-    if not verdict.allowed:
+    # "flagged" does not run here: the engine may not have checked every limit.
+    if verdict.level != "auto_approved":
         raise GovernanceBlockedError(verdict)
 
     return f"Action '{action}' executed successfully"

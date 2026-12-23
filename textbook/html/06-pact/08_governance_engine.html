@@ -73,7 +73,8 @@ verify_action() – The Primary Decision API</h3>
 evaluation, and gradient classification into a single call. It returns a
 <code>GovernanceVerdict</code> with a level (<code>auto_approved</code>,
 <code>flagged</code>, <code>held</code>, <code>blocked</code>) and an
-<code>allowed</code> boolean.</p>
+<code>allowed</code> boolean. <code>allowed</code> is <code>True</code>
+for <code>auto_approved</code> and for <code>flagged</code>.</p>
 <ul>
 <li><strong>What</strong>: A method that evaluates whether a role can
 perform a specific action</li>
@@ -362,7 +363,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 <span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>held_verdict <span class="op">=</span> engine.verify_action(<span class="st">&quot;D1-R1-T1-R1&quot;</span>, <span class="st">&quot;provision&quot;</span>, {<span class="st">&quot;cost&quot;</span>: <span class="fl">6000.0</span>})</span>
 <span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> held_verdict.level <span class="op">==</span> <span class="st">&quot;held&quot;</span></span>
 <span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> held_verdict.allowed <span class="kw">is</span> <span class="va">False</span></span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> held_verdict.is_blocked <span class="kw">is</span> <span class="va">False</span>  <span class="co"># So check allowed, not is_blocked</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> held_verdict.is_blocked <span class="kw">is</span> <span class="va">False</span>  <span class="co"># So do not decide with is_blocked</span></span>
 <span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Above max_spend_usd (10000) the action is blocked</span></span>
 <span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>over_verdict <span class="op">=</span> engine.verify_action(<span class="st">&quot;D1-R1-T1-R1&quot;</span>, <span class="st">&quot;provision&quot;</span>, {<span class="st">&quot;cost&quot;</span>: <span class="fl">20000.0</span>})</span>
@@ -370,9 +371,15 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 <p>Passing a <code>cost</code> in the context dict triggers financial
 envelope checks. $100 is within the Lead’s $10K limit for one action, so
 it is approved. $6,000 is held: a person must approve it first, so your
-code must not run it yet. Always decide with
-<code>verdict.allowed</code>. <code>is_blocked</code> is
-<code>False</code> for a held action.</p>
+code must not run it yet. <code>is_blocked</code> is <code>False</code>
+for a held action, so do not decide with it.</p>
+<blockquote>
+<p><strong>Go ahead only when
+<code>verdict.level == "auto_approved"</code>.</strong> A cost near the
+limit is <code>flagged</code>, and <code>allowed</code> is then still
+<code>True</code>. But the engine stops checking at that point, so the
+limits on hours, paths and channels may not be met.</p>
+</blockquote>
 <blockquote>
 <p><strong>Not a budget:</strong> <code>max_spend_usd</code> and
 <code>requires_approval_above_usd</code> apply to each action. The
@@ -481,8 +488,9 @@ verdicts</li>
 <li>A role without an envelope has no limits, and an unknown address is
 approved. Check both yourself</li>
 <li>Spending limits apply to each action. Keep the total yourself</li>
-<li>Run an action only when <code>verdict.allowed</code> is
-<code>True</code>. A held action is not blocked, but it must wait</li>
+<li>Run an action only when <code>verdict.level</code> is
+<code>auto_approved</code>. A held action must wait, and a flagged one
+may break a limit that was not checked</li>
 <li>All public methods acquire a lock for thread safety</li>
 <li>Verdicts serialize to dictionaries for audit trails</li>
 <li>The engine accepts either OrgDefinition (compiles internally) or

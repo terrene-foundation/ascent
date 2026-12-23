@@ -268,6 +268,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <h3 id="step-4-register-the-tools">Step 4: Register the Tools</h3>
 <p>Give each tool its expected cost in USD. The engine compares that
 cost with the envelope before the tool runs.</p>
+<blockquote>
+<p><strong>Set the approval limit below 80% of the spending
+limit</strong>, as in Step 3. A cost above 80% of
+<code>max_spend_usd</code> is otherwise only <code>flagged</code>. The
+agent then runs the tool, although the engine has not checked the later
+limits, such as hours and channels.</p>
+</blockquote>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>agent <span class="op">=</span> PactGovernedAgent(engine, AGENT, posture<span class="op">=</span>TrustPosture.SUPERVISED)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>agent.register_tool(<span class="st">&quot;profile_data&quot;</span>, cost<span class="op">=</span><span class="fl">0.10</span>)</span>

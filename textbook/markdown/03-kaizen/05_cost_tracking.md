@@ -17,7 +17,7 @@ You can run every example without an API key. A scripted adapter stands in for t
 
 ### Concept 1: A Budget Is Checked Between Runs
 
-One call of `delegate.run(prompt)` is one run. When a run finishes, the Delegate adds its estimated cost to `consumed_usd`. Before the next run starts, it compares `consumed_usd` with the budget.
+One call of `delegate.run(prompt)` is one run. When a run finishes, the Delegate adds an estimated cost to `consumed_usd`. Before the next run starts, it compares `consumed_usd` with the budget.
 
 > **Important:** `budget_usd` is **not** a hard limit. Nothing stops a run that has already started, even if it calls the model and its tools many times. So one run can cost much more than the budget. Limit the size of a run with `max_turns`.
 
@@ -27,7 +27,7 @@ The Delegate looks up a price by the start of the model name, and multiplies it 
 
 `(prompt_tokens * input_rate + completion_tokens * output_rate) / 1_000_000`
 
-This is an approximation. Real prices change, so check your bill. If you call `run()` several times on one Delegate, the estimate is too high, because each run adds the tokens of the whole session again.
+This is an approximation. Real prices change, so check your bill. If you call `run()` several times on one Delegate, the estimate is too high, because each run adds the tokens of the whole session again. The Delegate may then refuse a run too early. Create a new Delegate for each task.
 
 ### Concept 3: Costs That the Budget Does Not See
 
@@ -54,7 +54,7 @@ A budget must be finite and non-negative. `NaN`, `Inf` and negative values raise
 | `Delegate(budget_usd=X)`    | `float` or `None` | Set the budget; `None` = unlimited                |
 | `Delegate(max_turns=N)`     | `int`             | Limit how often one run may call the model        |
 | `delegate.budget_usd`       | `float` or `None` | The budget                                        |
-| `delegate.consumed_usd`     | `float`           | Estimated cost of the finished runs               |
+| `delegate.consumed_usd`     | `float`           | Estimated cost; too high if you reuse a Delegate  |
 | `delegate.budget_remaining` | `float` or `None` | Budget left, never below zero                     |
 | `BudgetExhausted`           | event             | The run was refused because the budget is used up |
 
@@ -138,6 +138,15 @@ assert math.isclose(delegate.budget_remaining, 1.0 - 0.0105)
 # accurate. When you call run() again on the same Delegate, it adds the
 # token total of the whole session again, not only the new tokens. The
 # estimate is then higher than the real cost.
+
+reused = Delegate(
+    model=DEMO_MODEL,
+    adapter=ScriptedAdapter(prompt_tokens=1000, completion_tokens=500),
+    budget_usd=1.0,
+)
+for _ in range(2):
+    asyncio.run(collect(reused, "Same question"))
+assert math.isclose(reused.consumed_usd, 0.0315), "Two runs cost only $0.0210"
 
 # ── 3. BudgetExhausted event ────────────────────────────────────────
 # The budget is compared with the cost of the runs that have FINISHED.

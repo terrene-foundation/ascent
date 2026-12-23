@@ -46,6 +46,8 @@ A protocol lists the methods that a class must have. `MLToolProtocol` describes 
 In production, agents need a cost budget. The `Delegate` class accepts `budget_usd`. It estimates the cost when a run ends, and refuses to start the next run if the budget is used up.
 
 > **Not a hard limit:** one run can call the model many times, and the cost is added up only after the whole run. So a single run can cost more than `budget_usd`. The cost is also an estimate. Set a small `max_turns`, and set a spending limit in your account with the model provider. That limit works even if your code does not.
+>
+> **Use a new Delegate for each task.** When you reuse one, every run adds the tokens of all earlier runs again. The estimate becomes too high, and the Delegate may refuse a run too early.
 
 ### Key API
 

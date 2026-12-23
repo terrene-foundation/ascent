@@ -166,6 +166,8 @@ engine.set_role_envelope(
 
 Give each tool its expected cost in USD. The engine compares that cost with the envelope before the tool runs.
 
+> **Set the approval limit below 80% of the spending limit**, as in Step 3. A cost above 80% of `max_spend_usd` is otherwise only `flagged`. The agent then runs the tool, although the engine has not checked the later limits, such as hours and channels.
+
 ```python
 agent = PactGovernedAgent(engine, AGENT, posture=TrustPosture.SUPERVISED)
 agent.register_tool("profile_data", cost=0.10)

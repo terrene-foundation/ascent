@@ -166,8 +166,9 @@ def agent_perform_action(context, engine_ref, action, details=None):
             role_address=context.role_address, action=action,
         ))
     verdict = engine_ref.verify_action(context.role_address, action, details)
-    # "held" means a person must approve first, so it must not run either
-    if not verdict.allowed:
+    # "held" means a person must approve first, so it must not run either.
+    # "flagged" does not run here: the engine may not have checked every limit.
+    if verdict.level != "auto_approved":
         raise GovernanceBlockedError(verdict)
     return f"Action '{action}' executed successfully"
 
@@ -183,7 +184,7 @@ except GovernanceBlockedError as e:
     assert e.verdict.is_blocked is False
 ```
 
-Decide with `verdict.allowed`, not with `verdict.is_blocked`. A held action is not "blocked", so a check of `is_blocked` would let it run before a person approves it.
+Go ahead only when `verdict.level` is `auto_approved`. A held action is not "blocked", so `is_blocked` is not a safe test. `verdict.allowed` is not enough either: it is also `True` for `flagged`, and the engine may not have checked every limit then.
 
 ### Posture-capped clearance
 
