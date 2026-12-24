@@ -9,7 +9,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Read the provocation aloud: "Bloomberg's model was 10x smaller than GPT-3 — but beat it on finance tasks. Size is not intelligence. Architecture is."
+- Read the provocation aloud: "Bloomberg's model was 3.5x smaller than BLOOM — but beat it on most finance tasks. Size is not everything. The right data matters."
 - Let it land. Ask the room: "How can a smaller model beat a larger one?" Take 2-3 answers before proceeding.
 - If beginners look confused: "Today we build systems where the AI can reason, search for information, and take actions — not just predict numbers."
 - If experts look bored: "We'll derive why decoder-only transformers scale the way they do, and why the agent architecture beats monolithic models on domain tasks."
@@ -79,7 +79,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Tell the story: "Bloomberg — one of the most data-rich companies on Earth — decided to train their own model. They didn't try to build the biggest model. They built a focused one."
-- Ask: "Why would a 50B model beat a 175B model?" Expected answer: domain-specific training data. Then add: "And tools. Bloomberg's model could access live financial data via agent calls."
+- Ask: "Why would a 50B model beat BLOOM, with 176B, on most finance tasks?" Expected answer: domain-specific training data. Then add: "BloombergGPT had no tools and no live data. Agents add those."
 - If beginners look confused: "More data about your specific domain beats more data about everything. Specialisation wins."
 - If experts look bored: "This is the empirical foundation for the efficiency thesis — compute-optimal training on domain-specific data, then tool-augmented inference."
 
@@ -95,7 +95,7 @@ Total time: ~180 minutes (3 hours)
 - Analogy: "A monolithic model is like one person who read every book once. An agent is a person with access to a library, a calculator, and a phone."
 - Kaizen approach: smaller model + tools + retrieval. Uses live data. Always up-to-date. Cites sources.
 - If experts look bored: "The Plan-and-Execute pattern — a frontier model for planning and a smaller model for execution — reduces costs by up to 90%."
-- Connect to Kailash: "Kaizen agents wrap any LLM with tools, memory, and typed contracts. You build the specialist, not the generalist."
+- Connect to Kailash: "Kaizen agents wrap an LLM with tools, memory, and named contracts. You build the specialist, not the generalist."
 
 **Transition**: "Let me show you the four building blocks..."
 
@@ -107,7 +107,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Four components: LLM (brain), Tools (hands), Memory (filing cabinet), Contracts (rules of engagement).
-- Walk through the Kailash mapping: `Delegate`, `ReActAgent`, `RAGResearchAgent`, `Signature`.
+- Walk through the Kailash mapping: `Delegate`, `ToolRegistry`, `MemoryAgent`, `Signature`.
 - Mention: "By the end of today, you will have built systems using all four of these."
 - If beginners look confused: "Each component is a separate Kailash class. You compose them like building blocks."
 
@@ -552,8 +552,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Bridge slide: "You now understand what's inside an LLM. Kailash abstracts all of that — you don't need to manage attention heads or KV caches. You choose the model from environment variables, set the budget, and Kaizen handles the rest."
-- Show the `Delegate` and `Signature` pattern. Model names always come from environment variables — never hardcoded.
+- Bridge slide: "You now understand what's inside an LLM. Kailash abstracts all of that — you don't need to manage attention heads or KV caches. You read the model name from an environment variable, set a budget and a turn limit, and Kaizen runs the loop."
+- Name the two agents: `Delegate` (tools, text answers) and `BaseAgent` with a `Signature` (named fields). Model names always come from environment variables — never hardcoded.
 - If experts look bored: "Notice that `Delegate` decouples model selection from task definition. You can swap models without changing any business logic — critical for the cost optimisation patterns we cover later."
 
 **Transition**: "A few deeper technical slides on training before we move to prompting..."
@@ -746,9 +746,9 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Key point: "Function calling is how agents use tools. The model generates a structured instruction to call a specific function with specific arguments — not free text."
-- If experts look bored: "JSON mode and constrained sampling (using grammar-based decoding like GBNF) guarantee valid structured output without post-processing. Kaizen's Signature enforces this at the framework level."
+- If experts look bored: "Constrained sampling (using grammar-based decoding like GBNF) guarantees output that fits a grammar. JSON mode only promises valid JSON, not your fields. A BaseAgent reports a missing Signature field as an error, but it does not check types and does not ask again."
 
-**Transition**: "Kailash makes prompt templates type-safe..."
+**Transition**: "Kailash turns prompt templates into classes..."
 
 ---
 
@@ -757,9 +757,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Emphasise: "Instead of manually writing prompts as strings, Kailash lets you define them as Python classes with typed fields. This prevents the entire class of bugs where you forget a variable or pass the wrong type."
-- `Signature` is the core Kailash primitive: typed inputs, typed outputs, automatic prompt construction.
-- If experts look bored: "Signatures are typed contracts between the agent and the LLM. They enable static analysis, automatic documentation, and schema-validated responses — none of which is possible with raw string prompts."
+- Emphasise: "Instead of manually writing prompts as strings, Kailash lets you define them as Python classes with named fields. The names keep input and output consistent. The type hints tell the model what you want, but this version does not check the types of the answer."
+- `Signature` is the core Kailash primitive: named inputs, named outputs, automatic prompt construction from the docstring and the field descriptions.
+- If experts look bored: "A Signature is a contract between your code and the LLM. A missing output field comes back as an error. Values and types are not validated, so add your own checks before you use them."
 
 **Transition**: "Now let's cover the three core prompting strategies..."
 
@@ -889,7 +889,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "No single technique is sufficient. You need all of these layers working together."
-- Emphasise: "Kailash's Signature contracts are your first line of defence — the model can't return arbitrary data if the output type is enforced."
+- Emphasise: "A Signature reports a missing output field, but it does not judge the content. Your own code must check the values before anything acts on them."
 - If experts look bored: "A strict output schema combined with input sanitisation at the tool level is currently the most practical defence in production. Constitutional AI-style trained refusal helps but cannot be relied upon as the only layer."
 
 **Transition**: "Agent prompts are system engineering, not creative writing..."
@@ -927,7 +927,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "Structured output is not just convenience — it enables automation. If the model returns JSON, your code can parse it reliably. If it returns free text, you're back to regex and prayer."
-- Three approaches: JSON mode, function calling with schema, Signature-enforced output.
+- Three approaches: JSON mode, function calling with schema, a Signature with named output fields.
 - If experts look bored: "Grammar-constrained decoding guarantees valid structured output at the token level — the model physically cannot generate invalid JSON."
 
 **Transition**: "For complex tasks, chaining multiple prompts outperforms one mega-prompt..."
@@ -940,7 +940,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "A single mega-prompt fails unpredictably. Chaining lets you validate each step before moving to the next. If the extraction step misses a fact, you catch it before the analysis step builds on wrong data."
-- If experts look bored: "Chaining is the same principle as pipeline design in ML — each step has a clear interface and can be independently tested and improved. SequentialPattern in Kaizen formalises this."
+- If experts look bored: "Chaining is the same principle as pipeline design in ML — each step has a clear interface and can be independently tested and improved. `create_sequential_pipeline` in Kaizen does this with ready-made agents."
 
 **Transition**: "Now let's see how Kailash systematises everything we've covered..."
 
@@ -951,9 +951,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Prompt engineering as a discipline is being absorbed into frameworks. Instead of manually crafting prompts, you define Signatures. Instead of manually chaining prompts, you use SequentialPattern."
-- Show the Signature pattern: class definition replaces string prompt, typed fields replace placeholders.
-- If experts look bored: "Kaizen's Signature is executable — it's not just type hints. It enforces schema-validated responses and handles retry-with-correction automatically."
+- "Prompt engineering as a discipline is being absorbed into frameworks. Instead of manually crafting prompts, you define Signatures. Instead of manually chaining prompts, you can use `create_sequential_pipeline`."
+- Show the Signature pattern: class definition replaces string prompt, named fields replace placeholders.
+- If experts look bored: "Kaizen builds the prompt from the Signature: docstring, field names and descriptions. It reports a missing field as an error. It does not validate types and does not retry with a correction, so that loop is your code."
 
 **Transition**: "Now we tackle one of the most important topics in production LLM systems. Section C — RAG."
 
@@ -1295,10 +1295,10 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "RAGAS gives you four numbers that tell you exactly where your RAG pipeline is failing. Low faithfulness? The model is hallucinating. Low context precision? You're retrieving irrelevant documents."
-- Connect to earlier modules: use ExperimentTracker from M3 to compare RAG configurations.
+- Connect to earlier modules: use ExperimentTracker from M2 to compare RAG configurations.
 - If experts look bored: "RAGAS requires a test dataset with question, ground truth answer, and pipeline answer. Generating synthetic test datasets using an LLM is now standard practice — use Ragas's TestsetGenerator."
 
-**Transition**: "Here's how Kailash's RAGResearchAgent wraps all of this..."
+**Transition**: "Here's how much of this Kailash's RAGResearchAgent does for you..."
 
 ---
 
@@ -1307,9 +1307,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "RAGResearchAgent wraps the entire RAG pipeline: chunking, embedding, retrieval, re-ranking, and generation. Configure it once and it handles the complexity."
-- The Signature ensures the output always includes sources — no citations, no answer.
-- If experts look bored: "RAGResearchAgent composes Kailash primitives: document loading, embedding, vector store, re-ranker, and Delegate. You can replace any component independently."
+- "RAGResearchAgent wraps embedding, retrieval and generation. You split the documents into chunks yourself, and this version does not re-rank."
+- The result lists the ids of the chunks that were retrieved. This does not prove that the answer is supported by them.
+- If experts look bored: "It is a BaseAgent plus a vector store. You can pass your own `HybridVectorStore`. Re-ranking, if you need it, is a step you write between search and answer."
 
 **Transition**: "Production RAG requires separating the offline and online pipelines..."
 
@@ -1383,7 +1383,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "Agentic RAG: instead of a fixed pipeline, the system reasons about what information it needs, searches strategically, evaluates the results, and adapts."
-- For experts: "Kaizen's RAGResearchAgent can be extended with adaptive retrieval strategies using the BaseAgent pattern — making retrieval a decision, not a fixed step."
+- For experts: "RAGResearchAgent always searches once. To make retrieval a decision, register your search function as a tool of a Delegate: the model then decides when to search and with which words."
 
 **Transition**: "Now we move to the heart of today's module. Section D — AI Agents."
 
@@ -1422,7 +1422,7 @@ Total time: ~180 minutes (3 hours)
 
 - "The model doesn't execute code. It generates a structured request — 'I want to call this function with these arguments.' Your code executes the function and returns the result to the model."
 - This is the foundation of all agent capabilities: web search, database queries, code execution, API calls.
-- If experts look bored: "Parallel tool calling allows the model to call multiple tools simultaneously. Kaizen's ReActAgent supports parallel tool execution with configurable concurrency."
+- If experts look bored: "Parallel tool calling allows the model to call multiple tools simultaneously. If the model asks for several tools in one turn, a Kaizen Delegate runs them in parallel."
 
 **Transition**: "Memory is what separates sophisticated agents from simple chatbots..."
 
@@ -1436,7 +1436,7 @@ Total time: ~180 minutes (3 hours)
 - "Memory is what separates a sophisticated agent from a simple chatbot. Without memory, every conversation starts from scratch."
 - Four types: in-context (conversation history), working (current task state), episodic (past experiences), semantic (factual knowledge / RAG).
 - Analogy: "The difference between calling a random support agent vs calling your dedicated account manager."
-- If experts look bored: "MemoryAgent in Kaizen automatically summarises older messages when the context window fills — preserving continuity without manual context management."
+- If experts look bored: "MemoryAgent in Kaizen keeps the last turns of each session (10 by default) and drops older ones. It does not summarise them, and its memory is gone when the program stops."
 
 **Transition**: "The most important agent architecture pattern is ReAct..."
 
@@ -1498,9 +1498,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Notice three things: (1) The contract is defined as a Python class, not a string prompt. (2) Tools are passed at construction, not called manually. (3) The output is typed — result.insights is a list of strings, guaranteed."
+- "Notice three things: (1) The contract is defined as a Python class, not a string prompt. (2) The signature goes in as an instance, AnalyzeHDB(). (3) The output is a dictionary with the names you chose — but this version does not check that insights really is a list."
 - Model names always come from environment variables — never hardcode them.
-- If experts look bored: "Kaizen's Signature contract is enforced at runtime — if the model returns a response that doesn't match the schema, Kaizen retries with a correction prompt. This eliminates an entire class of agent output parsing errors."
+- If experts look bored: "If a field is missing, the result holds an error entry. Kaizen does not retry with a correction prompt, so check for the error and decide what to do. JSON mode (`response_format`) makes missing fields less likely."
 
 **Transition**: "When should you use Delegate vs BaseAgent?"
 
@@ -1511,9 +1511,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Start with Delegate. It handles the agent loop, tool routing, cost tracking, and error handling. Only drop down to BaseAgent when you need a custom reasoning strategy — like implementing Reflexion or LATS."
-- Decision rule: if you're customising the reasoning strategy, use BaseAgent. If you're just adding tools or changing the task, use Delegate.
-- If experts look bored: "BaseAgent gives you full control over the observe-think-act loop. You implement the `step()` method. Delegate is a specialised BaseAgent with an opinionated ReAct implementation."
+- "Start with Delegate. It handles the agent loop, tool routing and a cost estimate, and it reports failures as events. Use BaseAgent with a Signature when your code needs named fields instead of text."
+- Decision rule: tools or a conversation, use Delegate. Named output fields, use BaseAgent.
+- If experts look bored: "They are separate classes: Delegate runs its own tool loop and streams events, BaseAgent runs a strategy around one Signature. For custom reasoning you pass BaseAgent another strategy."
 
 **Transition**: "Kailash ML agents bridge the gap between ML pipelines and LLMs..."
 
@@ -1524,8 +1524,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "These agents don't replace you — they augment you. DataScientist suggests features you might not think of. ModelSelector explains WHY it recommends XGBoost over Random Forest for your specific data."
-- The ML-specific agents from M1-M8 are now tools that the agent can call.
+- "These agents don't replace you — they augment you. DataScientistAgent assesses your data profile. ModelSelectorAgent explains WHY it recommends a model for the data you describe."
+- Each agent makes one model call on a text description. It does not see the data, train a model or change anything. In this version they need the small adapter from Exercise 5.6.
 - If experts look bored: "The natural language interface to ML pipelines bridges the gap between technical ML output and business stakeholder understanding — this is the key value proposition."
 
 **Transition**: "Human oversight at the right level is critical for production agents..."
@@ -1537,22 +1537,23 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- "This is the human-on-the-loop model. The agent does the heavy lifting — analysis, computation, comparison — but the human makes decisions at two key gates."
+- "The agent gives advice, but the human makes decisions at two key gates." The agents in kailash-ml only return advice, so both gates live in your code. The SDK does not enforce them.
 - Human-on-the-loop vs human-in-the-loop: approve strategy and results, not every individual tool call.
-- If experts look bored: "The double opt-in pattern operationalises HITL without the throughput bottleneck. You get human oversight at the decisions that matter — not at every intermediate step."
+- If experts look bored: "The double opt-in operationalises HITL without the throughput bottleneck. You get human oversight at the decisions that matter — not at every intermediate step."
 
 **Transition**: "Cost control is non-negotiable for production agents..."
 
 ---
 
-## Slide 120: LLMCostTracker: Budget Enforcement
+## Slide 120: Delegate: Budget and Turn Limits
 
 **Time**: ~1 min
 **Talking points**:
 
-- "One of the biggest risks with agents is cost overrun. An agent in a loop can burn through hundreds of dollars of API calls in minutes. LLMCostTracker makes this impossible — it's a hard limit, not a guideline."
-- Real-world cost estimates: a simple Q&A chatbot (fast, cheap model) ~$1/day for 1,000 queries; a research agent (frontier model) ~$375/day.
-- If experts look bored: "Budget enforcement should be at the Signature level, not the application level. Each tool call deducts from the budget, and the agent halts gracefully when the budget is exhausted."
+- "One of the biggest risks with agents is cost overrun. An agent in a loop can burn through a lot of money in API calls. `budget_usd` refuses the next run once the estimate reaches the limit, and `max_turns` stops a single run that loops."
+- The cost is an estimate from the model name and the token count. Also set a spending limit in your provider account: that one uses real prices.
+- Real-world cost estimates: a simple Q&A chatbot (fast, cheap model) ~$1/day for 1,000 queries; a research agent (frontier model at $15 in and $75 out per million tokens) ~$675/day.
+- If experts look bored: "The estimate is added after each run, so one long run can go over the budget. A refused run arrives as a BudgetExhausted event, not as an exception."
 
 **Transition**: "Some tasks require multiple agents working together. Section D4..."
 
@@ -1592,8 +1593,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "The supervisor uses the most capable model for planning and coordination. Workers use cheaper models because they execute well-defined subtasks. This can reduce costs by 70-90%."
-- `SupervisorWorkerPattern`, `SequentialPattern`, `ParallelPattern`, `DebatePattern` — all in Kaizen.
+- "The supervisor uses the most capable model for planning and coordination. Workers use cheaper models because they execute well-defined subtasks. How much this saves depends on your models and tasks, so measure it."
+- `create_supervisor_worker_pattern`, `create_sequential_pipeline`, `create_handoff_pattern`, `create_debate_pattern` — all in `kaizen_agents.patterns.patterns`. For parallel work: `Pipeline.parallel`, or `asyncio.gather` over Delegates. The ready-made functions build their own agents and do not take Delegates.
 - If experts look bored: "Each pattern has a different failure mode. Supervisor-Worker fails when the supervisor plan is wrong and workers execute it faithfully. Build validation into every pattern."
 
 **Transition**: "A2A enables agents from different frameworks to communicate..."
@@ -1606,9 +1607,9 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "A2A is like a phone system for agents. Any agent, regardless of which framework built it, can discover other agents via their Agent Card and send them tasks."
-- "A Kailash agent can delegate work to a LangGraph agent and vice versa."
+- "An agent built with one framework can delegate work to an agent built with another."
 - Key detail: "Google created A2A in April 2025. Over 50 companies adopted it. It's now under the Linux Foundation."
-- If experts look bored: "A2A uses JSON-LD for capability advertisement and SSE for streaming task responses. The Agent Card includes supported task types, required authentication, and rate limits."
+- If experts look bored: "A2A sends JSON-RPC messages over HTTP and streams task updates with SSE. The Agent Card is a JSON document that lists the agent's skills, its address and the authentication it requires."
 
 **Transition**: "How do you know if your agent is actually working well?"
 
@@ -1633,7 +1634,7 @@ Total time: ~180 minutes (3 hours)
 
 - "Every agent you build must account for these three risks. Prompt injection is the attacker. Tool misuse is the accident. Cost overruns are the oversight failure."
 - Emphasise: "We'll go deeper into governance in M10."
-- If experts look bored: "The minimal viable safety stack: Signature output validation, LLMCostTracker budget enforcement, tool permission scoping, input sanitisation before RAG retrieval."
+- If experts look bored: "The minimal viable safety stack: your own checks on outputs, `budget_usd` and `max_turns` on every Delegate, a ToolRegistry with only the tools the task needs, and treating retrieved documents as untrusted text."
 
 **Transition**: "Your tool definitions are prompts to the model..."
 
@@ -1658,7 +1659,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "The difference between a demo agent and a production agent is error handling. Demo agents crash on the first unexpected response. Production agents recover, retry, and gracefully degrade."
-- Three error categories: tool failures (retry with backoff), malformed output (retry with correction prompt), budget exhaustion (graceful shutdown with partial results).
+- Three error categories: tool failures (retry with backoff), malformed output (retry with correction prompt), budget exhaustion (graceful shutdown with partial results). A Delegate reports tool errors and an exhausted budget as events. Retries and correction prompts are your code.
 - If experts look bored: "For LLM output parsing failures, include the failed output in the retry prompt: 'Your last response was: X. It did not match the required format Y. Please try again.'"
 
 **Transition**: "Observability is what makes production agents debuggable..."
@@ -1670,9 +1671,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Always enable tracing in development and production. The trace log is your debugger. When a customer reports a wrong answer, pull the trace and you'll see exactly where the agent went wrong."
-- What to log: every tool call (input, output, latency, cost), every reasoning step, every model call.
-- If experts look bored: "OpenTelemetry is the standard for agent tracing. Kaizen's built-in tracing exports to any OTel-compatible backend."
+- "Always record a trace in development and production. The trace log is your debugger. When a customer reports a wrong answer, pull the trace and you'll see exactly where the agent went wrong."
+- What to log: every tool call (input, output, latency), the final usage and the estimated cost. Delegate has no trace option in this version: collect its events, and log the inputs inside your tool functions, because ToolCallStart does not carry them.
+- If experts look bored: "OpenTelemetry is the common standard for tracing. Delegate does not export its events by itself, so you create the spans from the events."
 
 **Transition**: "Handoff passes context between specialised agents..."
 
@@ -1684,8 +1685,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "Handoff is like transferring a phone call to a specialist. The specialist gets a summary of the conversation so the customer doesn't have to repeat everything."
-- `HandoffPattern` in Kaizen manages context transfer automatically: summarise what's been done, pass task state, set up the next agent's context.
-- If experts look bored: "Handoff quality is the bottleneck in sequential multi-agent systems. Too much context creates noise. Too little creates errors. Kaizen's handoff summarisation uses a dedicated prompt to extract only task-relevant state."
+- On the slide our own code passes the context: the first Delegate writes a summary, and the second one receives it in its prompt. `create_handoff_pattern` in Kaizen does something else: it escalates a task from tier 1 to higher tiers when an agent says it cannot handle it.
+- If experts look bored: "Handoff quality is the bottleneck in sequential multi-agent systems. Too much context creates noise. Too little creates errors. Write a dedicated prompt that extracts only the state the next agent needs."
 
 **Transition**: "The debate pattern uses adversarial verification for high-stakes decisions..."
 
@@ -1708,8 +1709,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "The pattern: understand the theory, then let Kailash handle the implementation complexity. ReAct becomes ReActAgent. Multi-agent becomes SupervisorWorkerPattern. Safety becomes Signature + CostTracker + PACT."
-- If experts look bored: "Kaizen's agent abstractions compose: RAGResearchAgent is a BaseAgent that uses Delegate internally. SupervisorWorkerPattern is a coordination layer over multiple Delegates."
+- "The pattern: understand the theory, then let Kailash handle the implementation complexity. ReAct becomes a Delegate with a ToolRegistry. Multi-agent becomes `create_supervisor_worker_pattern`. Safety becomes a budget, a turn limit and PACT."
+- If experts look bored: "RAGResearchAgent and the agents inside the ready-made patterns are BaseAgents with fixed Signatures. They do not use Delegate. With Delegates you coordinate in plain Python, as Exercise 5.7 does."
 
 **Transition**: "Let me compare the major frameworks to help you make informed choices..."
 
@@ -1721,8 +1722,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "The differences that matter: how state is managed, how agents coordinate, and how tools are integrated."
-- Kailash's advantage: typed contracts and deep ML engine integration.
-- If experts look bored: "LangGraph uses a graph-based state machine. AutoGen uses multi-agent conversation with message-passing. CrewAI uses role-based agents. Kaizen uses typed Signatures. The choice depends on whether you need state machines, message passing, role semantics, or type safety."
+- Kailash works with named contracts and connects to the ML engines of this course.
+- If experts look bored: "LangGraph uses a graph-based state machine. AutoGen uses multi-agent conversation with message-passing. CrewAI uses role-based agents. Kaizen uses Signatures and a tool loop. The choice depends on whether you need state machines, message passing, role semantics, or named outputs."
 
 **Transition**: "Let me show you how to build a ReAct agent from scratch..."
 
@@ -1733,9 +1734,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "ReActAgent handles the think-act-observe loop automatically. You define the task Signature and the available tools. The agent decides which tools to use, in what order, and when it has enough information to answer."
-- Walk through the code: Signature definition → tool list → ReActAgent construction → execute.
-- If experts look bored: "The ReActAgent's internal loop uses a stopping condition based on the Signature's output fields. When all required fields are populated, the agent halts. This prevents unnecessary tool calls."
+- "Delegate handles the think-act-observe loop automatically. You register the tools and set the limits. The agent decides which tools to use, in what order, and when it has enough information to answer."
+- Walk through the code: tool function → ToolRegistry entry → Delegate construction → limits.
+- If experts look bored: "The loop ends when the model answers without asking for another tool, or at `max_turns`. Kaizen also has a `ReActAgent`: it takes tools from MCP servers only, and its input and output fields are fixed."
 
 **Transition**: "Human-on-the-loop is the production model for responsible AI deployment..."
 
@@ -1748,7 +1749,7 @@ Total time: ~180 minutes (3 hours)
 
 - "Human-in-the-loop was the default in 2023-2024. But if you need human approval for every tool call, your agent is just fancy autocomplete."
 - Human-on-the-loop: define boundaries (budget, tools, data access), let the agent operate, review results.
-- If experts look bored: "The operating envelope — what the agent is allowed to do — is the key design decision. PACT (Module 10) formalises this with the D/T/R (Decide/Take action/Review) accountability grammar."
+- If experts look bored: "The operating envelope — what the agent is allowed to do — is the key design decision. PACT (Module 10) formalises this: each agent has a position in a Department / Team / Role (D/T/R) structure, and the envelope belongs to its role."
 
 **Transition**: "Let's look at how agents manage memory over long sessions..."
 
@@ -1759,7 +1760,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "MemoryAgent is the solution to the 'context window fills up' problem. After 50 messages, it automatically summarises older messages, freeing space for new ones."
+- "MemoryAgent keeps the last 10 turns per session and drops older ones. That keeps the prompt short, but the agent forgets what was dropped. It does not summarise."
+- One Delegate object remembers its own conversation. For memory that survives a restart, store the facts yourself, for example with DataFlow.
 - Four memory types: in-context, working memory, episodic memory (Reflexion), semantic memory (RAG).
 - If experts look bored: "Memory architecture is the unsolved problem in production agents. Current approaches — sliding window, summarisation, retrieval — all involve information loss. Perfect memory with perfect recall remains a research problem."
 
@@ -1824,8 +1826,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "This MCP server exposes two ML tools: dataset exploration and model training. Any MCP client can discover and use these tools. You write the tool once, and it works everywhere."
-- Show the Kailash pattern: `@mcp_server.tool()` decorator, `MCPServer` class, tool description as the prompt to the model.
+- "This MCP server exposes two data tools: dataset exploration and the mean of a column. An MCP client that can start a local program over stdio can discover and use these tools."
+- Show the Kailash pattern: `@server.tool()` decorator, `MCPServer` class, docstring as the description that the model reads. In this version MCPServer runs over stdio or WebSocket.
 - If experts look bored: "FastMCP handles the JSON-RPC protocol, session management, and capability negotiation. You write the tool logic; FastMCP handles the protocol."
 
 **Transition**: "Security is as important for MCP servers as for any API..."
@@ -1839,7 +1841,7 @@ Total time: ~180 minutes (3 hours)
 
 - "Think of MCP security like API security. Authentication: who is calling? Authorisation: are they allowed to use this tool? Rate limiting: how often? Input validation: are the parameters safe?"
 - Every tool you expose must answer all four questions.
-- If experts look bored: "MCP's security model uses OAuth 2.0 for authentication and capability-based authorisation. Input validation at the tool level is not optional — MCP clients are often LLMs that can be prompt-injected."
+- If experts look bored: "For HTTP transports, MCP's authorisation follows OAuth 2.1. A stdio server runs with the rights of the user who starts it. Input validation at the tool level is not optional — MCP clients are often LLMs that can be prompt-injected."
 
 **Transition**: "MCP and A2A work together to form the complete interoperability picture..."
 
@@ -1899,9 +1901,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Kailash makes MCP integration seamless. If you have a workflow, you can expose it as an MCP server with a decorator. If you use Nexus, the MCP server is generated automatically alongside the API and CLI."
+- "With kailash_mcp you write a function and add a decorator. To offer a workflow, call it inside such a function. In this version agents cannot reach Nexus handlers over MCP, so for agents you run an MCPServer that calls the same functions."
 - Model names always from environment variables — never hardcoded in MCP tool definitions.
-- If experts look bored: "The `@workflow_as_mcp_tool` pattern converts any Kailash workflow into an MCP tool automatically, handling parameter schema generation and result serialisation."
+- If experts look bored: "`@server.tool()` builds the parameter schema from your type hints. There is no decorator that turns a workflow into a tool: write a small function that runs the workflow and returns the part the agent needs."
 
 **Transition**: "Now let's look at production deployment. Section F — Kailash Nexus."
 
@@ -1912,8 +1914,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- "Nexus solves the deployment problem. Usually, you'd write a REST API, then a CLI wrapper, then an MCP server — three separate codebases for the same logic. Nexus generates all three from your workflow definition."
-- If beginners look confused: "Think of Nexus as a deployment machine. You write the logic once, and it exposes it as a web API, a command-line tool, and an AI tool simultaneously."
+- "Nexus turns a function or a workflow into a web API without route code. The command line client comes with it. For agents, put the same function behind an MCPServer. The logic stays in one place."
+- If beginners look confused: "Think of Nexus as the front door for programs. You write the logic once, and other programs can call it over the web."
+- The Nexus log also prints a line about an MCP tool. In this version no MCP server is running.
 
 **Transition**: "Let me show you how quick the setup is..."
 
@@ -1924,8 +1927,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Show the three ways to use the deployed service: `curl localhost:8000/analyze?town=Tampines` for API, `hdb-analyzer analyze --town Tampines` for CLI, and any MCP client for the MCP channel.
-- If experts look bored: "Nexus generates OpenAPI specs, CLI argument parsers, and MCP manifests from the same workflow definition. Any change to the workflow is automatically reflected in all three interfaces."
+- Show how to use the running service: a POST request to `/workflows/analyze/execute` with `{"inputs": {"town": "Tampines"}}`, or `python -m nexus.cli run analyze --param town=Tampines` in a second terminal. In this version the command runs the handler but prints no result.
+- If experts look bored: "`app.start()` runs the HTTP server and blocks. `@app.handler` gives you the execute address. For your own paths and methods, use `@app.endpoint`."
 
 **Transition**: "Production services need authentication and access control..."
 
@@ -1937,8 +1940,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "Authentication answers: who are you? Authorisation answers: what can you do? RBAC lets you define roles with specific permissions."
-- Example: an analyst can explore and predict but can't train new models — that's reserved for engineers.
-- If experts look bored: "Nexus implements JWT-based authentication with RBAC at the route level. Roles and permissions are defined in the workflow decorator — no separate access control configuration needed."
+- Example: an analyst can read and predict but can't train new models — that's reserved for engineers.
+- If experts look bored: "The roles go into `NexusAuthPlugin`. Each endpoint names the permission it needs with `require_permission_dep` in its `dependencies`. Without that line, any valid token is enough."
 
 **Transition**: "Middleware provides the cross-cutting concerns..."
 
@@ -1950,8 +1953,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "Middleware is like airport security checkpoints. Every request passes through each checkpoint in order. If any checkpoint rejects the request, the request never reaches your handler."
-- Highlight DriftMiddleware: "This automatically monitors every prediction for data drift — connected to your M4 DriftMonitor."
-- If experts look bored: "Middleware ordering matters. Authentication should run before rate limiting (for per-user rate limits), which should run before drift monitoring (to avoid paying for monitoring unauthorised requests)."
+- `NexusAuthPlugin` sets the order: audit log, rate limit, token, role. Drift checks are not middleware: see the next slide.
+- If experts look bored: "Middleware ordering matters. With `app.add_middleware(Class, ...)`, the last one you add sees the request first."
 
 **Transition**: "Drift monitoring connects your deployment to your training pipeline..."
 
@@ -1962,8 +1965,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "This connects M4's DriftMonitor to M9's Nexus deployment. Every prediction request is automatically checked for data drift. If the incoming data looks different from training data, you get an alert."
-- If experts look bored: "The DriftMiddleware uses the reference distribution from your TrainingPipeline (M4) to compute PSI and KS statistics on incoming request features. Alerting thresholds are configurable per-feature."
+- "This connects M4's DriftMonitor to a Nexus deployment. Drift is a property of many rows, so you compare a batch of recent requests with the training data. Your code stores the requests, and a scheduler calls this endpoint and sends the alert."
+- If experts look bored: "`set_reference_data` stores the training distribution. `check_drift` computes PSI and a KS test for each feature. The two thresholds apply to all features of the monitor."
 
 **Transition**: "Session management is critical for conversational agents..."
 
@@ -1974,8 +1977,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Session management is critical for production agents. Users expect continuity. Nexus handles session storage, expiry, and summarisation automatically."
-- If experts look bored: "Nexus stores sessions in Redis with configurable TTL. The session summarisation hook is called when a session exceeds the configured token limit, ensuring context continuity without unbounded memory growth."
+- "Session management is critical for production agents. Users expect continuity. Nexus gives you a session id and a shared dictionary. It does not expire sessions, summarise them or save them to a database: that is your code."
+- If experts look bored: "Sessions live in the memory of one process. For several servers or for restarts, keep the conversation in your own database and load it by session id."
 
 **Transition**: "Scaling to production requires addressing several concerns..."
 
@@ -1987,7 +1990,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "Production deployment is not just 'make it work' — it's 'make it work reliably at scale under adversarial conditions.' This checklist covers the non-negotiables."
-- If experts look bored: "Horizontal scaling of stateless Nexus workers behind a load balancer is straightforward. The stateful component is the session store (Redis). For GPU-backed inference, use a separate inference cluster with its own auto-scaling policy."
+- If experts look bored: "Horizontal scaling of stateless Nexus workers behind a load balancer is straightforward. The stateful component is the session store, which you provide yourself, because Nexus keeps its sessions in memory. For GPU-backed inference, use a separate inference cluster with its own auto-scaling policy."
 
 **Transition**: "Webhooks complete the event-driven monitoring picture..."
 
@@ -1998,8 +2001,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Webhooks let your system push events to external services. When DriftMonitor detects a shift, Slack gets notified. When a prediction fails, PagerDuty creates an alert."
-- If experts look bored: "Nexus's webhook system uses at-least-once delivery with configurable retry backoff. For compliance use cases, the webhook payload includes a signature for verification."
+- "Webhooks let your system push events to external services. DriftMonitor and Nexus do not send these messages by themselves, so your code posts them: one after a drift check, one when a prediction fails."
+- If experts look bored: "For production, add retries with backoff, an idempotency key so that a repeated message does no harm, and a signature that the receiver can check."
 
 **Transition**: "Good API design is table stakes for production ML..."
 
@@ -2010,9 +2013,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Include health checks (for load balancers), batch endpoints (for efficiency), and streaming (for UX). Nexus generates most of these automatically."
+- "Include health checks (for load balancers), batch endpoints (for efficiency), and streaming (for UX). Nexus gives each registered handler its own execute address. You write the other paths with `@app.endpoint`."
 - Health checks are mandatory for Kubernetes deployments.
-- If experts look bored: "Streaming endpoints for LLM responses require chunked transfer encoding with proper SSE formatting. Nexus handles this automatically — you just yield from your workflow handler."
+- If experts look bored: "Streaming endpoints for LLM responses need proper SSE formatting. A Nexus handler returns one complete answer in this version, so a streaming endpoint is code you write."
 
 **Transition**: "Error tracking closes the observability loop..."
 
@@ -2035,9 +2038,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Nexus eliminates the deployment busywork. Instead of writing API routes, CLI parsers, and MCP servers separately, you define your workflow once and Nexus generates all three."
-- Add middleware for auth, monitoring, and rate limiting — done.
-- If experts look bored: "The three-channel deployment pattern aligns with three stakeholder types in enterprise ML: engineering (API), operations (CLI), and AI systems (MCP). One codebase, three interfaces."
+- "Nexus eliminates the deployment busywork. Instead of writing API routes and a command line client, you register a function once. For agents, offer the same function through an MCPServer."
+- NexusAuthPlugin adds tokens, roles and rate limits. The drift check is an endpoint you write.
+- If experts look bored: "Three kinds of caller: engineering (API), operations (command line client of the API), and AI systems (MCPServer). Keep the logic in plain functions, and all three can share it."
 
 **Transition**: "Now let's talk about how to evaluate the models we've been using. Section G — LLM Benchmarks."
 
@@ -2136,9 +2139,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Use ExperimentTracker to log every evaluation run. Compare RAG v1 vs v2 vs v3 with tracked metrics. Use Delegate with evaluation Signatures to build consistent LLM-as-judge pipelines."
-- This connects back to M3's ExperimentTracker — evaluation is just another experiment.
-- If experts look bored: "The evaluation loop in Kaizen: generate answers with your RAG/agent system → score with LLM-as-judge Delegate → log to ExperimentTracker → compare runs. Fully automated, fully reproducible."
+- "Use ExperimentTracker to log every evaluation run. Compare RAG v1 vs v2 vs v3 with tracked metrics. Use BaseAgent with an evaluation Signature to get the judge's scores as named fields."
+- This connects back to M2's ExperimentTracker — evaluation is just another experiment.
+- If experts look bored: "The evaluation loop: generate answers with your RAG/agent system → score them with a judge agent → log the scores to ExperimentTracker → compare runs. You write the loop. LLM answers vary between runs, so repeat the judge calls."
 
 **Transition**: "Now let's synthesise everything into a complete architecture. Section H."
 
@@ -2149,7 +2152,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- "This is the complete Kaizen toolkit. For 90% of use cases, you'll use Delegate with a Signature. For RAG, use RAGResearchAgent. For custom reasoning, use BaseAgent."
+- "This is the complete Kaizen toolkit. For tasks with tools, use Delegate. For named output fields, use BaseAgent with a Signature. For RAG, use RAGResearchAgent."
 - Walk through the architecture diagram top-to-bottom.
 - If experts look bored: "The architecture follows the same composition principle as the rest of Kailash: simple primitives compose into complex systems. No magic, just composition."
 
@@ -2162,11 +2165,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "SequentialPattern is the simplest coordination — chain agents in order. Each agent's output becomes the next agent's input. Research → Analysis → Report."
+- "A sequential pipeline is the simplest coordination — chain agents in order. Each agent's output becomes the next agent's input. Research → Analysis → Report."
+- The ready-made functions in the table build their own agents and do not take Delegates. With Delegates you pass the text on yourself, as in the code.
 - Give concrete examples for each pattern.
 - If experts look bored: "Use patterns for standard coordination, primitives for custom reasoning strategies. The pattern library is the high-level API; BaseAgent, Delegate, and Signature are the low-level API."
 
-**Transition**: "RAGResearchAgent is a complete RAG pipeline in one class..."
+**Transition**: "RAGResearchAgent does retrieval and generation in one class..."
 
 ---
 
@@ -2175,9 +2179,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "RAGResearchAgent handles embedding, retrieval, re-ranking, prompt augmentation, and generation. The Signature ensures the output always includes sources — no citations, no answer."
-- Show the constructor parameters: document list, chunk size, re-ranking enabled, output Signature.
-- If experts look bored: "RAGResearchAgent is a BaseAgent that uses Delegate internally for LLM calls, a vector store for retrieval, and a cross-encoder for re-ranking. Each layer is independently replaceable."
+- "RAGResearchAgent handles embedding, retrieval, prompt augmentation, and generation. You chunk the documents yourself, and this version has no re-ranking."
+- Show the constructor parameters: model, vector store, `top_k_documents`, JSON answers through `provider_config`. Without your own store it searches five sample documents.
+- If experts look bored: "It is a BaseAgent with a fixed Signature and a vector store. The sources in the result are the ids of the retrieved chunks, so they do not prove that the answer is supported. Check faithfulness as well."
 
 **Transition**: "ML Agents bridge the gap between ML pipelines and conversational AI..."
 
@@ -2188,8 +2192,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "This is the end-to-end ML workflow augmented by agents. DataExplorer profiles the data (M1). DataScientist suggests features. ModelSelector recommends algorithms. TrainingPipeline trains the model (M4). Each step connects to the next."
-- If experts look bored: "The ML agents pattern is an implementation of the Plan-and-Execute architecture applied to ML workflows. The orchestrator (LLM) plans the analysis; the workers (Kailash ML engines) execute deterministically."
+- "This is an ML workflow augmented by agents. DataExplorer profiles the data (M1). DataScientistAgent assesses it. ModelSelectorAgent recommends algorithms. You read the advice, decide, and train with TrainingPipeline (M3)."
+- In this version the agents need the small adapter from Exercise 5.6.
+- If experts look bored: "The agents take and return text. They never call an engine, so nothing happens without your code. That keeps the training step reproducible."
 
 **Transition**: "The full deployment pipeline from agent to production..."
 
@@ -2200,8 +2205,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "This is the complete picture. M1 taught you DataExplorer. M3-M5 taught you TrainingPipeline and ModelRegistry. M9 adds the agent layer on top. M10 will add governance."
-- If experts look bored: "M9 doesn't replace any previous engine — it adds a coordination layer on top. Your DataExplorer, TrainingPipeline, and DriftMonitor are now tools that an agent can orchestrate automatically."
+- "This is the complete picture. M1 taught you DataExplorer. M3 taught you TrainingPipeline and ModelRegistry. M9 adds the agent layer on top. M10 will add governance."
+- If experts look bored: "M9 doesn't replace any previous engine — it adds a coordination layer on top. Wrap DataExplorer, TrainingPipeline or DriftMonitor in a function, register it, and a Delegate can call it."
 
 **Transition**: "ChainOfThoughtAgent is ideal when you need auditable reasoning..."
 
@@ -2212,8 +2217,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "ChainOfThoughtAgent is ideal for diagnostic tasks where you need to see the reasoning. It generates a step-by-step analysis before giving the final answer. The reasoning is part of the output — auditable and verifiable."
-- If experts look bored: "The structured CoT output enables automated validation of intermediate steps. You can check whether each reasoning step is factually grounded using your RAG pipeline."
+- "ChainOfThoughtAgent is ideal for diagnostic tasks where you need to see the reasoning. Its fields are fixed: a problem and a context go in, five steps, a final answer and a confidence come out. The reasoning is part of the output, so you can read it and check it."
+- If experts look bored: "The named steps let you check each one on its own. Remember that the written steps can differ from how the model really reached its answer, and that the confidence is the model's own estimate."
 
 **Transition**: "Model selection strategy determines your cost-quality profile..."
 
@@ -2237,9 +2242,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Streaming gives users real-time visibility into what the agent is doing. They see reasoning, tool calls, and results as they happen — not a blank screen for 30 seconds followed by a wall of text."
+- "Streaming gives users real-time visibility into what the agent is doing. They see text, tool calls, and results as they happen — not a blank screen for 30 seconds followed by a wall of text."
 - This is critical for user trust and production UX.
-- If experts look bored: "Kaizen's streaming uses SSE internally. Each event type — reasoning_step, tool_call, tool_result, final_answer — can be individually subscribed to for fine-grained UX control."
+- If experts look bored: "`agent.run()` is an async iterator of event objects: TextDelta, ToolCallStart, ToolCallEnd, TurnComplete, BudgetExhausted, ErrorEvent. Failures arrive as events too, so handle ErrorEvent, or a failed run looks like an empty answer."
 
 **Transition**: "Here's the complete Kailash architecture one final time..."
 
@@ -2263,7 +2268,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Walk through the exercise progression: "Each exercise builds on the previous one. By exercise 6, you'll have a full multi-agent research system deployed via Nexus with monitoring."
+- The exercises for these topics are in Module 5 (`modules/ascent05`). Walk through them: "Each exercise can be run on its own. By the last one, you'll have a model and an agent behind a protected web API, with a drift check."
+- The Module 9 exercises (`modules/ascent09`) are about LoRA, DPO, GRPO and safety evaluation.
 - Environment variables for model names — never hardcode in your solutions.
 - If beginners look confused: "Follow the setup steps in order. Each exercise takes 20-30 minutes. Ask for help early — don't spend more than 10 minutes stuck."
 
@@ -2339,7 +2345,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Notice how M9 doesn't replace any previous engine — it adds a coordination layer on top. Your DataExplorer, TrainingPipeline, and DriftMonitor are now tools that an agent can orchestrate automatically."
+- "Notice how the agents don't replace any previous engine — they add a coordination layer on top. Wrap DataExplorer, TrainingPipeline or DriftMonitor in a function, register it, and a Delegate can call it."
 - This is the cumulative power of the course: each module adds a layer, each layer is usable independently or composable.
 - If experts look bored: "The agents-as-orchestrators pattern is the key architectural insight. Kaizen agents don't contain ML logic — they coordinate Kailash ML engines via tool calls. The ML logic stays testable."
 
@@ -2352,9 +2358,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "M9 gave you the ability to build agents. M10 teaches you how to make them safe, aligned, and governed. How to fine-tune models for your domain. How to enforce rules that agents can't break."
-- New engines: AlignmentPipeline, AdapterRegistry, GovernanceEngine, PactGovernedAgent, RLTrainer.
-- If experts look bored: "M10 introduces the D/T/R accountability grammar from PACT — Decide, Take action, Review. This is the formal framework for defining human-agent operating envelopes."
+- "M9 gave you the ability to build agents. M10 teaches you how to make them safe, aligned, and governed. How to fine-tune models for your domain. How to check an agent's actions against rules outside the prompt."
+- Engines: AlignmentPipeline, AdapterRegistry, RLTrainer (exercises in M6 and M9), GovernanceEngine, PactGovernedAgent (exercises in M6 and M10).
+- If experts look bored: "M10 uses the D/T/R addresses from PACT — Department, Team, Role. Every person and agent has an address, and the rules belong to the role at that address."
 
 **Transition**: "The appendix slides are available for deeper dives on specific topics..."
 
@@ -2403,7 +2409,7 @@ Total time: ~180 minutes (3 hours)
 
 - "BPE is how every modern LLM tokeniser works. Start with characters, iteratively merge the most common pairs, until you reach target vocabulary size."
 - Live demo: use tiktoken or the Hugging Face tokeniser on a sentence.
-- If experts look bored: "Llama uses ~32K tokens; GPT-4 uses ~100K; Qwen uses ~150K for multilingual efficiency. Larger vocabulary = fewer tokens per text = shorter sequences = cheaper inference."
+- If experts look bored: "Llama 2 uses ~32K tokens and Llama 3 ~128K; GPT-4 uses ~100K; Qwen uses ~150K for multilingual efficiency. Larger vocabulary = fewer tokens per text = shorter sequences = cheaper inference."
 
 **Transition**: "The Chinchilla paper fundamentally changed LLM training strategy..."
 
@@ -2465,7 +2471,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "This decision tree covers 95% of agent use cases. Start with the simplest option (Delegate) and only escalate when you genuinely need specialisation or parallelism."
-- Walk the tree: single task → Delegate; needs RAG → RAGResearchAgent; needs specialisation → SupervisorWorkerPattern; needs verification → DebatePattern.
+- Walk the tree: single task → Delegate; needs RAG → RAGResearchAgent; needs specialisation → `create_supervisor_worker_pattern`; needs verification → `create_debate_pattern`.
 
 **Transition**: "The development lifecycle structures how you build agents systematically..."
 
@@ -2488,21 +2494,21 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "stdio is for local development — your terminal is the client. Streamable HTTP is for production — any client anywhere can connect."
-- When you deploy an MCP server with Nexus, it uses Streamable HTTP automatically.
-- If experts look bored: "SSE transport is being deprecated in favour of Streamable HTTP, which supports bidirectional streaming over standard HTTP/2. This is the main transport change in MCP spec v0.7."
+- "stdio is for local tools — the client starts the server as a program. Streamable HTTP is for production — clients connect over the network."
+- The `MCPServer` in this version runs over stdio or WebSocket, not over Streamable HTTP. Nexus does not start an MCP server for you.
+- If experts look bored: "The older HTTP + SSE transport is deprecated. Streamable HTTP replaced it in the MCP specification of March 2025."
 
-**Transition**: "Nexus gives you three channels from one codebase..."
+**Transition**: "One function can serve several kinds of caller..."
 
 ---
 
-## Slide 195: Nexus: Three Channels from One Codebase
+## Slide 195: Nexus: One Function, Three Kinds of Caller
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Same workflow, three interfaces. Your web app calls the API. Your DevOps scripts use the CLI. Your AI assistants connect via MCP. One codebase handles all three."
-- If experts look bored: "The channel abstraction in Nexus decouples the transport from the business logic. Adding a new channel requires only a new transport adapter."
+- "Same function, different callers. Your web app and your scripts call the API. The command line client calls it too, but it sends no token and prints no result in this version. Your AI assistants connect to an MCPServer that you run beside Nexus."
+- If experts look bored: "The logic lives in one plain async function. The Nexus handler and the MCP tool are two thin wrappers around it."
 
 **Transition**: "GPQA Diamond is the benchmark that actually differentiates frontier models..."
 
@@ -2514,7 +2520,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "GPQA Diamond is the benchmark that actually differentiates frontier models. MMLU is saturated. GPQA has hard enough questions that even human experts struggle."
-- If experts look bored: "GPQA Diamond (Graduate-Level Google-Proof Q&A) requires expert-level knowledge that can't be found by searching the web. The 'diamond' subset is the hardest 198 questions — those where even domain experts get it wrong most of the time."
+- If experts look bored: "GPQA Diamond (Graduate-Level Google-Proof Q&A) requires expert-level knowledge that can't be found by searching the web. The 'diamond' subset has 198 questions: experts in the field agree on the answer, and most non-experts get it wrong even with a web search."
 
 **Transition**: "SWE-bench is the most relevant benchmark for practical software engineering..."
 

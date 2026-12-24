@@ -10,7 +10,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Read the provocation: "Your competitors are scrambling. You'll be ready."
-- Let it land. This is the final module. Everything comes together here.
+- Let it land. This module brings together what we have built so far.
 - Module 6 answers three questions: How do we teach models our values? Who controls the AI? How does an agent learn from experience?
 - If beginners look confused: "Today we learn how to control the AI systems we built in M5."
 - If experts look bored: "We will derive the DPO loss from first principles, cover PPO clipping, and formalise operating envelopes."
@@ -60,7 +60,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Read the headline slowly: "First fines expected 2025. Up to 7% of global turnover."
-- Walk through the timeline: entered into force Aug 2024, prohibited practices Feb 2025, full compliance Aug 2026.
+- Walk through the timeline: entered into force Aug 2024, prohibited practices Feb 2025, most obligations Aug 2026. The dates for high-risk systems have been under revision, so check the current ones before class.
 - Mention Singapore AI Verify / ISAGO 2.0 -- voluntary but market-expected.
 - The hook callout: "Governance is not compliance theatre -- it is competitive advantage."
 - If beginners look confused: "Governments are now fining companies for uncontrolled AI. Today we learn how to avoid that."
@@ -211,9 +211,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show the code: AlignmentConfig with method="sft", lora_rank, quantization="nf4", then AdapterRegistry.
-- SWITCH TO LIVE CODING if time allows.
-- If beginners look confused: "All that LoRA/QLoRA theory? Six lines of code in Kailash."
+- Show the code: `AlignmentConfig(method="sft", base_model_id=..., lora=LoRAConfig(rank=16, ...), use_qlora=True)`, then AlignmentPipeline and AdapterRegistry. use_qlora=True loads the base model in 4 bits (nf4).
+- SWITCH TO LIVE CODING if time allows: set-up only. The installed kailash-align (0.3.1) cannot train with the installed trl (1.0.0), so do not run train() in class. Exercise 1 is written the same way.
+- If beginners look confused: "All that LoRA/QLoRA theory? A few lines of settings in Kailash."
   **Transition**: "SFT teaches the model to follow instructions. But is that enough?"
 
 ---
@@ -346,9 +346,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min (THEORY)
 **Talking points**:
 
-- DeepSeek-R1's approach: no reward model, no reference model.
+- DeepSeek-R1's approach: no critic (value model), and rule-based rewards where the answer can be checked.
 - Generate G outputs, score with simple reward, normalise within group.
-- If beginners look confused: "GRPO is like DPO but even simpler -- compare responses within a group, no reference model needed."
+- If beginners look confused: "GRPO is like PPO without the critic -- compare several answers to the same question with each other."
 - If experts look bored: "The group normalisation trick is elegant -- it turns an absolute reward into a relative advantage."
 - SKIPPABLE if running short.
 
@@ -393,8 +393,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Show the code: AlignmentPipeline with method="dpo" and evaluator.evaluate().
-- SWITCH TO LIVE CODING if time allows.
+- Show the code: AlignmentPipeline built from `AlignmentConfig(method="dpo", dpo=DPOConfig(beta=0.1), ...)`, and `await evaluator.evaluate(adapter_name, version, config)` on AlignmentEvaluator.
+- SWITCH TO LIVE CODING if time allows: set-up only, because training does not run with the installed versions.
   **Transition**: "Now let us shift to reinforcement learning..."
 
 ---
@@ -559,7 +559,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show the code: RLTrainer with algorithm="ppo", env_name, clip_range, gae_lambda.
+- Show the code: `RLTrainingConfig(algorithm="PPO", total_timesteps=..., hyperparameters={"clip_range": ..., "gae_lambda": ...})`, then `RLTrainer().train(env_name=..., policy_name=..., config=config)`.
 - SWITCH TO LIVE CODING if time allows.
   **Transition**: "Can we combine adapters without retraining?"
 
@@ -613,7 +613,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Show the code: merge with method="ties", compare with evaluator.
+- Show the code: `await AdapterMerger(adapter_registry=registry).merge(adapter_name)`, then `evaluator.compare(adapter_a, adapter_b)`.
+- AdapterMerger merges one adapter into its base model. It does not do TIES, DARE or SLERP; those stay concepts here, as in Exercise 4.
 - SKIPPABLE if running short (covered conceptually already).
   **Transition**: "Now the big shift: from teaching the model to controlling the organisation..."
 
@@ -650,7 +651,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min (THEORY)
 **Talking points**:
 
-- Articles 6, 9, 13, 52. Focus on Art. 9 (risk management) and Art. 13 (transparency).
+- Articles 6, 9, 13, 50. Focus on Art. 9 (risk management) and Art. 13 (transparency).
 - Fines: 7% of global annual turnover for prohibited practices.
 - If beginners look confused: "These are the specific rules companies must follow."
 - SKIPPABLE if running short -- merge with previous slide.
@@ -688,7 +689,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the org tree: departments, teams, roles (human and AI).
-- Address format: org/engineering/ml-platform/senior-ml-engineer.
+- Address format: positions, not names. `D1-R1` is the head of the first department, `D1-R1-T1-R1` the lead of its first team, `D1-R1-T1-R1-R1` the first role that reports to that lead.
 - "Notice that ml-agent-alpha has the same addressing as a human role."
 - If beginners look confused: "Every person and every AI gets an address, like an email address."
 
@@ -713,8 +714,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Effective envelope = role envelope intersect task envelope.
-- Show the two-column example: role allows $5 and DataExplorer+polars. Task requires $2 and DataExplorer.
-- Effective: max cost = min(5, 2) = $2. Tools = intersection.
+- Show the two-column example: role allows $5 and two actions (explore_data, train_model). Task requires $2 and explore_data.
+- Effective: max spend = min(5, 2) = $2. Allowed actions = intersection.
 - If beginners look confused: "You CAN do X and you are ASKED to do Y. What actually happens is the overlap."
 - If experts look bored: "The intersection semantics make policy composition straightforward."
 
@@ -725,8 +726,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min (THEORY)
 **Talking points**:
 
-- Walk through the 5 levels: Public, Internal, Confidential, Restricted, Critical.
-- "An agent with Level 3 clearance cannot access Level 4 data, even if its role technically allows it."
+- Walk through the 5 levels: PUBLIC, RESTRICTED, CONFIDENTIAL, SECRET, TOP_SECRET.
+- "An agent with CONFIDENTIAL clearance cannot access SECRET data, even if its role technically allows it."
 - If beginners look confused: "This is like security clearance in government. Different levels of secrecy."
 - If experts look bored: "Knowledge clearance is orthogonal to authority -- you can have high authority but low clearance."
 
@@ -737,9 +738,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min (THEORY)
 **Talking points**:
 
-- TrustPosture: Untrusted, Cautious, Standard, Elevated.
-- ConfidentialityLevel: maps to clearance 1-5.
-- "TrustPosture determines what you can do. ConfidentialityLevel determines what you can see."
+- TrustPosture, from least to most freedom: PSEUDO, TOOL, SUPERVISED, DELEGATING, AUTONOMOUS.
+- ConfidentialityLevel: the five levels from the previous slide. The posture sets a ceiling: PSEUDO sees PUBLIC only, SUPERVISED up to CONFIDENTIAL, AUTONOMOUS up to TOP_SECRET.
+- "TrustPosture says how much freedom the agent has. ConfidentialityLevel says how sensitive the data is. What you can see is the lower of your clearance and your posture's ceiling."
 - SKIPPABLE if running short.
 
 ---
@@ -749,7 +750,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show the code: GovernanceEngine, compile_org, Address, can_access, explain_access.
+- Show the code: load_org_yaml, compile_org, GovernanceEngine, then `engine.verify_action(role_address, action)` for actions and `engine.check_access(role_address, item, posture)` for data.
 - SWITCH TO LIVE CODING if time allows.
 - If beginners look confused: "All that governance theory? Kailash implements it in code."
   **Transition**: "Now let us wrap a real agent with governance..."
@@ -785,7 +786,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Show both JSON examples side by side.
-- "Effective: max_cost = min(50, 10) = $10. Tools = intersection."
+- "Effective: max_spend_usd = min(50, 10) = $10. Allowed actions = intersection."
 - If beginners look confused: "Two sets of rules. The stricter one wins."
 
 ---
@@ -795,9 +796,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min (THEORY)
 **Talking points**:
 
-- Show the audit record JSON: timestamp, agent, action, decision, context, cost, budget remaining.
+- Show the audit record JSON: time, action, details (role address, decision, reason) and a hash that links it to the record before. To keep the records, create the engine with a store, as Exercises 7 and 8 do with SQLite.
 - "When the regulator asks 'why did it decide this?', you hand them the audit chain."
-- If beginners look confused: "Every action the agent takes is recorded with full details."
+- If beginners look confused: "Every decision the engine makes about the agent's actions is recorded."
 - If experts look bored: "The audit chain provides the evidence base for EU AI Act Art. 13 transparency requirements."
 - PAUSE for questions. Audit chains are often the most eye-opening concept for business-focused students.
 
@@ -808,8 +809,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show the code: RoleEnvelope, TaskEnvelope, GovernanceContext, PactGovernedAgent.
-- "The governance context is frozen at creation."
+- Show the code: set the RoleEnvelope on the engine, then `agent = PactGovernedAgent(engine, role_address)`, `agent.register_tool("read_data", cost=1.0)` and `agent.execute_tool("read_data", _tool_fn=read_data)`.
+- "A tool that you did not register is blocked. The governance context, agent.context, is frozen at creation."
 - SWITCH TO LIVE CODING if time allows.
   **Transition**: "One governed agent is easy. What about fifty?"
 
@@ -831,8 +832,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Sum of individual budgets at most equals team budget, which is bounded by department budget.
-- Pre-committed allocation. Over-budget triggers hard stop.
-- If beginners look confused: "The team has a total budget. Each agent gets a piece. When the piece runs out, the agent stops."
+- Pre-committed allocation. Design rule: an agent that has used up its budget stops.
+- If beginners look confused: "The team has a total budget. Each agent gets a piece. When the piece runs out, your code stops the agent."
 
 ---
 
@@ -841,9 +842,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min (THEORY)
 **Talking points**:
 
-- When A delegates to B: B's effective clearance = min(B's role clearance, A's task clearance).
-- Anti-pattern: Agent A (clearance 2) delegates to Agent B (clearance 4) to access restricted data. PACT prevents this.
-- If beginners look confused: "You cannot get around your security clearance by asking someone with higher clearance to do it for you."
+- Design rule: when A delegates to B, B should work with min(B's clearance, A's clearance).
+- Anti-pattern: Agent A (clearance 2) delegates to Agent B (clearance 4) to access restricted data. Your code applies the rule: call `engine.check_access()` for A as well as for B before B hands over the data.
+- If beginners look confused: "You should not get around your security clearance by asking someone with higher clearance to do it for you."
 - If experts look bored: "The monotonic tightening on delegation is the key security property."
 
 ---
@@ -876,8 +877,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Show the code: BudgetCascade and GovernanceTestHarness.
-- "The test harness validates clearance propagation, budget enforcement, and dereliction handling."
+- Show the code from Exercise 7: one GovernanceEngine, a clearance and an envelope for each role, then a loop that calls `engine.verify_action()` for every agent.
+- Budget cascading across a team: `BudgetTracker` in kaizen_agents.governance keeps the allocated and used amounts, with `allocate(agent_id, amount, parent_id)`. It does not stop an agent: your code checks `is_held(agent_id)`. For tests, pact.governance.testing has MockGovernedAgent, which replays a script of tool calls.
   **Transition**: "The capstone puts everything together..."
 
 ---
@@ -887,10 +888,10 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Timeline: Core SDK, DataFlow, ML, Kaizen, PACT, Nexus, Align -- all 8 packages.
-- "Build a governed ML pipeline where agents explore, train, evaluate, and deploy -- all within PACT envelopes."
-- Scaffolding: ~40%.
-- If beginners look confused: "This is everything you learned in the entire programme, in one exercise."
+- Timeline: Core SDK, DataFlow, ML, Kaizen, PACT, Nexus, Align. The capstone code itself uses ML, PACT and Nexus.
+- "Train and register a model, serve it, put it behind a PACT envelope, and register it once with Nexus for the web API and the command line."
+- Scaffolding: ~20%.
+- If beginners look confused: "This joins the model, the rules and the deployment in one exercise."
 
 ---
 
@@ -909,7 +910,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Walk through the table: LoRA maps to AlignmentConfig, DPO to AlignmentConfig(method="dpo"), PPO to RLTrainer, D/T/R to Address.
+- Walk through the table: LoRA maps to LoRAConfig, DPO to AlignmentConfig(method="dpo"), PPO to RLTrainer, D/T/R to Address.
 - This is reference material for the labs.
 
 ---
@@ -920,7 +921,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the stack from top to bottom: Application (Nexus), Agent (Kaizen + PACT), ML (Training + Alignment + RL), Data (DataFlow + FeatureStore), Trust Plane (PACT GovernanceEngine).
-- "The trust plane is UNDERNEATH everything. Every layer checks it before acting."
+- "The trust plane is UNDERNEATH everything. You connect a layer to it by checking with GovernanceEngine before the layer acts."
 - If beginners look confused: "Think of it as a building with the security system in the foundation."
 - If experts look bored: "This architecture makes governance a cross-cutting concern rather than an afterthought."
 
@@ -931,7 +932,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Walk through the 6 exercises: SFT, DPO, Governance, Governed Agents, RL, Capstone.
+- Walk through the 8 exercises: SFT, DPO/QLoRA, RL, Adapter Merging, Governance with PACT, Governed Agents, Governance at Scale, Capstone.
 - "Open modules/ascent06/local/ex_1.py."
 
 ---
@@ -942,7 +943,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Show the setup code: dotenv, ASCENTDataLoader, pip install commands.
-- GPU note: SFT/DPO work with QLoRA on single GPU or Colab T4. RL on CPU. Governance needs no GPU.
+- GPU note: no exercise in this module needs a GPU. SFT and DPO are set up but not trained, because of the installed versions. RL trains on CPU.
 
 ---
 
@@ -998,7 +999,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Five bullets: fine-tuning, alignment, governance, RL, Kailash engines.
-- Reinforce: "Every concept maps to a production-ready Kailash engine."
+- Reinforce: "Most of these concepts map to a Kailash engine. Merging methods such as TIES do not."
 
 ---
 
@@ -1028,7 +1029,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Full M1-M6 map. M6 row highlighted.
-- "You now have the COMPLETE Kailash toolkit."
+- "You have now met every main part of the Kailash toolkit."
 - Let this sink in. This is a milestone moment for the programme.
 
 ---
@@ -1038,9 +1039,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Left column: Capstone (all 8 packages, ~40% scaffolding).
+- Left column: Capstone (ML, PACT and Nexus together).
 - Right column: After ASCENT (terrene.dev docs, open-source contributions, Advanced Certificate).
-- "Advanced Certificate awarded (M5+M6)."
+- "Module 6 completes the Foundation Certificate (M1-M6). Modules 7-10 lead to the Advanced Certificate."
 
 ---
 

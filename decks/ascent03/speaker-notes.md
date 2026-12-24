@@ -9,7 +9,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Read the provocation aloud: "They were RIGHT but still lost half a billion dollars."
+- Read the provocation aloud: "They were RIGHT but still lost $881 million."
 - Let it sit. This is the central paradox of Module 3 — accuracy alone is not enough.
 - If beginners look confused: "Today we learn how to build ML models that actually work in the real world, not just on a test set."
 - If experts look bored: "We derive the bias-variance decomposition from first principles, the XGBoost objective with second-order Taylor expansion, focal loss, and conformal prediction. Plus production pipeline orchestration."
@@ -62,9 +62,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- "$881 million inventory write-down, Q3 2021." Let that number land.
+- "$881 million: what the home-buying business lost in 2021." Let that number land.
 - "Zillow's Zestimate algorithm predicted home prices with impressive accuracy. They trusted it enough to buy 27,000 homes sight-unseen."
-- "The model was accurate. The business lost half a billion dollars."
+- "The model was accurate. The business still lost $881 million."
 - If beginners look confused: "Imagine a calculator that gives you the right answer most of the time, but occasionally tells you a $300K house is worth $500K. If you buy thousands of houses based on those answers, the occasional wrong answers bankrupt you."
 
 ### Slide 6: What Went Wrong?
@@ -83,7 +83,7 @@ Total time: ~180 minutes (3 hours)
 
 - "Accuracy alone is not enough. A production ML system needs calibrated uncertainty, drift detection, governance gates, and a model lifecycle."
 - "Today we learn ALL of these pieces."
-- Source note: SEC 10-Q filing, 2,000 employees laid off, iBuyer division shut down entirely.
+- Source note: Zillow annual results for 2021, 2,000 employees laid off, iBuyer division shut down entirely.
 
 **Transition**: "Let us start with the most fundamental concept in ML theory."
 
@@ -149,7 +149,7 @@ Total time: ~180 minutes (3 hours)
 
 - "We want to predict y = f(x) + noise. Our model is trained on a random sample D. What is the expected prediction error?"
 - Write out EPE(x) = E[(y - f_hat(x))^2].
-- "This is the question we are about to decompose into three independent, irreducible terms."
+- "This is the question we are about to decompose into three separate terms. Only the noise term cannot be reduced."
 - If beginners look confused: "We are asking: on average, how wrong will our model be? And can we break that wrongness into separate causes?"
   **Transition**: "Step 1: expand the square."
 
@@ -332,7 +332,7 @@ Total time: ~180 minutes (3 hours)
 
 - "Gain = left child score + right child score - parent score - penalty for adding a leaf."
 - "If the gain is negative, the split is not worth it — regularisation prevents unnecessary complexity."
-- "Why second-order matters: standard gradient boosting uses Newton's method with step size 1. XGBoost uses curvature-adjusted steps, giving faster convergence."
+- "Why second-order matters: standard gradient boosting uses only the gradient, a first-order step. XGBoost also uses the curvature, like Newton's method, which often needs fewer trees."
   **Transition**: "LightGBM makes gradient boosting scale."
 
 ---
@@ -360,7 +360,7 @@ Total time: ~180 minutes (3 hours)
 - "Connection to Zillow: distributional predictions could have quantified uncertainty per house."
 
 **[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "TrainingPipeline wraps all of this into one engine."
+**Transition**: "TrainingPipeline trains any of these models through one engine."
 
 ---
 
@@ -369,9 +369,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~4 min
 **Talking points**:
 
-- Walk through the code: ModelSpec (algorithm, task, hyperparameters), EvalSpec (metrics, cv_folds, calibration).
-- "One config object describes your entire experiment. The engine handles splits, CV, metric computation, and calibration."
-- "Notice calibration=True. That is Platt scaling automatically applied. One line prevents the Zillow problem."
+- Walk through the code: ModelSpec (model_class, hyperparameters), EvalSpec (metrics, split_strategy, test_size).
+- "Two small objects describe the experiment. The engine splits the data, trains, computes the metrics and registers the model."
+- "Calibration is a separate step: pipeline.calibrate(model, X_cal, y_cal, method='sigmoid') is Platt scaling. Give it rows that the model has not seen."
 
 **[SWITCH TO LIVE CODING — 5 min]**
 
@@ -571,7 +571,7 @@ Total time: ~180 minutes (3 hours)
 - Mitchell et al. (2019): standardised documentation for every deployed model.
 - Walk through the sections: model details, intended use, factors, metrics, evaluation data, training data, ethical considerations, caveats.
 - "Every model in production needs a model card. This is not optional."
-  **Transition**: "ModelVisualizer integrates SHAP and calibration plotting."
+  **Transition**: "ModelExplainer computes SHAP values, and ModelVisualizer draws calibration curves."
 
 ---
 
@@ -580,8 +580,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the code: feature_importance with method="shap", calibration_curve, precision_recall_curve.
-- "Three lines. Global feature importance, calibration check, and imbalance-aware evaluation."
+- Walk through the code: ModelExplainer for SHAP, then ModelVisualizer: feature_importance, calibration_curve(y_true, y_proba), precision_recall_curve(y_true, y_scores).
+- "Global feature importance, calibration check, and imbalance-aware evaluation. feature_importance() shows the values stored in the model, not SHAP values. Exercise 4 calls the shap library directly."
 
 **[SWITCH TO LIVE CODING — 3 min]**
 
@@ -607,9 +607,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~4 min
 **Talking points**:
 
-- Walk through the code: add_node, connect, build, execute.
-- "The workflow is a directed acyclic graph. Kailash handles ordering, parallelism, and error propagation."
-- Key pattern: add_node -> connect -> build -> execute.
+- Walk through the code: add_node, add_connection, build, execute.
+- "The workflow is a directed acyclic graph. Kailash works out the order, and LocalRuntime runs the nodes one after another."
+- Key pattern: add_node -> add_connection -> build -> runtime.execute.
 
 **[SWITCH TO LIVE CODING — 5 min]**
 
@@ -623,8 +623,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- @register_node decorator. execute() receives inputs dict, returns dict.
-- "Node contract: receive dict, return dict. Connection names map output keys to input keys. Type safety at build time."
+- @register_node() decorator. get_parameters() declares the inputs; run() receives them as keyword arguments and returns a dict.
+- "Node contract: named inputs in, dict out. Connection names map output keys to input keys. Input types are checked when the node runs."
   **Transition**: "Conditional nodes add decision points."
 
 ---
@@ -634,7 +634,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- ConditionalNode: condition_key, true_target, false_target.
+- SwitchNode: condition_field, operator, value. Its two outputs are true_output and false_output.
 - "Governance built into the pipeline: the model is only registered if quality thresholds are met. Failed models trigger alerts."
 - If beginners look confused: "It is an if/else in your pipeline. If the model is good enough, register it. Otherwise, send an alert."
   **Transition**: "Results need to be saved somewhere."
@@ -647,7 +647,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "Without persistence, everything vanishes when you close the notebook."
-- With DataFlow: every metric stored, every experiment queryable, compare runs, full audit trail.
+- With DataFlow: the metrics you save are stored and queryable, so you can compare runs.
   **Transition**: "DataFlow makes persistence zero-config."
 
 ---
@@ -706,7 +706,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the code: register with model, name, version, signature, metrics, tags.
+- Walk through the code: register_model with a name, the pickled model (artifact), metrics and signature. The registry gives the version number.
 - "The signature declares inputs and output. The metrics are stored for comparison."
   **Transition**: "Promotion is governed."
 
@@ -719,7 +719,7 @@ Total time: ~180 minutes (3 hours)
 
 - promote staging -> shadow. Compare shadow metrics with production metrics. Promote shadow -> production only if improvement meets threshold.
 - "Promotion from shadow to production is NOT automatic. It requires explicit criteria."
-- "In M6, PACT governance will enforce who can promote models."
+- "The registry does not check the metrics or who promotes: your code must. Module 6 introduces PACT governance for such decisions, and Module 10 goes deeper."
   **Transition**: "Hyperparameters are settings the model cannot learn from data."
 
 ---
@@ -741,7 +741,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Surrogate model: Gaussian Process gives mean prediction AND uncertainty.
+- Surrogate model: Gaussian Process gives mean prediction AND uncertainty. This is the classic form; Kailash uses Optuna, whose default surrogate is TPE.
 - Acquisition function: balance exploitation (try where GP predicts well) vs exploration (try where uncertainty is high).
 - Expected Improvement formula.
 
@@ -797,8 +797,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the full WorkflowBuilder code: load, preprocess, features, split, HPO, train, calibrate, explain, quality_gate, register/alert.
-- "This is production-ready orchestration. Every step is logged, every failure handled, every model governed."
+- Walk through the full WorkflowBuilder code: load, preprocess, features, split, HPO, train, calibrate, explain, quality_gate (a SwitchNode), register/alert.
+- "This shows the order of a production pipeline. Logging, retries and approvals are still yours to add."
   **Transition**: "Model cards in practice."
 
 ---
@@ -810,7 +810,7 @@ Total time: ~180 minutes (3 hours)
 
 - Walk through the HDB Price Predictor v3.1 model card.
 - Highlight: "NOT for lending decisions without additional underwriting" (intended use limits).
-- "Race/ethnicity not used as features. Town may correlate with demographics — monitored via DriftMonitor."
+- "Race/ethnicity not used as features. Town may correlate with demographics — so compare the error by town regularly."
 - If beginners look confused: "This is a template. Every deployed model gets one. It answers: what is this model, who should use it, what are its limits."
   **Transition**: "Here is the engine architecture diagram."
 
@@ -821,8 +821,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Walk through the SVG: TrainingPipeline (ModelSpec, EvalSpec, Calibration, train), HPO Search, ModelRegistry, ModelVisualizer, DataFlow, WorkflowBuilder.
-- "WorkflowBuilder orchestrates all the other engines."
+- Walk through the SVG: TrainingPipeline (ModelSpec, EvalSpec, train, calibrate), HPO Search, ModelRegistry, ModelVisualizer, DataFlow, WorkflowBuilder.
+- "WorkflowBuilder can call the other engines from its nodes."
   **Transition**: "Theory maps directly to engine methods."
 
 ---
@@ -832,8 +832,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the table: bias-variance = EvalSpec(cv_folds=5), regularisation = hyperparameters, XGBoost = algorithm="lightgbm", SHAP = feature_importance(method="shap"), etc.
-- "Every mathematical concept has a one-line engine call."
+- Walk through the table: train/test split = EvalSpec(split_strategy=...), regularisation = hyperparameters, LightGBM = model_class="lightgbm.LGBMClassifier", SHAP = ModelExplainer, etc.
+- "Most concepts map to one engine call."
   **Transition**: "A few more theory details, then advanced topics."
 
 ---
@@ -844,7 +844,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "L1 alone is unstable with correlated features. Elastic Net combines both."
-- alpha=1 pure Lasso, alpha=0 pure Ridge, alpha=0.5 common default.
+- alpha=1 pure Lasso, alpha=0 pure Ridge, alpha=0.5 common default. In scikit-learn this mix is called l1_ratio, and alpha there is the penalty strength.
 
 **[CAN SKIP IF RUNNING SHORT]**
 
@@ -909,9 +909,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through six exercises: bias-variance + boosting, class imbalance + calibration, SHAP + LIME, workflow orchestration, HPO + model registry, full production pipeline.
+- Walk through the eight exercises: bias-variance and regularisation, gradient boosting, class imbalance + calibration, SHAP + LIME + fairness, workflow orchestration, DataFlow, HPO + model registry, full production pipeline.
 - "Scaffolding is ~50%. You write method calls, setup code, and some logic."
-- "Start with ex_1 and work through. ex_6 is the capstone — all M3 engines combined."
+- "Start with ex_1 and work through. ex_8 is the capstone — all M3 engines combined."
 
 **[SWITCH TO EXERCISE DEMO — 5 min]**
 
@@ -920,13 +920,13 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 73: Dataset — HDB Resale Prices
+## Slide 73: Dataset — Singapore Credit Scoring
 
 **Time**: ~2 min
 **Talking points**:
 
-- 15M rows, 11 columns. Regression target: resale_price. Classification target: above_median.
-- "Same dataset, two tasks. Regression for exercises 1, 4-6. Classification for exercises 2-3."
+- 100,000 rows, 36 columns. Classification target: default. About 13% of the customers defaulted.
+- "All eight exercises use this dataset. Drop future_default_indicator first: it is known only after a default, so it leaks the answer."
 
 **[BEGIN LAB — allocate remaining time]**
 
@@ -1012,7 +1012,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Show the full map: M1 (explore), M2 (experiment), M3 (train, tune, deploy).
-- M4 preview: AutoMLEngine, EnsembleEngine, DriftMonitor, InferenceServer.
+- M4 preview: AutoMLEngine, ClusteringEngine, DriftMonitor, InferenceServer.
   **Transition**: "What comes next?"
 
 ---
@@ -1051,7 +1051,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - K-fold: train on K-1 folds, evaluate on held-out fold, report mean and std.
-- Time series: use expanding window. Kailash handles with cv_strategy="timeseries".
+- Time series: use expanding window. EvalSpec(split_strategy="walk_forward") makes one such split and tests on the last rows, so sort by date first; for several windows, use scikit-learn's TimeSeriesSplit.
 
 **[CAN SKIP ALL IF RUNNING SHORT]**
 
@@ -1103,7 +1103,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the table: tabular < 100K rows = LightGBM/XGBoost, many categoricals = CatBoost, need interpretability = logistic regression, need uncertainty = NGBoost/conformal, huge data = LightGBM GOSS.
-- "ModelSpec(algorithm='auto') benchmarks multiple algorithms and selects the best."
+- "AutoMLEngine trains three standard scikit-learn models (random forest, gradient boosting and a linear model), then tunes the best one."
 
 ---
 
@@ -1113,7 +1113,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - M3 today: ModelRegistry, quality gates, DataFlow, model cards.
-- M6 future: PACT D/T/R, GovernanceEngine, operating envelopes, PactGovernedAgent.
+- M6 and M10 future: PACT D/T/R, GovernanceEngine, operating envelopes, PactGovernedAgent.
 
 ---
 
@@ -1133,7 +1133,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the table: every Zillow gap mapped to today's solution and Kailash engine.
-- "At the start, we asked how an accurate model loses $500 million. Now you know the answer — and how to prevent it."
+- "At the start, we asked how an accurate model loses $881 million. Now you know the answer — and how to prevent it."
 
 ---
 
@@ -1185,7 +1185,7 @@ Total time: ~180 minutes (3 hours)
 **To fit 180 minutes**:
 
 - Skip all ADVANCED slides (10 slides, saves ~27 min):
-  - Slide 17 (Double Descent), 42 (Shapley Formula), 44 (Counterfactual Explanations), 45 (Model Cards), 55 (Model Lifecycle), 57 (Model Promotion), 67 (Elastic Net), 73 (Dataset — HDB Resale), 75 (Discussion — 3am DriftMonitor), 80 (Kailash Engine Map)
+  - Slide 17 (Double Descent), 42 (Shapley Formula), 44 (Counterfactual Explanations), 45 (Model Cards), 55 (Model Lifecycle), 57 (Model Promotion), 67 (Elastic Net), 73 (Dataset — Credit Scoring), 75 (Discussion — 3am DriftMonitor), 80 (Kailash Engine Map)
 - Compress THEORY slides (13 slides, saves ~47 min):
   - Slide 18 (Regularisation — Why Constrain), 19 (L1 vs L2), 20 (Bayesian Interpretation), 24 (XGBoost Objective), 25 (XGBoost Taylor Expansion), 30 (Kailash TrainingPipeline), 40 (Shapley Values Intuition), 48 (WorkflowBuilder), 61 (Production Pipeline), 70 (Fairness), 82-84 (Deep Dives: Reliability, MAS FEAT, Cross-Val)
 - Total savings: ~74 min, bringing total to ~180 min.

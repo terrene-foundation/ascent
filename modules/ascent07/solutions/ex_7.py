@@ -296,9 +296,10 @@ print(
 
 print(f"\n=== From Here To A Real CNN ===")
 print("  TrainingPipeline handled the split, the metrics and the registry.")
-print("  For a CNN you write a PyTorch Lightning model class with Conv2d layers and")
-print("  set framework='lightning'. OnnxBridge cannot export such a model yet, so")
-print("  you would use PyTorch's own ONNX export.")
+print("  For a CNN you write a PyTorch model class with Conv2d layers and train it")
+print("  with PyTorch itself: the installed TrainingPipeline accepts only classes from")
+print("  libraries it knows, not a class of your own. OnnxBridge cannot export such a")
+print("  model yet either, so you would use PyTorch's own ONNX export.")
 
 
 async def cleanup():

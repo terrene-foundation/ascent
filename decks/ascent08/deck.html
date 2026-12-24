@@ -8,7 +8,7 @@
   <!-- Reveal.js 5.1.0 -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/styles/github.min.css" />
 
   <!-- KaTeX -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
@@ -506,8 +506,8 @@ tokens = text.lower().split()
       <tr><td>0</td><td>&mdash;</td><td>&mdash;</td><td>b, g, h, n, p, s, u</td></tr>
       <tr><td>1</td><td>(u, g) &rarr; 3 times</td><td>"ug"</td><td>+ ug</td></tr>
       <tr><td>2</td><td>(h, ug) &rarr; 2 times</td><td>"hug"</td><td>+ hug</td></tr>
-      <tr><td>3</td><td>(p, ug) &rarr; 1 time</td><td>"pug"</td><td>+ pug</td></tr>
-      <tr><td>4</td><td>(u, n) &rarr; 2 times</td><td>"un"</td><td>+ un</td></tr>
+      <tr><td>3</td><td>(u, n) &rarr; 2 times</td><td>"un"</td><td>+ un</td></tr>
+      <tr><td>4</td><td>(p, ug) &rarr; 1 time (tie)</td><td>"pug"</td><td>+ pug</td></tr>
     </tbody>
   </table>
   <p style="font-size:0.82em;">After 4 merges: "hugs" &rarr; ["hug", "s"], "bun" &rarr; ["b", "un"]</p>
@@ -542,7 +542,7 @@ tokens = text.lower().split()
     </div>
   </div>
   <div class="callout callout-foundations">
-    <strong>SentencePiece:</strong> Language-agnostic framework that implements both BPE and Unigram. Treats input as raw bytes &mdash; no pre-tokenisation needed. Used by T5, LLaMA, and many multilingual models.
+    <strong>SentencePiece:</strong> Language-agnostic framework that implements both BPE and Unigram. Treats input as a raw character stream, spaces included &mdash; no pre-tokenisation needed. Used by T5, LLaMA, and many multilingual models.
   </div>
   <aside class="notes">
     Time: ~3 min. "BPE merges bottom-up, Unigram prunes top-down. WordPiece uses likelihood instead of frequency. SentencePiece wraps both in a language-agnostic package. In practice, the differences are small &mdash; all produce good subword tokenisations."
@@ -672,7 +672,7 @@ text = re.sub(r'[@#]\w+', '', text)
 # Remove extra whitespace
 text = re.sub(r'\s+', ' ', text).strip()
 
-# Result: "check out  !!!"</code></pre>
+# Result: "check out 😊"</code></pre>
   <div class="callout callout-warning">
     <strong>Context matters:</strong> Do not blindly lowercase if case carries meaning (e.g., "US" vs "us"). Do not remove numbers if they are informative (e.g., "$450,000"). Every preprocessing decision is a modelling decision.
   </div>
@@ -936,7 +936,7 @@ text = re.sub(r'\s+', ' ', text).strip()
     <thead><tr><th>TF</th><th>Raw TF-IDF</th><th>Sublinear TF-IDF</th><th>BM25 ($k_1=1.2$)</th></tr></thead>
     <tbody>
       <tr><td>1</td><td>1.0</td><td>1.0</td><td>1.0</td></tr>
-      <tr><td>5</td><td>5.0</td><td>2.6</td><td>1.9</td></tr>
+      <tr><td>5</td><td>5.0</td><td>2.6</td><td>1.8</td></tr>
       <tr><td>20</td><td>20.0</td><td>4.0</td><td>2.1</td></tr>
       <tr><td>100</td><td>100.0</td><td>5.6</td><td>2.2</td></tr>
     </tbody>
@@ -945,29 +945,31 @@ text = re.sub(r'\s+', ' ', text).strip()
     <strong>Intuition:</strong> A word appearing 100 times is evidence it is relevant. But it is barely more evidence than 20 times. BM25 captures this &mdash; TF-IDF does not.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Look at the BM25 column: it flattens quickly. 100 occurrences give you only 10% more score than 20 occurrences. This is closer to how humans judge relevance."
+    Time: ~2 min. "Look at the BM25 column: it flattens quickly. 100 occurrences give you only about 5% more score than 20 occurrences. This is closer to how humans judge relevance."
   </aside>
 </section>
 
 <section>
   <h2>BoW/TF-IDF in Practice</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
-  <pre><code class="language-python">from kailash_ml import AutoMLEngine
-import polars as pl
+  <pre><code class="language-python">from kailash_ml import TrainingPipeline
+from kailash_ml.engines.training_pipeline import ModelSpec
 
-# AutoMLEngine handles text vectorisation internally
-engine = AutoMLEngine()
-engine.configure(task="classification", text_columns=["review"])
+# train_data: review_id, one column per TF-IDF word, sentiment
+spec = ModelSpec(
+    model_class="sklearn.linear_model.LogisticRegression",
+    hyperparameters={"max_iter": 500})
 
-# TF-IDF is often the default text representation
-# for classical ML models in AutoMLEngine
-results = engine.fit(df_train)
-predictions = engine.predict(df_test)</code></pre>
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+result = await pipeline.train(
+    data=train_data, schema=schema, model_spec=spec,
+    eval_spec=eval_spec, experiment_name="review_baseline")
+print(result.metrics)</code></pre>
   <div class="callout callout-kailash">
-    <strong>Kailash Bridge:</strong> AutoMLEngine automatically applies TF-IDF when it detects text columns, then feeds the sparse vectors into classical classifiers. You do not need to build the pipeline manually.
+    <strong>Kailash Bridge:</strong> The engines train on numeric columns, not raw text. You build the TF-IDF columns first (Exercise 7 shows how), then TrainingPipeline splits, trains, scores and registers the model.
   </div>
   <aside class="notes">
-    Time: ~2 min. "In Kailash, you do not manually create TF-IDF matrices. AutoMLEngine detects text and applies the right vectorisation. But knowing what it does under the hood is essential for debugging."
+    Time: ~2 min. "Kailash does not turn text into TF-IDF for you. You build the TF-IDF table, one column per word, and give it to TrainingPipeline. The schema lists those columns, and the column it does not list, sentiment, is the target."
   </aside>
 </section>
 
@@ -1383,7 +1385,7 @@ predictions = engine.predict(df_test)</code></pre>
     <thead><tr><th>Hyperparameter</th><th>Typical Value</th><th>Effect</th></tr></thead>
     <tbody>
       <tr><td>Embedding dim</td><td>100-300</td><td>Higher = more expressive, needs more data</td></tr>
-      <tr><td>Window size</td><td>5-10</td><td>Larger = more syntactic, smaller = more semantic</td></tr>
+      <tr><td>Window size</td><td>5-10</td><td>Larger = more topical (semantic), smaller = more syntactic</td></tr>
       <tr><td>Negative samples ($k$)</td><td>5-20</td><td>More = better for small data, slower</td></tr>
       <tr><td>Min count</td><td>5-10</td><td>Remove rare words from vocabulary</td></tr>
       <tr><td>Subsampling</td><td>$10^{-3}$ to $10^{-5}$</td><td>Randomly drop frequent words during training</td></tr>
@@ -1407,7 +1409,7 @@ predictions = engine.predict(df_test)</code></pre>
       <tr><td>solid</td><td>$1.9 \times 10^{-4}$</td><td>$2.2 \times 10^{-5}$</td><td><strong>8.9</strong> (ice-related)</td></tr>
       <tr><td>gas</td><td>$6.6 \times 10^{-5}$</td><td>$7.8 \times 10^{-4}$</td><td><strong>0.085</strong> (steam-related)</td></tr>
       <tr><td>water</td><td>$3.0 \times 10^{-3}$</td><td>$2.2 \times 10^{-3}$</td><td><strong>1.36</strong> (both)</td></tr>
-      <tr><td>fashion</td><td>$1.1 \times 10^{-5}$</td><td>$1.8 \times 10^{-5}$</td><td><strong>0.96</strong> (neither)</td></tr>
+      <tr><td>fashion</td><td>$1.7 \times 10^{-5}$</td><td>$1.8 \times 10^{-5}$</td><td><strong>0.96</strong> (neither)</td></tr>
     </tbody>
   </table>
   <div class="callout callout-theory">
@@ -1803,7 +1805,7 @@ predictions = engine.predict(df_test)</code></pre>
   <h2>RNNs in Practice: Sentiment Analysis</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <p>A many-to-one LSTM for sentiment classification:</p>
-  <pre><code class="language-python"># Conceptual architecture (Kailash handles this via TrainingPipeline)
+  <pre><code class="language-python"># Conceptual architecture (you build the LSTM cell by hand in Exercise 4)
 # 1. Embedding layer: word indices -> dense vectors
 # 2. LSTM layer(s): process sequence, produce hidden states
 # 3. Take final hidden state h_T
@@ -2473,7 +2475,7 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
     <thead><tr><th>Sequence Length</th><th>Attention Matrix Size</th><th>Memory (FP16)</th></tr></thead>
     <tbody>
       <tr><td>512 (BERT)</td><td>262K entries</td><td>0.5 MB</td></tr>
-      <tr><td>2,048 (GPT-2)</td><td>4.2M entries</td><td>8 MB</td></tr>
+      <tr><td>2,048 (GPT-3)</td><td>4.2M entries</td><td>8 MB</td></tr>
       <tr><td>8,192</td><td>67M entries</td><td>128 MB</td></tr>
       <tr><td>128,000 (GPT-4)</td><td>16.4B entries</td><td>31 GB</td></tr>
     </tbody>
@@ -3404,10 +3406,10 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
   <div class="step-row"><span class="step-number">2</span><span>Generate token 2: compute Q2, reuse K1, V1, add K2, V2</span></div>
   <div class="step-row"><span class="step-number">3</span><span>Generate token $n$: compute Q$n$, reuse K$_{1:n-1}$, V$_{1:n-1}$, add K$n$, V$n$</span></div>
   <div class="callout callout-theory">
-    <strong>Without KV cache:</strong> Each new token requires recomputing attention over all previous tokens &mdash; $O(n^2)$ total for $n$ tokens.<br/>
-    <strong>With KV cache:</strong> Each new token computes attention with one new Q against cached K,V &mdash; $O(n)$ per token, $O(n^2)$ total but with much better constants.
+    <strong>Without KV cache:</strong> Each new token requires recomputing attention for the whole sequence so far &mdash; $O(n^2)$ per token, $O(n^3)$ total for $n$ tokens.<br/>
+    <strong>With KV cache:</strong> Each new token computes attention with one new Q against cached K,V &mdash; $O(n)$ per token, $O(n^2)$ total.
   </div>
-  <p style="font-size:0.82em;">KV cache memory grows linearly with sequence length. For GPT-3 at 2K tokens: ~3 GB of KV cache.</p>
+  <p style="font-size:0.82em;">KV cache memory grows linearly with sequence length. For GPT-3 at 2K tokens: ~10 GB of KV cache (FP16).</p>
   <aside class="notes">
     Time: ~2 min. "KV caching is why LLMs can generate tokens quickly. Without it, generating each token would require reprocessing the entire context from scratch. The trade-off is memory: the cache grows with each token."
   </aside>
@@ -3618,7 +3620,7 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
       <tr><td>GPT-1</td><td>2018</td><td>117M</td><td>Pre-train + fine-tune paradigm</td></tr>
       <tr><td>GPT-2</td><td>2019</td><td>1.5B</td><td>Zero-shot task transfer (no fine-tuning)</td></tr>
       <tr><td>GPT-3</td><td>2020</td><td>175B</td><td>In-context learning (few-shot prompting)</td></tr>
-      <tr><td>GPT-4</td><td>2023</td><td>~1.8T (MoE)</td><td>Multimodal, reasoning, instruction following</td></tr>
+      <tr><td>GPT-4</td><td>2023</td><td>Not disclosed</td><td>Multimodal, reasoning, instruction following</td></tr>
     </tbody>
   </table>
   <div class="callout callout-theory">
@@ -3755,10 +3757,10 @@ Review: "The laksa was amazing but wait was long." ->"""
   <div class="step-row"><span class="step-number">1</span><span><strong>Supervised Fine-Tuning (SFT):</strong> Train on (instruction, response) pairs written by humans</span></div>
   <div class="step-row"><span class="step-number">2</span><span><strong>RLHF:</strong> Train a reward model from human preferences, then optimise the LLM with reinforcement learning</span></div>
   <div class="callout callout-theory">
-    <strong>Base model vs Chat model:</strong> A base GPT model completes text ("The president of France is..."). A chat model (ChatGPT) follows instructions ("Who is the president of France? Explain briefly."). SFT + RLHF bridge the gap. This is covered in depth in M10 (Alignment).
+    <strong>Base model vs Chat model:</strong> A base GPT model completes text ("The president of France is..."). A chat model (ChatGPT) follows instructions ("Who is the president of France? Explain briefly."). SFT + RLHF bridge the gap. This is covered in M6, and in depth in M9 (Alignment).
   </div>
   <aside class="notes">
-    Time: ~2 min. "Pre-training gives the model knowledge. SFT teaches it to follow instructions. RLHF aligns it with human preferences. These three stages &mdash; pre-train, SFT, RLHF &mdash; are the standard pipeline for building useful language models. Module 10 covers alignment in full."
+    Time: ~2 min. "Pre-training gives the model knowledge. SFT teaches it to follow instructions. RLHF aligns it with human preferences. These three stages &mdash; pre-train, SFT, RLHF &mdash; are the standard pipeline for building useful language models. Module 6 introduces alignment and Module 9 covers it in depth."
   </aside>
 </section>
 
@@ -4104,85 +4106,81 @@ Review: "The laksa was amazing but wait was long." ->"""
     <div class="columns">
       <div class="col">
         <div style="background:white;border-radius:8px;padding:10px 14px;border:1px solid #E2E8F0;margin:6px 0;font-size:0.82em;">
-          <strong>ModelVisualizer</strong><br/>Topic distributions, word clouds, embedding projections, attention heatmaps
+          <strong>ModelVisualizer</strong><br/>Scatter plots of 2D embeddings, line charts of attention weights, confusion matrices
         </div>
         <div style="background:white;border-radius:8px;padding:10px 14px;border:1px solid #E2E8F0;margin:6px 0;font-size:0.82em;">
-          <strong>AutoMLEngine</strong><br/>Automatic text classification with TF-IDF, embedding selection, model tuning
+          <strong>AutoMLEngine</strong><br/>Compares three scikit-learn models on the TF-IDF columns you build, then tunes the best
         </div>
       </div>
       <div class="col">
         <div style="background:white;border-radius:8px;padding:10px 14px;border:1px solid #E2E8F0;margin:6px 0;font-size:0.82em;">
-          <strong>TrainingPipeline</strong><br/>Custom model training with text preprocessing, tokenisation, and evaluation
+          <strong>TrainingPipeline</strong><br/>Splits numeric features, trains one model, scores it and registers it
         </div>
         <div style="background:white;border-radius:8px;padding:10px 14px;border:1px solid #E2E8F0;margin:6px 0;font-size:0.82em;">
-          <strong>ExperimentTracker</strong><br/>Track experiments across different NLP architectures and hyperparameters
+          <strong>ExperimentTracker</strong><br/>Records the parameters and metrics of each run that you log
         </div>
       </div>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "These four engines handle the practical side of NLP in Kailash. ModelVisualizer helps you understand what your model learned. AutoMLEngine handles the full pipeline. TrainingPipeline gives you custom control. ExperimentTracker keeps everything reproducible."
+    Time: ~2 min. "These four engines handle the practical side of NLP in Kailash. You turn the text into numbers first; the engines work on numeric columns. ModelVisualizer helps you understand what your model learned. TrainingPipeline trains the one model you choose. AutoMLEngine compares three models and tunes the best. ExperimentTracker keeps a record of your runs."
   </aside>
 </section>
 
 <section>
   <h2>ModelVisualizer for Text</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
-  <pre><code class="language-python">from kailash_ml import ModelVisualizer
+  <pre><code class="language-python">from kailash_ml import DimReductionEngine, ModelVisualizer
+import polars as pl
 
 viz = ModelVisualizer()
 
-# Visualise word embeddings in 2D (t-SNE / UMAP)
-viz.plot_embeddings(
-    embeddings=word_vectors,
-    labels=word_labels,
-    method="umap",
-    title="Word Embedding Space"
-)
+# Word embeddings: reduce to 2D (t-SNE), then draw
+reduced = DimReductionEngine().reduce(
+    embedding_table, algorithm="tsne", n_components=2, seed=42)
+points = pl.DataFrame(reduced.transformed, schema=["x", "y"], orient="row")
+fig = viz.scatter(points, x="x", y="y", title="Word Embedding Space")
+fig.write_html("embeddings.html")
 
-# Visualise topic distributions
-viz.plot_topics(
-    documents=df["text"],
-    n_topics=10,
-    method="lda"
-)
+# Attention weights: one line per head
+fig = viz.training_history(
+    metrics=first_word_attention,   # {"Head 1": [0.1, ...], ...}
+    x_label="Word position", y_label="Attention weight")
 
-# Visualise attention patterns
-viz.plot_attention(
-    attention_weights=attn_matrix,
-    tokens=token_list
-)</code></pre>
+# Classifier results
+fig = viz.confusion_matrix(y_true, y_pred, labels=["0", "1"])</code></pre>
   <aside class="notes">
-    Time: ~2 min. "ModelVisualizer handles the three most important NLP visualisations: embedding spaces (do similar words cluster?), topic distributions (what is the corpus about?), and attention patterns (what is the model looking at?)."
+    Time: ~2 min. "Three NLP charts: embedding spaces (do similar words cluster?), attention patterns (what is the model looking at?), and the confusion matrix (which classes does the model mix up?). ModelVisualizer draws the numbers you give it, so you reduce the embeddings to 2D first. It has no topic plot or attention heatmap in this version."
   </aside>
 </section>
 
 <section>
   <h2>AutoMLEngine for Text Classification</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
-  <pre><code class="language-python">from kailash_ml import AutoMLEngine
-import polars as pl
+  <pre><code class="language-python">from kailash_ml import AutoMLEngine, HyperparameterSearch
+from kailash_ml.engines.automl_engine import AutoMLConfig
 
-# Load and configure
-df = pl.read_csv("reviews.csv")
-engine = AutoMLEngine()
-engine.configure(
-    task="classification",
-    target_column="sentiment",
-    text_columns=["review_text"],
-    time_budget=300  # seconds
+# train_data: review_id, TF-IDF columns, sentiment
+config = AutoMLConfig(
+    task_type="classification",
+    metric_to_optimize="accuracy",
+    direction="maximize",
+    search_strategy="random",
+    search_n_trials=4,
 )
-
-# AutoML handles: tokenisation, TF-IDF/embeddings,
-# model selection, hyperparameter tuning
-results = engine.fit(df)
-print(results.best_model)
-print(results.metrics)</code></pre>
+search = HyperparameterSearch(pipeline=pipeline)
+automl = AutoMLEngine(
+    pipeline=pipeline, search=search, registry=registry)
+result = await automl.run(
+    data=train_data, schema=schema, config=config,
+    eval_spec=eval_spec, experiment_name="sg_review_automl")
+print(result.best_model.model_class)
+print(result.best_metrics)</code></pre>
   <div class="callout callout-kailash">
-    <strong>Under the hood:</strong> AutoMLEngine tries TF-IDF + classical models (SVM, logistic regression, gradient boosting) and embedding-based approaches, selecting the best performing combination automatically.
+    <strong>Under the hood:</strong> AutoMLEngine trains a random forest, gradient boosting and logistic regression on the numeric columns you give it, ranks them, then tunes the best one.
   </div>
   <aside class="notes">
-    Time: ~2 min. "AutoMLEngine abstracts away the pipeline decisions. You tell it which column is text and which is the target. It handles preprocessing, vectorisation, model selection, and tuning. For many text classification tasks, this is all you need."
+    Time: ~2 min. "AutoMLEngine does not read text. You build the TF-IDF columns first, as in Exercise 7. It then compares three scikit-learn models and tunes the winner. It does not try embeddings, BERT or an SVM. For many text classification tasks, TF-IDF with one of these models is a strong baseline."
   </aside>
 </section>
 
@@ -4222,38 +4220,41 @@ print(results.metrics)</code></pre>
         <strong>ModelVisualizer</strong><br/>M1, M8
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>FeatureStore</strong><br/>M3
+        <strong>FeatureStore</strong><br/>M2
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
         <strong>FeatureEngineer</strong><br/>M3
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>ExperimentTracker</strong><br/>M2, M3, M8
+        <strong>ExperimentTracker</strong><br/>M2, M3
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>TrainingPipeline</strong><br/>M4, M8
+        <strong>TrainingPipeline</strong><br/>M3, M7, M8
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>ModelRegistry</strong><br/>M4
+        <strong>ModelRegistry</strong><br/>M3, M7, M8
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>AutoMLEngine</strong><br/>M6, M8
+        <strong>AutoMLEngine</strong><br/>M8
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>DriftMonitor</strong><br/>M6
+        <strong>DriftMonitor</strong><br/>M4
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>InferenceServer</strong><br/>M7
+        <strong>InferenceServer</strong><br/>M4, M7
+      </div>
+      <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
+        <strong>OnnxBridge</strong><br/>M4, M7, M8
       </div>
     </div>
   </div>
   <aside class="notes">
-    Time: ~1 min. "We are now using 11 of 13 kailash-ml engines. EnsembleEngine and HyperparameterSearch are the remaining two. Notice how engines accumulate &mdash; you keep using earlier engines in later modules."
+    Time: ~1 min. "This map shows 12 kailash-ml engines. You also used HyperparameterSearch (M3, M8), EnsembleEngine and ClusteringEngine (M4), and DimReductionEngine (M8). Notice how engines accumulate &mdash; you keep using earlier engines in later modules."
   </aside>
 </section>
 
 <section>
-  <h2>Preview: Module 9 &mdash; LLMs, Agents &amp; RAG</h2>
+  <h2>Preview: Module 9 &mdash; Fine-Tuning, Alignment &amp; RL</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <p>Transformers are the foundation. Module 9 builds on top:</p>
   <div class="columns">
@@ -4269,18 +4270,18 @@ print(results.metrics)</code></pre>
     <div class="col">
       <h3>In M9</h3>
       <ul>
-        <li>LLM prompting and fine-tuning</li>
-        <li>RAG: retrieval-augmented generation</li>
-        <li>AI agents with Kailash Kaizen</li>
-        <li>Tool use and multi-agent systems</li>
+        <li>LoRA: fine-tuning with few parameters</li>
+        <li>Preference alignment: DPO and GRPO</li>
+        <li>Constitutional AI and red-teaming</li>
+        <li>Quantisation and faster inference</li>
       </ul>
     </div>
   </div>
   <div class="callout callout-kailash">
-    <strong>Kailash Kaizen:</strong> The agent framework you will use in M9 uses transformers as the reasoning engine. Everything you learned today &mdash; attention, generation, decoding &mdash; is what powers those agents.
+    <strong>Kailash Align:</strong> The library you will use in M9 describes fine-tuning and alignment runs for transformer models. Everything you learned today &mdash; attention, generation, decoding &mdash; is what those methods adjust.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Module 9 is where transformers become practical tools. You will build RAG systems that combine retrieval with generation, and AI agents that use LLMs to reason and act. But none of that works without understanding what you learned today."
+    Time: ~2 min. "Module 9 is where you adapt transformers. You will derive LoRA, DPO and GRPO, and test how safe a model is. You already used language models in agents and RAG in Module 5; now you know what is inside them."
   </aside>
 </section>
 
@@ -4298,7 +4299,7 @@ print(results.metrics)</code></pre>
     <span>Terrene Foundation &mdash; Apache 2.0</span>
   </div>
   <aside class="notes">
-    Time: ~1 min. Close with the provocation. "You started this module asking how machines read. Now you know: through attention, through context, through learning from billions of words. See you in Module 9, where we put these models to work."
+    Time: ~1 min. Close with the provocation. "You started this module asking how machines read. Now you know: through attention, through context, through learning from billions of words. See you in Module 9, where we fine-tune and align these models."
   </aside>
 </section>
 

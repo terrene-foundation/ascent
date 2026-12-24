@@ -65,9 +65,9 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - This is the anchor case for the entire module. Spend time here.
-- Read the numbers slowly: 99.9% accuracy, 0.1% suspicious, 10,000 false alerts per day.
+- Read the numbers slowly: 99.9% accuracy, 0.001% suspicious (100 of 10 million), 10,000 false alerts per day.
 - Ask the class: "Raise your hand if you would be happy with 99.9% accuracy." Most will raise their hand. Then reveal the trap.
-- The model learned to predict "not suspicious" for everything -- a trivial baseline.
+- A model that says "not suspicious" for everything would score even higher: 99.999%. Accuracy cannot tell a useful model from a useless one here.
 - If beginners look confused: "Imagine a fire alarm that rings 10,000 times a day. Would you run every time? No. You would start ignoring it."
 - If experts look bored: "This is the class imbalance problem at industrial scale. Think about precision-recall tradeoffs."
 - PAUSE for questions here. This case study generates good discussion.
@@ -160,7 +160,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Left column: convergence guarantee. Stress that it converges to a LOCAL minimum, not necessarily global.
-- Right column: k-means++ solves the initialisation problem. Explain the probability-proportional-to-distance sampling.
+- Right column: k-means++ solves the initialisation problem. Explain the sampling: far points are more likely to be chosen, in proportion to the squared distance.
 - If beginners look confused: "Imagine placing your initial chairs near each other by accident. You get bad groups. k-means++ spreads the chairs out."
 - If experts look bored: "The O(log k) competitive guarantee is one of the cleanest results in approximation algorithms."
   **Transition**: "Even with good initialisation, we still need to choose k..."
@@ -477,11 +477,11 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show the code: pca_plot, tsne_plot, umap_plot. All three in one engine.
+- Show the code: DimReductionEngine().reduce(data, algorithm="pca", n_components=2), then ModelVisualizer().scatter() on the result. ModelVisualizer itself has no PCA, t-SNE or UMAP plot.
 - The lab exercise callout previews ex_4.3.
 - SWITCH TO LIVE CODING if time allows.
-- If beginners look confused: "Three lines of code for each visualisation method."
-- If experts look bored: "Look at the parameter options -- you can tune perplexity, n_neighbors, min_dist."
+- If beginners look confused: "First reduce to two columns, then draw them as a scatter plot. Change algorithm to 'tsne' or 'umap' for the other methods."
+- If experts look bored: "To tune perplexity, n_neighbors or min_dist, call scikit-learn or umap-learn directly, as in Exercise 3."
   **Transition**: "Now we can find groups and visualise them. What about finding the unusual points?"
 
 ---
@@ -554,8 +554,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show the blend() and stack() code patterns.
-- Emphasise the simplicity: 3 detectors combined in a few lines.
+- Show the blend() and stack() code patterns. Both need a target column and models with predict_proba, so Exercise 4 wraps each detector in a small class first.
+- Emphasise the simplicity: once wrapped, the detectors are combined in one call.
 - SWITCH TO LIVE CODING if time allows.
   **Transition**: "We can find clusters and detect anomalies. Now what about text data?"
 
@@ -607,7 +607,7 @@ Total time: ~180 minutes (3 hours)
 - Mention negative sampling as a computational shortcut.
 - The "King - Man + Woman = Queen" result is iconic. Use it.
 - If beginners look confused: "Words that appear in similar contexts get similar number representations."
-- If experts look bored: "The negative sampling approximation to the softmax is an elegant variance reduction technique."
+- If experts look bored: "Negative sampling replaces the full softmax with a few yes/no questions, so each step no longer needs the whole vocabulary."
   **Transition**: "BERTopic combines modern embeddings with the clustering tools we just learned..."
 
 ---
@@ -685,7 +685,7 @@ Total time: ~180 minutes (3 hours)
 
 - Data drift is leading, performance drift is lagging.
 - Monitor: accuracy/F1, prediction distribution shift, calibration drift, business metrics.
-- Governance obligation: EU AI Act Art. 9.4 requires post-market monitoring.
+- Governance obligation: EU AI Act Art. 72 requires post-market monitoring for high-risk systems.
 - If beginners look confused: "Check if your model's outputs are still good, not just if the inputs have changed."
 - If experts look bored: "Expected Calibration Error (ECE) over time is an underused metric."
   **Transition**: "Let us see how DriftMonitor implements all of this..."
@@ -697,8 +697,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the code: DriftSpec, set_reference_data, check_drift, schedule_monitoring.
-- Emphasise: daily automated monitoring with drift alerts.
+- Walk through the code: DriftMonitor(conn, psi_threshold=, ks_threshold=), set_reference_data, check_drift, schedule_monitoring with a DriftSpec.
+- Emphasise: schedule_monitoring repeats the check, for example daily, but only while your program is running. DriftSpec(on_drift_detected=...) calls your function when it finds drift. It does not retrain the model.
 - SWITCH TO LIVE CODING if time allows.
   **Transition**: "That completes Part A. Now: deep learning."
 
@@ -913,7 +913,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show the code: export PyTorch model to ONNX, validate, visualise training history.
+- Show the code: OnnxBridge checks whether the model can be exported, torch.onnx.export writes the file (in this version OnnxBridge exports only scikit-learn and LightGBM models), then visualise training history.
 - ONNX = Open Neural Network Exchange. Train in PyTorch, serve with ONNX Runtime (2-5x speedup).
 - SWITCH TO LIVE CODING if time allows.
   **Transition**: "Now let us put everything together in the capstone..."
@@ -935,7 +935,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the pipeline: Raw Data, PCA/UMAP, Train Model (PyTorch CNN), OnnxBridge, InferenceServer.
+- Walk through the pipeline: Raw Data, PCA/UMAP, Train Model, ModelRegistry, InferenceServer. In this version InferenceServer takes rows of numbers, not images, so Exercise 8 serves a small credit model.
 - DriftMonitor runs underneath for continuous monitoring.
 - This ties together the entire module.
 - If beginners look confused: "This is everything we learned today in one pipeline."
@@ -949,10 +949,10 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show the code: load model, warm cache, predict, predict_batch.
+- Show the code: InferenceServer(registry), warm_cache([names]), predict(model_name=, features=), predict_batch(model_name, records). The model must be in the ModelRegistry first.
 - ONNX Runtime explanation: 2-5x over native PyTorch inference.
 - If beginners look confused: "InferenceServer takes your trained model and makes it ready to answer questions in real time."
-- If experts look bored: "The caching and batching strategies can make a 10x difference in throughput."
+- If experts look bored: "The cache keeps loaded models in memory, so only the first request pays for loading."
   **Transition**: "Let us see how all five engines fit together..."
 
 ---
@@ -1090,7 +1090,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the full map. M4 is "just completed." M5 and M6 are next.
-- The Foundation Certificate checkpoint callout: M1-M4 completes the foundation (13 engines).
+- The Foundation Certificate checkpoint callout: the Foundation Certificate covers M1-M6; four of the six modules are now done.
   **Transition**: "A quick preview of the assessment..."
 
 ---

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css" />
 
   <!-- Highlight.js -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/styles/github.min.css" />
 
   <!-- KaTeX -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
@@ -125,15 +125,15 @@
   <span class="marker marker-foundations">Foundations</span>
   <table>
     <tr><th>Module</th><th>What You Learned</th><th>Kailash Engines</th></tr>
-    <tr><td>M1</td><td>Python &amp; Data Fluency, Polars, EDA</td><td>DataExplorer, PreprocessingPipeline, ModelVisualizer</td></tr>
-    <tr><td>M2</td><td>Statistical Foundations, probability, hypothesis testing</td><td>ExperimentTracker, ModelVisualizer</td></tr>
-    <tr><td>M3</td><td>Feature Engineering &amp; Experiment Design</td><td>FeatureStore, FeatureEngineer, ExperimentTracker</td></tr>
-    <tr><td>M4</td><td>Supervised ML, model zoo, evaluation</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry</td></tr>
-    <tr><td>M5</td><td>LLMs, AI Agents &amp; RAG Systems, orchestration, ensembles</td><td>WorkflowBuilder, DataFlow, EnsembleEngine</td></tr>
-    <tr><td>M6</td><td>Alignment, Governance, RL &amp; Production, clustering, anomaly detection</td><td>AutoMLEngine, DriftMonitor</td></tr>
+    <tr><td>M1</td><td>Statistics, probability, data fluency</td><td>DataExplorer, PreprocessingPipeline, ModelVisualizer</td></tr>
+    <tr><td>M2</td><td>Feature Engineering &amp; Experiment Design</td><td>FeatureEngineer, FeatureStore, ExperimentTracker</td></tr>
+    <tr><td>M3</td><td>Supervised ML, theory to production</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry</td></tr>
+    <tr><td>M4</td><td>Unsupervised ML, anomaly detection, NLP</td><td>ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer</td></tr>
+    <tr><td>M5</td><td>LLMs, AI Agents &amp; RAG Systems</td><td>Delegate, BaseAgent, Signature, MCPServer</td></tr>
+    <tr><td>M6</td><td>Alignment, Governance, RL &amp; Production</td><td>AlignmentPipeline, RLTrainer, GovernanceEngine</td></tr>
   </table>
   <aside class="notes">
-    Time: ~2 min. Quick orientation. Students who missed modules can see the full progression. Emphasise that M6 introduced USML (unsupervised feature learning) and now we go deeper.
+    Time: ~2 min. Quick orientation. Students who missed modules can see the full progression. Emphasise that M4 introduced USML (unsupervised feature learning) and now we go deeper.
   </aside>
 </section>
 
@@ -181,29 +181,29 @@
   <div class="svg-diagram">
     <svg width="1100" height="280" viewBox="0 0 1100 280">
       <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/></marker></defs>
-      <!-- M1-M3 -->
+      <!-- M1-M2 -->
       <rect x="5" y="10" width="140" height="80" rx="6" fill="#F0FDF4" stroke="#22C55E" stroke-width="1.5"/>
-      <text x="75" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M1-M3</text>
+      <text x="75" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M1-M2</text>
       <text x="75" y="45" text-anchor="middle" font-size="9" fill="#334155">DataExplorer</text>
       <text x="75" y="57" text-anchor="middle" font-size="9" fill="#334155">FeatureStore, FeatureEngineer</text>
       <text x="75" y="69" text-anchor="middle" font-size="9" fill="#334155">ExperimentTracker</text>
-      <text x="75" y="81" text-anchor="middle" font-size="9" fill="#334155">+ 3 more</text>
+      <text x="75" y="81" text-anchor="middle" font-size="9" fill="#334155">+ 2 more</text>
       <line x1="145" y1="50" x2="165" y2="50" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arrow)"/>
-      <!-- M4-M5 -->
+      <!-- M3-M4 -->
       <rect x="170" y="10" width="140" height="80" rx="6" fill="#F0FDF4" stroke="#22C55E" stroke-width="1.5"/>
-      <text x="240" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M4-M5</text>
+      <text x="240" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M3-M4</text>
       <text x="240" y="45" text-anchor="middle" font-size="9" fill="#334155">TrainingPipeline</text>
       <text x="240" y="57" text-anchor="middle" font-size="9" fill="#334155">ModelRegistry</text>
-      <text x="240" y="69" text-anchor="middle" font-size="9" fill="#334155">WorkflowBuilder</text>
+      <text x="240" y="69" text-anchor="middle" font-size="9" fill="#334155">ClusteringEngine</text>
       <text x="240" y="81" text-anchor="middle" font-size="9" fill="#334155">EnsembleEngine + more</text>
       <line x1="310" y1="50" x2="330" y2="50" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arrow)"/>
-      <!-- M6 -->
+      <!-- M5-M6 -->
       <rect x="335" y="10" width="140" height="80" rx="6" fill="#F0FDF4" stroke="#22C55E" stroke-width="1.5"/>
-      <text x="405" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M6</text>
-      <text x="405" y="45" text-anchor="middle" font-size="9" fill="#334155">AutoMLEngine</text>
-      <text x="405" y="57" text-anchor="middle" font-size="9" fill="#334155">DriftMonitor</text>
-      <text x="405" y="69" text-anchor="middle" font-size="9" fill="#334155">(Unsupervised ML)</text>
-      <text x="405" y="81" text-anchor="middle" font-size="9" fill="#334155">&nbsp;</text>
+      <text x="405" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M5-M6</text>
+      <text x="405" y="45" text-anchor="middle" font-size="9" fill="#334155">Delegate, BaseAgent</text>
+      <text x="405" y="57" text-anchor="middle" font-size="9" fill="#334155">AlignmentPipeline</text>
+      <text x="405" y="69" text-anchor="middle" font-size="9" fill="#334155">RLTrainer</text>
+      <text x="405" y="81" text-anchor="middle" font-size="9" fill="#334155">GovernanceEngine</text>
       <line x1="475" y1="50" x2="495" y2="50" stroke="#0D9488" stroke-width="2" marker-end="url(#arrow)"/>
       <!-- M7 highlighted -->
       <rect x="500" y="5" width="200" height="100" rx="8" fill="#F0FDFA" stroke="#0D9488" stroke-width="3"/>
@@ -211,13 +211,12 @@
       <text x="600" y="45" text-anchor="middle" font-size="9" fill="#334155">OnnxBridge</text>
       <text x="600" y="57" text-anchor="middle" font-size="9" fill="#334155">InferenceServer</text>
       <text x="600" y="69" text-anchor="middle" font-size="9" fill="#334155">ModelVisualizer.training_history()</text>
-      <text x="600" y="81" text-anchor="middle" font-size="9" fill="#334155">TrainingPipeline (DL mode)</text>
-      <text x="600" y="93" text-anchor="middle" font-size="9" fill="#334155">PyTorch + ONNX integration</text>
+      <text x="600" y="81" text-anchor="middle" font-size="9" fill="#334155">TrainingPipeline (MLPClassifier)</text>
       <!-- Feature Engineering Spectrum -->
       <rect x="5" y="130" width="695" height="55" rx="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
       <text x="350" y="150" text-anchor="middle" font-size="11" font-weight="700" fill="#3B82F6">The Feature Engineering Spectrum</text>
-      <text x="120" y="170" text-anchor="middle" font-size="9" fill="#334155">M3: Manual (human designs features)</text>
-      <text x="350" y="170" text-anchor="middle" font-size="9" fill="#334155">M6: USML (algorithms discover features)</text>
+      <text x="120" y="170" text-anchor="middle" font-size="9" fill="#334155">M2: Manual (human designs features)</text>
+      <text x="350" y="170" text-anchor="middle" font-size="9" fill="#334155">M4: USML (algorithms discover features)</text>
       <text x="580" y="170" text-anchor="middle" font-size="9" fill="#0D9488" font-weight="700">M7: DL (architecture LEARNS features)</text>
     </svg>
   </div>
@@ -231,11 +230,11 @@
   <span class="marker marker-foundations">Foundations</span>
   <div class="columns">
     <div class="col">
-      <h3>M3: Manual Feature Engineering</h3>
+      <h3>M2: Manual Feature Engineering</h3>
       <p>Human decides: "multiply price by area"</p>
       <p><strong>You</strong> design the features</p>
 
-      <h3 style="margin-top: 16px;">M6: USML (Automated)</h3>
+      <h3 style="margin-top: 16px;">M4: USML (Automated)</h3>
       <p>Algorithm decides: "cluster into 5 groups"</p>
       <p><strong>Algorithm</strong> discovers patterns, but with fixed rules</p>
     </div>
@@ -250,7 +249,7 @@
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. This is the bridge slide from M6 to M7. Make the distinction vivid: PCA finds linear combinations (fixed math). A neural network learns non-linear combinations (optimised by data). The architecture constrains WHAT kind of features can be learned; the gradients determine WHICH specific features emerge.
+    Time: ~3 min. This is the bridge slide from USML (M4) to deep learning (M7). Make the distinction vivid: PCA finds linear combinations (fixed math). A neural network learns non-linear combinations (optimised by data). The architecture constrains WHAT kind of features can be learned; the gradients determine WHICH specific features emerge.
   </aside>
 </section>
 
@@ -484,7 +483,7 @@ for epoch in range(1000):
 # Compare: model.weight ≈ sklearn's .coef_
 # Compare: model.bias   ≈ sklearn's .intercept_</code></pre>
   <div class="callout callout-kailash">
-    <strong>Kailash bridge:</strong> <code>TrainingPipeline</code> wraps this loop with early stopping, checkpointing, and logging. You write the architecture; Kailash handles the engineering.
+    <strong>Kailash bridge:</strong> for scikit-learn and LightGBM models, <code>TrainingPipeline</code> does the split, training, scoring and registration for you. For your own PyTorch network, you write this loop yourself.
   </div>
   <aside class="notes">
     Time: ~3 min. Run this code live if possible. Show that the weights converge to the same values as sklearn LinearRegression. The four steps (forward, loss, backward, step) are the heartbeat of ALL neural network training. Students will see this pattern hundreds of times.
@@ -605,12 +604,12 @@ for epoch in range(1000):
     <span class="katex-display">\mathbf{h} = \sigma(\mathbf{W}_1 \mathbf{x} + \mathbf{b}_1) \quad \in \mathbb{R}^k</span>
     <div class="annotation">
       <span class="term-input">x</span> &isin; R&sup2; (original features) &rarr;
-      <span class="term-output">h</span> &isin; R&#x1D4C;&nbsp;(learned features)
+      <span class="term-output">h</span> &isin; R<sup>k</sup>&nbsp;(learned features)
     </div>
   </div>
   <p>This is <strong>exactly</strong> a feature transformation: <em>n</em> original features &rarr; <em>k</em> learned features.</p>
   <div class="callout callout-theory">
-    <strong>Compare with M6 USML:</strong><br/>
+    <strong>Compare with M4 USML:</strong><br/>
     PCA: n &rarr; k (linear, fixed transformation)<br/>
     Autoencoder: n &rarr; k (non-linear, <em>learned</em> transformation)<br/>
     Hidden layer: n &rarr; k (non-linear, learned, <em>task-optimised</em>)
@@ -734,7 +733,7 @@ for epoch in range(1000):
     </div>
   </div>
   <div class="callout callout-advanced">
-    <strong>Telgarsky (2016):</strong> There exist functions that a depth-k network represents with O(1) neurons per layer, but a depth-(k-1) network needs O(2^k) neurons. Depth is exponentially more parameter-efficient than width.
+    <strong>Telgarsky (2016):</strong> There exist functions that a network with about k&sup3; layers of constant width represents, but a network with only about k layers needs about 2<sup>k</sup> neurons to approximate. For such functions, depth is exponentially more efficient than width.
   </div>
   <aside class="notes">
     Time: ~3 min. Advanced audience insight. The mathematical result by Telgarsky gives a formal justification for why deep networks are better. The intuition: composing functions is more efficient than summing them. Think of it like describing a face: "two eyes above a nose above a mouth" (compositional) vs. listing every possible pixel pattern that could be a face (flat).
@@ -1137,7 +1136,7 @@ for epoch in range(1000):
   <span class="marker marker-advanced">Advanced</span>
   <p>For very deep residual networks (100+ layers), even He initialisation can cause training instability.</p>
   <div class="neuron-box">
-    <p><strong>Fixup</strong> (Zhang et al., 2019): Scale residual branch weights by <span class="katex-inline">L^{-1/(2m-2)}</span> where L is depth and m is blocks per residual branch.</p>
+    <p><strong>Fixup</strong> (Zhang et al., 2019): Scale residual branch weights by <span class="katex-inline">L^{-1/(2m-2)}</span> where L is the number of residual branches and m is the number of layers in each branch.</p>
     <p>This allows training very deep ResNets <strong>without batch normalisation</strong>, achieving comparable accuracy.</p>
   </div>
   <div class="callout callout-advanced">
@@ -1274,7 +1273,7 @@ for batch in dataloader:
   <div class="equation-box">
     <span class="katex-display">\mathbf{v}^T J \quad \text{where } \mathbf{v} = \frac{\partial L}{\partial \mathbf{f}}</span>
   </div>
-  <p class="small muted">VJPs are computed in O(n) time, not O(nm). This is why backpropagation scales.</p>
+  <p class="small muted">A VJP costs about the same as one forward pass, and the full n&times;m Jacobian is never stored. This is why backpropagation scales.</p>
   <aside class="notes">
     Time: ~3 min. For the mathematically inclined. The full Jacobian for a layer with 1000 inputs and 1000 outputs is a 1M-element matrix. But we only need the VJP: how does a scalar loss change when we change the input? This is a single vector, not a matrix. JAX and PyTorch both use VJPs internally.
   </aside>
@@ -1286,14 +1285,14 @@ for batch in dataloader:
   <p>Numerical gradient approximation (for debugging only):</p>
   <div class="equation-box">
     <span class="katex-display">\frac{\partial L}{\partial w} \approx \frac{L(w + \epsilon) - L(w - \epsilon)}{2\epsilon}</span>
-    <div class="annotation">Central difference, &epsilon; &asymp; 10&sup{-7}</div>
+    <div class="annotation">Central difference, &epsilon; &asymp; 10<sup>-7</sup></div>
   </div>
   <p>Compare with the analytical gradient from backpropagation:</p>
   <div class="equation-box">
     <span class="katex-display">\text{relative error} = \frac{|g_{\text{analytical}} - g_{\text{numerical}}|}{|g_{\text{analytical}}| + |g_{\text{numerical}}|} < 10^{-5}</span>
   </div>
   <div class="callout callout-warning">
-    <strong>Only for debugging!</strong> Numerical gradients are O(n) forward passes per parameter. For a network with 1M parameters, that's 1M forward passes just to check. Use only on small test networks.
+    <strong>Only for debugging!</strong> Numerical gradients need 2 forward passes per parameter. For a network with 1M parameters, that's 2M forward passes just to check. Use only on small test networks.
   </div>
   <aside class="notes">
     Time: ~2 min. Gradient checking is how you verify that your custom layer's backward pass is correct. PyTorch has torch.autograd.gradcheck() for this. Students writing custom autograd functions should always run gradient checking.
@@ -1313,9 +1312,9 @@ for batch in dataloader:
     <div class="col">
       <table>
         <tr><th>Layers</th><th>Sigmoid max</th><th>Gradient magnitude</th></tr>
-        <tr><td>5</td><td>0.25&sup5;</td><td>~10&sup{-3}</td></tr>
-        <tr><td>10</td><td>0.25&sup{10}</td><td>~10&sup{-6}</td></tr>
-        <tr><td>20</td><td>0.25&sup{20}</td><td>~10&sup{-12}</td></tr>
+        <tr><td>5</td><td>0.25<sup>5</sup></td><td>~10<sup>-3</sup></td></tr>
+        <tr><td>10</td><td>0.25<sup>10</sup></td><td>~10<sup>-6</sup></td></tr>
+        <tr><td>20</td><td>0.25<sup>20</sup></td><td>~10<sup>-12</sup></td></tr>
       </table>
     </div>
     <div class="col">
@@ -1595,12 +1594,12 @@ model = torch.nn.parallel.DistributedDataParallel(model, device_ids=[local_rank]
   <p>In data parallelism, each GPU stores: model parameters + gradients + optimiser states. ZeRO partitions these:</p>
   <table>
     <tr><th>Stage</th><th>Partitioned</th><th>Memory per GPU</th><th>Reduction</th></tr>
-    <tr><td>ZeRO-1</td><td>Optimiser states</td><td>~60% of baseline</td><td>~1.7x</td></tr>
-    <tr><td>ZeRO-2</td><td>+ Gradients</td><td>~38% of baseline</td><td>~2.6x</td></tr>
+    <tr><td>ZeRO-1</td><td>Optimiser states</td><td>~25% of baseline (many GPUs, mixed precision)</td><td>~4x</td></tr>
+    <tr><td>ZeRO-2</td><td>+ Gradients</td><td>~12.5% of baseline (same)</td><td>~8x</td></tr>
     <tr><td>ZeRO-3</td><td>+ Parameters</td><td>~1/N of baseline</td><td>~Nx</td></tr>
   </table>
   <div class="callout callout-advanced">
-    <strong>Why Adam is expensive:</strong> Adam stores 2 additional tensors per parameter (momentum + squared gradient). For a 7B model: 28GB parameters (FP32) + 28GB momentum + 28GB variance = 84GB just for optimiser state. ZeRO-1 partitions this across N GPUs.
+    <strong>Why Adam is expensive:</strong> Adam stores 2 additional tensors per parameter (momentum + squared gradient). For a 7B model: 28GB parameters (FP32) + 28GB momentum + 28GB variance = 84GB, of which 56GB is optimiser state. ZeRO-1 partitions that 56GB across N GPUs.
   </div>
   <pre><code class="language-python"># DeepSpeed ZeRO Stage 2
 ds_config = {"zero_optimization": {"stage": 2}}</code></pre>
@@ -2085,7 +2084,7 @@ scaler.update()</code></pre>
         <span class="katex-display">\text{params} = k_h \times k_w \times C_{\text{in}} \times C_{\text{out}} + C_{\text{out}}</span>
       </div>
       <p class="small">A 3&times;3 conv with 64 input and 128 output channels: 3&times;3&times;64&times;128 + 128 = <strong>73,856</strong> parameters</p>
-      <p class="small">Compare to fully connected: 64&times;32&times;32 &rarr; 128&times;32&times;32 = <strong>536M</strong> parameters!</p>
+      <p class="small">Compare to fully connected: 64&times;32&times;32 &rarr; 128&times;32&times;32 = <strong>8.6 billion</strong> parameters!</p>
       <div class="callout callout-theory" style="font-size: 0.8em;">
         <strong>Key insight:</strong> Convolutions share weights across spatial positions. This is why CNNs have far fewer parameters than fully connected networks.
       </div>
@@ -2172,8 +2171,8 @@ nn.MaxPool2d(kernel_size=2, stride=2)</code></pre>
       <h3>Why it works</h3>
       <ul style="font-size: 0.85em;">
         <li><strong>Gradient highway:</strong> gradients flow directly through the skip connection, bypassing many layers</li>
-        <li><span class="katex-inline">\frac{\partial y}{\partial x} = \frac{\partial F}{\partial x} + I</span> &mdash; gradient is always at least I</li>
-        <li>No vanishing gradient problem</li>
+        <li><span class="katex-inline">\frac{\partial y}{\partial x} = \frac{\partial F}{\partial x} + I</span> &mdash; the I term passes the gradient through even when &part;F/&part;x is small</li>
+        <li>Far less vanishing gradient</li>
         <li>Enabled training of 152-layer (and 1000+ layer) networks</li>
       </ul>
       <pre><code class="language-python">class ResBlock(nn.Module):
@@ -2347,7 +2346,7 @@ for img in dataset:
 # Use embeddings as features for ANY model
 # XGBoost, KNN, SVM — whatever works best for your task</code></pre>
   <div class="callout callout-kailash">
-    <strong>Kailash bridge:</strong> <code>OnnxBridge</code> can export these embeddings for efficient serving. <code>InferenceServer</code> can cache embeddings for fast retrieval.
+    <strong>Kailash bridge:</strong> once the embeddings are ordinary numeric columns, <code>TrainingPipeline</code> can train a scikit-learn or LightGBM model on them, <code>OnnxBridge</code> can export that model, and <code>InferenceServer</code> can serve it.
   </div>
   <aside class="notes">
     Time: ~3 min. This is the most immediately actionable technique in the module. Students can start using pretrained embeddings TODAY, even if they never train a neural network from scratch. Load a pretrained model, extract embeddings, use them as features for XGBoost. This often beats hand-crafted features with minimal effort.
@@ -2599,36 +2598,37 @@ for epoch in range(100):
      ═══════════════════════════════════════════════════════════ -->
 <section>
   <h1>J. Kailash Integration</h1>
-  <p class="subtitle">From PyTorch models to production serving</p>
+  <p class="subtitle">From trained models to production serving</p>
   <aside class="notes">
     Time: ~1 min. Section divider. The bridge from DL training to production deployment using Kailash engines.
   </aside>
 </section>
 
 <section>
-  <h2>OnnxBridge: Export and Optimise</h2>
+  <h2>OnnxBridge: Export and Validate</h2>
   <span class="marker marker-foundations">Foundations</span>
   <div class="columns">
     <div class="col">
       <h3>What is ONNX?</h3>
-      <p class="small">Open Neural Network Exchange. A standard format for neural network models. Train in PyTorch, export to ONNX, run anywhere.</p>
-      <pre><code class="language-python">from kailash_ml import OnnxBridge
+      <p class="small">Open Neural Network Exchange. A standard format for neural network models. Train in one framework, export to ONNX, run anywhere.</p>
+      <pre><code class="language-python">from pathlib import Path
+from kailash_ml import OnnxBridge
 
 bridge = OnnxBridge()
+path = Path("model.onnx")
 
-# Export PyTorch model to ONNX
-bridge.export(
-    model=trained_model,
-    sample_input=sample_batch,
-    output_path="model.onnx"
-)
+# Export a trained scikit-learn model
+result = bridge.export(
+    model=trained_model,   # MLPClassifier
+    framework="sklearn",
+    n_features=784,
+    output_path=path)
+print(result.success, result.onnx_status)
 
-# Validate the export
-bridge.validate("model.onnx")
-
-# Optimise for inference
-bridge.optimize("model.onnx",
-    output_path="model_opt.onnx")</code></pre>
+# Compare ONNX with the original
+check = bridge.validate(
+    trained_model, path, sample_batch)
+print(check.valid, check.max_diff)</code></pre>
     </div>
     <div class="col">
       <h3>Why ONNX?</h3>
@@ -2639,12 +2639,12 @@ bridge.optimize("model.onnx",
         <li><strong>Smaller deployment:</strong> No Python runtime needed for serving</li>
       </ul>
       <div class="callout callout-kailash" style="margin-top: 12px; font-size: 0.85em;">
-        <strong>Kailash OnnxBridge</strong> handles export, validation, and optimisation in one unified API. It verifies that the ONNX model produces the same outputs as the original PyTorch model.
+        <strong>Kailash OnnxBridge</strong> exports scikit-learn and LightGBM models, and checks that the ONNX model gives the same outputs. For a PyTorch network, use PyTorch's own <code>torch.onnx.export</code>. ONNX Runtime does the graph optimisation.
       </div>
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. ONNX is the bridge between training (PyTorch) and production (optimised inference). OnnxBridge validates that the export is correct (outputs match within tolerance) and optimises the graph for faster inference. This is the standard path for deploying DL models in production.
+    Time: ~3 min. ONNX is the bridge between training and production (optimised inference). OnnxBridge exports the model and validates that the export is correct (outputs match within tolerance). In this version it exports scikit-learn and LightGBM models only, so a PyTorch network goes through torch.onnx.export. ONNX Runtime optimises the graph when it loads the file. This is a standard path for deploying models in production.
   </aside>
 </section>
 
@@ -2653,28 +2653,27 @@ bridge.optimize("model.onnx",
   <span class="marker marker-foundations">Foundations</span>
   <pre><code class="language-python">from kailash_ml import InferenceServer
 
-server = InferenceServer()
+# Models come from the ModelRegistry; keep up to 4 in memory
+server = InferenceServer(registry, cache_size=4)
 
-# Load and configure
-server.load_model(
-    model_path="model_opt.onnx",
-    name="image-classifier",
-    batch_size=32,        # Batch incoming requests
-    cache_size=1000,      # Cache frequent predictions
-    timeout_ms=100        # Max latency
-)
+# Load the model before the first request
+await server.warm_cache(["image-classifier"])
 
-# Serve predictions
-result = server.predict(input_data)
+# Serve one prediction (features is a dict: name to value)
+result = await server.predict("image-classifier", features)
+print(result.prediction, result.inference_time_ms)
 
-# Monitor performance
-metrics = server.get_metrics()
-# latency_p50, latency_p99, throughput, cache_hit_rate</code></pre>
+# Serve many records in one call
+results = await server.predict_batch("image-classifier", records)
+
+# Metrics recorded in the registry when the model was trained
+info = await server.get_metrics("image-classifier")
+print(info["version"], info["metrics"])</code></pre>
   <div class="callout callout-kailash">
-    <strong>Production features:</strong> Request batching (group incoming requests for GPU efficiency), response caching (skip inference for repeated inputs), latency monitoring, and health checks.
+    <strong>What it does:</strong> Loads registered models, keeps recently used models in memory, predicts one record or a list, and reports the time each prediction took. For web endpoints, call <code>predict()</code> inside a Nexus <code>@app.endpoint</code> function.
   </div>
   <aside class="notes">
-    Time: ~3 min. InferenceServer wraps the ONNX model with production-grade serving features. Batching groups incoming requests to utilise the GPU efficiently (one batch of 32 is faster than 32 individual inferences). Caching avoids redundant inference for repeated inputs. These are the engineering details that make the difference between a demo and a production system.
+    Time: ~3 min. InferenceServer serves models from the ModelRegistry. cache_size counts models, not predictions, so a repeated input is computed again. predict_batch takes a list that you have already collected (one batch of 32 is faster than 32 single predictions); the server does not group separate requests for you. Each result carries its own inference time, so you can compute latency percentiles yourself.
   </aside>
 </section>
 
@@ -2685,16 +2684,16 @@ metrics = server.get_metrics()
 
 viz = ModelVisualizer()
 
-# Plot training curves
-viz.training_history(
+# Plot training curves (one list of values per line)
+fig = viz.training_history(
     metrics={
         "train_loss": train_losses,
         "val_loss": val_losses,
-        "train_acc": train_accs,
-        "val_acc": val_accs,
     },
-    title="ResNet-50 Fine-tuning"
+    x_label="Epoch", y_label="Loss",
 )
+fig.update_layout(title="ResNet-50 Fine-tuning")
+fig.write_html("training_history.html")
 
 # Diagnose from the curves:
 # - Gap between train/val → overfitting
@@ -2768,15 +2767,15 @@ viz.training_history(
   <div class="svg-diagram">
     <svg width="1000" height="180" viewBox="0 0 1000 180">
       <defs><marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/></marker></defs>
-      <!-- M3 -->
+      <!-- M2 -->
       <rect x="10" y="20" width="200" height="80" rx="8" fill="#F0FDF4" stroke="#22C55E" stroke-width="2"/>
-      <text x="110" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#15803D">M3: Manual Features</text>
+      <text x="110" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#15803D">M2: Manual Features</text>
       <text x="110" y="65" text-anchor="middle" font-size="10" fill="#334155">Human designs transformations</text>
       <text x="110" y="80" text-anchor="middle" font-size="10" fill="#334155">Domain expertise required</text>
       <line x1="210" y1="60" x2="240" y2="60" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow2)"/>
-      <!-- M6 -->
+      <!-- M4 -->
       <rect x="245" y="20" width="200" height="80" rx="8" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="2"/>
-      <text x="345" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#6D28D9">M6: USML Features</text>
+      <text x="345" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#6D28D9">M4: USML Features</text>
       <text x="345" y="65" text-anchor="middle" font-size="10" fill="#334155">Algorithms discover patterns</text>
       <text x="345" y="80" text-anchor="middle" font-size="10" fill="#334155">Fixed rules (PCA, clustering)</text>
       <line x1="445" y1="60" x2="475" y2="60" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow2)"/>
@@ -2810,15 +2809,15 @@ viz.training_history(
   <span class="marker marker-foundations">Foundations</span>
   <table>
     <tr><th>Theory Concept</th><th>Kailash Engine</th><th>How They Connect</th></tr>
-    <tr><td>Neural network training loop</td><td>TrainingPipeline (DL mode)</td><td>Wraps forward/backward/update with early stopping, logging</td></tr>
+    <tr><td>Neural network training loop</td><td>TrainingPipeline</td><td>Splits, trains, scores and registers scikit-learn and LightGBM models, such as MLPClassifier</td></tr>
     <tr><td>Loss curves, diagnostics</td><td>ModelVisualizer.training_history()</td><td>Visualise overfitting, learning rate effects</td></tr>
-    <tr><td>ONNX export</td><td>OnnxBridge</td><td>Export, validate, optimise PyTorch models</td></tr>
-    <tr><td>Model serving</td><td>InferenceServer</td><td>Batching, caching, latency monitoring</td></tr>
-    <tr><td>Experiment tracking</td><td>ExperimentTracker</td><td>Log hyperparameters, metrics, model versions</td></tr>
-    <tr><td>Model lifecycle</td><td>ModelRegistry</td><td>Stage models: dev &rarr; staging &rarr; production</td></tr>
+    <tr><td>ONNX export</td><td>OnnxBridge</td><td>Export and validate scikit-learn and LightGBM models</td></tr>
+    <tr><td>Model serving</td><td>InferenceServer</td><td>Predictions from registered models, with models kept in memory</td></tr>
+    <tr><td>Experiment tracking</td><td>ExperimentTracker</td><td>Log hyperparameters and metrics for each run</td></tr>
+    <tr><td>Model lifecycle</td><td>ModelRegistry</td><td>Stage models: staging &rarr; shadow &rarr; production</td></tr>
   </table>
   <aside class="notes">
-    Time: ~2 min. The theory-to-engine bridge. Every theoretical concept from this module maps to a Kailash engine. Students don't implement training loops from scratch in production -- they use TrainingPipeline. They don't write ONNX export code -- they use OnnxBridge. The theory knowledge helps them understand what the engines are doing and how to diagnose problems.
+    Time: ~2 min. The theory-to-engine bridge. Each row maps a concept from this module to a Kailash engine. For scikit-learn and LightGBM models, TrainingPipeline runs the training and OnnxBridge does the ONNX export. For a custom PyTorch network, students still write the training loop and use PyTorch's ONNX export. The theory knowledge helps them understand what the engines are doing and how to diagnose problems.
   </aside>
 </section>
 
@@ -2832,12 +2831,13 @@ viz.training_history(
     <div class="col">
       <h3>Exercises</h3>
       <ol style="font-size: 0.85em;">
-        <li><strong>Ex 1:</strong> Linear regression as a neural network (verify equivalence with sklearn)</li>
+        <li><strong>Ex 1:</strong> Linear regression as a neural network (compare with the OLS solution)</li>
         <li><strong>Ex 2:</strong> Hidden layers learn XOR (add hidden layer, visualise decision boundary)</li>
-        <li><strong>Ex 3:</strong> Backpropagation from scratch (implement forward + backward for 2-layer net)</li>
-        <li><strong>Ex 4:</strong> CNN on CIFAR-10 (build, train, evaluate, visualise filters)</li>
-        <li><strong>Ex 5:</strong> Transfer learning (pretrained ResNet &rarr; custom task)</li>
-        <li><strong>Ex 6:</strong> ONNX export and InferenceServer (end-to-end deployment)</li>
+        <li><strong>Ex 3&ndash;4:</strong> Activation functions; loss functions and weight initialisation</li>
+        <li><strong>Ex 5:</strong> Backpropagation from scratch (implement forward + backward)</li>
+        <li><strong>Ex 6:</strong> Optimisers and learning rate schedules</li>
+        <li><strong>Ex 7:</strong> Convolution by hand, an image classifier, and ONNX export</li>
+        <li><strong>Ex 8:</strong> Capstone: train, register, export and serve (end-to-end deployment)</li>
       </ol>
     </div>
     <div class="col">
@@ -2849,12 +2849,12 @@ cd modules/ascent07/local/
 python ex_1.py</code></pre>
       <div class="engine-card" style="margin-top: 12px;">
         <strong>Kailash engines used:</strong><br/>
-        TrainingPipeline, ModelVisualizer, OnnxBridge, InferenceServer, ExperimentTracker, ModelRegistry
+        DataExplorer, TrainingPipeline, ModelVisualizer, OnnxBridge, InferenceServer, ModelRegistry
       </div>
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. Six exercises, progressing from simple (verify linear regression equivalence) to complex (end-to-end deployment). Exercise 3 (backprop from scratch) is the most mathematically demanding. Exercises 5-6 are the most practically relevant. Students should complete at least Ex 1, 2, and 5.
+    Time: ~3 min. Eight exercises, progressing from simple (verify linear regression equivalence) to complex (end-to-end deployment). Exercise 5 (backprop from scratch) is the most mathematically demanding. Exercises 7-8 are the most practically relevant. Students should complete at least Ex 1, 2, and 7.
   </aside>
 </section>
 
@@ -2910,7 +2910,7 @@ python ex_1.py</code></pre>
     </div>
     <div class="col">
       <h3>Capstone connection</h3>
-      <p class="small">The ONNX export and InferenceServer skills from Exercise 6 connect directly to the M8-M10 capstone pipeline where you will deploy a full NLP model.</p>
+      <p class="small">The ONNX export and InferenceServer skills from Exercises 7 and 8 connect directly to the M8-M10 capstone pipeline where you will deploy a full NLP model.</p>
       <div class="callout callout-kailash" style="font-size: 0.85em;">
         <strong>Assessment approach:</strong> Questions require running code and interpreting outputs, not memorising formulas. "Given this training curve, what would you change and why?"
       </div>

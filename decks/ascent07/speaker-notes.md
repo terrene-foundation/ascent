@@ -11,7 +11,7 @@ Total time: ~180 minutes (3 hours)
 
 - Read the title slowly: "Architecture-Driven Feature Engineering." That phrase is the thesis of the whole module.
 - Deep learning does not replace feature engineering — it moves it inside the model. The architecture IS the feature engineer.
-- This is Module 7. Students have six modules of context. Respect that by connecting back: "In M3 you hand-crafted features. Today the network learns them."
+- This is Module 7. Students have six modules of context. Respect that by connecting back: "In M2 you hand-crafted features. Today the network learns them."
 - If beginners look confused: "Instead of us deciding which features matter, we build a network and let it figure that out."
 - If experts look bored: "The key insight is representational learning — the hierarchy of transformations learned by the network is equivalent to a feature pipeline designed by a domain expert, except it is learned end-to-end."
 
@@ -24,7 +24,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Quick sweep: M1 data fluency, M2 statistics, M3 feature engineering, M4 supervised ML, M5 ML engineering, M6 unsupervised ML.
+- Quick sweep: M1 statistics and data fluency, M2 feature engineering, M3 supervised ML, M4 unsupervised ML, M5 LLMs and agents, M6 alignment and governance.
 - Do not re-teach. This is an anchor, not a lecture.
 - Point out the gap: "You can build a full ML pipeline, but the feature engineering step is still manual. Today we automate it."
 - If beginners look confused: "Think of everything we have done as building the foundations. Today we build the tower."
@@ -39,7 +39,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - New concepts: neurons, layers, backpropagation, CNNs, embeddings, optimizers, regularization.
-- New Kailash engines: OnnxBridge, InferenceServer, ModelVisualizer (plus TrainingPipeline and ModelRegistry from M4 used in new ways).
+- Kailash engines in focus: OnnxBridge, InferenceServer, ModelVisualizer (plus TrainingPipeline and ModelRegistry from M3 used in new ways).
 - This is the longest module — 12 sections. Reassure students: "We move from first principles to production in one session."
 - If beginners look confused: "We start from linear regression — something you already know — and grow it into a full deep learning system step by step."
 
@@ -54,8 +54,8 @@ Total time: ~180 minutes (3 hours)
 
 - Show the map: M1 through M7 engines side by side.
 - Highlight the M7 additions: OnnxBridge, InferenceServer, ModelVisualizer.
-- "Every engine you learned before is still in play. We are adding the final layer: deep model export and serving."
-- If experts look bored: "OnnxBridge is the bridge between training (PyTorch) and production (any runtime). This is the pattern you will use in the real world."
+- "Every engine you learned before is still in play. We are adding the final layer: model export and serving."
+- If experts look bored: "OnnxBridge takes a trained scikit-learn or LightGBM model to any runtime that reads ONNX. For a PyTorch network, use PyTorch's own ONNX export. The pattern is the same."
 
 **Transition**: "Let me situate deep learning on the broader feature engineering spectrum..."
 
@@ -67,8 +67,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Draw the spectrum on the whiteboard if possible: raw data → manual features → learned features (shallow) → learned features (deep).
-- Traditional ML (M3-M4): we hand-craft features, feed them to a model.
-- Unsupervised ML (M6): the model finds structure, but features are still mostly manual.
+- Traditional ML (M2-M3): we hand-craft features, feed them to a model.
+- Unsupervised ML (M4): the model finds structure, but features are still mostly manual.
 - Deep learning: the layers ARE the feature engineering pipeline — learned jointly with the task.
 - If beginners look confused: "Imagine a recipe. Traditional ML: you choose all the ingredients. Deep learning: the chef figures out the best ingredients for your taste automatically."
 - If experts look bored: "The spectrum maps to the bias-variance trade-off — manual features embed domain bias, learned features reduce it at the cost of needing more data and compute."
@@ -82,7 +82,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- ImageNet 2012. Top-5 error: second place 26.2%, AlexNet 15.3%.
+- ImageNet 2012. Top-5 error: second place 26.2%, AlexNet 16.4% (15.3% for the competition entry, which used extra training data).
 - That 10-point gap was not incremental. It broke a decade-long plateau.
 - The audience: everyone had been doing hand-crafted features (HOG, SIFT, SURF). AlexNet used none of them.
 - If beginners look confused: "Imagine a competition to recognise cats in photos. For ten years, every team was hand-writing rules for what makes a cat. AlexNet said: show me a million photos and let me figure it out."
@@ -172,8 +172,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- OLS: closed-form solution, O(n^3) matrix inversion, exact answer.
-- Gradient descent: iterative, O(n) per step, approximate, but scales to millions of parameters.
+- OLS: closed-form solution, O(p^3) matrix inversion for p features, exact answer.
+- Gradient descent: iterative, O(np) per step for n rows, approximate, but scales to millions of parameters.
 - The key insight: you cannot invert a 100-million-parameter matrix. Gradient descent is the only tractable option.
 - "OLS is the sports car that only fits two people. Gradient descent is the bus that can carry everyone."
 - If beginners look confused: "With 10 features you can solve the equation exactly. With 10 million features — like in a real neural network — you cannot. Gradient descent is the only way."
@@ -188,12 +188,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~4 min
 **Talking points**:
 
-- Walk through the code step by step: import TrainingPipeline, define ModelSpec with a single linear layer, no activation, MSE loss.
-- Emphasise: this is the same TrainingPipeline from M4. The engine is general — it handles everything from linear regression to ResNets.
-- Show the connection: the Kailash layer definition maps directly to the mathematical notation on the previous slide.
+- Walk through the code step by step: a single nn.Linear layer, no activation, MSE loss, then the loop: forward, loss, backward, step.
+- Emphasise: this is a plain PyTorch loop. TrainingPipeline runs this kind of work for scikit-learn and LightGBM models; for your own PyTorch network you write the loop yourself.
+- Show the connection: the nn.Linear definition maps directly to the mathematical notation on the previous slide.
 - PAUSE. Ask: "What would we change to make this logistic regression?" (add sigmoid activation, change loss to BCE)
 - If beginners look confused: "The code is just the math written in Python. Weight, bias, forward pass, loss, gradient step — each line has a direct mathematical counterpart."
-- If experts look bored: "The TrainingPipeline abstracts away the gradient computation. Under the hood it is calling autograd. We will see exactly how that works in section 7.6."
+- If experts look bored: "loss.backward() hides the gradient computation. Under the hood it is PyTorch autograd. We will see exactly how that works in section 7.6."
 
 **Transition**: "Linear regression can only learn linear relationships. What if the world is non-linear? Section 7.2..."
 
@@ -206,7 +206,7 @@ Total time: ~180 minutes (3 hours)
 
 - Section marker. The problem we are solving: linear regression cannot capture interactions between features.
 - Classic example: income and age interact. A 25-year-old earning $50k is unusual. A 50-year-old earning $50k is not. Linear models miss this.
-- "In M3, we hand-crafted interaction terms. Hidden layers do this automatically."
+- "In M2, we hand-crafted interaction terms. Hidden layers do this automatically."
 - If beginners look confused: "Some patterns only appear when you look at two features together, not separately. Hidden layers learn those combinations automatically."
 
 **Transition**: "Here is how hidden layers solve this..."
@@ -236,7 +236,7 @@ Total time: ~180 minutes (3 hours)
 
 - XOR truth table: (0,0) → 0, (0,1) → 1, (1,0) → 1, (1,1) → 0. Try to draw a straight line separating 0s from 1s. You cannot.
 - This is linearly non-separable. A single-layer neural network (= linear regression/logistic regression) will fail.
-- Historical moment: Minsky and Papert (1969) used XOR to argue that perceptrons were useless. It killed the first AI winter.
+- Historical moment: Minsky and Papert (1969) used XOR to argue that perceptrons were useless. It helped start the first AI winter.
 - Solution: add one hidden layer. Now the network can draw two lines and combine them.
 - If beginners look confused: "XOR means 'one OR the other, but not both.' You cannot separate the true cases from false cases with a straight line. One hidden layer lets the network draw curved boundaries."
 - If experts look bored: "XOR is the canonical example of a problem requiring at least one hidden layer. The hidden layer maps the input to a new space where the problem becomes linearly separable — this is the kernel trick intuition applied to learned representations."
@@ -512,7 +512,7 @@ Total time: ~180 minutes (3 hours)
 - He/Kaiming init: for ReLU networks. Accounts for the 50% zeroing. W ~ N(0, sqrt(2/n_in)).
 - Rule of thumb: Xavier for tanh/sigmoid, He for ReLU/Leaky ReLU.
 - If beginners look confused: "Think of initialisation like tuning a guitar. If the strings are too slack (small weights) or too tight (large weights), no sound comes out. We have formulas for the right tension."
-- If experts look bored: "Xavier derivation: assume linear activations, iid inputs with variance 1, then Var(output) = n*in * Var(W) \_ Var(input). To preserve variance: Var(W) = 1/n_in. The harmonic mean of n_in and n_out gives the Glorot formula."
+- If experts look bored: "Xavier derivation: assume linear activations, iid inputs with variance 1, then Var(output) = n_in × Var(W) × Var(input). To preserve variance: Var(W) = 1/n_in. The backward pass needs 1/n_out. Averaging n_in and n_out gives the Glorot formula, Var(W) = 2/(n_in + n_out)."
 
 **Transition**: "For very deep networks, there is an even more precise approach..."
 
@@ -542,7 +542,7 @@ Total time: ~180 minutes (3 hours)
 - The chain rule from calculus: dz/dx = (dz/dy) \* (dy/dx).
 - In neural networks: to compute how the loss changes with respect to the first layer's weights, we chain together all the derivatives along the path.
 - "Backpropagation is just the chain rule applied systematically. That is all it is."
-- Write it on the board: dL/dW1 = (dL/dA2) _ (dA2/dZ2) _ (dZ2/dA1) _ (dA1/dZ1) _ (dZ1/dW1).
+- Write it on the board: dL/dW1 = (dL/dA2) × (dA2/dZ2) × (dZ2/dA1) × (dA1/dZ1) × (dZ1/dW1).
 - If beginners look confused: "The chain rule is like asking: if my speed affects my position, and my position affects my score, how does my speed affect my score? You multiply the two effects together."
 - If experts look bored: "The computational efficiency of backprop comes from the reverse-mode autodiff approach. Reverse mode is efficient for scalar outputs (like loss) — it is O(1) backwards passes regardless of input dimension."
 
@@ -652,7 +652,7 @@ Total time: ~180 minutes (3 hours)
 
 - Exploding gradients: gradient magnitudes grow exponentially with depth. Causes NaN losses, unstable training.
 - Common in RNNs (sequential multiplication of the same weight matrix).
-- Solution: gradient clipping. If gradient norm exceeds threshold, scale it down. torch.nn.utils.clip*grad_norm*(params, max_norm).
+- Solution: gradient clipping. If gradient norm exceeds threshold, scale it down. `torch.nn.utils.clip_grad_norm_(params, max_norm)`.
 - Practical value: max_norm = 1.0 is a common default for transformers.
 - If beginners look confused: "If vanishing gradients are too quiet a signal, exploding gradients are too loud — they cause the training to overshoot in wild directions. Clipping puts a volume limit on the signal."
 - If experts look bored: "Global gradient norm clipping vs per-layer clipping: global is the industry standard. The max_norm hyperparameter interacts with learning rate — reducing one often requires tuning the other."
@@ -879,7 +879,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Lion (ICML 2023): momentum only, no second moment. Memory efficient. 3x faster than AdamW in some benchmarks.
+- Lion (NeurIPS 2023): momentum only, no second moment. Memory efficient. 3x faster than AdamW in some benchmarks.
 - Adan: adaptive Nesterov momentum estimation. Better on vision tasks.
 - CAME: memory-efficient Adam variant using low-rank second moment approximation.
 - "These are research options. Use AdamW for production. Follow these only if AdamW is a bottleneck."
@@ -1052,7 +1052,7 @@ Total time: ~180 minutes (3 hours)
 - Why this works: (1) gradients can flow directly from loss to early layers, (2) layers only need to learn refinements, (3) the identity mapping is a trivial solution the network can fall back to.
 - He et al. (2015): ResNet-152 won ImageNet with 3.57% top-5 error. Humans were at roughly 5%.
 - If beginners look confused: "Instead of teaching each layer to do its job from scratch, ResNet says: just figure out what to add to what was already there. That is much easier to learn."
-- If experts look bored: "The residual connection ensures gradient magnitude is at least 1 along the skip path. This gives a lower bound on the gradient, preventing vanishing. The effective depth of a ResNet is stochastic — some forward passes use many residual blocks, others skip most of them via the skip connections."
+- If experts look bored: "The Jacobian of a residual block is I + dF/dx. The identity term passes the gradient through even when dF/dx is small, so it does not vanish the way a long product of small factors does. It is not a strict lower bound, because dF/dx can be negative. Veit et al. (2016) showed that a ResNet behaves like a collection of many paths of different lengths, and that most of the gradient comes from the short ones."
 
 **Transition**: "A refinement that further improves training: pre-activation ResNets..."
 
@@ -1099,7 +1099,7 @@ Total time: ~180 minutes (3 hours)
 - Section marker. The hidden layers of a trained network contain rich representations.
 - Embedding: a dense, low-dimensional vector representation of an object (image, text, user, product).
 - "The last hidden layer of a trained network IS an embedding space."
-- This section bridges Module 7 (architecture) to Module 8 (NLP/transformers) and Module 9 (RAG/agents).
+- This section bridges Module 7 (architecture) to Module 8 (NLP/transformers) and back to Module 5 (RAG/agents).
 - If beginners look confused: "An embedding is a way to describe something with a list of numbers. A trained network has learned the best list of numbers for each thing it has seen."
 
 **Transition**: "What kinds of embeddings exist?"
@@ -1133,9 +1133,9 @@ Total time: ~180 minutes (3 hours)
 - Transfer learning: use embeddings as features for a new task. Fine-tune the last layer or all layers.
 - Clustering: embed all items, cluster in embedding space. K-means on embeddings is a powerful baseline.
 - Anomaly detection: points far from the cluster centres in embedding space are anomalies.
-- Kailash connection: FeatureStore (M3) + ModelRegistry (M4) together handle embedding storage and retrieval at scale.
+- Kailash connection: put the embedding values in numeric columns and TrainingPipeline or ClusteringEngine can use them like any other feature. kailash-ml has no similarity search, so use a vector library for that.
 - If beginners look confused: "Once you have embeddings, you can measure similarity by distance. Close = similar. Far = different. This powers search, recommendations, and anomaly detection."
-- If experts look bored: "Approximate nearest neighbour (ANN) search — FAISS, ScaNN, HNSW — is the production-scale solution for embedding lookup. Exact cosine search is O(n\*d); ANN achieves O(log n) with small accuracy loss. This is the engineering backbone of RAG (Module 9)."
+- If experts look bored: "Approximate nearest neighbour (ANN) search — FAISS, ScaNN, HNSW — is the production-scale solution for embedding lookup. Exact cosine search is O(n\*d); ANN achieves O(log n) with small accuracy loss. This is the engineering backbone of RAG (Module 5)."
 
 **Transition**: "A landmark in generative deep learning: GANs..."
 
@@ -1232,7 +1232,7 @@ Total time: ~180 minutes (3 hours)
 
 - Walk through every line: load batch, zero gradients (critical — they accumulate by default), forward pass, compute loss, backward pass, gradient clipping, optimizer step.
 - The eval loop: model.eval(), torch.no_grad(), compute validation metrics.
-- ModelVisualizer: use to log metrics, plot training curves, compare runs.
+- ModelVisualizer: collect the losses in lists as you train, then plot them with training_history(). To log and compare runs, use ExperimentTracker.
 - PAUSE. Do not rush this slide. This loop is the foundation of everything.
 - COMMON MISTAKE: forgetting optimizer.zero_grad(). Gradients accumulate across batches, causing bizarre training behaviour. Mention this explicitly.
 - If beginners look confused: "This is the heartbeat of training. Predict, measure error, calculate blame, adjust. Repeat. Everything else is details."
@@ -1254,7 +1254,7 @@ Total time: ~180 minutes (3 hours)
   - Train loss low, val loss high: overfitting
   - Both losses not moving: learning rate too low or wrong loss for the task
   - Loss oscillates wildly: learning rate too high
-- ModelVisualizer: visualise all of these with one call.
+- ModelVisualizer: training_history() draws any of these that you have recorded per epoch. You collect the values yourself.
 - If beginners look confused: "Think of debugging DL as diagnosing a patient. Each symptom (NaN, plateau, oscillation) points to a different root cause. Learn the symptoms and their causes."
 - If experts look bored: "The loss landscape perspective: NaN = gradient overflow past the landscape boundary; plateau = stuck in a flat region or saddle; oscillation = too large step size causing bouncing. Each diagnosis has a precise geometric interpretation."
 
@@ -1262,19 +1262,19 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 79: OnnxBridge: Export and Optimise
+## Slide 79: OnnxBridge: Export and Validate
 
 **Time**: ~5 min
 **Talking points**:
 
-- ONNX (Open Neural Network Exchange): framework-agnostic model format. Train in PyTorch, deploy anywhere.
-- OnnxBridge handles: export, graph optimisation, quantisation (FP32 → INT8 → 4x speedup), validation.
-- Quantisation types: post-training quantisation (easy), quantisation-aware training (better quality, more work).
+- ONNX (Open Neural Network Exchange): framework-agnostic model format. Train in one framework, deploy anywhere.
+- OnnxBridge handles: export of scikit-learn and LightGBM models, and validation that the outputs match. It does not export PyTorch networks in this version: use `torch.onnx.export` for those.
+- Optimisation and quantisation (FP32 → INT8, about 4x smaller) are done with ONNX Runtime, not OnnxBridge. Quantisation types: post-training quantisation (easy), quantisation-aware training (better quality, more work).
 - Deployment targets: ONNX Runtime (CPU/GPU/NPU), TensorRT (NVIDIA), CoreML (Apple), TFLite (mobile).
 - Kailash pattern: TrainingPipeline trains → ModelRegistry stores → OnnxBridge exports → InferenceServer serves.
 - PAUSE. Draw the full pipeline on the board: training → ONNX export → deployment.
-- If beginners look confused: "ONNX is like a universal file format for AI models — like PDF for documents. OnnxBridge is the tool that converts your model to this format and optimises it for deployment."
-- If experts look bored: "The ONNX graph optimisation passes include: constant folding, common subexpression elimination, operator fusion. For a ResNet-50, fusion of Conv+BN+ReLU reduces latency by roughly 30%. The optimisation graph is available via onnxruntime.backend.run."
+- If beginners look confused: "ONNX is like a universal file format for AI models — like PDF for documents. OnnxBridge is the tool that converts your scikit-learn or LightGBM model to this format and checks the result."
+- If experts look bored: "The ONNX graph optimisation passes include: constant folding, common subexpression elimination, operator fusion. For a ResNet-50, fusing Conv+BN+ReLU reduces latency. You set the level with `graph_optimization_level` on onnxruntime's SessionOptions."
 
 **Transition**: "Once exported, how do we serve it?"
 
@@ -1285,13 +1285,13 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~4 min
 **Talking points**:
 
-- InferenceServer: wrap any model (ONNX, PyTorch, etc.) in a production-ready serving endpoint.
-- Features: batching (combine multiple requests), caching (store frequent results), monitoring (latency, throughput, error rate).
-- Dynamic batching: automatically group concurrent requests into batches. Critical for GPU efficiency.
-- Scaling: horizontal scaling (multiple InferenceServer replicas), vertical scaling (larger GPU).
-- Integration: expose via Nexus REST endpoint or gRPC for high-throughput.
-- If beginners look confused: "InferenceServer is the waiter at a restaurant. It takes orders from multiple customers (requests), groups them into batches for the kitchen (GPU), and returns the results efficiently."
-- If experts look bored: "The batching strategy is a queuing theory problem. Under Poisson arrival, the optimal dynamic batching policy depends on the distribution of request latency requirements. The trade-off: larger batch = higher throughput but higher P99 latency. Set batch size to match your SLA."
+- InferenceServer: loads models from the ModelRegistry and serves predictions from them.
+- Features: predict() for one record, predict_batch() for a list, recently used models kept in memory (cache_size counts models, not results), and the time each prediction took.
+- What it does not do in this version: group separate requests into batches, store repeated results, or report latency percentiles. You add those yourself if you need them.
+- Scaling: horizontal scaling (multiple InferenceServer replicas), vertical scaling (larger machine).
+- Integration: write a Nexus `@app.endpoint` function that calls `await server.predict(...)`, as Exercise 5.8 does. `register_endpoints()` does not work with the installed Nexus.
+- If beginners look confused: "InferenceServer is the waiter at a restaurant. You name the dish (the model) and hand over the order (the features). The waiter fetches the model from the registry and brings back the prediction."
+- If experts look bored: "Dynamic batching, which you would build in front of the server, is a queuing theory problem. Under Poisson arrival, the optimal dynamic batching policy depends on the distribution of request latency requirements. The trade-off: larger batch = higher throughput but higher P99 latency. Set batch size to match your SLA."
 
 **Transition**: "How do we monitor training and diagnose model quality?"
 
@@ -1302,12 +1302,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~4 min
 **Talking points**:
 
-- ModelVisualizer: visual analysis of training runs. Plots loss curves, gradient norms, activation statistics, weight distributions.
-- Integration with TrainingPipeline: automatic logging. No manual code.
-- Key visualisations: (1) train/val loss curves — diagnose overfitting, (2) gradient flow plot — diagnose vanishing/exploding gradients, (3) activation heatmaps — diagnose dead neurons, (4) weight distribution histograms — diagnose initialisation issues.
-- Comparison: overlay multiple runs for hyperparameter comparison.
-- If beginners look confused: "ModelVisualizer shows you the inside of training. Instead of just watching the loss number change, you can see the health of every layer in real time."
-- If experts look bored: "The gradient flow plot (gradient magnitude per layer) is the single most informative diagnostic for deep networks. A healthy network shows roughly uniform gradient magnitude across layers. Exponential decay = vanishing gradients. Exponential growth = exploding gradients."
+- ModelVisualizer: visual analysis of training runs. training_history() draws one line per list of values that you pass in, such as train and validation loss.
+- You collect the values in your training loop. Nothing is logged automatically.
+- Key visualisations: (1) train/val loss curves with training_history() — diagnose overfitting, (2) gradient norm per epoch, also with training_history() — diagnose vanishing/exploding gradients, (3) weight values with histogram() — diagnose initialisation issues.
+- Comparison: pass one list per run to overlay multiple runs for hyperparameter comparison.
+- If beginners look confused: "ModelVisualizer turns the numbers you saved during training into a picture. A curve shows a problem much faster than a list of losses."
+- If experts look bored: "A gradient flow plot (gradient magnitude per layer) is the single most informative diagnostic for deep networks. A healthy network shows roughly uniform gradient magnitude across layers. Exponential decay = vanishing gradients. Exponential growth = exploding gradients."
 
 **Transition**: "Let us wrap up. Module 7 summary by level..."
 
@@ -1334,7 +1334,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Return to the spectrum from Slide 5. Now fill in the DL quadrant.
-- Manual features (M3) → learned shallow features (M4 via ensembles) → learned deep features (M7).
+- Manual features (M2) → learned shallow features (M4: PCA, clustering) → learned deep features (M7).
 - The spectrum is not a ranking. Traditional ML with good features often beats DL on small tabular datasets.
 - "Know where you are on the spectrum for each problem. Choose the right tool."
 - If experts look bored: "The spectrum maps to the bias-variance trade-off and data regime. Manual features = high bias, low variance. Deep models = low bias, high variance. The cross-over point is approximately 10K-100K samples for tabular data."
@@ -1348,8 +1348,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Walk through the mapping: architecture theory → nn.Module → TrainingPipeline; backprop → automatic gradient in TrainingPipeline; parallelism → ZeRO/DDP in TrainingPipeline; export → OnnxBridge; serving → InferenceServer; diagnostics → ModelVisualizer.
-- "Every theory concept from today has a Kailash engine that handles the implementation. Your job is to configure, not implement."
+- Walk through the mapping: training a scikit-learn or LightGBM model → TrainingPipeline; run logging → ExperimentTracker; model stages → ModelRegistry; export → OnnxBridge; serving → InferenceServer; diagnostics → ModelVisualizer.
+- Custom PyTorch architectures, backprop (PyTorch autograd) and parallelism (DDP, ZeRO) stay in PyTorch and its own tools. TrainingPipeline does not handle them.
+- "Where a Kailash engine covers the step, configure it. Where it does not, you now know how to write it."
 - If beginners look confused: "This is the map from what we learned to what to type. Keep it as a reference."
 
 **Transition**: "Now let us set up for the lab..."
@@ -1363,11 +1364,11 @@ Total time: ~180 minutes (3 hours)
 
 - Walk through the three formats: local Python, Jupyter notebook, Google Colab.
 - Data loading: ASCENTDataLoader handles all three automatically.
-- Lab exercises: (1) linear regression → MLP, (2) CNN on image data, (3) embedding extraction and downstream task, (4) full pipeline: TrainingPipeline → OnnxBridge → InferenceServer.
+- Lab exercises: (1) linear regression as a neural network, (2) hidden layers and XOR, (3) activation functions, (4) loss functions and weight initialisation, (5) backpropagation from scratch, (6) optimisers and learning rate schedules, (7) convolution by hand, an image classifier and ONNX export, (8) capstone: TrainingPipeline → ModelRegistry → OnnxBridge → InferenceServer.
 - Encourage pair work. DL debugging is faster with two pairs of eyes.
 - Check: does everyone have their environment set up? Run the setup check cell first.
-- If students have CUDA: "If you have a GPU, set device='cuda'. If not, CPU is fine for the lab exercises — they are designed to run in under 10 minutes."
-- If experts want to go further: "The bonus exercise is training a ResNet with full mixed-precision, gradient clipping, cosine LR schedule, and ModelVisualizer integration."
+- If students ask about a GPU: "You do not need one. CPU is fine for the lab exercises."
+- If experts want to go further: "Try training a small ResNet yourself with mixed precision, gradient clipping and a cosine LR schedule, and plot the losses with ModelVisualizer."
 
 **Transition**: "While you set up, let me give you some discussion questions to think about..."
 
@@ -1378,7 +1379,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~5 min
 **Talking points**:
 
-- Prompt 1: "When would you choose a traditional ML model (M4) over a deep network (M7)? Give three criteria."
+- Prompt 1: "When would you choose a traditional ML model (M3) over a deep network (M7)? Give three criteria."
 - Prompt 2: "Your training loss is 0.02 but validation loss is 0.85. What are the three most likely causes and what do you check first?"
 - Prompt 3: "You need to deploy a model to a mobile phone with a 50ms latency requirement. Walk through your pipeline from training to deployment."
 - Let pairs discuss for 3 minutes before opening to the full room.
@@ -1413,7 +1414,7 @@ Total time: ~180 minutes (3 hours)
 - Module 8 takes the DL foundations from M7 and applies them to text.
 - The transformer is a deep network with a specific architecture: attention mechanisms instead of convolutions.
 - GELU activation (learned in 7.4), LayerNorm (7.10), embeddings (7.12), and AdamW (7.9) all reappear in M8.
-- New engines: AutoMLEngine for text, ModelVisualizer for attention maps.
+- Engines in M8: AutoMLEngine on TF-IDF columns that you build from text, ModelVisualizer to plot attention weights.
 - "Everything from today was not just DL theory. It was the foundation for transformers. M8 is where it pays off."
 - If beginners look excited: "The attention mechanism is the innovation that made BERT and modern language models possible. We will derive it from scratch in M8."
 - If experts are eager: "The transformer can be understood as a graph neural network on a fully-connected graph — a framing that unifies convolution, attention, and message-passing under one theoretical framework."

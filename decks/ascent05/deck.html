@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css">
 
   <!-- Highlight.js -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/styles/github.min.css">
 
   <!-- KaTeX -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
@@ -183,7 +183,7 @@
     <li><strong>Fairness</strong> &mdash; Bias detection, fairness metrics, impossibility theorem</li>
     <li><strong>Orchestration</strong> &mdash; WorkflowBuilder, custom nodes, pipeline patterns</li>
     <li><strong>Persistence</strong> &mdash; DataFlow for experiment logging and model metadata</li>
-    <li><strong>Tuning</strong> &mdash; Bayesian optimisation, Hyperband, multi-objective search</li>
+    <li><strong>Tuning</strong> &mdash; Bayesian optimisation, plus the theory of Hyperband and multi-objective search</li>
     <li><strong>Lifecycle</strong> &mdash; ModelRegistry, staging, shadow deployment, rollback</li>
     <li><strong>Ensembles</strong> &mdash; Stacking, blending, voting with EnsembleEngine</li>
     <li><strong>Production</strong> &mdash; CI/CD for ML, monitoring, serving patterns, testing</li>
@@ -320,7 +320,7 @@
     <strong>Timeline:</strong> Fully applicable from <strong>2 August 2026</strong>. Non-compliance: fines up to &euro;15M or 3% of global turnover. Prohibited practices: up to &euro;35M or 7%.
   </div>
   <aside class="notes">
-    Time: ~2 min. This is not theoretical — it is law. Singapore context: AI Verify framework (MAS) has similar transparency expectations, though currently voluntary. Ask: "How many of you work in regulated industries?"
+    Time: ~2 min. This is not theoretical — it is law. Singapore context: AI Verify framework (IMDA) has similar transparency expectations, though currently voluntary. Ask: "How many of you work in regulated industries?"
   </aside>
 </section>
 
@@ -429,9 +429,9 @@
     <div class="col">
       <h3>Advantages</h3>
       <ul>
-        <li>Handles correlated features correctly</li>
-        <li>Measures true causal importance</li>
-        <li>No bias from any source</li>
+        <li>Shows what a feature adds beyond all the others</li>
+        <li>Measures the effect on real model performance</li>
+        <li>No bias toward high-cardinality features</li>
       </ul>
     </div>
     <div class="col">
@@ -663,7 +663,7 @@
     <div class="annotation">Mean absolute SHAP value across all samples</div>
   </div>
   <div class="callout callout-theory">
-    <strong>Advantage over permutation importance:</strong> SHAP-based global importance is consistent (a feature with higher SHAP values always ranks higher) and additive (global values sum to mean |prediction - average|). Permutation importance has neither property.
+    <strong>Advantage over permutation importance:</strong> SHAP-based global importance is consistent (a feature with higher SHAP values always ranks higher) and its local values are additive (each row's values sum to that prediction minus the average). Permutation importance has neither property.
   </div>
   <aside class="notes">
     Time: ~2 min. This is why SHAP is preferred over permutation importance when you can afford the computation. The consistency property was proved by Lundberg and Lee (2017).
@@ -1032,7 +1032,7 @@
     <span class="katex-display">E_{D(z|A)}[\mathbb{1}_{f(z) = f(x)}] \geq \tau</span>
     <div class="annotation">Anchor A covers a region D(z|A) where the prediction matches with probability &geq; &tau;</div>
   </div>
-  <p>Anchors are more <strong>stable</strong> than LIME (same input always gives same rule) and more <strong>interpretable</strong> than SHAP for non-technical audiences.</p>
+  <p>Anchors are more <strong>stable</strong> than LIME (they give a rule with a stated precision) and more <strong>interpretable</strong> than SHAP for non-technical audiences.</p>
   <aside class="notes">
     Time: ~2 min. Anchors are particularly useful for compliance because they produce human-readable rules. The trade-off: anchors can oversimplify — the "if-then" format cannot capture continuous effects like SHAP values.
   </aside>
@@ -1086,28 +1086,26 @@
   <div class="kailash-bridge">
     <h3>Theory to Engine</h3>
     <div class="theory-to-engine">
-      <span>SHAP values + PDP + ICE + importance</span>
+      <span>SHAP values + importance</span>
       <span class="arrow">&rarr;</span>
-      <span><code>ModelVisualizer</code></span>
+      <span><code>ModelExplainer</code> + <code>ModelVisualizer</code></span>
     </div>
   </div>
-  <pre><code class="language-python">from kailash_ml import ModelVisualizer
+  <pre><code class="language-python">from kailash_ml import ModelExplainer, ModelVisualizer
 
-viz = ModelVisualizer()
+# SHAP values (X: polars DataFrames)
+explainer = ModelExplainer(model, X_train)
+explainer.to_plotly("beeswarm")             # summary plot
+explainer.explain_local(X_test, index=0)    # one prediction
 
-# SHAP summary plot
-viz.shap_summary(model, X_test)
+# Importance stored in the model. If it has none (KNN),
+# add X= and y= to get permutation importance
+ModelVisualizer().feature_importance(model, feature_names)
 
-# SHAP waterfall for one prediction
-viz.shap_waterfall(model, X_test[0])
-
-# ALE plot for a feature
-viz.ale_plot(model, X_test, feature="income")
-
-# Permutation importance
-viz.permutation_importance(model, X_test, y_test)</code></pre>
+# PDP, ICE and ALE plots:
+# not in the Kailash engines of this version</code></pre>
   <aside class="notes">
-    Time: ~2 min. ModelVisualizer wraps SHAP, ALE, PDP, and ICE into a single API. Students do not need to manage the shap library directly — ModelVisualizer handles TreeSHAP vs KernelSHAP selection based on model type.
+    Time: ~2 min. ModelExplainer wraps the shap library: global and local values, and summary, beeswarm and dependence plots. For a waterfall or force plot, call shap directly, as in Exercise 4 of Module 3. ModelVisualizer computes permutation importance only for a model without stored importances or coefficients, such as KNN, and needs X and y for it. For any other model, use scikit-learn. PDP, ICE and ALE are not in the Kailash engines of this version: scikit-learn has PDP and ICE.
   </aside>
 </section>
 
@@ -1431,23 +1429,23 @@ viz.permutation_importance(model, X_test, y_test)</code></pre>
   <pre><code class="language-python">from kailash_ml import ExperimentTracker, ModelRegistry
 
 # Log fairness metrics alongside performance
-tracker = ExperimentTracker()
-tracker.log_metrics({
-    "auc": 0.91,
-    "disparate_impact_ratio": 0.87,
-    "tpr_gap_ethnicity": 0.021,
-    "ece": 0.03,
-})
+tracker = ExperimentTracker(conn)   # conn: an open ConnectionManager
+async with tracker.run("credit_model", run_name="v3") as run:
+    await run.log_metrics({
+        "auc": 0.91, "ece": 0.03,
+        "disparate_impact_ratio": 0.87,
+        "tpr_gap_ethnicity": 0.021,
+    })
+    await run.log_artifact("model_card.md")   # keep the card with the run
 
-# Attach model card to registry entry
-registry = ModelRegistry()
-registry.register(
-    model=model,
-    model_card=model_card,
-    fairness_report=fairness_report,
+# The registry stores the model and its metrics
+registry = ModelRegistry(conn)
+await registry.register_model(
+    "credit_scorer", artifact=pickle.dumps(model),
+    metrics=[MetricSpec("auc", 0.91)],
 )</code></pre>
   <aside class="notes">
-    Time: ~2 min. Fairness is tracked through ExperimentTracker (during development) and ModelRegistry (at deployment). The model card is a first-class artefact in the registry, not a separate document.
+    Time: ~2 min. You calculate the fairness metrics; ExperimentTracker and ModelRegistry store them. The registry has no field for a model card, so save the card as a file and log it as an artifact of the run.
   </aside>
 </section>
 
@@ -1490,25 +1488,25 @@ registry.register(
 <section>
   <h2>Kailash WorkflowBuilder &mdash; Creating Workflows</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash import WorkflowBuilder, PythonCodeNode
+  <pre><code class="language-python">from kailash import WorkflowBuilder
+from kailash.nodes.code import PythonCodeNode
 
-# Create a workflow with the builder pattern
-wf = (
-    WorkflowBuilder("credit_scoring_pipeline")
-    .add_node(PythonCodeNode("load_data", code=load_fn))
-    .add_node(PythonCodeNode("preprocess", code=preprocess_fn))
-    .add_node(PythonCodeNode("train", code=train_fn))
-    .add_node(PythonCodeNode("evaluate", code=evaluate_fn))
-    .connect("load_data", "preprocess")
-    .connect("preprocess", "train")
-    .connect("train", "evaluate")
-    .build()
-)</code></pre>
+wf = WorkflowBuilder()
+
+# Each step is a function of yours: plain data in, plain data out
+for step in [load_data, preprocess, train, evaluate]:
+    wf.add_node_instance(PythonCodeNode.from_function(step), step.__name__)
+
+# from node, its output, to node, its input
+wf.add_connection("load_data", "result", "preprocess", "data")
+wf.add_connection("preprocess", "result", "train", "data")
+wf.add_connection("train", "result", "evaluate", "model")
+workflow = wf.build(name="credit_scoring_pipeline")</code></pre>
   <div class="callout callout-kailash">
-    <strong>Builder pattern:</strong> Chain methods to construct the workflow. <code>.build()</code> validates the graph and returns an executable workflow object.
+    <strong>Three steps:</strong> add the nodes, connect them, call <code>.build()</code>. Nodes pass plain data such as numbers, lists and dictionaries: pass a file path, not a DataFrame or a trained model.
   </div>
   <aside class="notes">
-    Time: ~3 min. This is the first time students see WorkflowBuilder. Walk through line by line. Each node is a unit of work. Connections define data flow. The .build() call validates that there are no cycles (for acyclic workflows) and that all ports match.
+    Time: ~3 min. This is the first time students see WorkflowBuilder. Walk through line by line. Each node is a unit of work. Connections define data flow. .build() returns the workflow; the runtime checks it, for example for cycles, before it runs. Module 3, Exercise 5 writes the code of each node as a string instead. Such code can import only a short list of modules. From its first run it also limits the memory of the whole program to 512 MB on Linux and Colab, which is too little for ML libraries. Exercise 3.5 switches this off with set_security_config(SecurityConfig(memory_limit=0)). Nodes made with from_function do not set this limit.
   </aside>
 </section>
 
@@ -1520,15 +1518,15 @@ wf = (
     <thead><tr><th>Node</th><th>Purpose</th><th>Example</th></tr></thead>
     <tbody>
       <tr><td><code>PythonCodeNode</code></td><td>Execute Python function</td><td>Data loading, feature engineering</td></tr>
-      <tr><td><code>ConditionalNode</code></td><td>Branch based on condition</td><td>If AUC > 0.9, deploy; else, retrain</td></tr>
-      <tr><td><code>TransformNode</code></td><td>Data transformation</td><td>Apply preprocessing pipeline</td></tr>
-      <tr><td><code>AINode</code></td><td>LLM-powered processing</td><td>Generate model documentation</td></tr>
-      <tr><td><code>DatabaseNode</code></td><td>DataFlow operations</td><td>Store results, query history</td></tr>
+      <tr><td><code>SwitchNode</code></td><td>Branch based on condition</td><td>If AUC > 0.9, deploy; else, retrain</td></tr>
+      <tr><td><code>DataTransformer</code></td><td>Data transformation</td><td>Change the records in a list</td></tr>
+      <tr><td><code>LLMAgentNode</code></td><td>LLM-powered processing</td><td>Generate model documentation</td></tr>
+      <tr><td><code>SQLDatabaseNode</code></td><td>Database queries</td><td>Store results, query history</td></tr>
     </tbody>
   </table>
-  <p>Kailash provides 140+ built-in nodes. You can also create <strong>custom nodes</strong> for domain-specific logic.</p>
+  <p>Kailash provides more than 100 built-in nodes. You can also create <strong>custom nodes</strong> for domain-specific logic.</p>
   <aside class="notes">
-    Time: ~2 min. Students only need to know PythonCodeNode and ConditionalNode for this module. The full node catalogue is in the SDK documentation. The 140+ number includes AI, API, file, logic, monitoring, and transform nodes.
+    Time: ~2 min. Students only need to know PythonCodeNode and SwitchNode for this module. The full node catalogue is in the SDK documentation. The built-in nodes cover API, file, logic, monitoring, and transform tasks; LLMAgentNode comes with kailash-kaizen.
   </aside>
 </section>
 
@@ -1537,18 +1535,16 @@ wf = (
   <h2>Connections &mdash; Data Flow Between Nodes</h2>
   <span class="marker marker-theory">Theory</span>
   <p>Connections define how data moves between nodes. Each node has <strong>input ports</strong> and <strong>output ports</strong>:</p>
-  <pre><code class="language-python"># Simple connection: output of node A feeds into input of node B
-wf.connect("load_data", "preprocess")
+  <pre><code class="language-python"># One output to one input
+wf.add_connection("load_data", "result", "preprocess", "data")
 
-# Named ports: specify which output goes to which input
-wf.connect("preprocess", "train",
-           source_port="features",
-           target_port="X_train")
-wf.connect("preprocess", "train",
-           source_port="labels",
-           target_port="y_train")</code></pre>
+# One key of a result: write result.key
+wf.add_connection("preprocess", "result.train_path",
+                  "train", "train_path")
+wf.add_connection("preprocess", "result.test_path",
+                  "evaluate", "test_path")</code></pre>
   <div class="callout callout-theory">
-    <strong>Under the hood:</strong> Connections form a Directed Acyclic Graph (DAG). The runtime topologically sorts the graph and executes nodes in dependency order, parallelising independent branches.
+    <strong>Under the hood:</strong> Connections form a Directed Acyclic Graph (DAG). The runtime topologically sorts the graph and executes nodes in dependency order. <code>LocalRuntime</code> runs them one after another.
   </div>
   <aside class="notes">
     Time: ~2 min. Named ports matter when a node produces multiple outputs. For example, a preprocessing node might output both features and labels. Without named ports, the runtime would not know which output goes where.
@@ -1559,86 +1555,77 @@ wf.connect("preprocess", "train",
 <section>
   <h2>Custom Nodes</h2>
   <span class="marker marker-theory">Theory</span>
-  <pre><code class="language-python">from kailash import Node, register_node
+  <pre><code class="language-python">from kailash.nodes.base import Node, NodeParameter, register_node
 
-@register_node("fairness_audit")
+@register_node()
 class FairnessAuditNode(Node):
-    """Compute fairness metrics and flag violations."""
+    """Compute the disparate impact ratio and flag violations."""
 
-    async def process(self, inputs: dict) -> dict:
-        model = inputs["model"]
-        X_test = inputs["X_test"]
-        y_test = inputs["y_test"]
-        protected = inputs["protected_attribute"]
+    def get_parameters(self):          # the inputs this node accepts
+        return {name: NodeParameter(name=name, type=list, required=True)
+                for name in ("predictions", "group")}
 
-        predictions = model.predict(X_test)
+    def run(self, **inputs) -&gt; dict:
+        rates = []
+        for g in (0, 1):
+            p = [y for y, a in zip(inputs["predictions"], inputs["group"])
+                 if a == g]
+            rates.append(sum(p) / len(p))
+        ratio = min(rates) / max(rates)
+        return {"disparate_impact": ratio, "passes_80_rule": ratio &gt;= 0.8}
 
-        # Compute disparate impact
-        group_0 = predictions[protected == 0].mean()
-        group_1 = predictions[protected == 1].mean()
-        di_ratio = min(group_0, group_1) / max(group_0, group_1)
-
-        return {
-            "disparate_impact": di_ratio,
-            "passes_80_rule": di_ratio >= 0.8,
-            "predictions": predictions,
-        }</code></pre>
+wf.add_node("FairnessAuditNode", "audit", {})
+wf.add_connection("evaluate", "result.predictions", "audit", "predictions")
+wf.add_connection("evaluate", "result.group", "audit", "group")</code></pre>
   <aside class="notes">
-    Time: ~3 min. Custom nodes let you encode domain logic into reusable pipeline components. The @register_node decorator makes the node discoverable by WorkflowBuilder. The process() method is async — it receives inputs and returns outputs. Error handling is built into the Node base class.
+    Time: ~3 min. Custom nodes let you encode domain logic into reusable pipeline components. The @register_node() decorator lets add_node() find the node by its class name. get_parameters() declares the inputs. run() receives them as keyword arguments and returns a dictionary. For async work, extend AsyncNode and write async_run().
   </aside>
 </section>
 
-<!-- SLIDE 69: ConditionalNode — Branching -->
+<!-- SLIDE 69: SwitchNode — Branching -->
 <section>
-  <h2>ConditionalNode &mdash; Branching Logic</h2>
+  <h2>SwitchNode &mdash; Branching Logic</h2>
   <span class="marker marker-theory">Theory</span>
-  <pre><code class="language-python">from kailash import ConditionalNode
+  <pre><code class="language-python"># Branch on the model's AUC. evaluate() returns {"auc": ...}
+wf = WorkflowBuilder()
+for step in [train, evaluate, deploy, retrain]:
+    wf.add_node_instance(PythonCodeNode.from_function(step), step.__name__)
+wf.add_node("SwitchNode", "check_quality", {
+    "condition_field": "auc", "operator": "&gt;", "value": 0.9,
+})
 
-# Branch based on model performance
-wf = (
-    WorkflowBuilder("train_and_deploy")
-    .add_node(PythonCodeNode("train", code=train_fn))
-    .add_node(PythonCodeNode("evaluate", code=eval_fn))
-    .add_node(ConditionalNode("check_quality",
-        condition=lambda ctx: ctx["auc"] > 0.9))
-    .add_node(PythonCodeNode("deploy", code=deploy_fn))
-    .add_node(PythonCodeNode("retrain", code=retrain_fn))
-    .connect("train", "evaluate")
-    .connect("evaluate", "check_quality")
-    .connect("check_quality", "deploy", branch="true")
-    .connect("check_quality", "retrain", branch="false")
-    .build()
-)</code></pre>
+wf.add_connection("train", "result", "evaluate", "model")
+wf.add_connection("evaluate", "result", "check_quality", "input_data")
+wf.add_connection("check_quality", "true_output", "deploy", "report")
+wf.add_connection("check_quality", "false_output", "retrain", "report")
+workflow = wf.build(name="train_and_deploy")</code></pre>
   <div class="callout callout-kailash">
-    <strong>Pattern:</strong> ConditionalNode evaluates a condition and routes execution to the "true" or "false" branch. This enables quality gates in your pipeline.
+    <strong>Pattern:</strong> SwitchNode compares one field with a value and sends the data to <code>true_output</code> or <code>false_output</code>. The other branch does not run. This enables quality gates in your pipeline.
   </div>
   <aside class="notes">
-    Time: ~2 min. This is the most common pattern: train, evaluate, and only deploy if the model meets quality thresholds. The condition can be any Python callable. In production, you would also add fairness checks in the condition.
+    Time: ~2 min. This is the most common pattern: train, evaluate, and only deploy if the model meets quality thresholds. The condition is one field, one operator and one value. To check several things, let evaluate() return one field such as passed, and test that field.
   </aside>
 </section>
 
 <!-- SLIDE 70: Advanced Patterns — Parallel Execution -->
 <section>
-  <h2>Advanced Patterns &mdash; Parallel Execution</h2>
+  <h2>Advanced Patterns &mdash; Independent Branches</h2>
   <span class="marker marker-theory">Theory</span>
-  <pre><code class="language-python"># Independent branches execute in parallel
-wf = (
-    WorkflowBuilder("feature_engineering")
-    .add_node(PythonCodeNode("load", code=load_fn))
-    .add_node(PythonCodeNode("numeric_features", code=numeric_fn))
-    .add_node(PythonCodeNode("text_features", code=text_fn))
-    .add_node(PythonCodeNode("merge", code=merge_fn))
-    .connect("load", "numeric_features")
-    .connect("load", "text_features")      # Fork
-    .connect("numeric_features", "merge")
-    .connect("text_features", "merge")      # Join
-    .build()
-)</code></pre>
+  <pre><code class="language-python"># Two branches that do not depend on each other
+wf = WorkflowBuilder()
+for step in [load, numeric_features, text_features, merge]:
+    wf.add_node_instance(PythonCodeNode.from_function(step), step.__name__)
+
+wf.add_connection("load", "result", "numeric_features", "data")
+wf.add_connection("load", "result", "text_features", "data")      # Fork
+wf.add_connection("numeric_features", "result", "merge", "numeric")
+wf.add_connection("text_features", "result", "merge", "text")     # Join
+workflow = wf.build(name="feature_engineering")</code></pre>
   <div class="callout callout-theory">
-    <strong>The runtime detects parallelism automatically.</strong> Because "numeric_features" and "text_features" have no dependency on each other, they execute concurrently. The "merge" node waits for both to complete (barrier synchronisation).
+    <strong>The graph shows what could run in parallel.</strong> "numeric_features" and "text_features" do not depend on each other. <code>LocalRuntime</code> still runs them one after the other. The "merge" node runs when both are finished.
   </div>
   <aside class="notes">
-    Time: ~2 min. Fork-join parallelism is the most common pattern. It is especially useful for feature engineering where different feature groups are independent. The runtime handles all the synchronisation — you just declare the graph.
+    Time: ~2 min. Fork-join is a common pattern. It is especially useful for feature engineering where different feature groups are independent. You declare the graph and the runtime finds the order. To save time on slow steps, use the parallelism inside a library, such as n_jobs in scikit-learn.
   </aside>
 </section>
 
@@ -1646,27 +1633,25 @@ wf = (
 <section>
   <h2>Sub-Workflows &mdash; Composable Pipelines</h2>
   <span class="marker marker-theory">Theory</span>
-  <pre><code class="language-python"># Build reusable sub-workflows
-preprocessing_wf = (
-    WorkflowBuilder("preprocessing")
-    .add_node(PythonCodeNode("clean", code=clean_fn))
-    .add_node(PythonCodeNode("encode", code=encode_fn))
-    .add_node(PythonCodeNode("scale", code=scale_fn))
-    .connect("clean", "encode")
-    .connect("encode", "scale")
-    .build()
+  <pre><code class="language-python">from kailash.nodes.logic import WorkflowNode
+
+# Build a reusable sub-workflow
+pre = WorkflowBuilder()
+for step in [clean, encode]:
+    pre.add_node_instance(PythonCodeNode.from_function(step), step.__name__)
+pre.add_connection("clean", "result", "encode", "data")
+
+# Wrap it as one node: name its input and its output
+preprocess = WorkflowNode(
+    workflow=pre.build(name="preprocessing"),
+    input_mapping={"data": {"node": "clean", "parameter": "data"}},
+    output_mapping={"features": {"node": "encode", "output": "result"}},
 )
 
-# Compose into a larger workflow
-full_wf = (
-    WorkflowBuilder("full_pipeline")
-    .add_node(PythonCodeNode("load", code=load_fn))
-    .add_workflow(preprocessing_wf, name="preprocess")
-    .add_node(PythonCodeNode("train", code=train_fn))
-    .connect("load", "preprocess")
-    .connect("preprocess", "train")
-    .build()
-)</code></pre>
+# Use it in a larger workflow that has "load" and "train" nodes
+full.add_node_instance(preprocess, "preprocess")
+full.add_connection("load", "result", "preprocess", "data")
+full.add_connection("preprocess", "features", "train", "data")</code></pre>
   <aside class="notes">
     Time: ~2 min. Sub-workflows enable code reuse. A preprocessing pipeline can be defined once and reused across training, inference, and monitoring workflows. This is the same principle as function composition in programming.
   </aside>
@@ -1678,35 +1663,34 @@ full_wf = (
   <span class="marker marker-foundations">Foundations</span>
   <pre><code class="language-python">from kailash import LocalRuntime
 
-runtime = LocalRuntime()
-
 # Execute the workflow
-result = await runtime.execute(workflow)
+with LocalRuntime() as runtime:
+    results, run_id = runtime.execute(workflow)
 
-# Access outputs
-print(result["evaluate"]["auc"])
-print(result["evaluate"]["fairness_report"])</code></pre>
+# Access outputs: results[node][output]
+print(results["evaluate"]["result"]["auc"])
+print(results["audit"]["disparate_impact"])</code></pre>
   <div class="columns">
     <div class="col">
       <h3>What the runtime does</h3>
       <ul>
-        <li>Topological sort of the DAG</li>
-        <li>Parallel execution of independent nodes</li>
-        <li>Error propagation and retry logic</li>
-        <li>Execution logging and timing</li>
+        <li>Checks the workflow and sorts the nodes</li>
+        <li>Runs the nodes one after another</li>
+        <li>Reports the node that failed</li>
+        <li>Returns the outputs of every node</li>
       </ul>
     </div>
     <div class="col">
       <h3>Caching</h3>
       <ul>
-        <li>Results cached by input hash</li>
-        <li>Re-run only changed nodes</li>
-        <li>Speeds up iterative development</li>
+        <li>Results are not cached</li>
+        <li>Every run executes every node</li>
+        <li>Save slow results to a file yourself</li>
       </ul>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. LocalRuntime is for development and small-scale production. For large-scale deployment, Kailash integrates with distributed runtimes. The caching is content-addressable — same inputs always produce same outputs (deterministic execution).
+    Time: ~2 min. LocalRuntime is for development and small-scale production. execute() is a normal call, without await. If the last node of a branch fails, the run can still finish: then its entry in results contains "failed": True, so check the results.
   </aside>
 </section>
 
@@ -1744,18 +1728,18 @@ print(result["evaluate"]["fairness_report"])</code></pre>
   <table>
     <thead><tr><th>Aspect</th><th>Kailash WorkflowBuilder</th><th>Traditional Orchestrators</th></tr></thead>
     <tbody>
-      <tr><td>Configuration</td><td>Python builder pattern</td><td>YAML/JSON definitions</td></tr>
-      <tr><td>Node ecosystem</td><td>140+ built-in, custom via <code>@register_node</code></td><td>Operator libraries</td></tr>
-      <tr><td>Execution</td><td>Async-native, parallel branches</td><td>DAG scheduling</td></tr>
+      <tr><td>Configuration</td><td>Python builder pattern</td><td>Python, YAML or JSON definitions</td></tr>
+      <tr><td>Node ecosystem</td><td>100+ built-in, custom via <code>@register_node</code></td><td>Operator libraries</td></tr>
+      <tr><td>Execution</td><td>Dependency order, inside your program</td><td>DAG scheduling</td></tr>
       <tr><td>ML integration</td><td>Native (same SDK for training + orchestration)</td><td>Plugin-based</td></tr>
       <tr><td>Scope</td><td>Data + ML + AI + governance in one SDK</td><td>Orchestration only</td></tr>
     </tbody>
   </table>
   <div class="callout callout-advanced">
-    <strong>Kailash&rsquo;s approach:</strong> Orchestration is not a separate tool &mdash; it is part of the same SDK that trains models, serves predictions, and governs access. This eliminates the "glue code" that connects separate tools.
+    <strong>Kailash&rsquo;s approach:</strong> Orchestration is not a separate tool &mdash; it is part of the same SDK that trains models, serves predictions, and governs access. You still write the small functions that call the engines from the nodes.
   </div>
   <aside class="notes">
-    Time: ~2 min. Advanced comparison for experienced practitioners. The key differentiator is integration: with traditional tools (Airflow, Prefect, Dagster), you write glue code between the orchestrator and your ML libraries. Kailash eliminates this because training, serving, and orchestration share the same runtime.
+    Time: ~2 min. Advanced comparison for experienced practitioners. The difference is packaging: here the orchestrator and the ML engines come from the same SDK. Orchestrators that run as a service also offer schedules, retries and a dashboard. WorkflowBuilder does not schedule anything: start it from cron or from your own program.
   </aside>
 </section>
 
@@ -1771,24 +1755,21 @@ print(result["evaluate"]["fairness_report"])</code></pre>
       <span><code>WorkflowBuilder</code> + <code>LocalRuntime</code></span>
     </div>
   </div>
-  <pre><code class="language-python">from kailash import WorkflowBuilder, LocalRuntime, PythonCodeNode
+  <pre><code class="language-python">from kailash import WorkflowBuilder, LocalRuntime
+from kailash.nodes.code import PythonCodeNode
 
-wf = (
-    WorkflowBuilder("ml_pipeline")
-    .add_node(PythonCodeNode("load", code=load_data))
-    .add_node(PythonCodeNode("features", code=engineer_features))
-    .add_node(PythonCodeNode("train", code=train_model))
-    .add_node(PythonCodeNode("evaluate", code=evaluate_model))
-    .connect("load", "features")
-    .connect("features", "train")
-    .connect("train", "evaluate")
-    .build()
-)
+wf = WorkflowBuilder()
+steps = [load_data, engineer_features, train_model, evaluate_model]
+for step in steps:
+    wf.add_node_instance(PythonCodeNode.from_function(step), step.__name__)
+for a, b in zip(steps, steps[1:]):
+    wf.add_connection(a.__name__, "result", b.__name__, "data")
 
-runtime = LocalRuntime()
-result = await runtime.execute(wf)</code></pre>
+with LocalRuntime() as runtime:
+    results, run_id = runtime.execute(
+        wf.build(name="ml_pipeline"))</code></pre>
   <aside class="notes">
-    Time: ~2 min. This is the complete pattern: define nodes, connect them, build the workflow, execute with runtime. Students will extend this pattern in the lab to add fairness auditing and drift monitoring nodes.
+    Time: ~2 min. This is the complete pattern: define nodes, connect them, build the workflow, execute with runtime. Module 3, Exercise 5 practises this pattern with four small nodes.
   </aside>
 </section>
 
@@ -1831,22 +1812,28 @@ result = await runtime.execute(wf)</code></pre>
 <section>
   <h2>DataFlow &mdash; Defining Database Models</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash_dataflow import db, field
+  <pre><code class="language-python">from dataflow import DataFlow
+
+# SQLite needs the full path of the file
+path = os.path.abspath("ml_experiments.db")
+db = DataFlow(f"sqlite:///{path}")
 
 @db.model
 class Experiment:
-    name: str = field(description="Experiment name")
-    model_type: str = field(description="Algorithm used")
-    hyperparams: dict = field(description="Hyperparameter configuration")
-    auc: float = field(description="AUC-ROC score")
-    f1: float = field(description="F1 score")
-    fairness_di: float = field(description="Disparate impact ratio")
-    created_at: str = field(description="Timestamp")</code></pre>
+    id: int
+    name: str              # Experiment name
+    model_type: str        # Algorithm used
+    hyperparams: str       # Hyperparameters, as JSON text
+    auc: float
+    f1: float
+    fairness_di: float     # Disparate impact ratio
+
+await db.initialize()</code></pre>
   <div class="callout callout-kailash">
-    <strong>Zero-config:</strong> DataFlow auto-generates the database table, CRUD operations, and API endpoints from this model definition. No SQL, no migrations, no boilerplate.
+    <strong>Zero-config:</strong> DataFlow generates the database table and the CRUD operations from this model definition. No SQL, no boilerplate.
   </div>
   <aside class="notes">
-    Time: ~3 min. DataFlow is Kailash's database abstraction. The @db.model decorator converts a Python class into a full database model. field() adds metadata and constraints. Students do not write SQL.
+    Time: ~3 min. DataFlow is Kailash's database abstraction. The @db.model decorator converts a Python class into a full database model. The type annotations become columns, and DataFlow adds created_at and updated_at. Students do not write SQL.
   </aside>
 </section>
 
@@ -1855,30 +1842,27 @@ class Experiment:
   <h2>DataFlow &mdash; CRUD Operations</h2>
   <span class="marker marker-foundations">Foundations</span>
   <pre><code class="language-python"># Create
-experiment = await db.express.create(Experiment, {
+await db.express.create("Experiment", {
     "name": "xgboost_v3",
     "model_type": "XGBoost",
-    "hyperparams": {"max_depth": 6, "lr": 0.1},
+    "hyperparams": json.dumps({"max_depth": 6, "lr": 0.1}),
     "auc": 0.91,
     "f1": 0.78,
     "fairness_di": 0.87,
 })
-
-# List (with filtering)
-results = await db.express.list(Experiment,
-    filters={"model_type": "XGBoost"},
-    order_by="-auc",  # Descending
+# List (with filtering). Each row is a dictionary
+results = await db.express.list(
+    "Experiment", {"model_type": "XGBoost"},
+    order_by=["-auc"],  # a list; "-" means descending
     limit=10)
-
 # Get by ID
-exp = await db.express.get(Experiment, id=experiment.id)
-
+exp_id = str(results[0]["id"])   # create() does not return the ID
+exp = await db.express.read("Experiment", exp_id)
 # Update
-await db.express.update(Experiment, id=experiment.id,
-    data={"auc": 0.93})
-
+await db.express.update(
+    "Experiment", exp_id, {"auc": 0.93})
 # Delete
-await db.express.delete(Experiment, id=experiment.id)</code></pre>
+await db.express.delete("Experiment", exp_id)</code></pre>
   <aside class="notes">
     Time: ~3 min. Walk through each CRUD operation. Note the async/await pattern — DataFlow is async-native for non-blocking I/O. The filtering, ordering, and pagination are all built in. No raw SQL needed.
   </aside>
@@ -1914,17 +1898,17 @@ await db.express.delete(Experiment, id=experiment.id)</code></pre>
   <div class="callout callout-foundations">
     <strong>Analogy:</strong> You are cooking dinner. While the pasta boils (I/O wait), you can chop vegetables (other work). Async means: "start the task, do something else, come back when it is ready." Without async, you stare at the pot.
   </div>
-  <pre><code class="language-python"># Synchronous (blocking) — stares at the pot
-result1 = db.express.get(Experiment, id=1)  # Wait...
-result2 = db.express.get(Experiment, id=2)  # Wait...
+  <pre><code class="language-python"># One after the other — stares at the pot
+result1 = await db.express.read("Experiment", "1")
+result2 = await db.express.read("Experiment", "2")
 
-# Asynchronous (non-blocking) — chops vegetables while waiting
+# Together — chops vegetables while waiting
 result1, result2 = await asyncio.gather(
-    db.express.get(Experiment, id=1),
-    db.express.get(Experiment, id=2),
-)  # Both run concurrently!</code></pre>
+    db.express.read("Experiment", "1"),
+    db.express.read("Experiment", "2"),
+)  # Both waits overlap</code></pre>
   <aside class="notes">
-    Time: ~3 min. Many students find async confusing. Use the cooking analogy extensively. The key point: async does not make individual operations faster — it makes the TOTAL time shorter by overlapping waits. Kailash is async-native because ML systems do a lot of I/O (database reads, model loading, API calls).
+    Time: ~3 min. Many students find async confusing. Use the cooking analogy extensively. The key point: async does not make individual operations faster — it makes the TOTAL time shorter by overlapping waits. The Kailash engines that use a database are async because ML systems do a lot of I/O (database reads, API calls).
   </aside>
 </section>
 
@@ -1933,23 +1917,24 @@ result1, result2 = await asyncio.gather(
   <h2>Connection Pools</h2>
   <span class="marker marker-theory">Theory</span>
   <p>Creating a new database connection for every query is slow. A <strong>connection pool</strong> pre-creates connections and reuses them.</p>
-  <pre><code class="language-python">from kailash_dataflow import ConnectionManager
+  <pre><code class="language-python">from dataflow import DataFlow
 
-# ConnectionManager handles pooling automatically
-cm = ConnectionManager(
-    database_url="sqlite:///ml_experiments.db",
-    pool_size=5,        # Keep 5 connections ready
-    max_overflow=10,    # Allow up to 10 more under load
+# DataFlow keeps the connections in a pool for you
+db = DataFlow(
+    os.environ["DATABASE_URL"],   # for example a PostgreSQL address
+    pool_size=5,          # Keep up to 5 connections open
+    max_overflow=10,      # Allow up to 10 more under load
 )
+# Define your @db.model classes here, as before. Then:
+await db.initialize()
 
-# Use the connection manager
-async with cm.session() as session:
-    experiments = await session.query(Experiment).all()</code></pre>
+experiments = await db.express.list("Experiment")
+db.close()                # at the end of the program</code></pre>
   <div class="callout callout-theory">
     <strong>Why pools matter:</strong> Connection creation takes ~50-200ms (TCP handshake, auth, TLS). A pool amortises this cost across thousands of queries. Without pooling, a monitoring pipeline checking 100 models would spend 10+ seconds just on connections.
   </div>
   <aside class="notes">
-    Time: ~2 min. Connection pools are a production essential. The ConnectionManager handles pool lifecycle, connection health checks, and automatic reconnection. Students will use it in the lab but do not need to configure it from scratch.
+    Time: ~2 min. Connection pools are a production essential. The exercises use SQLite, a file on your own computer, so they keep the default pool settings. The ML engines, such as ModelRegistry, use a separate class, ConnectionManager(url), which has no pool settings.
   </aside>
 </section>
 
@@ -1958,24 +1943,22 @@ async with cm.session() as session:
   <h2>Query Patterns for ML</h2>
   <span class="marker marker-theory">Theory</span>
   <pre><code class="language-python"># Find best model by AUC
-best = await db.express.list(Experiment,
-    filters={"model_type": "XGBoost"},
-    order_by="-auc",
-    limit=1)
+best = await db.express.list(
+    "Experiment", {"model_type": "XGBoost"},
+    order_by=["-auc"], limit=1)
 
-# Aggregate: average AUC by model type
-from kailash_dataflow import aggregate
-avg_auc = await aggregate(Experiment,
-    group_by="model_type",
-    metrics={"auc": "avg", "f1": "avg"})
+# Aggregate in Polars: average AUC by model type
+rows = await db.express.list("Experiment", limit=1000)
+avg_auc = (pl.DataFrame(rows)
+           .group_by("model_type")
+           .agg(pl.mean("auc", "f1")))
 
-# Join: experiments with their predictions
-predictions = await db.express.list(Prediction,
-    filters={"model_version": best[0].id},
-    order_by="-created_at",
-    limit=1000)</code></pre>
+# Related rows: a second query with the ID from the first
+predictions = await db.express.list(
+    "Prediction", {"experiment_id": best[0]["id"]},
+    order_by=["-created_at"], limit=1000)</code></pre>
   <aside class="notes">
-    Time: ~2 min. These are the query patterns students will use most often. Filtering finds specific experiments. Aggregation compares model types. Joining connects experiments to their predictions for monitoring. All are built into DataFlow — no raw SQL.
+    Time: ~2 min. These are the query patterns students will use most often. Filtering finds specific experiments. Aggregation compares model types: read the rows, then group them in Polars. A second query connects experiments to their predictions for monitoring. No raw SQL needed.
   </aside>
 </section>
 
@@ -2010,10 +1993,10 @@ predictions = await db.express.list(Prediction,
     <div class="theory-to-engine">
       <span>Database models + CRUD + async + pooling</span>
       <span class="arrow">&rarr;</span>
-      <span><code>DataFlow</code> (<code>@db.model</code>, <code>db.express</code>, <code>ConnectionManager</code>)</span>
+      <span><code>DataFlow</code> (<code>@db.model</code>, <code>db.express</code>)</span>
     </div>
   </div>
-  <p>DataFlow provides zero-config persistence for the entire ML lifecycle:</p>
+  <p>Define a table for each thing you want to keep, for example:</p>
   <ul>
     <li><strong>Experiments</strong> &mdash; log parameters, metrics, artefacts</li>
     <li><strong>Models</strong> &mdash; version, stage, signature, metadata</li>
@@ -2021,7 +2004,7 @@ predictions = await db.express.list(Prediction,
     <li><strong>Drift</strong> &mdash; alerts and metrics stored for audit trail</li>
   </ul>
   <aside class="notes">
-    Time: ~2 min. DataFlow is the persistence layer that underpins all Kailash engines. ExperimentTracker stores to DataFlow. ModelRegistry stores to DataFlow. DriftMonitor stores to DataFlow. Understanding DataFlow means understanding how everything connects.
+    Time: ~2 min. DataFlow is for your own tables. ExperimentTracker, ModelRegistry and DriftMonitor do not use it: they create their own tables through a ConnectionManager. Both can point to the same database.
   </aside>
 </section>
 
@@ -2317,7 +2300,8 @@ predictions = await db.express.list(Prediction,
   <h2>Kailash HyperparameterSearch</h2>
   <span class="marker marker-foundations">Foundations</span>
   <pre><code class="language-python">from kailash_ml import HyperparameterSearch
-from kailash_ml.tuning import SearchSpace, SearchConfig, ParamDistribution
+from kailash_ml.engines.hyperparameter_search import (
+    ParamDistribution, SearchConfig, SearchSpace)
 
 space = SearchSpace([
     ParamDistribution("learning_rate", "log_uniform", low=1e-4, high=0.3),
@@ -2325,18 +2309,17 @@ space = SearchSpace([
     ParamDistribution("n_estimators", "int_uniform", low=100, high=1000),
     ParamDistribution("subsample", "uniform", low=0.6, high=1.0),
 ])
-
 config = SearchConfig(
-    algorithm="bayesian",  # or "random", "hyperband"
+    strategy="bayesian",  # or "grid", "random", "successive_halving"
     n_trials=50,
-    objective="auc",
-    cv_folds=5,
+    metric_to_optimize="auc", direction="maximize",
 )
-
-search = HyperparameterSearch(space=space, config=config)
-best_params = await search.fit(X_train, y_train)</code></pre>
+search = HyperparameterSearch(pipeline)      # a TrainingPipeline
+result = await search.search(
+    df, schema, base_model_spec, space, config, eval_spec, "credit_hpo")
+print(result.best_params, result.best_metrics)</code></pre>
   <aside class="notes">
-    Time: ~3 min. This is the complete API. SearchSpace defines what to search over. SearchConfig defines how to search. ParamDistribution supports uniform, log_uniform, int_uniform, and categorical. log_uniform is important for learning_rate because the search should be uniform on the log scale.
+    Time: ~3 min. This is the complete API. strategy="bayesian" uses Optuna, whose default surrogate is TPE, not a GP. SearchSpace defines what to search over. SearchConfig defines how to search. ParamDistribution supports uniform, log_uniform, int_uniform, and categorical. log_uniform is important for learning_rate because the search should be uniform on the log scale.
   </aside>
 </section>
 
@@ -2345,12 +2328,12 @@ best_params = await search.fit(X_train, y_train)</code></pre>
   <h2>Multi-Objective Search</h2>
   <span class="marker marker-theory">Theory</span>
   <p>Sometimes you want to optimise <strong>multiple objectives simultaneously</strong>:</p>
-  <pre><code class="language-python">config = SearchConfig(
-    algorithm="bayesian",
-    n_trials=100,
-    objectives=["auc", "inference_latency_ms"],
-    directions=["maximize", "minimize"],  # Pareto front
-)</code></pre>
+  <pre><code class="language-python"># HyperparameterSearch optimises one metric: use Optuna directly
+study = optuna.create_study(
+    directions=["maximize", "minimize"],  # AUC, latency
+)
+study.optimize(objective, n_trials=100)   # returns (auc, latency_ms)
+study.best_trials                         # the Pareto front</code></pre>
   <div class="callout callout-theory">
     <strong>Pareto front:</strong> No single best configuration exists. Instead, you get a set of <em>Pareto-optimal</em> solutions where improving one objective requires worsening another. The final choice is a business decision: how much accuracy are you willing to trade for lower latency?
   </div>
@@ -2366,7 +2349,7 @@ best_params = await search.fit(X_train, y_train)</code></pre>
   <div class="kailash-bridge">
     <h3>Theory to Engine</h3>
     <div class="theory-to-engine">
-      <span>Grid / Random / Bayesian / Hyperband</span>
+      <span>Grid / Random / Bayesian / Successive Halving</span>
       <span class="arrow">&rarr;</span>
       <span><code>HyperparameterSearch</code></span>
     </div>
@@ -2375,15 +2358,15 @@ best_params = await search.fit(X_train, y_train)</code></pre>
     <thead><tr><th>Theory Concept</th><th>Kailash API</th></tr></thead>
     <tbody>
       <tr><td>Search space definition</td><td><code>SearchSpace</code> + <code>ParamDistribution</code></td></tr>
-      <tr><td>Search algorithm selection</td><td><code>SearchConfig(algorithm=...)</code></td></tr>
-      <tr><td>Bayesian surrogate (GP)</td><td><code>algorithm="bayesian"</code></td></tr>
-      <tr><td>Successive halving</td><td><code>algorithm="hyperband"</code></td></tr>
-      <tr><td>Multi-objective Pareto</td><td><code>objectives=[...], directions=[...]</code></td></tr>
-      <tr><td>Cross-validation</td><td><code>cv_folds=5</code></td></tr>
+      <tr><td>Search algorithm selection</td><td><code>SearchConfig(strategy=...)</code></td></tr>
+      <tr><td>Bayesian surrogate (Optuna: TPE)</td><td><code>strategy="bayesian"</code></td></tr>
+      <tr><td>Successive halving</td><td><code>strategy="successive_halving"</code></td></tr>
+      <tr><td>Multi-objective Pareto</td><td>Not included: use <code>optuna</code> directly</td></tr>
+      <tr><td>Cross-validation</td><td>Not included: use scikit-learn's <code>cross_val_score</code></td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. Every tuning concept maps to a single API call. Students do not need to implement GP, EI, or SHA from scratch — HyperparameterSearch handles the internals.
+    Time: ~2 min. Most tuning concepts map to one setting in SearchConfig. Students do not need to implement the search methods from scratch. The k-fold strategies in EvalSpec score only the first fold in this version, so check the final model with full cross-validation in scikit-learn.
   </aside>
 </section>
 
@@ -2411,10 +2394,10 @@ best_params = await search.fit(X_train, y_train)</code></pre>
     <div class="col">
       <h3>With a registry</h3>
       <ul>
-        <li>v1.0 &mdash; staging (testing)</li>
-        <li>v1.1 &mdash; production (live)</li>
-        <li>v0.9 &mdash; archived (retired)</li>
-        <li>"v1.1 is in production, promoted on 2026-03-15."</li>
+        <li>Version 3 &mdash; staging (testing)</li>
+        <li>Version 2 &mdash; production (live)</li>
+        <li>Version 1 &mdash; archived (retired)</li>
+        <li>"Version 2 is in production, promoted on 2026-03-15."</li>
       </ul>
     </div>
   </div>
@@ -2456,28 +2439,25 @@ best_params = await search.fit(X_train, y_train)</code></pre>
   <h2>Kailash ModelRegistry</h2>
   <span class="marker marker-foundations">Foundations</span>
   <pre><code class="language-python">from kailash_ml import ModelRegistry
-from kailash_ml.registry import MetricSpec, ModelSignature
+from kailash_ml.types import MetricSpec, ModelSignature
 
-registry = ModelRegistry()
+registry = ModelRegistry(conn)      # conn: an open ConnectionManager
 
-# Register a model
-version = await registry.register(
-    model=trained_model,
-    name="credit_scorer",
-    metrics=MetricSpec(auc=0.91, f1=0.78, ece=0.03),
-    signature=ModelSignature(
-        inputs={"income": "float", "credit_score": "int", ...},
-        outputs={"default_prob": "float", "decision": "str"}
-    ),
-    model_card=model_card,
-    tags={"team": "risk", "dataset": "sg_credit_2026q1"},
+# Register a model: the registry gives the version number
+version = await registry.register_model(
+    "credit_scorer",
+    artifact=pickle.dumps(trained_model),
+    metrics=[MetricSpec("auc", 0.91), MetricSpec("f1", 0.78)],
+    signature=signature,            # see the next slide
 )
 
 # Promote through lifecycle
-await registry.promote(version.id, stage="shadow")
-await registry.promote(version.id, stage="production")</code></pre>
+await registry.promote_model(
+    "credit_scorer", version.version, "shadow")
+await registry.promote_model(
+    "credit_scorer", version.version, "production", reason="shadow ok")</code></pre>
   <aside class="notes">
-    Time: ~3 min. Walk through the registration call. MetricSpec stores performance metrics. ModelSignature defines the input/output contract — this is used for validation in production. Tags enable search and filtering.
+    Time: ~3 min. Walk through the registration call. MetricSpec stores performance metrics. ModelSignature defines the input/output contract — InferenceServer uses it to check the inputs. The registry has no tags and no field for a model card. It does not check metrics before a promotion: your code must.
   </aside>
 </section>
 
@@ -2487,20 +2467,21 @@ await registry.promote(version.id, stage="production")</code></pre>
   <span class="marker marker-theory">Theory</span>
   <p>A model signature defines <strong>what goes in and what comes out</strong>:</p>
   <pre><code class="language-python">signature = ModelSignature(
-    inputs={
-        "income": "float",          # Required
-        "credit_score": "int",      # Required
-        "employment_years": "float", # Required
-        "postcode": "str",          # Required
-    },
-    outputs={
-        "default_prob": "float",    # [0, 1]
-        "decision": "str",         # "approve" | "review" | "deny"
-        "confidence": "float",     # Model confidence
-    }
+    input_schema=FeatureSchema(
+        name="credit_inputs",
+        features=[
+            FeatureField("income", "float64"),
+            FeatureField("credit_score", "int64"),
+            FeatureField("employment_years", "float64"),
+        ],
+        entity_id_column="application_id",
+    ),
+    output_columns=["default_prob"],
+    output_dtypes=["float64"],
+    model_type="classifier",
 )</code></pre>
   <div class="callout callout-theory">
-    <strong>Why signatures matter:</strong> In production, the signature validates every input before prediction and every output before serving. This catches data type mismatches, missing features, and unexpected model behaviour <em>before</em> they reach the user.
+    <strong>Why signatures matter:</strong> In production, <code>InferenceServer</code> uses the signature to refuse a request with a missing or non-numeric input. It does not check ranges or the model's output: add those checks yourself.
   </div>
   <aside class="notes">
     Time: ~2 min. Signatures are the contract between the model and the rest of the system. Without them, you discover input problems through cryptic error messages in production. With them, you get clear validation errors at the API boundary.
@@ -2574,18 +2555,18 @@ await registry.promote(version.id, stage="production")</code></pre>
     <li>A/B test shows new model is worse</li>
     <li>Critical bug discovered in feature engineering</li>
   </ul>
-  <pre><code class="language-python"># Instant rollback to previous version
-await registry.rollback("credit_scorer", to_version="v1.0")
-
-# The previous model is immediately restored to production
-# The failing model is moved to "archived" with a reason
-await registry.annotate(failing_version.id,
-    reason="Rolled back due to drift alert on 2026-03-20")</code></pre>
+  <pre><code class="language-python"># There is no rollback(): promote the old version again.
+# Version 1 was archived when version 2 went to production.
+await registry.promote_model("credit_scorer", 1, "staging")
+await registry.promote_model(
+    "credit_scorer", 1, "production",
+    reason="Drift alert on 2026-03-20")
+# Version 2 is now archived automatically</code></pre>
   <div class="callout callout-kailash">
-    <strong>Production rule:</strong> Rollback must be instant (seconds, not minutes). This requires keeping previous model versions loaded and ready. The registry makes this possible by maintaining all versions in a known state.
+    <strong>Production rule:</strong> Rollback must be instant (seconds, not minutes). This requires keeping previous model versions loaded and ready. The registry keeps every version and its stage, so the old model is still there.
   </div>
   <aside class="notes">
-    Time: ~2 min. Rollback is your safety net. If the new model fails, you revert to the previous version immediately. Without a registry, rollback means "find the right pickle file on someone's laptop." With a registry, it is a single API call.
+    Time: ~2 min. Rollback is your safety net. If the new model fails, you revert to the previous version immediately. Without a registry, rollback means "find the right pickle file on someone's laptop." With a registry, it is two promotions. Put them in one function and test it before you need it.
   </aside>
 </section>
 
@@ -2598,14 +2579,14 @@ await registry.annotate(failing_version.id,
     <thead><tr><th>Element</th><th>What to Pin</th><th>How</th></tr></thead>
     <tbody>
       <tr><td>Code</td><td>Git commit hash</td><td><code>git rev-parse HEAD</code></td></tr>
-      <tr><td>Data</td><td>Dataset version / hash</td><td>DVC, DataFlow snapshot</td></tr>
+      <tr><td>Data</td><td>Dataset version / hash</td><td>Checksum, saved copy</td></tr>
       <tr><td>Environment</td><td>Python version, all packages</td><td><code>uv.lock</code>, Docker image</td></tr>
       <tr><td>Random seeds</td><td>All sources of randomness</td><td><code>np.random.seed(42)</code>, model seed</td></tr>
       <tr><td>Hyperparameters</td><td>Exact configuration</td><td>ExperimentTracker log</td></tr>
     </tbody>
   </table>
   <div class="callout callout-theory">
-    <strong>The registry stores all of this.</strong> Every model version in the registry is linked to its code commit, data version, environment, and hyperparameters. Reproducibility is not extra work &mdash; it is automatic.
+    <strong>The registry stores the model, its metrics and its signature.</strong> Log the code commit, data checksum, environment and hyperparameters yourself with <code>ExperimentTracker</code>. Reproducibility is not automatic &mdash; it is a habit.
   </div>
   <aside class="notes">
     Time: ~2 min. Reproducibility matters for auditing (regulators may ask you to recreate a model from 2 years ago), debugging (understand why a model behaved differently), and science (verify that results are real). Pin everything; leave nothing to chance.
@@ -2627,16 +2608,16 @@ await registry.annotate(failing_version.id,
   <table>
     <thead><tr><th>Concept</th><th>Kailash API</th></tr></thead>
     <tbody>
-      <tr><td>Register model</td><td><code>registry.register(model, metrics, signature)</code></td></tr>
-      <tr><td>Lifecycle stage</td><td><code>registry.promote(id, stage)</code></td></tr>
-      <tr><td>Model comparison</td><td><code>registry.compare([id1, id2], metrics)</code></td></tr>
-      <tr><td>Shadow deployment</td><td><code>registry.promote(id, stage="shadow")</code></td></tr>
-      <tr><td>Rollback</td><td><code>registry.rollback(name, to_version)</code></td></tr>
-      <tr><td>Model card</td><td><code>registry.register(..., model_card=card)</code></td></tr>
+      <tr><td>Register model</td><td><code>registry.register_model(name, artifact=..., metrics=...)</code></td></tr>
+      <tr><td>Lifecycle stage</td><td><code>registry.promote_model(name, version, stage)</code></td></tr>
+      <tr><td>Model comparison</td><td><code>registry.compare(name, 1, 2)</code></td></tr>
+      <tr><td>Shadow deployment</td><td><code>registry.promote_model(name, version, "shadow")</code></td></tr>
+      <tr><td>Rollback</td><td><code>registry.promote_model(name, 1, "production")</code>, after "staging"</td></tr>
+      <tr><td>Model card</td><td><code>run.log_artifact("model_card.md")</code> (ExperimentTracker)</td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. ModelRegistry is the central hub for model management. It stores models, their metadata, their lifecycle stage, and provides governance operations like promotion and rollback. Every other engine (DriftMonitor, InferenceServer) interacts with the registry.
+    Time: ~2 min. ModelRegistry is the central hub for model management. It stores models, their metadata, their lifecycle stage, and the promotions between stages. TrainingPipeline writes to it and InferenceServer reads from it. The shadow stage is a label: sending real requests to the shadow model is your own code.
   </aside>
 </section>
 
@@ -2909,32 +2890,26 @@ await registry.annotate(failing_version.id,
   <pre><code class="language-python">from kailash_ml import EnsembleEngine
 
 ensemble = EnsembleEngine()
+# df: only the feature columns and the target "default"
 
 # Blending: weighted average of predictions
-result = await ensemble.blend(
-    models=[xgb_model, rf_model, lr_model],
-    weights=[0.5, 0.3, 0.2],
-    X_test=X_test)
+blended = ensemble.blend(
+    [xgb, rf, lr], df, "default", weights=[0.5, 0.3, 0.2])
 
 # Stacking: meta-learner on out-of-fold predictions
-result = await ensemble.stack(
-    base_models=[xgb_model, rf_model, nn_model],
-    meta_model="ridge",
-    X_train=X_train, y_train=y_train,
-    cv_folds=5)
+stacked = ensemble.stack(
+    [xgb, rf, lr], df, "default",
+    meta_model_class="sklearn.linear_model.LogisticRegression",
+    fold=5)
 
 # Bagging: bootstrap aggregation
-result = await ensemble.bag(
-    base_model=decision_tree,
-    n_estimators=100,
-    X_train=X_train, y_train=y_train)
+bagged = ensemble.bag(tree, df, "default", n_estimators=100)
 
-# Boost: sequential boosting
-result = await ensemble.boost(
-    base_model=decision_tree,
-    n_estimators=200,
-    learning_rate=0.1,
-    X_train=X_train, y_train=y_train)</code></pre>
+# Boosting: sequential error correction
+boosted = ensemble.boost(
+    tree, df, "default", n_estimators=200, learning_rate=0.1)
+
+print(stacked.metrics)   # each result also has .ensemble_model</code></pre>
   <aside class="notes">
     Time: ~3 min. EnsembleEngine provides all four ensemble strategies in a single API. blend() for weighted averaging, stack() for meta-learning, bag() for bootstrap aggregation, boost() for sequential correction. The K-fold cross-validation in stack() is automatic.
   </aside>
@@ -2959,11 +2934,11 @@ result = await ensemble.boost(
       <tr><td>Sequential boosting</td><td><code>ensemble.boost()</code></td></tr>
       <tr><td>K-fold stacking with meta-learner</td><td><code>ensemble.stack()</code></td></tr>
       <tr><td>Weighted blending</td><td><code>ensemble.blend()</code></td></tr>
-      <tr><td>Custom ensemble logic</td><td>Subclass <code>EnsembleEngine</code></td></tr>
+      <tr><td>Hard or soft voting</td><td><code>ensemble.blend(..., method="hard")</code></td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. EnsembleEngine is the last major engine introduced in this module. Students now have the complete toolkit: from data exploration (M1) through ensembles (M5). The lab will have them build a stacked ensemble with fairness constraints.
+    Time: ~2 min. EnsembleEngine is the last major engine introduced in this module. Students now have the complete toolkit: from data exploration (M1) through ensembles (M5). Module 4, Exercise 4 uses blend() to combine anomaly detectors.
   </aside>
 </section>
 
@@ -3007,7 +2982,7 @@ result = await ensemble.boost(
     <thead><tr><th>Artefact</th><th>Versioning</th><th>Testing</th></tr></thead>
     <tbody>
       <tr><td>Code</td><td>Git (commit hash)</td><td>Unit tests, integration tests</td></tr>
-      <tr><td>Data</td><td>DVC, DataFlow snapshots</td><td>Schema validation, distribution checks</td></tr>
+      <tr><td>Data</td><td>Checksums, saved copies</td><td>Schema validation, distribution checks</td></tr>
       <tr><td>Model</td><td>ModelRegistry</td><td>Performance benchmarks, fairness audits</td></tr>
     </tbody>
   </table>
@@ -3040,7 +3015,7 @@ result = await ensemble.boost(
     </tbody>
   </table>
   <div class="callout callout-warning">
-    <strong>Feature mismatch</strong> is the #1 silent failure in production ML. If training uses daily batch features but serving uses stale hourly features, the model sees different distributions at training vs inference. A FeatureStore solves this by ensuring <em>point-in-time correctness</em>.
+    <strong>Feature mismatch</strong> is the #1 silent failure in production ML. If training uses daily batch features but serving uses stale hourly features, the model sees different distributions at training vs inference. A FeatureStore helps: training and serving read the <em>same stored features</em>.
   </div>
   <aside class="notes">
     Time: ~2 min. Feature mismatch (also called training-serving skew) is responsible for a large share of production ML failures. The feature store (introduced in M2) is the solution. Here we explain WHY it matters in production, not just how to use it.
@@ -3061,7 +3036,7 @@ result = await ensemble.boost(
     </tbody>
   </table>
   <div class="callout callout-kailash">
-    <strong>Kailash InferenceServer</strong> handles batch and real-time serving. For edge deployment, export models to ONNX format via <code>ModelRegistry</code>.
+    <strong>Kailash InferenceServer</strong> handles batch and real-time serving. For edge deployment, export models to ONNX format with <code>OnnxBridge</code> (scikit-learn, LightGBM) or <code>torch.onnx</code>.
   </div>
   <aside class="notes">
     Time: ~2 min. The serving pattern determines the architecture. Batch is simplest (cron job). Real-time requires an API with load balancing and caching. Streaming requires event processing infrastructure. Edge requires model compression and quantization. Most production systems start with batch, then add real-time for critical paths.
@@ -3092,7 +3067,7 @@ result = await ensemble.boost(
       <!-- DriftMonitor -->
       <rect x="210" y="60" width="170" height="70" rx="8" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.5"/>
       <text x="295" y="88" class="df-title">DriftMonitor</text>
-      <text x="295" y="106" class="df-sub">PSI &middot; KS &middot; Wasserstein</text>
+      <text x="295" y="106" class="df-sub">PSI &middot; KS</text>
       <text x="295" y="120" class="df-sub">per-feature checks</text>
       <line x1="380" y1="95" x2="415" y2="95" stroke="#0D9488" stroke-width="2" marker-end="url(#m5-drift-arrow)"/>
       <!-- Threshold check -->
@@ -3229,7 +3204,7 @@ result = await ensemble.boost(
     </div>
   </div>
   <div class="callout callout-kailash">
-    <strong>Kailash DriftMonitor</strong> automates this: continuous monitoring, configurable thresholds, automatic alerts, and optional retraining triggers through WorkflowBuilder integration.
+    <strong>Kailash DriftMonitor</strong> helps with the first two alerts: PSI and KS checks with your thresholds. <code>schedule_monitoring</code> repeats them while your program runs and calls your function when it finds drift. It does not retrain: start your retraining workflow from that function.
   </div>
   <aside class="notes">
     Time: ~2 min. The thresholds are starting points, not absolute rules. Calibrate them based on your domain and risk tolerance. High-risk applications (healthcare, finance) should have lower thresholds and more frequent monitoring.
@@ -3347,7 +3322,7 @@ result = await ensemble.boost(
   <p>Standard conformal prediction assumes <em>exchangeability</em> (i.i.d. calibration and test data). In production, distributions shift.</p>
   <div class="callout callout-advanced">
     <strong>Adaptive conformal prediction</strong> (Gibbs &amp; Candes, 2021) adjusts the threshold over time:<br><br>
-    <span class="katex-inline">\alpha_{t+1} = \alpha_t + \gamma \cdot (\text{err}_t - \alpha)</span><br><br>
+    <span class="katex-inline">\alpha_{t+1} = \alpha_t + \gamma \cdot (\alpha - \text{err}_t)</span><br><br>
     If the coverage falls below the target, the threshold widens. If it exceeds the target, the threshold tightens. This provides approximate coverage guarantees even under gradual distribution shift.
   </div>
   <aside class="notes">
@@ -3370,20 +3345,21 @@ result = await ensemble.boost(
   <pre><code class="language-python">from kailash_ml import DriftMonitor, InferenceServer
 
 # Drift monitoring
-monitor = DriftMonitor()
-drift_report = await monitor.check(
-    reference_data=X_train,
-    current_data=X_production,
-    metrics=["psi", "ks"],
-    threshold={"psi": 0.25, "ks_pvalue": 0.01}
-)
+monitor = DriftMonitor(conn, psi_threshold=0.25, ks_threshold=0.01)
+await monitor.set_reference_data("credit_scorer", X_train, features)
+report = await monitor.check_drift("credit_scorer", X_production)
+print(report.overall_severity, report.drifted_features)
 
 # Model serving
-server = InferenceServer()
-await server.load_model(registry, name="credit_scorer", stage="production")
-prediction = await server.predict(input_data)</code></pre>
+server = InferenceServer(registry)
+live = await registry.get_model("credit_scorer", stage="production")
+prediction = await server.predict(
+    model_name="credit_scorer", features=applicant,
+    version=live.version,          # without it: the newest version
+)
+print(prediction.probabilities)</code></pre>
   <aside class="notes">
-    Time: ~2 min. DriftMonitor handles continuous monitoring. InferenceServer handles real-time and batch serving. Both integrate with ModelRegistry for version management and WorkflowBuilder for pipeline orchestration.
+    Time: ~2 min. DriftMonitor compares new data with the reference data. InferenceServer loads models from the ModelRegistry and has predict() for one row and predict_batch() for many. To offer it as a web API, add Nexus, as in Exercise 8 of Modules 4 and 5.
   </aside>
 </section>
 
@@ -3396,24 +3372,23 @@ prediction = await server.predict(input_data)</code></pre>
 <section>
   <h2>Kailash ML &mdash; Engine Architecture</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <p>All 13 Kailash ML engines share a common pattern:</p>
-  <pre><code class="language-python"># 1. Import
-from kailash_ml import EngineName
+  <p>The Kailash ML engines fall into three groups:</p>
+  <pre><code class="language-python"># 1. Engines that store data: open a connection, then await
+conn = ConnectionManager("sqlite:///ml.db")
+await conn.initialize()
+registry = ModelRegistry(conn)      # also ExperimentTracker, DriftMonitor
 
-# 2. Configure
-engine = EngineName(config=optional_config)
+# 2. Engines that only calculate: no connection, no await
+fig = ModelVisualizer().histogram(df, "income")
 
-# 3. Execute
-result = await engine.method(data)
-
-# 4. Inspect
-print(result.metrics)
-print(result.artifacts)</code></pre>
+# 3. Engines that train: built from the others
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+search = HyperparameterSearch(pipeline)</code></pre>
   <div class="callout callout-kailash">
-    Every engine is async-native, polars-compatible, and integrates with ExperimentTracker for logging and ModelRegistry for versioning. You never manage these integrations manually.
+    The engines work with polars DataFrames. TrainingPipeline registers the models it trains. To log a run as well, pass <code>tracker=</code> to <code>pipeline.train()</code>.
   </div>
   <aside class="notes">
-    Time: ~2 min. The consistent API pattern is intentional. Once you learn one engine, the others follow the same structure. This slide is the reference card students should keep handy.
+    Time: ~2 min. If you know the group, you know how to create the engine and whether you need await. This slide is the reference card students should keep handy.
   </aside>
 </section>
 
@@ -3426,12 +3401,12 @@ print(result.artifacts)</code></pre>
     <tbody>
       <tr><td>DataExplorer</td><td>M1</td><td>Automated profiling and EDA</td></tr>
       <tr><td>PreprocessingPipeline</td><td>M1</td><td>Data cleaning and transformation</td></tr>
-      <tr><td>ModelVisualizer</td><td>M1,M5</td><td>SHAP, PDP, ICE, ALE, importance plots</td></tr>
+      <tr><td>ModelVisualizer</td><td>M1,M5</td><td>Data, evaluation and importance plots</td></tr>
       <tr><td>FeatureStore</td><td>M2</td><td>Feature storage with point-in-time correctness</td></tr>
       <tr><td>FeatureEngineer</td><td>M2</td><td>Feature selection and generation</td></tr>
       <tr><td>ExperimentTracker</td><td>M2,M5</td><td>Experiment logging and comparison</td></tr>
       <tr><td>TrainingPipeline</td><td>M3</td><td>Model training with ModelSpec + EvalSpec</td></tr>
-      <tr><td>HyperparameterSearch</td><td>M3,M5</td><td>Grid, random, Bayesian, Hyperband</td></tr>
+      <tr><td>HyperparameterSearch</td><td>M3,M5</td><td>Grid, random, Bayesian, successive halving</td></tr>
       <tr><td>ModelRegistry</td><td>M3,M5</td><td>Model versioning and lifecycle</td></tr>
       <tr><td>AutoMLEngine</td><td>M4</td><td>Automated model selection and comparison</td></tr>
       <tr><td>DriftMonitor</td><td>M4,M5</td><td>Data and model drift detection</td></tr>
@@ -3451,22 +3426,22 @@ print(result.artifacts)</code></pre>
   <table style="font-size:0.7em;">
     <thead><tr><th>Theory Concept</th><th>Kailash Engine</th><th>Key Method</th></tr></thead>
     <tbody>
-      <tr><td>SHAP values, feature importance</td><td>ModelVisualizer</td><td><code>shap_summary()</code>, <code>permutation_importance()</code></td></tr>
-      <tr><td>PDP, ICE, ALE</td><td>ModelVisualizer</td><td><code>pdp()</code>, <code>ice()</code>, <code>ale_plot()</code></td></tr>
-      <tr><td>Fairness metrics</td><td>ExperimentTracker</td><td><code>log_metrics()</code></td></tr>
-      <tr><td>Model cards</td><td>ModelRegistry</td><td><code>register(model_card=...)</code></td></tr>
-      <tr><td>Workflow DAGs</td><td>WorkflowBuilder</td><td><code>add_node()</code>, <code>connect()</code>, <code>build()</code></td></tr>
-      <tr><td>Custom pipeline steps</td><td>Node + @register_node</td><td><code>process()</code></td></tr>
+      <tr><td>SHAP values</td><td>ModelExplainer</td><td><code>explain_global()</code>, <code>explain_local()</code>, <code>to_plotly()</code></td></tr>
+      <tr><td>PDP, ICE</td><td>None: scikit-learn</td><td><code>PartialDependenceDisplay</code></td></tr>
+      <tr><td>Fairness metrics</td><td>ExperimentTracker</td><td><code>run.log_metrics()</code></td></tr>
+      <tr><td>Model cards</td><td>ExperimentTracker</td><td><code>run.log_artifact()</code></td></tr>
+      <tr><td>Workflow DAGs</td><td>WorkflowBuilder</td><td><code>add_node()</code>, <code>add_connection()</code>, <code>build()</code></td></tr>
+      <tr><td>Custom pipeline steps</td><td>Node + @register_node</td><td><code>get_parameters()</code>, <code>run()</code></td></tr>
       <tr><td>Database persistence</td><td>DataFlow</td><td><code>@db.model</code>, <code>db.express.create()</code></td></tr>
-      <tr><td>Bayesian optimisation</td><td>HyperparameterSearch</td><td><code>fit()</code> with <code>algorithm="bayesian"</code></td></tr>
-      <tr><td>Model lifecycle</td><td>ModelRegistry</td><td><code>promote()</code>, <code>rollback()</code></td></tr>
+      <tr><td>Bayesian optimisation</td><td>HyperparameterSearch</td><td><code>search()</code> with <code>strategy="bayesian"</code></td></tr>
+      <tr><td>Model lifecycle</td><td>ModelRegistry</td><td><code>register_model()</code>, <code>promote_model()</code></td></tr>
       <tr><td>Stacking, blending</td><td>EnsembleEngine</td><td><code>stack()</code>, <code>blend()</code></td></tr>
-      <tr><td>Drift detection (PSI, KS)</td><td>DriftMonitor</td><td><code>check()</code></td></tr>
+      <tr><td>Drift detection (PSI, KS)</td><td>DriftMonitor</td><td><code>set_reference_data()</code>, <code>check_drift()</code></td></tr>
       <tr><td>Model serving</td><td>InferenceServer</td><td><code>predict()</code></td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. This is the master reference. Every theory concept maps to a specific engine and method. Students should keep this table open during the lab. The point: you never implement SHAP or Bayesian optimization from scratch — the engine handles it.
+    Time: ~2 min. This is the master reference. Students should keep this table open during the lab. The point: you never implement SHAP or Bayesian optimization from scratch — an engine or a library handles it.
   </aside>
 </section>
 
@@ -3477,21 +3452,21 @@ print(result.artifacts)</code></pre>
   <table style="font-size:0.72em;">
     <thead><tr><th>Method</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td><code>.add_node(node)</code></td><td>Add a node to the workflow</td></tr>
-      <tr><td><code>.add_workflow(wf, name)</code></td><td>Embed a sub-workflow</td></tr>
-      <tr><td><code>.connect(src, dst)</code></td><td>Connect two nodes (data flow)</td></tr>
-      <tr><td><code>.connect(src, dst, branch="true")</code></td><td>Conditional branch connection</td></tr>
-      <tr><td><code>.set_input(node, port, value)</code></td><td>Set a static input value</td></tr>
-      <tr><td><code>.set_config(key, value)</code></td><td>Configure workflow-level settings</td></tr>
-      <tr><td><code>.build()</code></td><td>Validate and return executable workflow</td></tr>
+      <tr><td><code>.add_node(type, id, config)</code></td><td>Add a node by its type name</td></tr>
+      <tr><td><code>.add_node_instance(node, id)</code></td><td>Add a node object, such as PythonCodeNode or WorkflowNode</td></tr>
+      <tr><td><code>.add_connection(src, output, dst, input)</code></td><td>Connect two nodes (data flow)</td></tr>
+      <tr><td><code>.add_connection("gate", "true_output", dst, input)</code></td><td>Branch after a SwitchNode</td></tr>
+      <tr><td><code>runtime.execute(wf, parameters={id: {...}})</code></td><td>Give input values when you run it</td></tr>
+      <tr><td><code>WorkflowBuilder()</code></td><td>Create an empty workflow</td></tr>
+      <tr><td><code>.build(name=...)</code></td><td>Return the workflow that the runtime runs</td></tr>
     </tbody>
   </table>
   <pre><code class="language-python"># Execution
-runtime = LocalRuntime()
-result = await runtime.execute(workflow)
-# result is a dict: node_name -> output dict</code></pre>
+with LocalRuntime() as runtime:
+    results, run_id = runtime.execute(workflow)
+# results is a dict: node id -&gt; output dict</code></pre>
   <aside class="notes">
-    Time: ~2 min. Full API reference. Students do not need to memorise this — it is in the SDK docs. But they should know the key methods: add_node, connect, build, execute.
+    Time: ~2 min. Full API reference. Students do not need to memorise this — it is in the SDK docs. But they should know the key methods: add_node, add_connection, build, execute.
   </aside>
 </section>
 
@@ -3503,13 +3478,13 @@ result = await runtime.execute(workflow)
     <thead><tr><th>API</th><th>Purpose</th></tr></thead>
     <tbody>
       <tr><td><code>@db.model</code></td><td>Declare a database model</td></tr>
-      <tr><td><code>field()</code></td><td>Define a field with type and constraints</td></tr>
-      <tr><td><code>db.express.create(Model, data)</code></td><td>Insert a record</td></tr>
-      <tr><td><code>db.express.list(Model, filters, order_by, limit)</code></td><td>Query records</td></tr>
-      <tr><td><code>db.express.get(Model, id)</code></td><td>Get one record by ID</td></tr>
-      <tr><td><code>db.express.update(Model, id, data)</code></td><td>Update a record</td></tr>
-      <tr><td><code>db.express.delete(Model, id)</code></td><td>Delete a record</td></tr>
-      <tr><td><code>ConnectionManager(url, pool_size)</code></td><td>Database connection pooling</td></tr>
+      <tr><td><code>await db.initialize()</code></td><td>Create the tables; call it before the first query</td></tr>
+      <tr><td><code>db.express.create("Model", data)</code></td><td>Insert a record</td></tr>
+      <tr><td><code>db.express.list("Model", filter, order_by=["-auc"], limit=10)</code></td><td>Query records</td></tr>
+      <tr><td><code>db.express.read("Model", id)</code></td><td>Get one record by ID</td></tr>
+      <tr><td><code>db.express.update("Model", id, data)</code></td><td>Update a record</td></tr>
+      <tr><td><code>db.express.delete("Model", id)</code></td><td>Delete a record</td></tr>
+      <tr><td><code>DataFlow(url, pool_size=..., max_overflow=...)</code></td><td>Database connection pooling</td></tr>
     </tbody>
   </table>
   <aside class="notes">
@@ -3525,17 +3500,17 @@ result = await runtime.execute(workflow)
     <thead><tr><th>Component</th><th>Purpose</th></tr></thead>
     <tbody>
       <tr><td><code>SearchSpace([ParamDistribution(...)])</code></td><td>Define parameter ranges</td></tr>
-      <tr><td><code>ParamDistribution(name, type, ...)</code></td><td>One parameter (uniform, log_uniform, categorical)</td></tr>
-      <tr><td><code>SearchConfig(algorithm, n_trials, ...)</code></td><td>Search strategy and budget</td></tr>
-      <tr><td><code>HyperparameterSearch(space, config)</code></td><td>Create the search engine</td></tr>
-      <tr><td><code>search.fit(X, y)</code></td><td>Run the search</td></tr>
-      <tr><td><code>search.best_params</code></td><td>Best hyperparameters found</td></tr>
-      <tr><td><code>search.best_score</code></td><td>Best objective value</td></tr>
-      <tr><td><code>search.trials</code></td><td>All trial results</td></tr>
+      <tr><td><code>ParamDistribution(name, type, ...)</code></td><td>One parameter (uniform, log_uniform, int_uniform, categorical)</td></tr>
+      <tr><td><code>SearchConfig(strategy, n_trials, metric_to_optimize, direction)</code></td><td>Search strategy and budget</td></tr>
+      <tr><td><code>HyperparameterSearch(pipeline)</code></td><td>Create the search engine</td></tr>
+      <tr><td><code>await search.search(df, schema, spec, space, config, ...)</code></td><td>Run the search</td></tr>
+      <tr><td><code>result.best_params</code></td><td>Best hyperparameters found</td></tr>
+      <tr><td><code>result.best_metrics</code></td><td>Metrics of the best trial</td></tr>
+      <tr><td><code>result.all_trials</code></td><td>All trial results</td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. Full API reference. Algorithms: "grid", "random", "bayesian", "hyperband". ParamDistribution types: "uniform", "log_uniform", "int_uniform", "categorical". Multi-objective via objectives and directions lists in SearchConfig.
+    Time: ~2 min. Full API reference. Strategies: "grid", "random", "bayesian", "successive_halving". ParamDistribution types: "uniform", "log_uniform", "int_uniform", "categorical". One metric per search: for several objectives, use Optuna directly.
   </aside>
 </section>
 
@@ -3546,18 +3521,18 @@ result = await runtime.execute(workflow)
   <table style="font-size:0.72em;">
     <thead><tr><th>Method</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td><code>registry.register(model, name, metrics, signature)</code></td><td>Register a new model version</td></tr>
-      <tr><td><code>registry.promote(id, stage)</code></td><td>Move model to staging/shadow/production</td></tr>
-      <tr><td><code>registry.rollback(name, to_version)</code></td><td>Revert to a previous version</td></tr>
-      <tr><td><code>registry.compare([id1, id2], metrics)</code></td><td>Side-by-side metric comparison</td></tr>
-      <tr><td><code>registry.list(name, stage)</code></td><td>List model versions by name/stage</td></tr>
-      <tr><td><code>registry.get(id)</code></td><td>Get model version details</td></tr>
-      <tr><td><code>registry.load(id)</code></td><td>Load model for inference</td></tr>
-      <tr><td><code>registry.annotate(id, reason)</code></td><td>Add notes (e.g., rollback reason)</td></tr>
+      <tr><td><code>registry.register_model(name, artifact=, metrics=, signature=)</code></td><td>Register a new model version</td></tr>
+      <tr><td><code>registry.promote_model(name, version, stage, reason=)</code></td><td>Move model to staging/shadow/production/archived</td></tr>
+      <tr><td><code>registry.get_model_versions(name)</code></td><td>List all versions of one model</td></tr>
+      <tr><td><code>registry.compare(name, version_a, version_b)</code></td><td>Side-by-side metric comparison</td></tr>
+      <tr><td><code>registry.list_models()</code></td><td>List all models</td></tr>
+      <tr><td><code>registry.get_model(name, version=, stage=)</code></td><td>Get model version details</td></tr>
+      <tr><td><code>registry.load_artifact(name, version)</code></td><td>Get the saved model as bytes</td></tr>
+      <tr><td><code>ModelRegistry(conn)</code></td><td>Create the registry; all its methods are async</td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. Full API reference. The lifecycle stages are: staging, shadow, production, archived. The compare() method is particularly useful for A/B test analysis. The annotate() method creates an audit trail.
+    Time: ~2 min. Full API reference. The lifecycle stages are: staging, shadow, production, archived. The compare() method is particularly useful for A/B test analysis. There is no rollback() or annotate(): promote the old version again and give a reason.
   </aside>
 </section>
 
@@ -3568,20 +3543,19 @@ result = await runtime.execute(workflow)
   <table style="font-size:0.72em;">
     <thead><tr><th>Method</th><th>Strategy</th><th>Key Parameters</th></tr></thead>
     <tbody>
-      <tr><td><code>ensemble.blend()</code></td><td>Weighted average</td><td>models, weights, X_test</td></tr>
-      <tr><td><code>ensemble.stack()</code></td><td>Meta-learning</td><td>base_models, meta_model, cv_folds</td></tr>
-      <tr><td><code>ensemble.bag()</code></td><td>Bootstrap aggregation</td><td>base_model, n_estimators</td></tr>
-      <tr><td><code>ensemble.boost()</code></td><td>Sequential boosting</td><td>base_model, n_estimators, learning_rate</td></tr>
+      <tr><td><code>ensemble.blend()</code></td><td>Weighted average</td><td>models, data, target, weights, method</td></tr>
+      <tr><td><code>ensemble.stack()</code></td><td>Meta-learning</td><td>models, data, target, meta_model_class, fold</td></tr>
+      <tr><td><code>ensemble.bag()</code></td><td>Bootstrap aggregation</td><td>model, data, target, n_estimators</td></tr>
+      <tr><td><code>ensemble.boost()</code></td><td>Sequential boosting</td><td>model, data, target, n_estimators, learning_rate</td></tr>
     </tbody>
   </table>
-  <pre><code class="language-python"># Custom ensemble strategy
-class CustomEnsemble(EnsembleEngine):
-    async def combine(self, predictions: list) -> dict:
-        # Custom logic: e.g., use model A for low confidence,
-        # model B for high confidence
-        ...</code></pre>
+  <pre><code class="language-python"># Custom ensemble strategy: a small function of your own
+def combine(p_a, p_b):
+    # Use model B only where model A is unsure
+    unsure = (p_a &gt; 0.4) &amp; (p_a &lt; 0.6)
+    return np.where(unsure, p_b, p_a)</code></pre>
   <aside class="notes">
-    Time: ~2 min. Full API reference. The custom ensemble via subclassing lets students implement any combination strategy — routing to different models based on input characteristics, confidence levels, or business rules.
+    Time: ~2 min. Full API reference. EnsembleEngine has no hook for custom rules, so write your own function on the predicted probabilities — routing to different models based on input characteristics, confidence levels, or business rules.
   </aside>
 </section>
 
@@ -3599,10 +3573,10 @@ class CustomEnsemble(EnsembleEngine):
     <thead><tr><th>Failure</th><th>Prevention</th><th>Engine</th></tr></thead>
     <tbody>
       <tr><td>No drift monitoring</td><td>Continuous PSI/KS checks on all features</td><td>DriftMonitor</td></tr>
-      <tr><td>No explainability</td><td>SHAP waterfall on flagged predictions</td><td>ModelVisualizer</td></tr>
-      <tr><td>No retraining pipeline</td><td>Automated retrain on drift alert</td><td>WorkflowBuilder</td></tr>
+      <tr><td>No explainability</td><td>SHAP waterfall on flagged predictions</td><td>ModelExplainer, shap</td></tr>
+      <tr><td>No retraining pipeline</td><td>Retraining workflow, started by the drift alert</td><td>WorkflowBuilder</td></tr>
       <tr><td>No governance</td><td>Model lifecycle with staging/shadow gates</td><td>ModelRegistry</td></tr>
-      <tr><td>No fairness audit</td><td>Continuous fairness monitoring</td><td>ExperimentTracker</td></tr>
+      <tr><td>No fairness audit</td><td>Regular fairness checks, logged each time</td><td>ExperimentTracker</td></tr>
     </tbody>
   </table>
   <aside class="notes">
@@ -3672,19 +3646,19 @@ class CustomEnsemble(EnsembleEngine):
   <table>
     <thead><tr><th>Exercise</th><th>Topic</th><th>Engines</th></tr></thead>
     <tbody>
-      <tr><td>5.1</td><td>SHAP explainability for credit model</td><td>ModelVisualizer</td></tr>
-      <tr><td>5.2</td><td>Fairness audit and bias mitigation</td><td>ExperimentTracker</td></tr>
-      <tr><td>5.3</td><td>Build a production ML workflow</td><td>WorkflowBuilder, DataFlow</td></tr>
-      <tr><td>5.4</td><td>Bayesian hyperparameter tuning</td><td>HyperparameterSearch</td></tr>
-      <tr><td>5.5</td><td>Model registry and lifecycle</td><td>ModelRegistry</td></tr>
-      <tr><td>5.6</td><td>Build a stacked ensemble</td><td>EnsembleEngine</td></tr>
-      <tr><td>5.7</td><td>Production monitoring pipeline</td><td>DriftMonitor, WorkflowBuilder</td></tr>
+      <tr><td>M3, ex_4</td><td>SHAP, LIME and fairness for the credit model</td><td>shap, ModelVisualizer</td></tr>
+      <tr><td>M3, ex_5</td><td>Workflow orchestration and saving results</td><td>WorkflowBuilder, DataFlow</td></tr>
+      <tr><td>M3, ex_6</td><td>Saving and comparing results</td><td>DataFlow</td></tr>
+      <tr><td>M3, ex_7</td><td>Bayesian hyperparameter tuning, model registry</td><td>HyperparameterSearch, ModelRegistry</td></tr>
+      <tr><td>M3, ex_8</td><td>Production pipeline project</td><td>ExperimentTracker, ModelRegistry</td></tr>
+      <tr><td>M4, ex_4</td><td>Blend several detectors</td><td>EnsembleEngine</td></tr>
+      <tr><td>M4, ex_6</td><td>Drift monitoring</td><td>DriftMonitor</td></tr>
     </tbody>
   </table>
-  <pre><code class="language-bash">cd modules/ascent05/local/
-python ex_1.py  # Start with exercise 5.1</code></pre>
+  <pre><code class="language-bash">cd modules/ascent03/local/
+python ex_4.py  # Start with SHAP and fairness</code></pre>
   <aside class="notes">
-    Time: ~2 min. Overview of the lab. Exercises build on each other: 5.1-5.2 cover explainability/fairness, 5.3-5.5 cover infrastructure, 5.6-5.7 bring everything together. Each exercise uses the credit scoring dataset from the opening case.
+    Time: ~2 min. Overview of the lab. These exercises practise the topics of these slides. Most of them use a credit scoring dataset. The exercises in modules/ascent05 are about LLMs, agents, RAG, MCP and Nexus: use them with the speaker notes of this module.
   </aside>
 </section>
 
@@ -3697,7 +3671,7 @@ python ex_1.py  # Start with exercise 5.1</code></pre>
     <li><strong>SHAP values</strong> are the gold standard for feature attribution &mdash; grounded in game theory, unique, additive.</li>
     <li><strong>Fairness definitions conflict.</strong> You must choose which fairness criterion matters for your application.</li>
     <li><strong>Workflows replace notebooks</strong> in production. WorkflowBuilder makes pipelines reproducible and testable.</li>
-    <li><strong>Everything must be persisted.</strong> DataFlow stores experiments, models, predictions, and drift metrics.</li>
+    <li><strong>Everything must be persisted.</strong> DataFlow stores your own tables; the ML engines keep runs, models, and drift checks.</li>
     <li><strong>Models have a lifecycle.</strong> Staging &rarr; shadow &rarr; production &rarr; archived, with governance at every gate.</li>
   </ul>
   <aside class="notes">
@@ -3759,7 +3733,7 @@ python ex_1.py  # Start with exercise 5.1</code></pre>
           <td style="color:var(--ascent-primary);">Orchestrate, persist, combine, explain, audit</td></tr>
     </tbody>
   </table>
-  <p style="margin-top:12px; font-size:0.85em;"><strong>After M5, you have the complete ML engineering toolkit.</strong> M6 adds unsupervised learning &mdash; clustering, anomaly detection, and drift monitoring without labels.</p>
+  <p style="margin-top:12px; font-size:0.85em;"><strong>After M5, you have the complete ML engineering toolkit.</strong> M6 adds fine-tuning, reinforcement learning, and AI governance.</p>
   <aside class="notes">
     Time: ~2 min. This is the cumulative engine map. After M5, students can build end-to-end ML systems: data ingestion, feature engineering, training, evaluation, explainability, fairness, deployment, and monitoring — all within the Kailash ecosystem.
   </aside>
@@ -3771,17 +3745,17 @@ python ex_1.py  # Start with exercise 5.1</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <p><strong>Module 6: Alignment, Governance, RL &amp; Production</strong></p>
   <ul>
-    <li><strong>Clustering:</strong> K-Means, DBSCAN, GMM, hierarchical methods</li>
-    <li><strong>Dimensionality Reduction:</strong> PCA, t-SNE, UMAP</li>
-    <li><strong>Anomaly Detection:</strong> Isolation Forest, autoencoders</li>
-    <li><strong>Topic Modelling:</strong> LDA, NMF, BERTopic</li>
-    <li><strong>Kailash Engines:</strong> AutoMLEngine (clustering mode), DriftMonitor</li>
+    <li><strong>Fine-tuning:</strong> SFT, LoRA and QLoRA</li>
+    <li><strong>Alignment:</strong> DPO, adapter merging and evaluation</li>
+    <li><strong>Reinforcement Learning:</strong> policies and rewards</li>
+    <li><strong>Governance:</strong> who may do what, and governed agents</li>
+    <li><strong>Kailash Engines:</strong> Align, PACT</li>
   </ul>
   <div class="callout callout-foundations">
-    <strong>M5 gives you production engineering.</strong> M6 gives you the tools to discover patterns when you have no labels &mdash; the other half of the ML landscape.
+    <strong>M5 gives you production engineering.</strong> M6 gives you the tools to adapt language models and to control what AI systems may do.
   </div>
   <aside class="notes">
-    Time: ~2 min. M6 covers unsupervised learning — clustering, dimensionality reduction, anomaly detection, topic modelling. No labels required. Preview it to build anticipation.
+    Time: ~2 min. M6 covers fine-tuning and alignment of language models, reinforcement learning, and governance. Modules 9 and 10 go deeper into alignment and governance. Preview it to build anticipation.
   </aside>
 </section>
 
@@ -3837,7 +3811,7 @@ python ex_1.py  # Start with exercise 5.1</code></pre>
     <span>Terrene Foundation</span>
   </div>
   <aside class="notes">
-    Time: ~1 min. Thank the class. Remind them to complete exercises 5.1-5.7 before M6. M6 builds directly on the infrastructure skills from M5 — workflows, registries, and monitoring pipelines will be used to deploy LLM-powered agents.
+    Time: ~1 min. Thank the class. Remind them to complete the exercises in modules/ascent05 before M6. M6 builds directly on the agent skills from those exercises.
   </aside>
 </section>
 

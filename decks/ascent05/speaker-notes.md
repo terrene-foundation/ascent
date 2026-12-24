@@ -9,7 +9,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Read the provocation: "Bloomberg's model was 10x smaller than GPT-3 -- but beat it on finance. Why?"
+- Read the provocation: "Bloomberg's model has 50 billion parameters -- and beat a 176-billion one on finance tasks. Why?"
 - Let it land. This sets up the entire module: domain-specific agents beat giant generalists.
 - Today is the most practical module yet -- students will build agents that use tools, search databases, and deploy to production.
 - If beginners look confused: "Today we give your ML models a brain that can reason, plan, and act."
@@ -68,7 +68,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- 50B parameters beat 175B GPT-3 on every finance benchmark.
+- With 50B parameters it beat larger open models, such as the 176B BLOOM, on most of the finance benchmarks in its paper. The paper did not run GPT-3 on its finance tasks.
 - The lesson callout: "A smaller model with domain knowledge + specialized tools beats a giant generalist. This is the agent thesis."
 - If beginners look confused: "The smarter student who studies the right material beats the one who tries to memorize everything."
 - If experts look bored: "The training data mixture (363B finance + 345B general) is the key design decision."
@@ -88,7 +88,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Flow diagram: LLM, Tools, Memory, Contracts.
-- Map each to a Kailash primitive: Delegate, ReActAgent, RAGResearchAgent, Signature.
+- Map each to a Kailash primitive: Delegate (the LLM), ToolRegistry (tools), RAGResearchAgent with a vector store (looking things up), Signature (contracts).
 - This table is the roadmap for the entire module. Students should photograph or note it.
   **Transition**: "Let us start with the foundation: what is a language model?"
 
@@ -137,9 +137,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Show the Delegate code: send a message, get structured text back with cost tracking.
-- Kailash Delegate wraps the API call with cost tracking, streaming, structured output.
-- If beginners look confused: "You send text in, you get text back, and Kailash tells you how much it cost."
+- Show the Delegate code: send a message, then read the answer as a stream of events: `async for event in delegate.run(prompt)`. The estimated cost so far is in `delegate.consumed_usd`.
+- Kailash Delegate wraps the API call with cost tracking, streaming and tools. It returns free text. For an answer with named fields, use an agent with a Signature.
+- If beginners look confused: "You send text in, you get text back, and Kailash estimates how much it cost."
 - SWITCH TO LIVE CODING if time allows: make a real Delegate call.
 
 ### Slide 13: The Transformer -- Bird's Eye
@@ -272,7 +272,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Show the code: AnalyzeHDB Signature with InputField and OutputField.
-- Delegate wraps the API call. Result is typed and validated.
+- The Signature goes to a BaseAgent, not to a Delegate: `BaseAgent(config=config, signature=AnalyzeHDB()).run(...)`. The result is a dictionary with the fields of the Signature.
 - SWITCH TO LIVE CODING: show a real Signature call.
 
 ### Slide 26: Signature Contracts -- Why Types Matter
@@ -280,9 +280,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min (THEORY)
 **Talking points**:
 
-- Without contract: pray the LLM returns JSON. With Signature: enforced structure.
-- "Signatures are contracts: the LLM must satisfy the output schema or the call is retried."
-- If beginners look confused: "Types prevent the AI from giving you a random mess instead of structured data."
+- Without contract: pray the LLM returns JSON. With Signature: the prompt asks for named fields, and your code checks that they came back.
+- "Signatures are contracts: they say which fields the answer must have. If the answer is not valid JSON, the call is not repeated for you. The result then has an `error` entry, so check for it before you use the answer."
+- If beginners look confused: "Named fields let your program find each part of the answer, instead of searching through a paragraph."
   **Transition**: "Sections 5.1 covered the foundation. Now: how do we make LLMs reason better?"
 
 ---
@@ -349,7 +349,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Show the code: ChainOfThoughtAgent with reasoning_steps, answer, cost.
+- Show the code: ChainOfThoughtAgent(model=...).run(problem=..., context=...). The result has the fields step1 to step5, final_answer and confidence. It has no cost field.
 - SWITCH TO LIVE CODING if time allows.
 
 ### Slide 30: Beyond CoT -- Tree and Graph of Thought
@@ -412,10 +412,10 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show the code: ReActAgent with tools, max_steps, cost_budget.
-- Cost budget callout: "enforced by Kailash, not by trust."
-- SWITCH TO LIVE CODING: show a ReActAgent with real tools.
-- If beginners look confused: "cost_budget is a hard limit. If the agent hits $0.50, it stops."
+- Show the code: as in Exercise 3, a Delegate with `tools=` (a ToolRegistry), `max_turns=15` and `budget_usd=2.0`. The Delegate runs the ReAct loop.
+- Cost budget callout: "counted by Kailash, not by the model." The count is an estimate, made from the tokens used.
+- SWITCH TO LIVE CODING: show the Delegate from Exercise 3 with its real tools.
+- If beginners look confused: "max_turns stops a run that goes on too long. budget_usd is checked between runs: once it is spent, the next run is refused. One run can go well over it; max_turns is the limit inside a run."
 
 ### Slide 36: Agent Safety -- Prompt Injection
 
@@ -433,8 +433,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Show the code: cost budgets, tool allow-lists, output validation.
-- "Kailash enforces safety at the framework level, not the prompt level."
+- Show the code: a cost budget, a limit on turns, and a ToolRegistry that holds only the tools this agent needs. Checking the output is your own code.
+- "Put limits in code, not only in the prompt." The budget and the turn limit do not check what a tool does, so each tool must check its own inputs.
   **Transition**: "Agents can act. Now let us give them memory..."
 
 ---
@@ -536,7 +536,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Show the code: RAGResearchAgent with documents, chunk_size, retrieval_method, rerank.
+- Show the code: as in Exercise 4, cut the documents into chunks yourself, add them with `store.add_documents(chunks)` to a HybridVectorStore, then call `RAGResearchAgent(model=..., vector_store=store).run(query=...)`. Always pass a store: without one, the agent searches a few sample documents of its own.
 - SWITCH TO LIVE CODING if time allows.
   **Transition**: "Tools are great, but every framework has its own format. MCP solves this..."
 
@@ -569,7 +569,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Show the code: MCPServer with @server.tool() decorators.
-- Two tools: profile_dataset and check_drift. Any MCP client can use them.
+- Exercise 5 has four tools: profile_dataset, describe_column, target_analysis and list_columns. Any MCP client that can connect to the server can use them.
 - SWITCH TO LIVE CODING if time allows.
   **Transition**: "Now let us see how LLMs can augment the entire ML lifecycle..."
 
@@ -585,7 +585,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the table: DataScientist, FeatureEngineer, ModelSelector, ExperimentInterpreter, DriftAnalyst, RetrainingDecision.
-- Each agent has a specific role and uses specific engines.
+- Each agent has a specific role: it reads the text you give it and returns advice in named fields. It does not run an engine. You run the engine and pass the results to the agent.
 - If beginners look confused: "Think of these as six specialist AI assistants, each expert in one part of the ML process."
 
 ### Slide 52: ML Agent Pipeline Flow
@@ -594,7 +594,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the timeline: 1 through 6.
-- The "double opt-in" callout is critical: "Each agent suggests but does not execute."
+- The callout is critical: "Each agent suggests but does not execute."
 - If beginners look confused: "The agents advise. You decide."
 
 ### Slide 53: ML Agent Code Pattern
@@ -602,8 +602,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show the code: DataScientistAgent.analyze() and ModelSelectorAgent.recommend().
-- The recommendation includes reasoning (step-by-step justification).
+- Show the code: DataScientistAgent(model=...).analyze() and ModelSelectorAgent(model=...).select(). Both are async, so call them with await.
+- The result is a dictionary with the advice, the reasons for it and a confidence value.
 - SWITCH TO LIVE CODING if time allows.
 
 ### Slide 54: Agent Confidence and Traceability
@@ -611,8 +611,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min (THEORY)
 **Talking points**:
 
-- Every response includes: recommendation, confidence, reasoning_steps, evidence, cost.
-- Low confidence triggers human review. High confidence can be auto-approved with governance.
+- Every response includes the advice in named fields and a confidence value from 0 to 1. It has no cost field. The names of the other fields differ from agent to agent.
+- Your own code can send low-confidence answers to a person. The confidence is the model's opinion of itself, not a measured probability, so high confidence alone is no reason to skip the review.
 - If beginners look confused: "The agent tells you how confident it is and why."
   **Transition**: "One agent is useful. Multiple agents working together are powerful..."
 
@@ -636,7 +636,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Diagram: supervisor assigns to workers.
-- Show the code: SupervisorWorkerPattern with workers dict.
+- Show the code: as in Exercise 7, the supervisor and each worker are Delegates, and asyncio.gather runs the workers at the same time. kaizen_agents also has this pattern ready-made: create_supervisor_worker_pattern(num_workers=3).
 - If beginners look confused: "One boss assigns tasks. Workers do the work and report back."
 
 ### Slide 57: A2A -- Agent-to-Agent Protocol
@@ -654,7 +654,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Example: Triage, DriftAnalyst, RetrainingDecision.
-- Show the HandoffPattern code.
+- Show the handoff code from Exercise 7: a router Delegate names the specialist, and that specialist gets the task. The ready-made create_handoff_pattern(num_tiers=3) works differently: each level can pass a hard task up to the next one.
 - If beginners look confused: "The agent works until it hits something it cannot handle, then passes to a specialist."
 
 ### Slide 59: Debate Pattern
@@ -672,7 +672,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Show code for SequentialPattern and ParallelPattern.
+- Show the sequential and parallel code from Exercise 7. The ready-made versions are Pipeline.sequential(agents) and Pipeline.parallel(agents) in kaizen_agents.patterns.pipeline.
 - Emphasise: parallel agents run simultaneously for independent sub-tasks.
 - SWITCH TO LIVE CODING if time allows.
 
@@ -697,35 +697,35 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Nexus deploys as API + CLI + MCP simultaneously from one codebase.
-- "Why three channels? Developers use APIs. Data scientists use CLIs. AI agents use MCP."
-- If beginners look confused: "One code, three ways to access it."
-- If experts look bored: "The MCP channel means your deployed service is automatically available as an AI tool."
+- From one codebase, a Nexus handler can be reached through the web API and from the command line. In this version, AI agents cannot reach it through MCP.
+- "Why more than one way in? Programs use the web API. People at a terminal use the command line. For AI agents, you build a separate MCPServer, as in Exercise 5."
+- If beginners look confused: "One function, and more than one way to call it."
+- If experts look bored: "The log prints 'MCP Tool: workflow_...' for each handler, but app.start() runs only the web server. The command line is a client of that server. Tools for agents need MCPServer from kailash-mcp."
 
 ### Slide 63: Nexus Minimal Example
 
 **Time**: ~3 min
 **Talking points**:
 
-- Show the code: @app.endpoint("/predict") creates all three channels.
-- Walk through what each channel produces: REST endpoint, CLI command, MCP tool.
+- Show the code: @app.endpoint("/predict", methods=["POST"]) creates a web address only. @app.handler("name", description="...") can also be run from the command line.
+- Walk through what a handler gives you: the web address POST /workflows/<name>/execute, and a command that calls the same web server.
 - SWITCH TO LIVE CODING: show a Nexus app starting up.
 
-### Slide 64: Three Channels in Action
+### Slide 64: The Channels in Action
 
 **Time**: ~2 min
 **Talking points**:
 
-- Show the curl command (API), nexus CLI command, and MCP discovery.
-- Side-by-side comparison drives home the "one codebase, three audiences" message.
+- Show the curl command (web API) and the nexus command (command line). For AI agents, show the MCPServer from Exercise 5: Nexus does not offer handlers to them in this version.
+- Side-by-side comparison drives home the message: programs and people use Nexus, and AI agents use an MCPServer. Both can call the same Python function.
 
 ### Slide 65: Authentication and Middleware
 
 **Time**: ~2 min (THEORY)
 **Talking points**:
 
-- Show jwt_auth, rbac, custom middleware code.
-- "analyst" can predict. Only "admin" can retrain.
+- Show NexusAuthPlugin with its settings for tokens (jwt), roles (rbac), rate limit and audit, then app.add_plugin(auth). Each endpoint names the permission it needs with Depends(require_permission_dep("predict:credit")).
+- A role can use an endpoint only if it holds that permission. These checks protect the web API only. An MCPServer needs its own.
 - If beginners look confused: "Authentication means only authorised people can use your AI."
 
 ### Slide 66: Monitoring in Production
@@ -733,8 +733,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min (THEORY)
 **Talking points**:
 
-- Show DriftMonitor integrated with the Nexus endpoint.
-- Every prediction is logged for drift monitoring.
+- Show DriftMonitor behind its own web address, GET /monitor/drift, as in Exercise 8.
+- Predictions are not saved for you. Your code must keep the inputs and give them to check_drift() in batches.
 
 ### Slide 67: Production Architecture
 
@@ -742,7 +742,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Complete stack: Client, Nexus, Agent, ML Engine.
-- Table: Gateway (Nexus), Intelligence (Kaizen), ML (InferenceServer), Monitoring (DriftMonitor), Storage (DataFlow + ModelRegistry).
+- Table: Gateway (Nexus), Intelligence (Kaizen), ML (InferenceServer), Monitoring (DriftMonitor), Storage (ModelRegistry for models, DataFlow for your own tables).
 - Warning callout: "M5 deploys working systems. M6 governs them."
   **Transition**: "Let us map all the engines we learned today..."
 
@@ -780,7 +780,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the 6 exercises. ~30% scaffolding.
+- Walk through the 8 exercises. ~30% scaffolding.
 - Students write agent configuration, tool definitions, orchestration logic.
 - SWITCH TO LIVE CODING: show the file structure.
 
@@ -790,14 +790,14 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Show the environment setup: dotenv, ASCENTDataLoader, Kailash imports.
-- Warning: API keys required. All exercises use gpt-4o-mini (lowest cost).
+- Warning: API keys required. The exercises read the model name from the .env file, so choose a low-cost model there.
 
 ### Slide 72: Exercise Progression
 
 **Time**: ~2 min
 **Talking points**:
 
-- Walk through the progression: ex_1 (single call), ex_2 (reasoning), ex_3 (tools), ex_4 (retrieval), ex_5 (full pipeline), ex_6 (orchestration).
+- Walk through the progression: ex_1 (LLM calls and Signatures), ex_2 (reasoning), ex_3 (tools), ex_4 (retrieval), ex_5 (MCP server), ex_6 (ML agents), ex_7 (several agents together), ex_8 (deployment with Nexus).
 - "Open modules/ascent05/local/ex_1.py."
   **Transition**: "Before the lab, let us discuss some scenarios..."
 
@@ -812,7 +812,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~5 min
 **Talking points**:
 
-- The scenario: ReActAgent recommends dropping an ethnicity feature.
+- The scenario: an agent recommends dropping an ethnicity feature.
 - Three questions: trust, permission, audit.
 - PAUSE for class discussion. This is a governance preview for M6.
 - If beginners look confused: "Should an AI be allowed to make decisions about what data to use?"
@@ -849,7 +849,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Four core takeaways: next-token prediction, RAG = look up then answer, cost budgets, Nexus three channels.
+- Four core takeaways: next-token prediction, RAG = look up then answer, cost budgets, and deployment: Nexus for the web API and command line, MCPServer for AI agents.
 
 ### Slide 77: Key Takeaways -- Math
 

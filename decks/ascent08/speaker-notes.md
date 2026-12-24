@@ -37,7 +37,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk the timeline: 2013 Word2Vec → 2015 Bahdanau attention → 2017 Transformer → 2018 BERT/GPT → 2020 GPT-3 → 2022 ChatGPT.
-- "Seven years from Word2Vec to ChatGPT. Pause at 2017: this single paper made everything before it obsolete."
+- "Nine years from Word2Vec to ChatGPT. Pause at 2017: this single paper made everything before it obsolete."
 - If beginners look confused: "Each dot built on the last — you will understand all of them today."
 - If experts look bored: "2017-2020 architecture innovation; 2020-2023 pure compute scaling. What comes next?"
 
@@ -76,10 +76,10 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Bloomberg trained a 50B parameter LLM on 363B tokens of financial text. On financial NLP benchmarks it outperforms GPT-NeoX (20B) by a wide margin despite similar size.
+- Bloomberg trained a 50B parameter LLM on 363B tokens of financial text. On financial NLP benchmarks it outperforms the open models it was compared with: GPT-NeoX (20B), OPT (66B) and BLOOM (176B).
 - Key lesson: domain-specific pre-training data matters more than raw parameter count at the same scale.
-- If beginners look confused: "A bank trained an AI that speaks finance. It outperforms general AI on finance tasks because it learned from finance data."
-- If experts look bored: "The FinPile data mix ratio is the interesting decision — 35% financial, 65% general corpus. Too much domain data causes catastrophic forgetting of general reasoning."
+- If beginners look confused: "A financial data company trained an AI that speaks finance. It outperforms general AI on finance tasks because it learned from finance data."
+- If experts look bored: "The FinPile data mix ratio is the interesting decision — about half financial (363B tokens) and half general (345B tokens). Too much domain data causes catastrophic forgetting of general reasoning."
 
 **Transition**: "Why do domain-specific models win so consistently?"
 
@@ -104,9 +104,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Three exercises: (1) text preprocessing pipeline with kailash-ml, (2) TF-IDF document classifier, (3) transformer-based sentiment analysis with ModelVisualizer and AutoMLEngine.
-- "By the end you have a production-ready NLP pipeline that runs on real Singapore data."
-- If experts look bored: "Pay attention to how AutoMLEngine handles the text vectorisation step — it benchmarks TF-IDF vs BERT automatically."
+- Eight exercises: (1) text preprocessing, (2) bag of words, TF-IDF and BM25, (3) word embeddings, (4) RNNs and LSTMs, (5) attention, (6) a small transformer encoder, (7) a review classifier with TrainingPipeline and AutoMLEngine, (8) capstone NLP pipeline.
+- "By the end you have a working NLP pipeline that goes from raw text to a registered model."
+- If experts look bored: "In Exercise 7, AutoMLEngine compares three scikit-learn models on TF-IDF columns that you build. The text step stays in your hands."
 
 **Transition**: "Let us start at the very beginning: what is text, really?"
 
@@ -145,7 +145,7 @@ Total time: ~180 minutes (3 hours)
 
 - Steps: raw text → tokenisation → normalisation → stop word removal → stemming/lemmatisation → feature extraction.
 - "Classical NLP uses the full pipeline. Neural NLP often skips to tokenisation → embedding."
-- kailash-ml: `PreprocessingPipeline` implements this as composable stages.
+- In kailash-ml, `PreprocessingPipeline` prepares tables (scaling, encoding, missing values), not text. In Exercise 1 you write the text steps yourself.
 - If beginners look confused: "These are cleaning steps before cooking. You do not cook raw, dirty vegetables."
 
 **Transition**: "The first and most fundamental step: tokenisation..."
@@ -160,7 +160,7 @@ Total time: ~180 minutes (3 hours)
 - Split on whitespace and punctuation. Problem: vocabulary explosion, OOV for unseen words.
 - "English has 170,000 words. With proper nouns and domain terms, real corpora have millions of unique tokens."
 - If beginners look confused: "Word tokenisation treats each word as a separate item in a list."
-- If experts look bored: "Vocabulary-quality tradeoff: larger vocab reduces OOV but exponentially increases embedding matrix size. Sweet spot: 30-50K."
+- If experts look bored: "Vocabulary-quality tradeoff: larger vocab reduces OOV but the embedding matrix grows linearly with it. Sweet spot: 30-50K."
 
 **Transition**: "What about going to the other extreme: characters?"
 
@@ -268,7 +268,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Maps to dictionary form using morphological analysis. "better" → "good", "mice" → "mouse".
-- Slower than stemming but produces real words. In kailash-ml: `PreprocessingPipeline(lemmatize=True)`.
+- Slower than stemming but produces real words. kailash-ml has no lemmatiser; Exercise 1 uses a small one that you write yourself.
 - If experts look bored: "Language-specific lemmatisers vary significantly in quality — always benchmark for non-English NLP."
 
 **Transition**: "Now let us look at n-grams, which capture multi-word phrases..."
@@ -308,7 +308,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Key patterns: URL removal `https?://\S+`, email removal `\S+@\S+`, number normalisation `\d+` → `NUM`.
-- kailash-ml: `PreprocessingPipeline(custom_regex=[(pattern, replacement)])`.
+- In code: `re.sub(pattern, replacement, text)`, one call per pattern.
 - If beginners look confused: "Regex is a mini-language for describing text patterns — like a very precise search."
 - If experts look bored: "Python's `re` vs Rust-backed `fancy-regex` — throughput differences can be 10x at scale."
 
@@ -323,7 +323,7 @@ Total time: ~180 minutes (3 hours)
 
 - Full pipeline diagram: raw text → tokenise → lowercase → strip noise → remove stops → lemmatise → n-grams → output.
 - "For transformer models, you stop after tokenisation. For classical models, you run the full pipeline."
-- `PreprocessingPipeline(tokenizer="wordpiece", lowercase=True, remove_stops=True, lemmatize=True).fit_transform(texts)`.
+- Exercise 1, Task 5 puts these steps into one Python function. No kailash-ml engine does this for you.
 
 **Transition**: "Let us look at where people go wrong..."
 
@@ -428,7 +428,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Replace raw TF with 1 + log(TF). A word appearing 100 times gets 1 + log(100) = 5.6, not 100.
-- In kailash-ml: `AutoMLEngine(text_params={"sublinear_tf": True})`.
+- In code: `1 + math.log(tf)` when tf > 0. kailash-ml has no setting for this, because you build the TF-IDF columns yourself.
 - If experts look bored: "Sublinear TF brings TF-IDF closer to BM25 saturation behaviour."
 
 **Transition**: "Speaking of search engines: BM25 is the production standard..."
@@ -444,7 +444,7 @@ Total time: ~180 minutes (3 hours)
 - Used in: Elasticsearch, Solr, Lucene. "Every search engine you have used in the last 20 years uses a variant of BM25."
 - Parameters: k1 typically 1.2-2.0, b typically 0.75.
 - If beginners look confused: "BM25 is TF-IDF with two fixes: word repetition has diminishing returns, and long documents are not unfairly boosted."
-- If experts look bored: "BM25+ (Lü & Callan, 2011) addresses a weakness where a document with zero occurrences can still outrank one with one occurrence due to length normalisation."
+- If experts look bored: "BM25+ (Lv & Zhai, 2011) addresses a weakness where a very long document that contains the word scores hardly higher than a document without it, because of length normalisation."
 
 **Transition**: "Let us visualise the saturation difference..."
 
@@ -468,7 +468,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- `AutoMLEngine(task="text_classification", vectorizer="tfidf")` handles tokenisation, vocabulary building, TF-IDF matrix, model selection.
+- You tokenise, choose the vocabulary and build the TF-IDF columns. `TrainingPipeline.train()` then splits, trains, scores and registers the model. Exercise 7 shows the whole path.
 - "Start with TF-IDF + logistic regression. Strong baseline that trains in seconds on millions of documents."
 - If experts look bored: "TF-IDF + SGD classifier on hashing trick vectorisation handles hundreds of millions of documents in memory-efficient streaming mode."
 
@@ -687,7 +687,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Static: "bank" has one vector regardless of context. ELMo: representation differs in "river bank" vs "bank account".
-- ELMo uses a bidirectional LSTM language model. Embedding = concatenation of hidden states across layers.
+- ELMo uses a bidirectional LSTM language model. Embedding = learned weighted sum of the hidden states across layers.
 - "Context-dependence is the key insight that BERT and all transformers build on."
 - If beginners look confused: "ELMo gives each word a different vector depending on the surrounding words."
 - If experts look bored: "ELMo's layer weighting is trainable per task — optimal combination of shallow (syntax) vs deep (semantics) layers differs by task. This insight was preserved in BERT's [CLS] design."
@@ -715,7 +715,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Key hyperparameters: window size (5 for syntax, 10+ for semantics), dim (100-300), negative samples (5-20).
-- kailash-ml: `AutoMLEngine(task="text_embedding", algo="word2vec", dim=200, window=5).fit(corpus)`.
+- kailash-ml does not train word embeddings. In Exercise 3 you write the skip-gram training loop yourself.
 - If experts look bored: "Subsampling of frequent words effectively increases context window for rare words by removing high-frequency noise."
 
 **Transition**: "A closer look at GloVe's co-occurrence ratio intuition..."
@@ -727,7 +727,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- GloVe is motivated by ratios of co-occurrence probabilities. P("ice" | "solid") / P("steam" | "solid") is high.
+- GloVe is motivated by ratios of co-occurrence probabilities. P("solid" | "ice") / P("solid" | "steam") is high.
 - "GloVe encodes the relationship between concepts by looking at how their contextual patterns differ."
 - If experts look bored: "The log-bilinear model structure means GloVe embeddings can be added and subtracted linearly — mathematical reason the king-queen analogy works."
 
@@ -756,7 +756,7 @@ Total time: ~180 minutes (3 hours)
 
 - Three strategies: frozen (feature extraction), fine-tuned (better adaptation), domain-adaptive pre-training.
 - Rule of thumb: small labelled dataset → freeze. Large → fine-tune. Domain-specific vocabulary → domain pre-training.
-- kailash-ml: `TrainingPipeline(embedding="glove-300d", freeze_embeddings=True)`.
+- To use frozen embeddings with kailash-ml: average the word vectors of each document, put the numbers in columns, and give them to TrainingPipeline like any other features.
 - If experts look bored: "ULMFiT (Howard & Ruder, 2018) introduced discriminative fine-tuning and slanted triangular LR — these techniques directly preceded BERT fine-tuning."
 
 **Transition**: "Section C key takeaways..."
@@ -793,7 +793,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Hidden state: h*t = tanh(W_h × h*{t-1} + W_x × x_t + b). The hidden state is a running summary of all inputs seen so far.
+- Hidden state: `h_t = tanh(W_h × h_{t-1} + W_x × x_t + b)`. The hidden state is a running summary of all inputs seen so far.
 - "The hidden state is the RNN's memory. Every step it reads the new word and updates its memory."
 - Walk through: h_0 = zeros → h_1 after "The" → h_2 after "cat" → h_3 after "sat".
 - If beginners look confused: "The RNN reads words one at a time. After each word it updates a memory vector."
@@ -837,7 +837,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- tanh derivative is at most 0.25. After 50 steps: 0.25^50 ≈ 10^{-31}. Effectively zero.
+- tanh derivative is at most 1, and usually well below it. With an average factor of 0.25, after 50 steps: 0.25^50 ≈ 10^{-30}. Effectively zero.
 - "The RNN cannot learn that 'bank' at position 1 affects the meaning of 'loan' at position 50."
 - If beginners look confused: "The RNN 'forgets' words from the beginning of a long sentence because the training signal cannot reach that far back."
 - If experts look bored: "Vanishing gradients mean you are optimising in a region with essentially flat loss surface — saddle points, not just local minima."
@@ -866,7 +866,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- f*t = sigmoid(W_f × [h*{t-1}, x_t] + b_f). f_t = 0: forget. f_t = 1: remember.
+- `f_t = sigmoid(W_f × [h_{t-1}, x_t] + b_f)`. f_t = 0: forget. f_t = 1: remember.
 - Example: when you read a period, the forget gate fires to clear sentence-level state.
 - If experts look bored: "The forget gate was added by Gers et al. (2000) — it was not in the original Hochreiter & Schmidhuber LSTM."
 
@@ -892,8 +892,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- c*t = f_t ⊙ c*{t-1} + i_t ⊙ g_t. "Updated additively — this is the gradient highway."
-- If experts look bored: "The gradient of c\_{t-k} w.r.t. c_t is the product of forget gates, not the full weight matrix. This is the fundamental difference from vanilla RNN."
+- `c_t = f_t ⊙ c_{t-1} + i_t ⊙ g_t`. "Updated additively — this is the gradient highway."
+- If experts look bored: "Along the cell-state path, the gradient of c_t w.r.t. `c_{t-k}` is the product of forget gates, not the full weight matrix. This is the fundamental difference from vanilla RNN."
 
 **Transition**: "Finally, the output..."
 
@@ -904,11 +904,11 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- o*t = sigmoid(W_o × [h*{t-1}, x_t] + b_o). h_t = o_t ⊙ tanh(c_t).
+- `o_t = sigmoid(W_o × [h_{t-1}, x_t] + b_o)`. `h_t = o_t ⊙ tanh(c_t)`.
 - "The LSTM can remember something without outputting it — the output gate controls visibility."
 - If experts look bored: "h_t is 'short-term memory' vs c_t 'long-term memory'. Even LSTMs struggle beyond ~500 tokens."
 
-**Transition**: "Let us see all four equations together..."
+**Transition**: "Let us see all six equations together..."
 
 ---
 
@@ -917,7 +917,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- All four equations side by side. Same input structure, different weight matrices. LSTM has 4x the parameters of a vanilla RNN.
+- All six equations side by side: three gates, the candidate, the cell state and the hidden state. The first four have the same input structure and different weight matrices. LSTM has 4x the parameters of a vanilla RNN.
 - Optimisation: concatenate all four gate computations into one 4x GEMM then split — what every GPU-optimised implementation does.
 - If beginners look confused: "The key equation is the cell state update — the rest are controllers for it."
 
@@ -931,7 +931,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - GRU (Cho et al., 2014): merges cell state and hidden state. Two gates: reset and update.
-- "GRU is LSTM minus the output gate and cell state split. 33% fewer parameters, similar performance on most tasks."
+- "GRU is LSTM minus the output gate and cell state split. 25% fewer parameters, similar performance on most tasks."
 - If beginners look confused: "GRU is a simplified LSTM that is faster to train."
 - If experts look bored: "Chung et al. (2014) and Greff et al. (2017) show LSTM/GRU parity. GRU preferred when training speed matters."
 
@@ -984,9 +984,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- `TrainingPipeline(model_type="lstm", embedding="glove-300d", bidirectional=True, layers=2)`
+- kailash-ml has no ready-made LSTM classifier. In Exercise 4 you build the LSTM cell and a bidirectional LSTM in PyTorch by hand.
 - Typical performance: 85-88% accuracy on SST-2 with BiLSTM. BERT: 93%+. "You can see why transformers won."
-- If experts look bored: "TrainingPipeline handles pack_padded_sequence — variable-length batching that avoids padding waste and gives correct BPTT gradients."
+- If experts look bored: "In PyTorch, use `pack_padded_sequence` for variable-length batches — it avoids padding waste and gives correct BPTT gradients."
 
 **Transition**: "A training trick that dramatically improves RNN convergence: teacher forcing..."
 
@@ -1011,7 +1011,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - If gradient norm > threshold, scale it down. "If norm > 5, clip to 5. Simple but highly effective."
-- kailash-ml TrainingPipeline applies it automatically (default max_norm=5.0).
+- In PyTorch: call `torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=5.0)` between backward() and step(). It is not applied automatically.
 - If experts look bored: "For LSTMs on text, 1.0-5.0 works well; for RNNs on raw waveforms, 0.1-1.0 is typical."
 
 **Transition**: "Let us consolidate the limitations before moving to attention..."
@@ -1166,7 +1166,7 @@ Total time: ~180 minutes (3 hours)
 
 - Four advantages: parallelism, O(1) path length, no fixed bottleneck, interpretable weights.
 - "In an RNN, information from position 1 must travel through 99 multiplications to reach position 100. In attention, it arrives in one step."
-- If experts look bored: "The O(n²) complexity of attention is its weakness at long sequences. Linear attention variants (Performer, Reformer) approximate softmax kernel to O(n)."
+- If experts look bored: "The O(n²) complexity of attention is its weakness at long sequences. Performer approximates the softmax kernel to reach O(n). Reformer uses hashing to reach O(n log n)."
 
 **Transition**: "Self-attention versus cross-attention..."
 
@@ -1217,7 +1217,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Time: O(n² d). Memory: O(n²) for the attention matrix. For n = 1024: 1M floats × 4 bytes = 4 MB per layer per batch element.
+- Time: O(n² d). Memory: O(n²) for the attention matrix. For n = 1024: 1M floats × 4 bytes = 4 MB per head, per layer, per batch element.
 - "This is why Flash Attention (Section F) is so important."
 - If experts look bored: "The bottleneck is HBM bandwidth, not compute. Flash Attention's tile-based approach reduces memory from O(n²) to O(n) at the cost of recomputation in the backward pass."
 
@@ -1259,7 +1259,7 @@ Total time: ~180 minutes (3 hours)
 - Decoder block: masked self-attention → add & norm → cross-attention → add & norm → FFN → add & norm.
 - "The encoder reads the entire input. The decoder generates output one token at a time."
 - If beginners look confused: "Left side (encoder) reads input language. Right side (decoder) writes output language."
-- If experts look bored: "Original: 6+6 layers for translation. Modern: encoder-only (BERT 12/24), decoder-only (GPT 12/96/96), full (T5, BART, mT5)."
+- If experts look bored: "Original: 6+6 layers for translation. Modern: encoder-only (BERT 12/24), decoder-only (GPT-1/2/3: 12/48/96), full (T5, BART, mT5)."
 
 **Transition**: "Let us zoom into the encoder block..."
 
@@ -1407,7 +1407,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Linear warmup (1-5% of steps) then cosine decay. "Warmup prevents catastrophic early divergence."
-- kailash-ml: `TrainingPipeline(scheduler="cosine_warmup", warmup_steps=400, total_steps=10000)`.
+- kailash-ml's TrainingPipeline has no scheduler option. In PyTorch, use `torch.optim.lr_scheduler`: a warmup schedule followed by CosineAnnealingLR.
 - If experts look bored: "WSD (Warmup-Stable-Decay) is the modern alternative — stable phase enables checkpoint averaging. Used in Mistral, LLaMA training recipes."
 
 **Transition**: "Other key training techniques..."
@@ -1420,7 +1420,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through: label smoothing, dropout (attention weights + residual sublayers), weight decay, gradient clipping, mixed precision (BF16/FP16).
-- "Most are default in kailash-ml's TrainingPipeline. You adjust them when default training diverges."
+- "In PyTorch you add each of these yourself. TrainingPipeline does not add them for you."
 - If experts look bored: "BF16 strictly preferred over FP16 — wider exponent range prevents overflow. FP16's exponent overflows at values > 65504, which occurs regularly in deep transformers."
 
 **Transition**: "Flash Attention dramatically improves attention efficiency..."
@@ -1513,7 +1513,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- KV cache: store K and V from past steps, reuse them. Converts O(n²) inference to O(n).
+- KV cache: store K and V from past steps, reuse them. Each new token costs O(n) instead of O(n²).
 - "KV cache is what makes real-time chatbots possible."
 - If experts look bored: "Continuous batching (vLLM's PagedAttention) treats the KV cache as virtual memory pages — increases throughput by 2-4x over naive batching."
 
@@ -1526,7 +1526,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Pipeline parallelism, tensor parallelism, data parallelism. "Training GPT-3: 3.14 × 10^23 FLOPs — roughly 355 GPU-years on a single A100."
+- Pipeline parallelism, tensor parallelism, data parallelism. "Training GPT-3: 3.14 × 10^23 FLOPs — one estimate is 355 GPU-years on a single V100."
 - Gradient checkpointing: recompute activations during backward. Trade compute for memory.
 - If experts look bored: "Megatron-LM combined 3D parallelism. Pipeline bubble is the efficiency bottleneck — GPipe and PipeDream address it with microbatching."
 
@@ -1542,7 +1542,7 @@ Total time: ~180 minutes (3 hours)
 - Vaswani et al. (2017). Achieved 28.4 BLEU on WMT English-German — beating all previous models.
 - "The provocative title was accurate. RNNs, convolutions — all unnecessary."
 - Training time: 3.5 days on 8 P100 GPUs. GPT-3 would take 355 GPU-years.
-- If experts look bored: "The paper was initially rejected — reviewers found the ablation insufficient. Full ablation was added in the NIPS version."
+- If experts look bored: "Look at the paper's Table 3. It varies the number of heads, the key size, the depth and the dropout, and shows what each one contributes."
 
 **Transition**: "Section F key takeaways..."
 
@@ -1577,9 +1577,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Paradigm 1: feature engineering + linear models. Paradigm 2: neural feature learning. Paradigm 3: pre-training + fine-tuning.
-- "Each paradigm shift reduced human expertise required and increased the quality ceiling."
-- If experts look bored: "The fourth paradigm is emerging: pre-train → instruction-tune → RLHF → the fine-tuning step is being replaced by prompting. We may be in another transition."
+- Encoder-only (BERT): reads the whole text in both directions. Good for understanding tasks. Decoder-only (GPT): predicts the next token. Good for generation. Encoder-decoder (T5, BART): maps one text to another. Good for translation and summarisation.
+- "All three use the same building blocks. The mask and the training objective make the difference."
+- If experts look bored: "Decoder-only models now dominate, because one next-token objective covers most tasks through prompting."
 
 **Transition**: "BERT: the first major pre-training breakthrough..."
 
@@ -1607,7 +1607,7 @@ Total time: ~180 minutes (3 hours)
 
 - Add task-specific head on [CLS] token. Fine-tune all weights with small labelled dataset.
 - "BERT set new state of the art on 11 NLP tasks simultaneously. Nothing like it had happened before."
-- kailash-ml: `AutoMLEngine(task="text_classification", model="bert-base-uncased").fit(texts, labels)`.
+- kailash-ml does not fine-tune BERT: AutoMLEngine and TrainingPipeline work on numeric columns. Use the Hugging Face libraries for BERT; Module 9 covers fine-tuning of language models.
 - If experts look bored: "For long documents, mean-pooling over all token representations typically outperforms [CLS] pooling."
 
 **Transition**: "BERT spawned a family of variants..."
@@ -1690,7 +1690,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Replace dense FFN with N expert FFNs. Router selects k of N per token (k=2, N=8 or N=64). Sparse activation.
-- "Mistral 8x7B: 47B parameters but activates only 13B per token — inference cost of 13B, quality of 47B."
+- "Mixtral 8x7B: 47B parameters but activates only 13B per token — inference cost of 13B, quality of 47B."
 - Challenge: load balancing. Auxiliary loss prevents all tokens routing to same experts.
 - If beginners look confused: "MoE is a team of specialists — only a few do the work for each input, but you have access to all of them."
 - If experts look bored: "Expert collapse is the main failure mode. GShard's auxiliary balancing loss penalises imbalanced routing. Switch Transformer scaled to 1.6T parameters."
@@ -1719,8 +1719,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Pipeline: (1) load pre-trained model; (2) add task head; (3) fine-tune with AdamW + cosine schedule; (4) evaluate; (5) register to ModelRegistry.
-- `TrainingPipeline(base_model="bert-base-uncased", task="classification", num_labels=3).fit(texts, labels)`
-- If experts look bored: "PEFT (LoRA, prefix tuning, adapter layers) makes fine-tuning accessible at 1-2 GPU hours for 7B models. kailash-ml: `use_lora=True`."
+- Steps 1 to 4 use the Hugging Face libraries, not TrainingPipeline. For generative models, Kailash Align describes the run with AlignmentConfig and LoRAConfig (Module 9).
+- If experts look bored: "PEFT (LoRA, prefix tuning, adapter layers) makes fine-tuning of 7B models possible on a single GPU."
 
 **Transition**: "Instruction tuning and RLHF transform a language model into an assistant..."
 
@@ -1736,7 +1736,7 @@ Total time: ~180 minutes (3 hours)
 - "InstructGPT showed a 1.3B RLHF model was preferred by humans over a 175B base GPT-3."
 - DPO: simpler alternative, no separate reward model needed.
 - If beginners look confused: "RLHF teaches the model what 'good answers' look like by getting human ratings."
-- If experts look bored: "DPO's key insight: the optimal RLHF policy has a closed-form solution. Training directly on preference pairs without RL. Covered in depth in Module 6 (Align framework)."
+- If experts look bored: "DPO's key insight: the optimal RLHF policy has a closed-form solution. Training directly on preference pairs without RL. Module 6 introduces it and Module 9 derives it in depth."
 
 **Transition**: "What goes into pre-training data?"
 
@@ -1800,7 +1800,7 @@ Total time: ~180 minutes (3 hours)
 
 - Greedy: always pick highest probability token. Fast but often repetitive.
 - Beam search: maintain top-k sequences, expand each step, keep top-k. k=4 is standard for translation.
-- "Beam search with k=4 is standard for translation. Greedy is fine for chatbots where diversity is desired."
+- "Beam search with k=4 is standard for translation. Greedy suits short, factual answers. Chatbots usually sample instead, because diversity is desired."
 - If experts look bored: "Length normalisation penalty = log P / T^alpha with alpha ~0.6 partially mitigates short sequence bias. Diverse beam search adds a diversity penalty across beams."
 
 **Transition**: "Sampling strategies allow more creative and diverse outputs..."
@@ -1871,7 +1871,7 @@ Total time: ~180 minutes (3 hours)
 
 - Identify and classify: persons (PER), organisations (ORG), locations (LOC), dates (DATE).
 - Singapore-specific: HDB, CPF, MAS, EDB, NEA — required for Singapore financial/government NLP.
-- kailash-ml: `TrainingPipeline(task="token_classification", model="bert-base", label_scheme="IOB")`.
+- kailash-ml has no token classification. In practice, fine-tune a BERT model with IOB labels using the Hugging Face libraries.
 - If experts look bored: "Nested NER (entities within entities) requires span-based or biaffine attention models — standard IOB cannot represent simultaneous overlapping entities."
 
 **Transition**: "Machine translation: NLP's oldest and biggest commercial application..."
@@ -1899,7 +1899,7 @@ Total time: ~180 minutes (3 hours)
 
 - Extractive: select sentences. Abstractive: generate new sentences. Transformers enable abstractive.
 - Singapore use case: Straits Times summarisation, MAS financial report summarisation, legal document summarisation.
-- kailash-ml: `AutoMLEngine(task="summarization", model="facebook/bart-large-cnn")`.
+- kailash-ml has no summarisation engine. In practice, use a pre-trained model such as `facebook/bart-large-cnn` from Hugging Face, or prompt a language model as in Module 5.
 - If experts look bored: "PEGASUS's gap sentence generation objective outperforms generic MLM for summarisation — a lesson in task-adaptive pre-training."
 
 **Transition**: "Common generation failure modes..."
@@ -1936,7 +1936,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Everything we have covered maps to specific kailash-ml engines."
+- "Now we see which steps kailash-ml engines do for you, and which steps you write yourself."
 - If beginners look confused: "We will now see how all the theory connects to actual code you can run."
 
 **Transition**: "The Kailash engine map for NLP..."
@@ -1948,9 +1948,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Mapping: preprocessing → PreprocessingPipeline; BoW/TF-IDF → AutoMLEngine(vectorizer="tfidf"); embeddings → AutoMLEngine(embedding="glove-300d" or "bert"); fine-tuning → TrainingPipeline; evaluation → ExperimentTracker; visualisation → ModelVisualizer.
-- "The engine choice determines the approach — you do not mix raw sklearn with Kailash engines."
-- If experts look bored: "TrainingPipeline handles the full HuggingFace model zoo — tokenisation, gradient accumulation, mixed precision, evaluation loop."
+- Mapping: text cleaning, tokenisation, TF-IDF and embeddings → your own code; one classifier on those numbers → TrainingPipeline; comparing and tuning three models → AutoMLEngine; run logging → ExperimentTracker; visualisation → ModelVisualizer.
+- "The text step is yours. Once the text is a table of numbers, the engines take over."
+- If experts look bored: "ModelSpec takes the class name of a scikit-learn or LightGBM model as a string, so you change the model without changing the rest of the code. Hugging Face models are not covered by TrainingPipeline."
 
 **Transition**: "ModelVisualizer gives you interpretability for NLP models..."
 
@@ -1961,12 +1961,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Four visualisation types: (1) attention heatmaps; (2) embedding projector (UMAP/t-SNE); (3) token attribution (SHAP/integrated gradients); (4) confusion matrix for classification.
-- `ModelVisualizer(model=trained_bert).plot_attention(text="The bank is near the river bank")` — watch how the two "bank" tokens attend differently.
-- If beginners look confused: "ModelVisualizer shows what the model is 'thinking' — which words it focuses on when making a decision."
+- Three charts: (1) embeddings: DimReductionEngine reduces them to 2D (t-SNE), then `viz.scatter()` draws them; (2) attention weights: `viz.training_history()` draws one line per head; (3) `viz.confusion_matrix()` for a classifier.
+- ModelVisualizer draws the numbers you give it. It takes no model or text, and has no attention heatmap or topic plot in this version.
+- If beginners look confused: "Each line shows how much one word looks at every other word. A high point means a strong link."
 - If experts look bored: "Integrated gradients is more reliable than raw attention for attribution — measures causal importance, not attention magnitude."
 
-**Transition**: "AutoMLEngine automates the full text classification pipeline..."
+**Transition**: "AutoMLEngine compares models once the text is a table of numbers..."
 
 ---
 
@@ -1975,10 +1975,10 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- `AutoMLEngine(task="text_classification")` tries: TF-IDF + LR, TF-IDF + GBM, DistilBERT fine-tuning, BERT fine-tuning.
-- Outputs: best model, comparison table, recommended model with justification.
-- "AutoMLEngine is the starting point for any new NLP classification problem — run it first, optimise the winner."
-- If experts look bored: "`AutoMLEngine(search_space=['tfidf_lr', 'distilbert'], time_budget=3600)` — time budget constraint makes it practical for production use."
+- `await automl.run(...)` trains a random forest, gradient boosting and logistic regression on the TF-IDF columns you built, then tunes the best one. It does not read text or try BERT.
+- Outputs: `best_model`, `best_metrics` and `all_candidates`, the ranked list.
+- "AutoMLEngine gives you a strong baseline quickly. Compare any larger model with it."
+- If experts look bored: "`search_n_trials` in AutoMLConfig limits the tuning. There is no time budget, so keep the number of trials small on large data."
 
 **Transition**: "The grand synthesis: everything connects..."
 
@@ -2003,23 +2003,23 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Full engine map M1-M8: DataExplorer, PreprocessingPipeline, FeatureEngineer/FeatureStore, TrainingPipeline, AutoMLEngine, ModelVisualizer, ExperimentTracker, ModelRegistry, InferenceServer.
-- "You have now touched every major engine in the kailash-ml framework. This is your toolkit for production ML."
-- If experts look bored: "In production, this entire pipeline is orchestrated by the Kailash Core SDK WorkflowBuilder — everything is a node."
+- Full engine map M1-M8: DataExplorer, PreprocessingPipeline, FeatureEngineer/FeatureStore, TrainingPipeline, AutoMLEngine, ModelVisualizer, ExperimentTracker, ModelRegistry, DriftMonitor, InferenceServer, OnnxBridge.
+- "You have now met most of the engines in kailash-ml. This is your toolkit for production ML."
+- If experts look bored: "To run these steps as one workflow, you can call them from nodes in a Kailash Core SDK workflow, built with WorkflowBuilder."
 
 **Transition**: "A preview of what comes next..."
 
 ---
 
-## Slide 149: Preview: Module 9 — LLMs, Agents & RAG
+## Slide 149: Preview: Module 9 — Fine-Tuning, Alignment & RL
 
 **Time**: ~2 min
 **Talking points**:
 
-- Module 9 builds directly on today: Kaizen agent framework, RAG with Nexus, advanced prompting (chain-of-thought, ReAct, reflexion), tool use and MCP.
-- "Module 8 gave you the theory. Module 9 is about building systems that use these models in production."
-- If beginners look confused: "Module 9 is about building AI assistants that answer questions using real documents."
-- If experts look bored: "Module 9 covers dense retrieval (DPR), hybrid BM25 + dense, cross-encoder reranking, and the Nexus deployment layer. The attention and transformer concepts from today are load-bearing prerequisites."
+- Module 9 builds directly on today: LoRA, DPO, GRPO, Constitutional AI, quantisation, reward hacking and red-teaming, with Kailash Align.
+- "Module 8 gave you the architecture. Module 9 is about changing what a trained model does."
+- If beginners look confused: "Module 9 is about teaching a model that already works to do your task, and to do it safely."
+- If experts look bored: "Module 9 derives LoRA from low-rank decomposition and DPO from RLHF. The attention and transformer concepts from today are prerequisites. Agents and RAG were in Module 5."
 
 **Transition**: "Let us wrap up Module 8..."
 
@@ -2032,7 +2032,7 @@ Total time: ~180 minutes (3 hours)
 
 - Recap the journey: preprocessing → BoW/TF-IDF → word embeddings → RNNs → attention → transformers → pre-training → NLP tasks.
 - "The transformer is the general-purpose learning machine for sequences. Everything you see in modern AI builds on it."
-- Exercise assignments: (1) build a complete text preprocessing pipeline with PreprocessingPipeline; (2) run AutoMLEngine comparing TF-IDF vs BERT on Singapore data; (3) use ModelVisualizer to inspect attention patterns and write a one-page interpretation report.
+- Exercise assignments: (1) build the text preprocessing function in Exercise 1; (2) run Exercise 7, where TrainingPipeline trains a TF-IDF baseline and AutoMLEngine compares three models; (3) plot the attention weights in Exercise 5 with ModelVisualizer and write a one-page interpretation report.
 - If experts look bored: "Open research questions: efficient long-context attention, mechanistic interpretability, closing the gap between in-context learning and gradient-based learning."
 
 **Transition**: "Any final questions before we close? See you in Module 9."

@@ -22,7 +22,7 @@ On completing M5 a student can:
 5. Register tools with an MCP server and connect them to an agent
 6. Ask the 6 ML agents (DataScientist, FeatureEngineer, ModelSelector, ExperimentInterpreter, DriftAnalyst, RetrainingDecision) for advice at each stage of an ML project
 7. Run multi-agent orchestration built from `Delegate` agents: supervisor-worker, sequential, parallel and handoff
-8. Deploy an agent as a protected web API via `Nexus` (JWT, RBAC, rate limit, audit), offer a function as an MCP tool too, and share a session between the two channels
+8. Deploy an agent as a protected web API via `Nexus` (JWT, RBAC, rate limit, audit), register a function as a handler, and keep notes in a session that several channels can share
 
 ## Lesson Inventory
 
@@ -51,7 +51,7 @@ On completing M5 a student can:
 | `kaizen-agents`  | `>=0.9.2` | `Delegate`, `ToolRegistry`, `ChainOfThoughtAgent`, `RAGResearchAgent` |
 | `kailash-ml`     | `>=0.9.0` | 6 ML agents, `DataExplorer`, `DriftMonitor`, `InferenceServer`        |
 | `kailash-mcp`    | `>=0.2.3` | `MCPServer`, tool registration                                        |
-| `kailash-nexus`  | `>=2.0.1` | Protected web API, MCP tool and session (5.8 capstone)                |
+| `kailash-nexus`  | `>=2.0.1` | Protected web API, second channel and session (5.8 capstone)           |
 
 ## API Contracts (Locked)
 
