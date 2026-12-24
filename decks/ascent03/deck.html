@@ -790,7 +790,7 @@ expected_error = bias_sq + variance + 0.04       # noise: 0.2 squared</code></pr
   <pre><code class="language-python">scores = cross_val_score(Ridge(alpha=a), X_train, y_train,
                          cv=5, scoring="neg_mean_squared_error")</code></pre>
   <div class="callout callout-warning">
-    <strong>In Exercise 3.1</strong> the table compares the strengths on the test data, to show you how the error moves. That is fine for learning. To <em>report</em> a score, choose with cross-validation and keep the test data for the end.
+    <strong>In Exercise 3.1</strong> the table shows three errors for every strength: training, cross-validation and test. The lowest <strong>cross-validation</strong> error wins. The test error only checks the choice afterwards.
   </div>
   <p style="font-size:0.85em;">For yes/no targets use <strong>stratified</strong> folds, which keep the share of defaults equal in every fold. For data with a time order, never test on rows older than the training rows.</p>
   <aside class="notes">The sign is negative because scikit-learn always wants a higher score to be better. Stratified means that each fold has the same share of positive cases. cross_val_score does this by itself for classifiers.</aside>
@@ -1537,7 +1537,7 @@ model = lgb.LGBMClassifier(objective=lambda y, z: focal_loss_lgb(y, z))</code></
   </div>
   <p>With the example costs $100 and $10,000: <span class="katex-inline">t^* = \frac{100}{100 + 10{,}000} \approx 0.01</span>. Check everyone above a <strong>1%</strong> risk.</p>
   <div class="callout callout-warning">
-    The formula is right only if the probabilities are honest. Otherwise try many thresholds and take the cheapest one. Do that on validation data. Exercise 3.3 uses the test rows, only to show the shape of the cost.
+    The formula is right only if the probabilities are honest. Otherwise try many thresholds and take the cheapest one. Do that on validation rows, as Exercise 3.3 does. The test rows only check the choice afterwards.
   </div>
   <aside class="notes">The result surprises people. If a miss costs a hundred times more than a check, you check almost everyone with any risk. This separates two jobs: the model estimates the risk, the business sets the price of the mistakes.</aside>
 </section>
@@ -1790,7 +1790,7 @@ better = await pipeline.calibrate(weighted, cal_data.select(feature_names),
   <div class="callout callout-foundations">
     <strong>For a model:</strong> the people are the <em>features</em>. The money is <em>this prediction minus the average prediction</em>. Every feature gets a fair share of that difference. This is <strong>SHAP</strong> (SHapley Additive exPlanations).
   </div>
-  <aside class="notes">Calculate it together. The extra $10 from working together is shared equally. Ask: "What if there were three people?" Then there are six orders. This leads to the problem two slides later.</aside>
+  <aside class="notes">Calculate it together. The extra $10 from working together is shared equally. Ask: "What if there were three people?" Then there are six orders. This leads to the problem three slides later.</aside>
 </section>
 
 <section>
@@ -1990,7 +1990,7 @@ strength = np.abs(inter[:, i, j]).mean()                   # for one pair i, j</
       <text x="720" y="262" font-size="15" fill="#334155" text-anchor="middle" font-weight="600">this customer: &#8722;0.50 (38%)</text>
     </svg>
   </div>
-  <p>Read from top to bottom: start at the average, follow each push, arrive at this customer. It is the example from the table before.</p>
+  <p>Read from top to bottom: start at the average, follow each push, arrive at this customer. It is the example from the slide "Reading SHAP Values".</p>
   <div class="callout callout-kailash">
     <strong>For the customer, in plain words:</strong> "Your application was not approved mainly because of late payments in the past, and because you have not worked for long. Your savings counted in your favour."
   </div>
@@ -2711,7 +2711,7 @@ class ModelRun:
   <div class="callout callout-kailash">
     SQLite is a database in one file, so nothing has to be installed. For a large database only the address changes.
   </div>
-  <aside class="notes">The line with @ is a decorator. It hands the class to DataFlow, which creates the table and the functions for it. DataFlow has no field() function in this version. The type and an optional default value are all you need. For SQLite give the full path of the file.</aside>
+  <aside class="notes">The line with @ is a decorator. It hands the class to DataFlow, which creates the table and the functions for it. The type and an optional default value are all you need. For SQLite give the full path of the file.</aside>
 </section>
 
 <section>
@@ -2837,7 +2837,7 @@ asyncio.run(compare_and_close())</code></pre>
   <div class="callout callout-advanced">
     <strong>Connection pool:</strong> opening a connection takes time. So DataFlow keeps some open and lends them out. For a busy PostgreSQL database set the size: <code>DataFlow(url, pool_size=5, max_overflow=10)</code>. With SQLite keep the default.
   </div>
-  <aside class="notes">Every asyncio.run starts a new event loop, the part of Python that manages the waiting. That is why the exercise calls initialize at the start of each function. You can also write with DataFlow(url) as db. In this version that removes the generated nodes at the end, but it does not close the connections. So call db.close() anyway.</aside>
+  <aside class="notes">Every asyncio.run starts a new event loop, the part of Python that manages the waiting. That is why the exercise calls initialize at the start of each function. You can also write with DataFlow(url) as db. Then DataFlow closes the connections at the end of the block, and you do not call db.close() yourself.</aside>
 </section>
 
 <section>
@@ -3092,10 +3092,10 @@ result = await search.search(
     eval_spec=evaluate, experiment_name="credit_default_bayesian")</code></pre>
   <ul style="font-size:0.88em;">
     <li><code>schema</code> names the feature columns, and <code>entity_id_column="customer_id"</code> names the row. The pipeline ignores that one. The only other column, <code>default</code>, is the target.</li>
-    <li><code>TrainingPipeline</code> trains and scores one model per trial. The search only chooses the settings.</li>
+    <li><code>TrainingPipeline</code> trains and scores each trial. The search only chooses the settings.</li>
   </ul>
   <div class="callout callout-warning">
-    <strong>In this version</strong> each trial is scored on the <em>first</em> of the five folds only, and <code>early_stopping_patience</code> has no effect. Check the winner again with <code>cross_val_score</code>.
+    <strong>The score of one trial is quick and rough.</strong> So Exercise 3.7 tests the best settings again before it registers a model. Read the comment above <code>EvalSpec</code> in the exercise: it tells you why.
   </div>
   <aside class="notes">This exercise keeps customer_id in the table. So two columns are not features: customer_id and default. The pipeline looks for the first column that is neither a feature nor the entity id, and takes it as the target. That is why the leaking column must be dropped before. Other strategies are "grid", "random" and "successive_halving". Successive halving gives many settings a little training and keeps the better half. The test rows are not in data. They must not help to choose the settings, because the promotion test later needs them. The pipeline also puts every trial into the registry, each under its own name with the ending _trial_ and a number.</aside>
 </section>
@@ -3196,7 +3196,7 @@ print(version.version, version.stage)           # 1 staging</code></pre>
     <li><code>pickle</code> turns a Python object into bytes. Load only pickle files that you trust, because loading can run code.</li>
   </ul>
   <p style="font-size:0.88em;">Later: <code>get_model(name, stage="production")</code> finds the live version, <code>get_model_versions(name)</code> lists all, <code>compare(name, 1, 2)</code> shows the difference of the scores.</p>
-  <aside class="notes">All methods of the registry need await. For a score where lower is better, such as Brier, write MetricSpec(name="brier", value=0.09, higher_is_better=False). list_models gives only the names and the newest version number. For the stage use get_model_versions.</aside>
+  <aside class="notes">All methods of the registry need await. In Exercise 3.7, best_score comes from the second test of the best settings, not from the search. For a score where lower is better, such as Brier, write MetricSpec(name="brier", value=0.09, higher_is_better=False). list_models gives only the names and the newest version number. For the stage use get_model_versions.</aside>
 </section>
 
 <section>
@@ -3279,7 +3279,7 @@ await registry.promote_model(
     <li>Which tests should run before every release?</li>
   </ul>
   <div class="callout callout-kailash">
-    <strong>You practise this in Exercise 3.8:</strong> you build the complete credit pipeline: train, calibrate, measure uncertainty, write a model card, register, promote and log.
+    <strong>You practise this in Exercise 3.8:</strong> you build the complete credit pipeline: train, calibrate, measure uncertainty, write a model card, register, check, promote and log.
   </div>
   <aside class="notes">A capstone is the last stone that holds the others together. This lesson adds three new ideas: the experiment record, the model card and conformal prediction.</aside>
 </section>
@@ -3317,7 +3317,7 @@ async with tracker.run("credit_pipeline", run_name="model_v1") as run:
     await run.log_param("model", "lgbm_calibrated")      # what you chose
     await run.log_metrics({"auc_pr": auc_pr, "brier": brier,
                            "conformal_coverage": coverage})  # what came out
-    await run.set_tag("stage", "production")             # a label to search for
+    await run.set_tag("stage", stage)      # a label: "production" or "staging"
     await run.log_artifact("model_card.md")              # a copy of a file</code></pre>
   <table>
     <colgroup><col style="width:14%"><col style="width:43%"><col style="width:43%"></colgroup>
@@ -3510,13 +3510,13 @@ coverage = conformal_coverage(model, X_test, y_test, alpha=0.10)         # 3.8
 registry, tracker = ModelRegistry(conn), ExperimentTracker(conn)         # 3.6
 version = await registry.register_model(name="credit_default_production",
     artifact=pickle.dumps(model), metrics=[MetricSpec("auc_pr", auc_pr)])
-if auc_pr &gt;= 0.30:                                                       # 3.7
+if auc_pr &gt;= 0.30 and coverage &gt;= 0.88:                                  # 3.7
     await registry.promote_model("credit_default_production", version.version,
                                  "production", reason=f"AUC-PR={auc_pr:.3f}")
 async with tracker.run("credit_pipeline", run_name="v1") as run:         # 3.8
     await run.log_metrics({"auc_pr": auc_pr, "coverage": coverage})</code></pre>
   <p style="font-size:0.85em;"><code>conformal_coverage</code> stands for your own function with the steps from before. Put each block into a function, and lesson 3.5 turns them into a workflow.</p>
-  <aside class="notes">The numbers on the right show the lesson of each line. Nothing here is new. Exercise 3.8 does not repeat SHAP and has no if before the promotion. Add both as an extra task.</aside>
+  <aside class="notes">The numbers on the right show the lesson of each line. Nothing here is new. The gate is the one from Exercise 3.8. The target for the coverage is 0.90, and a little less can be chance. If the check fails, the model stays in staging. Exercise 3.8 does not repeat SHAP. Add it as an extra task.</aside>
 </section>
 
 <!-- ═══════════════ OPENING, LAB AND SYNTHESIS ═══════════════ -->
@@ -3548,18 +3548,18 @@ async with tracker.run("credit_pipeline", run_name="v1") as run:         # 3.8
     <colgroup><col style="width:12%"><col style="width:46%"><col style="width:42%"></colgroup>
     <thead><tr><th>Exercise</th><th>You will</th><th>Look at this result</th></tr></thead>
     <tbody>
-      <tr><td>3.1</td><td>fit curves and compare Ridge, Lasso, ElasticNet</td><td>where the test error is lowest</td></tr>
+      <tr><td>3.1</td><td>fit curves and compare Ridge, Lasso, ElasticNet</td><td>where the cross-validation error is lowest</td></tr>
       <tr><td>3.2</td><td>compare three boosting libraries</td><td>AUC-PR and Brier side by side</td></tr>
       <tr><td>3.3</td><td>treat rare defaults, then calibrate</td><td>the reliability diagrams</td></tr>
       <tr><td>3.4</td><td>explain the model and audit groups</td><td>the reasons for the highest risk</td></tr>
       <tr><td>3.5</td><td>build a workflow, save one result</td><td>the output of every node</td></tr>
       <tr><td>3.6</td><td>save and compare four runs</td><td>the marked best run</td></tr>
       <tr><td>3.7</td><td>search 20 settings, register, promote</td><td>did it pass the gate?</td></tr>
-      <tr><td>3.8</td><td>build the whole pipeline</td><td>the finished model card</td></tr>
+      <tr><td>3.8</td><td>build the whole pipeline</td><td>the model card, and did it pass the gate?</td></tr>
     </tbody>
   </table>
   <div class="callout callout-kailash">
-    <strong>Data:</strong> 100,000 credit applications in Singapore, made up for this course, with about 13% defaults. Two columns are dropped at the start: one is only a name, one gives away the answer.
+    <strong>Data:</strong> 100,000 credit applications in Singapore, made up for this course, with about 13% defaults. Two columns are never inputs of a model: one is only a name, one gives away the answer.
   </div>
   <p>Start with <code>modules/ascent03/local/ex_1.py</code>, or open the notebook with the same number.</p>
   <aside class="notes">Every exercise runs from top to bottom without the others, so students can start anywhere. The order of the lessons is still the best one. About half of the code is given. The gaps are method calls and settings.</aside>

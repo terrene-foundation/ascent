@@ -444,7 +444,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Nothing new here. We only insert the definition of the KL divergence from two slides ago.
+- Nothing new here. We only insert the definition of the KL divergence from three slides ago.
 
 **Transition**: "Step two: which policy is the best possible one?"
 
@@ -1496,7 +1496,7 @@ Total time: ~180 minutes (3 hours)
 
 - The loss is the one from lesson 9.2, and the factor one minus the probability is the same as in the gradient of DPO. Two weights stay at zero because those features do not differ between the answers in this data.
 
-**Transition**: "The model prefers long answers. Is that a problem?"
+**Transition**: "Length has the largest weight. What does the test score really tell us?"
 
 ---
 

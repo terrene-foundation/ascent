@@ -419,7 +419,7 @@ Numbers marked as an example on a slide are made up for teaching. All lab data i
 **Time**: ~0.5 min
 **Talking points**:
 
-- K-means says "group 3". A mixture model says "70% group 3, 25% group 1, 5% group 2".
+- K-means says "group 3". A mixture model says "55% group 3, 35% group 1, 10% group 2".
 - EM stands for expectation-maximisation, the two steps that fit the model.
   **Transition**: "Start with the difference between the two kinds of answer."
 
@@ -818,7 +818,7 @@ Numbers marked as an example on a slide are made up for teaching. All lab data i
 
 - UMAP stands for uniform manifold approximation and projection.
 - fit and transform are separate. This is what makes UMAP usable in a live system.
-- Exercise 3 tries three combinations, from local to global. If umap-learn is not installed, the exercise uses PCA instead.
+- Exercise 3 tries three combinations, from small to wide neighbourhoods. If umap-learn is not installed, the exercise uses PCA instead.
 - If beginners look confused: "t-SNE draws a new map each time. UMAP lets you pin new people onto the existing map."
 - If experts look bored: "Fixing random_state makes the result repeatable but turns off part of the parallel computing, so it runs slower."
   **Transition**: "What does UMAP optimise?"
@@ -846,6 +846,7 @@ Numbers marked as an example on a slide are made up for teaching. All lab data i
 
 - UMAP starts from an informed layout by default. Older t-SNE software started from random positions.
 - A lesson for reading papers: when two methods are compared, check that the settings are comparable.
+- Exercises 3 and 4 give the same warning in their output: with both methods, do not trust the distances between clusters.
 - This slide can be skipped.
 - If experts look bored: "scikit-learn made init='pca' the t-SNE default in version 1.2."
   **Transition**: "Let us put the three methods side by side."
@@ -1051,6 +1052,7 @@ Numbers marked as an example on a slide are made up for teaching. All lab data i
 
 - predict_proba returns one column per class. Column 1 is the class "fraud", hence [:, 1].
 - "Soft" averages probabilities. "Hard" counts votes.
+- The exercise computes its own AUC and average precision on the whole table, as the comment in the code explains.
 - A wrapper, or adapter, is a common trick: it gives one object the interface that another one expects.
 - If beginners look confused: "The wrapper is a travel plug: same electricity, different shape."
 - If experts look bored: "A production version would call the fitted detector on the new rows. With LOF that needs novelty=True."
@@ -1261,6 +1263,7 @@ Numbers marked as an example on a slide are made up for teaching. All lab data i
 - By chance: if two words were independent, multiply their shares. 0.1 times 0.1 is 0.01.
 - Plus 1 means always together, 0 means as often as chance, minus 1 means never together.
 - The example shares are made up.
+- In the lab, many topics score close to 1. That is not normal. A program filled in a few templates to write these articles, so the same words always come together. Expect much less from real news.
 - If beginners look confused: "Do these words really go around together, or did we just put them on the same list?"
 - If experts look bored: "Chang and colleagues (2009) found that models with better held-out likelihood can have topics that people find less meaningful. That is why we measure coherence."
   **Transition**: "News has dates. How do topics change?"
@@ -1790,10 +1793,9 @@ Numbers marked as an example on a slide are made up for teaching. All lab data i
 **Time**: ~1 min (THEORY)
 **Talking points**:
 
-- The exercise has only one version, so the question does not come up there. In a real service it does.
-- These lines also give you a rollback, because the next request uses whatever version is in production.
-- Promoting version 2 moves version 1 to archived. From there the registry allows only staging. So to go back, promote version 1 to staging first, then to production.
-- Loading a model once at the start and never again is the opposite mistake: the service then keeps using an old model.
+- The exercise has only one version, so it calls predict without a number and gets the latest one. In a real service, name the version.
+- The registry knows which version has which stage. Your code asks for the stage and passes the number on.
+- To go back after a promotion: the old version is now archived, and from there the registry allows only staging. So promote it to staging first, then to production.
 - If beginners look confused: "Write the version on the order, and you know what arrives."
 - If experts look bored: "To shift traffic gradually, choose the version by a hash of the customer number."
   **Transition**: "Now open the door to the outside."
@@ -1807,7 +1809,7 @@ Numbers marked as an example on a slide are made up for teaching. All lab data i
 
 - The line that starts with @ is a decorator. It registers the function below it.
 - API stands for application programming interface: a way for one program to ask another.
-- Do not add "from **future** import annotations" to this file. Nexus needs the real types.
+- The other exercises start with a "future import" for annotations. Do not add it to this file, because Nexus needs the real types.
 - The exercise does not start the server, because it would keep running.
 - If beginners look confused: "One kitchen, two doors: a counter for programs and a hatch for people who type commands."
 - If experts look bored: "Keeping the logic in a plain function makes it easy to test and to move."

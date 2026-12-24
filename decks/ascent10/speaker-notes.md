@@ -203,7 +203,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- "Alphabetical order puts confidential below public. A rule built on that text would refuse people it should admit, and in other cases admit people it should refuse."
+- Let the class put the two lists side by side and find the one word that changed its place.
 - The exercise compares the levels, not their .value. Look for the comment in the code.
 - If beginners look confused: "Sorting clothes sizes alphabetically gives L, M, S. The computer does not know what the words mean."
 
@@ -250,7 +250,7 @@ Total time: ~180 minutes (3 hours)
 - Each side compiles its own YAML file and keeps its own audit records. Nothing is shared by accident, because nothing is shared at all.
 - The box in the middle is not a PACT engine. An engine knows only its own organisation, so the rule between the two is code that you write.
 - If beginners look confused: "Two houses with their own keys, and a written agreement about what is passed over the fence."
-- If experts look bored: "The same address, such as D1-R1, can exist in both organisations. An address is unique only inside one of them. Lesson 10.7 shows the bug that follows from forgetting this."
+- If experts look bored: "Role addresses are local, like room numbers. When you write down who asked, always write the organisation beside the address."
 
 **Transition**: "What does such an agreement contain?"
 
@@ -262,8 +262,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Point out the direction. The bank shares with the regulator. Nothing here lets the bank read the regulator's files.
-- The numbers are the exercise's example, not a rule from a real regulator.
-- The exercise prints the conditions but does not enforce them. Ask the class who would have to check the notice period in real life.
+- ASCENT Bank does not exist. MAS is a real regulator, but its departments, roles and clearances in the exercise are made up, and so are the numbers in the conditions.
+- The exercise prints the conditions and says itself that they are not enforced: its check looks at the topics and the clearance, not at notice or approval. Ask the class who would have to check the notice period in real life.
 - If beginners look confused: "It is a visitor's pass: which rooms, for how long, and who signed it."
 
 **Transition**: "Now the check itself, as three questions in a row."
@@ -281,18 +281,19 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "Three locks on one door. You need all three keys."
 - If experts look bored: "Allow = (compartments subset of permitted) and (compartments disjoint from restricted) and (effective clearance >= classification). The restricted list is redundant logically, but it gives a clearer reason in the log."
 
-**Transition**: "Let us run the inspection by hand."
+**Transition**: "Let us run a few requests by hand."
 
 ---
 
-## Slide 21: The Inspection, by Hand
+## Slide 21: A Cross-Border Request, by Hand
 
 **Time**: ~2 min
 **Talking points**:
 
-- Cover the two right-hand columns and let the class work out each cell. Row two shows the level, row three shows the topic.
-- "What would the lead inspector get at the posture SUPERVISED?" Only the model card, because SUPERVISED stops at CONFIDENTIAL.
-- If beginners look confused: "Ask two questions for each cell: may this topic cross at all? And is this person's level high enough?"
+- The example is made up. In Exercise 10.1 you do the same with four items of ASCENT Bank. Predict its results before you run it.
+- Cover the two right-hand columns and let the class work out each cell. In row two, look at the posture of the reviewer: SUPERVISED stops at CONFIDENTIAL.
+- "Should the hospital add the canteen topic?" Yes, if somebody needs it. Adding it is a decision that somebody makes.
+- If beginners look confused: "Ask two questions for each cell: may this topic cross at all? And is this person's level high enough today?"
 
 **Transition**: "So much for reading. Now for doing, and for passing power on."
 
@@ -361,7 +362,7 @@ Total time: ~180 minutes (3 hours)
 
 - The hash is a fingerprint of the record. If somebody edits an old record, its fingerprint no longer fits the chain.
 - Slow down at "empty is valid". A report that says "audit integrity: VALID" with zero entries proves nothing.
-- The regulator's refused requests are often the most interesting ones. Your function decided them, so your function must record them.
+- Read the record on the left aloud, field by field: who, what, which verdict, why.
 - If beginners look confused: "A diary with numbered pages. You can see if a page was torn out, but not what you never wrote."
 - If experts look bored: "The trail holds verdicts, not the inputs and outputs of the model. If your auditors need those, log them yourself, and mind that this log then contains personal data."
 
@@ -415,9 +416,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Do the sum on the board: 1200 plus 300 plus 500 is 2000, divided by 1000 rows is 2.0.
+- Do the sum on the board, one weight at a time: 1.5 plus 1.5 is 3, and 0 plus 1 is 1.
 - Every hospital must start the round from the same shared weights. In the code that is warm_start=True plus setting the weights by hand.
-- If beginners look confused: "It is how you compute a class average from three tutorial groups of different size."
+- If beginners look confused: "It is how you compute a class average from two tutorial groups of different size."
 - If experts look bored: "With one local gradient step per round, FedAvg equals ordinary gradient descent on the pooled data. More local steps save communication and bring the problem on the next slide."
 
 **Transition**: "The formula hides one difficulty: hospitals are not alike."
@@ -456,8 +457,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Many vendors stop at "the data never leaves the building". Teach the class to ask the next question: what does the update reveal?
 - A gradient is the direction in which the weights should move, computed from a small batch of records.
+- The rebuilt images came from very small batches. With large batches it is harder, but nobody gives you a limit that is safe.
 - If beginners look confused: "You did not show me your diary, but you told me how your mood changed after each page."
 - If experts look bored: "Secure aggregation hides single updates from the server, but the average itself can still leak. It complements differential privacy and does not replace it."
 
@@ -515,7 +516,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Let students point at each letter and say whether it helps or hurts privacy. That is all they must take away.
-- Check the example: the square root of 2 times 3 times 11.5 is 8.3, times one third is 2.77. The second part is 3 divided by 9 and by 2, which is 0.17.
+- Check the example: the square root of 2 times 4 times 11.5 is 9.6, times one quarter and divided by 2 is 1.20. The second part is 4 divided by 16 and by 8, which is 0.03.
 - If beginners look confused: "Think of a phone card. Every call costs a bit. The accountant shows the balance."
 - If experts look bored: "The formula is the zero-concentrated DP bound: rho = T q squared / (2 sigma squared), epsilon = rho + 2 sqrt(rho ln(1/delta)). The original moments accountant is from Abadi et al. (2016). It protects one client's participation, not one patient."
 
@@ -529,7 +530,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Read the curve from left to right. The first bit of noise helps a lot, later noise helps less.
-- Ask: "Your limit is epsilon 1. What can you change?" More noise, fewer rounds, or more hospitals. The third is the best answer and the hardest to arrange.
+- Ask: "You may not touch the noise. How else can you protect more?" Invite more hospitals, or stop training earlier.
 - One run with noise proves nothing. Average several runs, exactly as you would average several measurements.
 - If beginners look confused: "Blurring a photo: a little blur hides a face, a lot of blur hides the whole picture."
 
@@ -622,10 +623,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Ask the class for the k of this table before you show the rule. It is 2, the size of the smallest group.
-- A group with equal quasi-identifiers is called an equivalence class. The exercise counts them with a group_by, as in Module 1.
-- Never add invented rows to fill a group. That falsifies the data.
-- If beginners look confused: "You are hidden if at least four other people look exactly like you in the table."
+- Ask the class for the k of this table before you show the box. Then ask what is lost when the job disappears.
+- A group with equal quasi-identifiers is called an equivalence class. The exercise counts them with a group_by, as in Module 1. There the quasi-identifiers are age and gender.
+- If beginners look confused: "With k = 6 you are hidden if at least five other people look exactly like you in the table."
 - If experts look bored: "Finding the least destructive generalisation is NP-hard in general. Practice uses fixed hierarchies, such as day, month, year of birth. Sweeney (2002)."
 
 **Transition**: "How large should k be?"
@@ -650,8 +650,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Let the silence work after "You do not need to".
-- Two published tables can also be combined. Each alone may be 5-anonymous, and together they single somebody out.
+- Give the class half a minute to compare the two teams before you explain.
+- Two published tables can also be combined. Each alone may be k-anonymous, and together they single somebody out.
 - If beginners look confused: "If everyone in the room has the same secret, knowing the room is enough."
 - If experts look bored: "Machanavajjhala et al. (2006) introduced l-diversity; t-closeness then compares distributions. All of them are properties of a table. Differential privacy is a property of a process, which is why it survives combination with other data."
 
@@ -705,9 +705,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- In the exercise the features are random numbers without any link to the label. The model can only learn by heart, so the leak is easy to see, and no version of the model can predict new patients. Say this before they wonder about the poor accuracy.
-- Regularisation from Module 3 returns with a second job.
-- If beginners look confused: "A student who learned the answers by heart is perfect on the old exam and lost in the new one. That is how you spot them."
+- In Exercise 10.3 you attack a random forest, then limit its trees (number, depth, rows in each leaf) and attack again. Write down both scores.
+- In the exercise the features are random numbers without any link to the label. No version of the model can predict new patients. Say this before they wonder about the poor accuracy.
+- If beginners look confused: "A student who learned the answers by heart can recite the old exam. One who understood the subject cannot."
 - If experts look bored: "Yeom et al. (2018) show that for a simple loss-based attack, the attacker's advantage is proportional to the generalisation gap. Overfitting is sufficient for leakage, but not necessary."
 
 **Transition**: "Another idea: do not share real rows at all."
@@ -741,14 +741,14 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 54: "No Real Person" Is Not a Proof
+## Slide 54: How Private Is Synthetic Data?
 
 **Time**: ~1 min
 **Talking points**:
 
-- The exercise checks averages, spread and correlation, and then states openly that this does not prove privacy.
-- When a vendor says "no real person, so no data protection rules", ask for check 1 and check 2 in writing.
-- If beginners look confused: "If the invented face looks exactly like your neighbour, it does not help that it was "invented"."
+- A made-up example: a school publishes artificial exam results. The only pupil who took four languages appears in them, unchanged. Which of the three checks would have found this?
+- After the exercise, add check 1 yourself. It takes a few lines with NumPy.
+- If beginners look confused: "An artist who draws "a face that does not exist" may still have your neighbour in mind."
 - If experts look bored: "Privacy metrics on one synthetic table are empirical tests. Only a private training process gives a guarantee, by the post-processing property of differential privacy."
 
 **Transition**: "Last question of this lesson: who may see which result?"
@@ -801,7 +801,6 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Customers never meet a model. They meet a system: model, thresholds, extra rules, and the people who handle the result.
-- Lesson 10.7 shows an incident in which the model is fine and the system is not.
 
 **Transition**: "We start with the model card, which you met in Module 3."
 
@@ -867,8 +866,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
+- With more than two groups, take the highest rate minus the lowest.
 - In the exercise the data has no customer details, so bands of the amount stand in for customer groups. The method is the same for age or gender.
-- The limit of 0.05 is chosen by the exercise. No law sets this number.
+- The limit in the exercise is chosen by the exercise. No law sets this number.
 - If beginners look confused: "Two schools admit the same share of applicants. Fair? You cannot say until you know who applied."
 - If experts look bored: "Demographic parity is satisfied by a random classifier. It is useful where the base rates themselves are suspect, for example because past policing or past lending shaped the labels."
 
@@ -908,10 +908,10 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Let the class argue before you show the first box.
-- Fraud is rare. In the exercise's test data only a handful of fraud cases fall into each of the two lower bands, so this is not a theoretical problem.
+- Cover the last column first and ask which clinic has the worse model. Then uncover it.
+- Fraud is rare. In the exercise's test data only a handful of fraud cases fall into each of the two lower bands, so look at the counts there too.
 - If beginners look confused: "One cloudy day does not make a rainy month."
-- If experts look bored: "Put an interval on it. For 3 of 4, a 95% Clopper-Pearson interval runs from about 0.19 to 0.99. The same method returns in lesson 10.5 for certified robustness."
+- If experts look bored: "The Clopper-Pearson interval is exact for counts and works for very small numbers. It returns in lesson 10.5 for certified robustness."
 
 **Transition**: "All this fits into a routine."
 
@@ -951,7 +951,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - The mapping from article to document is the seed of the next automation step in lesson 10.6.
-- The last box comes back in the capstone. There, nobody reviews the flags, and the attestation has to say so.
+- The last box comes back in the capstone. Look for sentences there that describe a plan, not a fact.
 - If experts look bored: "Article 11 and Annex IV of the Act list the technical documentation for high-risk systems. A system card covers part of it, not all."
 
 **Transition**: "The documents are written. Then the world changes."
@@ -963,10 +963,11 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- DriftMonitor in the locked version cuts the range of the reference data into ten bins of equal width. One very large payment decides how wide they are.
-- In week 2 the amounts rise by 30% on only 500 rows, and the tests may stay silent. No alarm does not mean no drift.
+- DriftMonitor in the locked version cuts the range of the reference data into ten bins of equal width.
+- Exercise 10.4 prints both tests for several weeks. Look for a column in which they disagree, plot it, and explain it to your neighbour.
+- Small changes on few rows may pass both tests. No alarm does not mean no drift.
 - If beginners look confused: "A ruler with one mark per kilometre cannot tell you that a child has grown."
-- If experts look bored: "Remedies: take the logarithm of the amount before monitoring, or use bins with equal numbers of rows (quantile bins) in your own check."
+- If experts look bored: "Remedies: take the logarithm of the column before monitoring, or use bins with equal numbers of rows (quantile bins) in your own check."
 
 **Transition**: "We can describe the model, and we can watch it. What if somebody attacks it?"
 
@@ -1045,11 +1046,11 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- The slope is measured by asking the model twice: a bit higher and a bit lower. This is called a finite difference. It needs no access to the inside of the model.
-- The formula: (loss at x plus delta, minus loss at x minus delta) divided by 2 delta. Exercise 10.5 sets delta to epsilon.
-- "An attack that fails for technical reasons proves nothing. First show that your attack works on a model that you know to be weak."
-- If beginners look confused: "Feel for a step in the dark. If you move your foot by one millimetre, you conclude that the floor is flat."
-- If experts look bored: "The same mistake exists for neural networks, where it is called gradient masking. Athalye et al. (2018) broke several published defences that only hid their gradients."
+- The method is called a finite difference: loss at the upper point minus loss at the lower point, divided by the distance. It needs no access to the inside of the model.
+- An everyday example: parking costs 3 dollars for each started hour. Compare the price after 20 minutes and after 80 minutes, and you see how it grows.
+- "Whenever you test your own defence, first show that the attack itself works, for example on a very simple model."
+- If beginners look confused: "You feel for a staircase in the dark with a big step, not with your toes."
+- If experts look bored: "For neural networks, a defence that only hides its gradients is called gradient masking. Athalye et al. (2018) broke several published defences of this kind."
 
 **Transition**: "How do we count the success of an attack?"
 
@@ -1061,7 +1062,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - You used the ASR in Module 9 for jailbreaks. The idea is the same: attempts that worked, divided by attempts that count.
-- Report the ASR together with epsilon. "The ASR is 15%" is meaningless without "for changes of at most 0.1".
+- Report the ASR together with epsilon. "The ASR is 25%" is meaningless without the size of the change.
 
 **Transition**: "One big step is a rough attack. Several small ones are better."
 
@@ -1073,7 +1074,6 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - The projection is a simple clip here because the budget is a box. Compare it with the original x, not with the previous step.
-- An attack without a limit always wins. In the end it turns one payment into a completely different one.
 - The random start avoids getting stuck at a flat spot.
 - If beginners look confused: "Walk uphill in small steps, on a leash that is tied to the starting point."
 - If experts look bored: "Madry et al. (2018) treat PGD as the standard first-order attack. On a tree model the extra steps may add little, and can even lose against FGSM. The exercise prints the difference. Look at the sign."
@@ -1129,7 +1129,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Read the warning twice. The most common mistake is to certify the vote and then deploy the original model.
+- Whoever wants to use the certificate has to deploy the voting, with all its model calls. Plan for the time it takes.
 - The exercise therefore counts a certificate only when the vote is also correct.
 - More noise allows a larger radius, but too much noise hides the signal and the vote gets worse. Watch both columns.
 - If beginners look confused: "The promise is a fence around one point: inside the fence, the answer cannot change."
@@ -1280,7 +1280,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Do another one together: Article 14, human oversight. What would we see? A named person, the right to overrule, a log of overruled cases. Then turn it into facts.
+- Do another one together: Article 12, automatic logs. What would we see? A log file, recent entries, a rule for how long they are kept. Then turn it into facts.
 - Step 2 is the hard part, and it needs a person who understands the text. Steps 3 and 4 are easy.
 - If beginners look confused: ""Drive carefully" cannot be checked. "Speed below 50 and lights on" can. But it is not the whole of careful driving."
 - If experts look bored: "A rule is a predicate over artefacts. A check like this is sound only if passing it is necessary for compliance. It is never sufficient, so report failures with confidence and passes with caution."
@@ -1296,7 +1296,7 @@ Total time: ~180 minutes (3 hours)
 
 - The rules are data and the function is code. When the law changes, you edit the table, not the function. Remember the opening case: the dates moved.
 - No language model runs here. The same facts always give the same answer, and you can explain every line to an auditor.
-- In the exercise, the four sets of rules are also written as Signatures, which serve as schemas again.
+- In the exercise, the four sets of rules are also written as Signatures, which serve as schemas again. A comment there says what each set is: the PDPA and the EU AI Act are laws, the MAS TRM Guidelines are supervisory guidance, and AI Verify is voluntary. The articles used are the duties for high-risk systems. For uses such as credit scoring they apply from 2 December 2027.
 - If beginners look confused: "The function goes through a shopping list and writes down what is not in the basket."
 - If experts look bored: "Ask the class where a language model could still help: reading documents to propose facts. A person then confirms them, and the rule engine decides."
 
@@ -1309,9 +1309,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- The exercise uses typed values so that you can see the logic. In the capstone most values come from a measurement or from a test that ran.
-- Every fact needs three things: a source, a date and a responsible person.
-- Running the check more often does not help. It repeats the same old claim more often.
+- The exercise uses plain True and False so that you can see the logic. In the capstone, every compliance line that passes rests on a measurement or on a test that ran.
+- Pick one line of the table and let the class write the two lines of Python that would read it.
 - If beginners look confused: "A signed attendance list proves more than the sentence "everybody was there"."
 
 **Transition**: "Facts also grow old. How do we notice?"
@@ -1324,9 +1323,9 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - This is called continuous compliance: not one inspection a year, but a check whenever the ground moves.
-- DriftMonitor does not start the audit. Your code reads overall_drift_detected and calls the audit function.
-- The loop ends at a person on purpose. The program finds the gap and must not close it by itself.
-- If beginners look confused: "After a renovation, the old fire inspection no longer counts. The house may be fine, but somebody has to look again."
+- In Exercise 10.6 the signal comes from DriftMonitor. It does not start the audit. Your code reads overall_drift_detected and calls the audit function.
+- The chain ends at a person on purpose. The program finds the gap and must not close it by itself.
+- If beginners look confused: "After a renovation, the fire inspector comes again."
 - If experts look bored: "DriftMonitor.schedule_monitoring takes a DriftSpec with an on_drift_detected callback. It runs only as long as the Python process does, so production needs a proper scheduler around it."
 
 **Transition**: "Other teams want to use this check too."
@@ -1338,8 +1337,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- The exercise's version does audit the same facts for every model, and its docstring says so. Your job is to see why that would be dangerous in production.
-- The exercise does not start the server. It calls the function directly, which is enough for a test.
+- Follow one request through the code: the name comes in, the facts are read, the audit runs, the report goes out.
+- The exercise has no register yet, that comes in lesson 10.7. It works with one example pipeline and does not start the server. It calls the function directly.
 - The audit agent is governed as well. Its envelope allows run_audit and generate_report, and blocks modify_model and delete_audit_log. The inspector must not be able to change what is inspected.
 
 **Transition**: "Before we go on, a warning about the whole idea."
@@ -1393,7 +1392,7 @@ Total time: ~180 minutes (3 hours)
 
 - You used @db.model and db.express in Module 3. New is only what we store.
 - A second table, GovernanceEvent, stores what happened: type, model, who, details, time. The first table is the state, the second is the history. You need both for an investigation.
-- A practical trap: do not add "from **future** import annotations" to this file. DataFlow needs the real types.
+- A practical trap: do not switch on postponed annotations (a future import) in this file. DataFlow needs the real types.
 
 **Transition**: "With all models in one table, rules can be applied to all of them."
 
@@ -1404,9 +1403,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Quick check: all blocking rules are met and the last audit was 100 days ago. Verdict? APPROVED_WITH_WARNINGS.
-- Which severity is right for which rule? If everything blocks, people find ways around the system. If nothing blocks, it is decoration.
-- The limits 0.25 and 90 days are choices of the exercise.
+- Quick check: a model has no owner, and its telephone list is old. Verdict? BLOCKED, because of the owner.
+- Exercise 10.7 has five policies of its own. Before you run it, write beside each one the severity that you would choose, then compare.
+- If everything blocks, people find ways around the system. If nothing blocks, it is decoration.
 - If beginners look confused: "A red traffic light and a petrol warning lamp. Both matter, but only one makes you stop at once."
 - If experts look bored: "Policies as data again: id, name, test, severity. Store the version of the policy set with each verdict, so that you can explain an old approval by the rules of that day."
 
@@ -1414,12 +1413,12 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 103: Two Alerts in a Row
+## Slide 103: How Many Alerts Before You Act?
 
 **Time**: ~1 min
 **Talking points**:
 
-- Model A still deserves a look. Alerts that come and go can be a season, or an upstream fault.
+- Ask two groups to choose a row: one runs a film recommender, the other a model that sets the dose of a medicine.
 - For a high-risk model you might act on the first alert, and let a person confirm it within hours.
 - If beginners look confused: "One sneeze is dust. Sneezing all week is a cold."
 - If experts look bored: "This is a run rule from statistical process control. The alternative is a cumulative statistic, which reacts to small but lasting shifts."
@@ -1456,31 +1455,31 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 106: Two Banks on One Platform
+## Slide 106: Many Customers on One Platform
 
 **Time**: ~2 min
 **Talking points**:
 
-- An address is unique inside one organisation only. We said so in lesson 10.1, and here is the bug that follows from forgetting it.
 - This is called multi-tenancy: several customers, the tenants, in one building.
-- Role names must also be different between the banks for this to work. The login is the real solution, and in Kailash that is the job of Nexus.
-- If beginners look confused: "Two hotels both have a room 101. The key must know which hotel it belongs to."
+- Exercise 10.7 does it with two banks. It looks up the role by its name, so role names must differ between the banks. A login is the stronger solution, and in Kailash that is the job of Nexus.
+- Test it from the outside: log in as one clinic and ask for an item of the other. The answer must be no.
+- If beginners look confused: "In a block of flats, your key opens your own door and the front door, and nothing else."
 - If experts look bored: "Separate engines give separate rules and separate audit files. The data stores, caches and model files need the same separation, or the leak moves there."
 
 **Transition**: "Finally, the day on which something goes wrong."
 
 ---
 
-## Slide 107: An Incident: More False Alarms for Some
+## Slide 107: An Incident: Some Wait Longer
 
 **Time**: ~2 min
 **Talking points**:
 
-- Let the class guess the cause first. Most will say "retrain the model". That would change nothing, because the model is not at fault.
-- The false positive rate counts honest payments that are flagged. It is one half of equalised odds from lesson 10.4.
-- Raising the limit until the check passes is not a fix. Say that sentence aloud.
-- If beginners look confused: "The oven is fine. Somebody turned the timer to double."
-- If experts look bored: "This is an ablation: remove one component and measure again. It works for prompts, filters and thresholds in language model systems as well."
+- Hide the right-hand box and let the class guess the cause first.
+- Exercise 10.7 has an incident of its own, with payments. Use the same method there: measure step by step, for each group, before and after.
+- Customers meet the whole chain. An audit that looks at one box only can miss the fault.
+- If beginners look confused: "The soup is salty. Taste after each cook, and you know who did it."
+- If experts look bored: "Replacing one component by its old version and measuring again is called an ablation. It works for prompts, filters and thresholds in language model systems as well."
 
 **Transition**: "What do you do, and in which order?"
 
@@ -1545,9 +1544,9 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - The numbers come from the exercise's function prediction_epsilon: one bank can shift the average of three clipped rows by at most the square root of 2, divided by 3.
-- "The noise also hides most of the fraud signal. So the design fails twice: no privacy, and poor accuracy."
-- The team therefore deploys another model, trained on the pooled data of all banks and without differential privacy. That is allowed in this simulation. The attestation must say it.
-- If beginners look confused: "One blurred photo hides you. Average ten thousand blurred photos and the face comes back."
+- The noise also hides most of the fraud signal. So the design fails twice: no privacy, and poor accuracy.
+- The team therefore deploys another model, trained on the pooled data of all banks and without differential privacy. That is allowed in this simulation. Ask what it means for the documents.
+- If beginners look confused: "One blurred photo hides you. Average a thousand blurred photos and the face comes back."
 - If experts look bored: "rho = n times (2/9) / 2, epsilon = rho + 2 sqrt(rho ln(1/delta)). To answer many queries privately, train a student model on a limited number of noisy labels. PATE (Papernot et al., 2017) does that."
 
 **Transition**: "So which model do our documents describe?"
@@ -1559,8 +1558,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Nobody lies in the wrong sentence on purpose. It slips in because the slide with the nice words was written before the plan changed.
-- Leaving privacy out of the document would also be wrong. It would hide a fact that customers care about.
+- Nobody writes the misleading sentence on purpose. It was true when it was written, and then the project moved on.
+- A practical habit: put the version number into every sentence that makes a claim. The capstone has several models, so go through your attestation line by line and ask "which one?"
 - If beginners look confused: "You test-drove the electric car and bought the diesel. Do not put the electric sticker on it."
 
 **Transition**: "One more order that matters: check first, then go live."
@@ -1594,13 +1593,13 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 116: The 99.5% Trap
+## Slide 116: The Trap of High Accuracy
 
 **Time**: ~1 min
 **Talking points**:
 
-- You met this in Module 3 under class imbalance. It returns here because a manager will read the attestation, and a single impressive number is dangerous in a document that people sign.
-- Print your own dataset's fraud rate first, then judge the accuracy.
+- You met this in Module 3 under class imbalance. It returns here because an attestation is read by people who will not ask how rare the event is.
+- Print the share of rare cases in your own data first, then judge the accuracy.
 - If beginners look confused: "A smoke alarm without a battery is right on every day without a fire."
 
 **Transition**: "Now the attestation itself."
@@ -1615,20 +1614,21 @@ Total time: ~180 minutes (3 hours)
 - Each compliance line is built by a small function: COMPLIANT only if the evidence is there, otherwise NON_COMPLIANT.
 - The audit trail counts as evidence only if it is intact and has more than zero entries. You saw why in lesson 10.1.
 - If beginners look confused: "A good reference letter: who, what, when, and how I know it."
-- If experts look bored: "Some lines in the exercise are still asserted as True by hand, for example for Article 9. Ask students to find them and to replace one with a real check."
+- If experts look bored: "No line in the exercise passes because somebody typed True. For Article 9, PACT must refuse one forbidden action and the drift monitor must have stored a check. Ask how far such a small test reaches, and which second test would make the line stronger."
 
 **Transition**: "And what is the overall verdict?"
 
 ---
 
-## Slide 118: The Right Answer Is NON_COMPLIANT
+## Slide 118: Writing Down a Gap
 
 **Time**: ~2 min
 **Talking points**:
 
-- Go through the three ways out one by one, and let the class say what is wrong with each. The third sounds honest, but it keeps the decision makers in the dark.
+- Look for the open lines in the output of your own capstone. Then fill in this table for each of them.
 - "Would you rather tell your manager about the gap, or have the regulator find it?"
-- If beginners look confused: ""The bridge is 80% finished" does not mean that you may drive over it."
+- The last column is the one that management needs in order to decide: wait, or start with limits.
+- If beginners look confused: "A good workshop tells you which part is worn, what it costs and how long you can still drive."
 - If experts look bored: "A list of open gaps with owners and dates is itself a control. Risk management is about known and accepted risk, not about zero risk."
 
 **Transition**: "This is how your work is assessed."
@@ -1805,8 +1805,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- The quiz has short pieces of code with a fault. Practise by reading, not only by running.
-- A pocket calculator is enough for the numbers.
+- Offer a fixed hour for questions before the quiz.
+- Ask each student to name the one lesson that they will repeat first.
 
 **Transition**: "And after the quiz?"
 

@@ -919,7 +919,7 @@ One entry for each slide, in the same order as the deck.
 **Talking points**:
 
 - Calculate it together. The extra $10 from working together is shared equally.
-- Ask: "What if there were three people?" Then there are six orders. This leads to the problem two slides later.
+- Ask: "What if there were three people?" Then there are six orders. This leads to the problem three slides later.
   **Transition**: "The same as a formula."
 
 ---
@@ -1403,7 +1403,7 @@ One entry for each slide, in the same order as the deck.
 **Talking points**:
 
 - The line with @ is a decorator. It hands the class to DataFlow, which creates the table and the functions for it.
-- DataFlow has no field() function in this version. The type and an optional default value are all you need.
+- The type and an optional default value are all you need.
 - For SQLite give the full path of the file.
   **Transition**: "Now four actions with one row."
 
@@ -1461,7 +1461,7 @@ One entry for each slide, in the same order as the deck.
 **Talking points**:
 
 - Every asyncio.run starts a new event loop, the part of Python that manages the waiting. That is why the exercise calls initialize at the start of each function.
-- You can also write with DataFlow(url) as db. In this version that removes the generated nodes at the end, but it does not close the connections. So call db.close() anyway.
+- You can also write with DataFlow(url) as db. Then DataFlow closes the connections at the end of the block, and you do not call db.close() yourself.
   **Transition**: "You already know other engines that save things. Which one is for what?"
 
 ---
@@ -1610,6 +1610,7 @@ One entry for each slide, in the same order as the deck.
 **Talking points**:
 
 - All methods of the registry need await.
+- In Exercise 3.7, best\_score comes from the second test of the best settings, not from the search.
 - For a score where lower is better, such as Brier, write MetricSpec(name="brier", value=0.09, higher\_is\_better=False).
 - list\_models gives only the names and the newest version number. For the stage use get\_model\_versions.
   **Transition**: "The person who uses the model must know what to send in."
@@ -1782,7 +1783,8 @@ One entry for each slide, in the same order as the deck.
 **Talking points**:
 
 - The numbers on the right show the lesson of each line. Nothing here is new.
-- Exercise 3.8 does not repeat SHAP and has no if before the promotion. Add both as an extra task.
+- The gate is the one from Exercise 3.8. The target for the coverage is 0.90, and a little less can be chance. If the check fails, the model stays in staging.
+- Exercise 3.8 does not repeat SHAP. Add it as an extra task.
   **Transition**: "Let us look back at the engines."
 
 ---

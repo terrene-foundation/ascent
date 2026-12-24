@@ -499,20 +499,19 @@ print(verdict.reason)   # Action 'deploy_model' is not in the allowed ...</code>
 <section>
   <h2>The Text Trap: Comparing Levels</h2>
   <span class="marker marker-theory">Theory</span>
-  <p>In Python, each level also has a text value. Text is compared letter by letter.</p>
+  <p>Each level has an order, from public to top secret. It also has a text value, and text has a different order: that of the alphabet.</p>
   <pre><code class="language-python">from kailash.trust import ConfidentialityLevel as Level
 
-# Wrong: compares text, and "c" comes before "p"
-Level.CONFIDENTIAL.value &lt; Level.PUBLIC.value     # True
+sorted(level.value for level in Level)
+# ['confidential', 'public', 'restricted', 'secret', 'top_secret']
 
-# Right: compares the levels themselves
-Level.CONFIDENTIAL &lt; Level.PUBLIC                 # False
-Level.PUBLIC &lt; Level.SECRET                       # True</code></pre>
+sorted(Level)      # the real order of the five levels
+# PUBLIC, RESTRICTED, CONFIDENTIAL, SECRET, TOP_SECRET</code></pre>
   <div class="callout callout-warning">
-    <strong>Why it is dangerous:</strong> some wrong comparisons give the right answer by luck. Test an access rule with several pairs of levels, both allowed and refused.
+    <strong>So compare the levels themselves</strong>, never their text. Then write tests with several pairs of levels, both allowed and refused.
   </div>
   <aside class="notes">
-    Time: ~1 min. "Alphabetical order puts confidential below public. A rule built on that text would refuse people it should admit, and in other cases admit people it should refuse." The exercise compares the levels, not their .value. Look for the comment in the code.
+    Time: ~1 min. Let the class put the two lists side by side and find the one word that changed its place. The exercise compares the levels, not their .value. Look for the comment in the code.
   </aside>
 </section>
 
@@ -590,7 +589,7 @@ print(decision.allowed)    # False: the analyst is D1-R1-R1</code></pre>
     <strong>Why not one engine for both?</strong> Whoever runs the engine writes the rules. A bank would not let the regulator grant roles inside the bank, and the other way round.
   </div>
   <aside class="notes">
-    Time: ~1 min. Each side compiles its own YAML file and keeps its own audit records. Nothing is shared by accident, because nothing is shared at all. The box in the middle is not a PACT engine. An engine knows only its own organisation, so the rule between the two is code that you write. If experts look bored: The same address, such as D1-R1, can exist in both organisations. An address is unique only inside one of them. Lesson 10.7 shows the bug that follows from forgetting this.
+    Time: ~1 min. Each side compiles its own YAML file and keeps its own audit records. Nothing is shared by accident, because nothing is shared at all. The box in the middle is not a PACT engine. An engine knows only its own organisation, so the rule between the two is code that you write. If experts look bored: Role addresses are local, like room numbers. When you write down who asked, always write the organisation beside the address.
   </aside>
 </section>
 
@@ -602,17 +601,17 @@ print(decision.allowed)    # False: the analyst is D1-R1-R1</code></pre>
     <colgroup><col style="width:30%"><col style="width:70%"></colgroup>
     <thead><tr><th>Part</th><th>In the exercise</th></tr></thead>
     <tbody>
-      <tr><td>Direction</td><td>from the bank to the regulator</td></tr>
+      <tr><td>Direction</td><td>from ASCENT Bank (made up) to the regulator</td></tr>
       <tr><td>Permitted topics</td><td><code>model_cards</code>, <code>audit_trails</code></td></tr>
       <tr><td>Restricted topics</td><td><code>customer_data</code>, <code>model_internals</code></td></tr>
-      <tr><td>Conditions</td><td>5 days' notice, at most 30 days, approval by the bank's CEO</td></tr>
+      <tr><td>Conditions</td><td>5 days' notice, at most 30 days, approval by the bank's CEO. <strong>Printed, not enforced</strong></td></tr>
     </tbody>
   </table>
   <div class="callout callout-kailash">
     <strong>In PACT:</strong> <code>KnowledgeSharePolicy</code> connects units inside <em>one</em> organisation. Between two organisations the exercise writes the policy as a plain dictionary and checks it with its own function.
   </div>
   <aside class="notes">
-    Time: ~1 min. Point out the direction. The bank shares with the regulator. Nothing here lets the bank read the regulator's files. The numbers are the exercise's example, not a rule from a real regulator. The exercise prints the conditions but does not enforce them. Ask the class who would have to check the notice period in real life.
+    Time: ~1 min. Point out the direction. The bank shares with the regulator. Nothing here lets the bank read the regulator's files. ASCENT Bank does not exist. MAS is a real regulator, but its departments, roles and clearances in the exercise are made up, and so are the numbers in the conditions. The exercise prints the conditions and says itself that they are not enforced: its check looks at the topics and the clearance, not at notice or approval. Ask the class who would have to check the notice period in real life.
   </aside>
 </section>
 
@@ -642,24 +641,24 @@ def check_cross_org(engine, requester, item, bridge, posture):
 </section>
 
 <section>
-  <h2>The Inspection, by Hand</h2>
+  <h2>A Cross-Border Request, by Hand</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <p>Two inspectors ask the bank for the same four items.</p>
+  <p>A health authority asks a hospital for four items. The policy permits <code>device_logs</code> and <code>quality_reports</code>, and it restricts <code>staff_files</code>.</p>
   <table style="font-size:0.72em;">
     <colgroup><col style="width:22%"><col style="width:18%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>
-    <thead><tr><th>Item</th><th>Level</th><th>Topic</th><th>AI inspector<br/>(CONFIDENTIAL, SUPERVISED)</th><th>Lead inspector<br/>(SECRET, DELEGATING)</th></tr></thead>
+    <thead><tr><th>Item</th><th>Level</th><th>Topic</th><th>Reviewer<br/>(SECRET, SUPERVISED)</th><th>Director<br/>(TOP_SECRET, AUTONOMOUS)</th></tr></thead>
     <tbody>
-      <tr><td>Credit model card</td><td>CONFIDENTIAL</td><td>model_cards</td><td><span class="allow">allowed</span></td><td><span class="allow">allowed</span></td></tr>
-      <tr><td>Governance audit log</td><td>SECRET</td><td>audit_trails</td><td><span class="deny">refused</span>: level</td><td><span class="allow">allowed</span></td></tr>
-      <tr><td>Customer loan records</td><td>SECRET</td><td>customer_data</td><td><span class="deny">refused</span>: topic</td><td><span class="deny">refused</span>: topic</td></tr>
-      <tr><td>Model weights</td><td>TOP_SECRET</td><td>model_internals</td><td><span class="deny">refused</span>: topic</td><td><span class="deny">refused</span>: topic</td></tr>
+      <tr><td>Scanner log</td><td>RESTRICTED</td><td>device_logs</td><td><span class="allow">allowed</span></td><td><span class="allow">allowed</span></td></tr>
+      <tr><td>Quality report</td><td>SECRET</td><td>quality_reports</td><td><span class="deny">refused</span>: level</td><td><span class="allow">allowed</span></td></tr>
+      <tr><td>Duty roster</td><td>RESTRICTED</td><td>staff_files</td><td><span class="deny">refused</span>: topic</td><td><span class="deny">refused</span>: topic</td></tr>
+      <tr><td>Canteen menu</td><td>PUBLIC</td><td>canteen</td><td><span class="deny">refused</span>: topic</td><td><span class="deny">refused</span>: topic</td></tr>
     </tbody>
   </table>
   <div class="callout callout-foundations">
-    <strong>Look at row three.</strong> The lead inspector's clearance is high enough. The policy still refuses, because customer data does not cross the border for anybody.
+    <strong>Look at the canteen menu.</strong> It is harmless and public, and still nobody gets it: its topic is on neither list. This is what "refuse by default" feels like.
   </div>
   <aside class="notes">
-    Time: ~2 min. Cover the two right-hand columns and let the class work out each cell. Row two shows the level, row three shows the topic. "What would the lead inspector get at the posture SUPERVISED?" Only the model card, because SUPERVISED stops at CONFIDENTIAL.
+    Time: ~2 min. The example is made up. In Exercise 10.1 you do the same with four items of ASCENT Bank. Predict its results before you run it. Cover the two right-hand columns and let the class work out each cell. In row two, look at the posture of the reviewer: SUPERVISED stops at CONFIDENTIAL. "Should the hospital add the canteen topic?" Yes, if somebody needs it. Adding it is a decision that somebody makes.
   </aside>
 </section>
 
@@ -801,7 +800,7 @@ result = agent.execute_tool("search", _tool_fn=search_customers)</code></pre>
       <ul>
         <li><strong>Off by default.</strong> Without the sqlite store, nothing is recorded.</li>
         <li><strong>Empty is "valid".</strong> The integrity check also passes when there is nothing to check. Print the number of entries beside it.</li>
-        <li><strong>Only what it was asked.</strong> Refusals by <em>your own</em> border function are missing, unless you write them down.</li>
+        <li><strong>Only what it was asked.</strong> A nightly script that deletes files without asking the engine leaves no trace here.</li>
       </ul>
     </div>
   </div>
@@ -809,7 +808,7 @@ result = agent.execute_tool("search", _tool_fn=search_customers)</code></pre>
     Each <code>chain_hash</code> also covers the record before it. <code>verify_audit_integrity()</code> follows the chain, so a later change to an old record shows up.
   </div>
   <aside class="notes">
-    Time: ~2 min. The hash is a fingerprint of the record. If somebody edits an old record, its fingerprint no longer fits the chain. Slow down at "empty is valid". A report that says "audit integrity: VALID" with zero entries proves nothing. The regulator's refused requests are often the most interesting ones. Your function decided them, so your function must record them. If experts look bored: The trail holds verdicts, not the inputs and outputs of the model. If your auditors need those, log them yourself, and mind that this log then contains personal data.
+    Time: ~2 min. The hash is a fingerprint of the record. If somebody edits an old record, its fingerprint no longer fits the chain. Slow down at "empty is valid". A report that says "audit integrity: VALID" with zero entries proves nothing. Read the record on the left aloud, field by field: who, what, which verdict, why. If experts look bored: The trail holds verdicts, not the inputs and outputs of the model. If your auditors need those, log them yourself, and mind that this log then contains personal data.
   </aside>
 </section>
 
@@ -907,13 +906,13 @@ result = agent.execute_tool("search", _tool_fn=search_customers)</code></pre>
     <div class="annotation">$w_{t+1}^{k}$: weights that hospital $k$ sends back &nbsp;|&nbsp; $n_k$: its number of rows &nbsp;|&nbsp; $n$: all rows together &nbsp;|&nbsp; $K$: number of hospitals</div>
   </div>
   <div class="callout callout-theory">
-    <strong>Example</strong> with one weight (made-up numbers). A: 600 rows, weight 2.0. B: 300 rows, weight 1.0. C: 100 rows, weight 5.0.<br/>
-    $$\frac{600 \cdot 2.0 + 300 \cdot 1.0 + 100 \cdot 5.0}{1000} = 2.0$$
-    The plain average would be 2.67. It would give one patient at C six times the influence of one patient at A.
+    <strong>Example</strong> with two clinics (made-up numbers). North: 300 rows, sends the weights (2, 0). South: 100 rows, sends (6, 4).<br/>
+    $$\frac{300}{400}\,(2,\,0) + \frac{100}{400}\,(6,\,4) = (3,\,1)$$
+    The result lies closer to North, because North has three quarters of the rows. Each weight is averaged on its own.
   </div>
   <p style="font-size:0.6em;color:#64748B;">McMahan et al. (2017), Communication-Efficient Learning of Deep Networks from Decentralized Data.</p>
   <aside class="notes">
-    Time: ~2 min. Do the sum on the board: 1200 plus 300 plus 500 is 2000, divided by 1000 rows is 2.0. Every hospital must start the round from the same shared weights. In the code that is warm_start=True plus setting the weights by hand. If experts look bored: With one local gradient step per round, FedAvg equals ordinary gradient descent on the pooled data. More local steps save communication and bring the problem on the next slide.
+    Time: ~2 min. Do the sum on the board, one weight at a time: 1.5 plus 1.5 is 3, and 0 plus 1 is 1. Every hospital must start the round from the same shared weights. In the code that is warm_start=True plus setting the weights by hand. If experts look bored: With one local gradient step per round, FedAvg equals ordinary gradient descent on the pooled data. More local steps save communication and bring the problem on the next slide.
   </aside>
 </section>
 
@@ -975,18 +974,18 @@ for round_num in range(3):
 <section>
   <h2>Weights Can Leak</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <p class="lead">"Only model weights leave the building." Why is that not enough?</p>
+  <p class="lead">A model is a summary of its data. Can a summary give something away?</p>
   <ul>
     <li>Weights are <strong>computed from</strong> the records. They carry traces of them.</li>
-    <li>If a hospital has few patients, one patient can move the weights visibly.</li>
+    <li>The rarer a record, the clearer its trace.</li>
     <li>Researchers have rebuilt training images from shared gradients alone.</li>
   </ul>
   <div class="callout callout-warning">
-    <strong>Federated learning is about where the data is.</strong> It is not a promise about what the result reveals. That promise needs a second tool: <strong>differential privacy</strong>.
+    <strong>Federated learning decides where the data stays.</strong> It makes no promise about what the result reveals. That promise needs a second tool: <strong>differential privacy</strong>.
   </div>
   <p style="font-size:0.6em;color:#64748B;">Zhu, Liu and Han (2019), Deep Leakage from Gradients.</p>
   <aside class="notes">
-    Time: ~1 min. Many vendors stop at "the data never leaves the building". Teach the class to ask the next question: what does the update reveal? A gradient is the direction in which the weights should move, computed from a small batch of records. If experts look bored: Secure aggregation hides single updates from the server, but the average itself can still leak. It complements differential privacy and does not replace it.
+    Time: ~1 min. A gradient is the direction in which the weights should move, computed from a small batch of records. The rebuilt images came from very small batches. With large batches it is harder, but nobody gives you a limit that is safe. If experts look bored: Secure aggregation hides single updates from the server, but the average itself can still leak. It complements differential privacy and does not replace it.
   </aside>
 </section>
 
@@ -1053,7 +1052,7 @@ for round_num in range(3):
     </div>
   </div>
   <div class="callout callout-warning">
-    <strong>Never the other way round.</strong> If you clip after adding noise, you cut the noise as well, and the computed epsilon is wrong. The code still runs and may even score better, so nobody notices.
+    <strong>Why this order?</strong> The strength of the noise is chosen for a known limit $S$. Clipping creates this limit, so it has to be finished before the noise is drawn. The accountant on the next slide relies on both steps.
   </div>
   <aside class="notes">
     Time: ~2 min. The update is the change a client asks for: its new weights minus the shared weights. The double bars mean the length of that vector. Clipping makes the largest possible influence known. Noise of that size can then hide it. In the exercise S is 1.0. Clipping happens in every round. If experts look bored: This is the Gaussian mechanism. The noise is added to the average and scaled to S, while one client's influence on the average is only its share times S. The share enters the budget on the next slide.
@@ -1079,10 +1078,10 @@ for round_num in range(3):
     </div>
   </div>
   <div class="callout callout-theory">
-    <strong>By hand:</strong> three equal clients ($q = 1/3$), 3 rounds, $\sigma = 1$, $\delta = 10^{-5}$: $\varepsilon = 2.77 + 0.17 = 2.94$.
+    <strong>By hand:</strong> four equal clients ($q = 1/4$), 4 rounds, $\sigma = 2$, $\delta = 10^{-5}$: $\varepsilon = 1.20 + 0.03 = 1.23$.
   </div>
   <aside class="notes">
-    Time: ~2 min. Let students point at each letter and say whether it helps or hurts privacy. That is all they must take away. Check the example: the square root of 2 times 3 times 11.5 is 8.3, times one third is 2.77. The second part is 3 divided by 9 and by 2, which is 0.17. If experts look bored: The formula is the zero-concentrated DP bound: rho = T q squared / (2 sigma squared), epsilon = rho + 2 sqrt(rho ln(1/delta)). The original moments accountant is from Abadi et al. (2016). It protects one client's participation, not one patient.
+    Time: ~2 min. Let students point at each letter and say whether it helps or hurts privacy. That is all they must take away. Check the example: the square root of 2 times 4 times 11.5 is 9.6, times one quarter and divided by 2 is 1.20. The second part is 4 divided by 16 and by 8, which is 0.03. If experts look bored: The formula is the zero-concentrated DP bound: rho = T q squared / (2 sigma squared), epsilon = rho + 2 sqrt(rho ln(1/delta)). The original moments accountant is from Abadi et al. (2016). It protects one client's participation, not one patient.
   </aside>
 </section>
 
@@ -1094,14 +1093,14 @@ for round_num in range(3):
       <div class="dg">
         <svg width="500" height="320" viewBox="0 0 500 320" xmlns="http://www.w3.org/2000/svg">
           <line x1="60" y1="20" x2="60" y2="270" stroke="#64748B" stroke-width="2"/><line x1="60" y1="270" x2="480" y2="270" stroke="#64748B" stroke-width="2"/>
-          <polyline points="110,63 160,167 210,202 260,218 310,229 360,235 410,240 460,244" fill="none" stroke="#0D9488" stroke-width="4"/>
-          <g fill="#0D9488"><circle cx="160" cy="167" r="6"/><circle cx="260" cy="218" r="6"/><circle cx="360" cy="235" r="6"/></g>
-          <circle cx="110" cy="63" r="6" fill="#0D9488"/>
-          <text x="112" y="48" class="s" style="text-anchor:start">sigma 0.5: epsilon 6.2</text><text x="172" y="160" class="s" style="text-anchor:start">sigma 1: 2.9</text><text x="255" y="203" class="s" style="text-anchor:start">sigma 2: 1.4</text><text x="355" y="222" class="s" style="text-anchor:start">sigma 3: 0.9</text>
+          <polyline points="110,65 160,169 210,202 260,218 310,228 360,234 410,239 460,242" fill="none" stroke="#0D9488" stroke-width="4"/>
+          <g fill="#0D9488"><circle cx="160" cy="169" r="6"/><circle cx="260" cy="218" r="6"/><circle cx="360" cy="234" r="6"/></g>
+          <circle cx="110" cy="65" r="6" fill="#0D9488"/>
+          <text x="112" y="48" class="s" style="text-anchor:start">sigma 0.5: epsilon 3.2</text><text x="172" y="160" class="s" style="text-anchor:start">sigma 1: 1.6</text><text x="255" y="203" class="s" style="text-anchor:start">sigma 2: 0.8</text><text x="355" y="222" class="s" style="text-anchor:start">sigma 3: 0.5</text>
           <text x="270" y="300" class="t">more noise</text><text x="30" y="150" class="t" transform="rotate(-90 30 150)">epsilon</text>
         </svg>
       </div>
-      <p style="font-size:0.65em;color:#64748B;">Computed with the formula for 3 clients and 3 rounds.</p>
+      <p style="font-size:0.65em;color:#64748B;">Computed with the formula for 10 equal clients and 10 rounds.</p>
     </div>
     <div class="col">
       <ul>
@@ -1109,13 +1108,13 @@ for round_num in range(3):
         <li><strong>Much noise:</strong> small epsilon, strong privacy, worse scores</li>
       </ul>
       <div class="callout callout-foundations">
-        <strong>Why it is hard here:</strong> with only three clients, each one is a third of the result. Hiding a third needs a lot of noise. With a thousand clients, each one is a thousandth.
+        <strong>Why it is hard in the exercise:</strong> with only three clients, each one is a third of the result. Hiding a third needs a lot of noise. With a thousand clients, each one is a thousandth.
       </div>
       <p style="font-size:0.85em;">Noise is random. The exercise repeats each setting 20 times and reports the average.</p>
     </div>
   </div>
   <aside class="notes">
-    Time: ~1 min. Read the curve from left to right. The first bit of noise helps a lot, later noise helps less. Ask: "Your limit is epsilon 1. What can you change?" More noise, fewer rounds, or more hospitals. The third is the best answer and the hardest to arrange. One run with noise proves nothing. Average several runs, exactly as you would average several measurements.
+    Time: ~1 min. Read the curve from left to right. The first bit of noise helps a lot, later noise helps less. Ask: "You may not touch the noise. How else can you protect more?" Invite more hospitals, or stop training earlier. One run with noise proves nothing. Average several runs, exactly as you would average several measurements.
   </aside>
 </section>
 
@@ -1265,30 +1264,29 @@ print(report.overall_drift_detected)</code></pre>
   <div class="columns">
     <div class="col">
       <table style="font-size:0.76em;">
-        <thead><tr><th>Age band</th><th>Gender</th><th>Rows</th></tr></thead>
+        <thead><tr><th>District</th><th>Job</th><th>Rows</th></tr></thead>
         <tbody>
-          <tr><td>40-49</td><td>F</td><td>9</td></tr>
-          <tr><td>40-49</td><td>M</td><td>6</td></tr>
-          <tr><td>50-59</td><td>F</td><td>5</td></tr>
-          <tr style="background:#FFF1F2;"><td>50-59</td><td>M</td><td><strong>2</strong></td></tr>
+          <tr><td>North</td><td>Teacher</td><td>31</td></tr>
+          <tr><td>North</td><td>Driver</td><td>14</td></tr>
+          <tr><td>South</td><td>Teacher</td><td>26</td></tr>
+          <tr style="background:#FFF1F2;"><td>South</td><td>Driver</td><td><strong>6</strong></td></tr>
         </tbody>
       </table>
       <p style="font-size:0.65em;color:#64748B;">Made-up example</p>
     </div>
     <div class="col">
-      <h3>The rule is k = 5. Two ways out:</h3>
+      <h3>Two tools to raise k</h3>
       <ul>
-        <li><strong>Generalise:</strong> use wider age bands, so that groups merge</li>
-        <li><strong>Suppress:</strong> leave out the rows of the small group</li>
+        <li><strong>Generalise:</strong> make a column coarser, for example "transport" instead of "driver"</li>
+        <li><strong>Suppress:</strong> leave out some rows or a whole column</li>
       </ul>
-      <p style="font-size:0.85em;">The group of 5 is fine: "at least" includes 5.</p>
     </div>
   </div>
   <div class="callout callout-theory">
-    <strong>The smallest group counts</strong>, not the average. This table has 22 rows in 4 groups, 5.5 on average, and it still fails.
+    <strong>This table has k = 6</strong>, the size of its smallest group. Without the column "Job" there are two groups, 45 and 32, and k rises to 32.
   </div>
   <aside class="notes">
-    Time: ~2 min. Ask the class for the k of this table before you show the rule. It is 2, the size of the smallest group. A group with equal quasi-identifiers is called an equivalence class. The exercise counts them with a group_by, as in Module 1. Never add invented rows to fill a group. That falsifies the data. If experts look bored: Finding the least destructive generalisation is NP-hard in general. Practice uses fixed hierarchies, such as day, month, year of birth. Sweeney (2002).
+    Time: ~2 min. Ask the class for the k of this table before you show the box. Then ask what is lost when the job disappears. A group with equal quasi-identifiers is called an equivalence class. The exercise counts them with a group_by, as in Module 1. There the quasi-identifiers are age and gender. If experts look bored: Finding the least destructive generalisation is NP-hard in general. Practice uses fixed hierarchies, such as day, month, year of birth. Sweeney (2002).
   </aside>
 </section>
 
@@ -1326,30 +1324,30 @@ print(report.overall_drift_detected)</code></pre>
   <div class="columns">
     <div class="col">
       <table style="font-size:0.76em;">
-        <thead><tr><th>Age band</th><th>District</th><th>Diagnosis</th></tr></thead>
+        <thead><tr><th>Team</th><th>Joined</th><th>Answer in the staff survey</th></tr></thead>
         <tbody>
-          <tr><td>60-69</td><td>North</td><td>diabetes</td></tr>
-          <tr><td>60-69</td><td>North</td><td>diabetes</td></tr>
-          <tr><td>60-69</td><td>North</td><td>diabetes</td></tr>
-          <tr><td>60-69</td><td>North</td><td>diabetes</td></tr>
-          <tr><td>60-69</td><td>North</td><td>diabetes</td></tr>
+          <tr><td>Sales</td><td>2020-2024</td><td>wants to leave</td></tr>
+          <tr><td>Sales</td><td>2020-2024</td><td>wants to leave</td></tr>
+          <tr><td>Sales</td><td>2020-2024</td><td>wants to leave</td></tr>
+          <tr style="background:#F8FAFC;"><td>Finance</td><td>2020-2024</td><td>wants to leave</td></tr>
+          <tr style="background:#F8FAFC;"><td>Finance</td><td>2020-2024</td><td>happy</td></tr>
+          <tr style="background:#F8FAFC;"><td>Finance</td><td>2020-2024</td><td>no answer</td></tr>
         </tbody>
       </table>
-      <p style="font-size:0.65em;color:#64748B;">Made-up example, k = 5</p>
+      <p style="font-size:0.65em;color:#64748B;">Made-up example, k = 3</p>
     </div>
     <div class="col">
-      <p>Your neighbour is 64 and lives in the north. Which row is theirs? You cannot tell.</p>
-      <p><strong>You do not need to.</strong> All five rows say the same.</p>
+      <p>Both teams have three rows, so both are equally well hidden by k. The boss of Sales learns much more than the boss of Finance.</p>
       <div class="callout callout-theory">
-        <strong>l-diversity</strong> asks for more: each group must also contain at least $l$ different sensitive values.
+        <strong>l-diversity</strong> asks for more: each group must also contain at least $l$ different sensitive values. Sales has $l = 1$, Finance has $l = 3$.
       </div>
     </div>
   </div>
   <div class="callout callout-warning">
-    k-anonymity hides <em>which row</em> belongs to a person. It does not hide a value that the whole group shares.
+    k-anonymity protects the link between a person and a row. It makes no promise about what the rows say.
   </div>
   <aside class="notes">
-    Time: ~1 min. Let the silence work after "You do not need to". Two published tables can also be combined. Each alone may be 5-anonymous, and together they single somebody out. If experts look bored: Machanavajjhala et al. (2006) introduced l-diversity; t-closeness then compares distributions. All of them are properties of a table. Differential privacy is a property of a process, which is why it survives combination with other data.
+    Time: ~1 min. Give the class half a minute to compare the two teams before you explain. Two published tables can also be combined. Each alone may be k-anonymous, and together they single somebody out. If experts look bored: Machanavajjhala et al. (2006) introduced l-diversity; t-closeness then compares distributions. All of them are properties of a table. Differential privacy is a property of a process, which is why it survives combination with other data.
   </aside>
 </section>
 
@@ -1417,30 +1415,30 @@ print(report.overall_drift_detected)</code></pre>
 <section>
   <h2>Overfitting Is a Privacy Problem</h2>
   <span class="marker marker-theory">Theory</span>
-  <p>A model that has learned its rows <strong>by heart</strong> behaves differently on them. The attack uses exactly this difference.</p>
+  <p>A model that stores single rows can also give them away. So the cures for overfitting from Module 3 get a second job.</p>
   <div class="columns">
     <div class="col">
-      <h3>Target in the exercise</h3>
+      <h3>Makes a model store rows</h3>
       <ul>
-        <li>100 trees, no depth limit</li>
-        <li>Every tree can store single rows</li>
-        <li>Large gap between training and new rows</li>
+        <li>Many parameters, few rows</li>
+        <li>Very long training</li>
+        <li>The same rare row shown again and again</li>
       </ul>
     </div>
     <div class="col">
-      <h3>Defended model</h3>
+      <h3>Makes it learn the pattern</h3>
       <ul>
-        <li>50 trees, depth at most 3</li>
-        <li>At least 10 rows in each leaf</li>
-        <li>Small gap, so the attack finds little</li>
+        <li>More rows, or fewer parameters</li>
+        <li>Regularisation, early stopping</li>
+        <li>Training with differential privacy</li>
       </ul>
     </div>
   </div>
   <div class="callout callout-theory">
-    <strong>The first defence is free:</strong> compare the accuracy on training rows and on new rows. A large gap warns you about quality <em>and</em> about privacy. For a promise with a number, use differential privacy.
+    <strong>Only the last item comes with a number.</strong> The others lower the risk, and you must measure by how much: run the attack before and after.
   </div>
   <aside class="notes">
-    Time: ~1 min. In the exercise the features are random numbers without any link to the label. The model can only learn by heart, so the leak is easy to see, and no version of the model can predict new patients. Say this before they wonder about the poor accuracy. Regularisation from Module 3 returns with a second job. If experts look bored: Yeom et al. (2018) show that for a simple loss-based attack, the attacker's advantage is proportional to the generalisation gap. Overfitting is sufficient for leakage, but not necessary.
+    Time: ~1 min. In Exercise 10.3 you attack a random forest, then limit its trees (number, depth, rows in each leaf) and attack again. Write down both scores. In the exercise the features are random numbers without any link to the label. No version of the model can predict new patients. Say this before they wonder about the poor accuracy. If experts look bored: Yeom et al. (2018) show that for a simple loss-based attack, the attacker's advantage is proportional to the generalisation gap. Overfitting is sufficient for leakage, but not necessary.
   </aside>
 </section>
 
@@ -1453,7 +1451,7 @@ print(report.overall_drift_detected)</code></pre>
       <defs><marker id="m10c2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0D9488"/></marker></defs>
       <rect x="20" y="30" width="290" height="120" rx="10" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/><text x="165" y="65" class="t">Real rows</text><text x="165" y="95" class="s">each one a person</text>
       <rect x="405" y="30" width="290" height="120" rx="10" fill="#F0FDFA" stroke="#0D9488" stroke-width="2"/><text x="550" y="65" class="t">Shape</text><text x="550" y="95" class="s">average and spread per column</text><text x="550" y="120" class="s">links between columns</text>
-      <rect x="790" y="30" width="290" height="120" rx="10" fill="#FAF5FF" stroke="#8B5CF6" stroke-width="2"/><text x="935" y="65" class="t">Synthetic rows</text><text x="935" y="95" class="s">similar pattern, no real person</text>
+      <rect x="790" y="30" width="290" height="120" rx="10" fill="#FAF5FF" stroke="#8B5CF6" stroke-width="2"/><text x="935" y="65" class="t">Synthetic rows</text><text x="935" y="95" class="s">similar pattern, new rows</text>
       <g stroke="#0D9488" stroke-width="3"><line x1="310" y1="90" x2="400" y2="90" marker-end="url(#m10c2)"/><line x1="695" y1="90" x2="785" y2="90" marker-end="url(#m10c2)"/></g>
     </svg>
   </div>
@@ -1475,7 +1473,7 @@ print(report.overall_drift_detected)</code></pre>
   <div class="step-row"><span class="step-number">3</span><div>Compute the correlation matrix $R$ of the $z$ columns. This stores the links.</div></div>
   <div class="step-row"><span class="step-number">4</span><div>Draw new rows from $\mathcal{N}(0, R)$ and turn each column back to its own scale.</div></div>
   <div class="callout callout-theory">
-    $\Phi^{-1}$ is the inverse of the normal curve: it answers "below which value lies the share $u$?" For $u = 0.5$ it gives 0, for $u = 0.95$ it gives 1.64.
+    $\Phi^{-1}$ is the inverse of the normal curve: it answers "below which value lies the share $u$?" For $u = 0.5$ it gives 0, for $u = 0.8$ it gives 0.84.
   </div>
   <div class="callout callout-advanced">
     <strong>A shortcut to notice:</strong> step 4 in the exercise uses only the mean and the standard deviation. That is right only for columns that follow a normal curve.
@@ -1486,17 +1484,17 @@ print(report.overall_drift_detected)</code></pre>
 </section>
 
 <section>
-  <h2>"No Real Person" Is Not a Proof</h2>
+  <h2>How Private Is Synthetic Data?</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <p>The averages and the links were learned <strong>from real people</strong>. A strong generator can even repeat a real row, most easily a rare one.</p>
-  <div class="step-row"><span class="step-number">1</span><div><strong>Distance check:</strong> how close is each synthetic row to its nearest real row? Near copies are a warning.</div></div>
-  <div class="step-row"><span class="step-number">2</span><div><strong>Attack check:</strong> run a membership attack on the generator.</div></div>
+  <p>The averages and the links were learned <strong>from real people</strong>. So privacy has to be tested, like any other claim.</p>
+  <div class="step-row"><span class="step-number">1</span><div><strong>Distance check:</strong> how far is each synthetic row from its nearest real row?</div></div>
+  <div class="step-row"><span class="step-number">2</span><div><strong>Attack check:</strong> how well does a membership attack on the generator work?</div></div>
   <div class="step-row"><span class="step-number">3</span><div><strong>Process check:</strong> was the generator trained with differential privacy, and with which epsilon?</div></div>
   <div class="callout callout-warning">
-    Similar averages are what you <em>want</em>. They show that the data is useful. They say nothing about privacy.
+    <strong>Useful and private are two different tests.</strong> The exercise runs the first: averages, spread and correlation. The three checks above belong to the second.
   </div>
   <aside class="notes">
-    Time: ~1 min. The exercise checks averages, spread and correlation, and then states openly that this does not prove privacy. When a vendor says "no real person, so no data protection rules", ask for check 1 and check 2 in writing. If experts look bored: Privacy metrics on one synthetic table are empirical tests. Only a private training process gives a guarantee, by the post-processing property of differential privacy.
+    Time: ~1 min. A made-up example: a school publishes artificial exam results. The only pupil who took four languages appears in them, unchanged. Which of the three checks would have found this? After the exercise, add check 1 yourself. It takes a few lines with NumPy. If experts look bored: Privacy metrics on one synthetic table are empirical tests. Only a private training process gives a guarantee, by the post-processing property of differential privacy.
   </aside>
 </section>
 
@@ -1590,7 +1588,7 @@ print(report.overall_drift_detected)</code></pre>
     <strong>From small to large:</strong> data, model, groups, whole system. A good model inside a bad system still does harm.
   </div>
   <aside class="notes">
-    Time: ~1 min. Customers never meet a model. They meet a system: model, thresholds, extra rules, and the people who handle the result. Lesson 10.7 shows an incident in which the model is fine and the system is not.
+    Time: ~1 min. Customers never meet a model. They meet a system: model, thresholds, extra rules, and the people who handle the result.
   </aside>
 </section>
 
@@ -1694,17 +1692,17 @@ class ModelCardSignature(Signature):
   <p><strong>Demographic parity:</strong> the model says "yes" equally often in every group.</p>
   <div class="equation-box">
     $$P(\hat{Y} = 1 \mid A = a) = P(\hat{Y} = 1 \mid A = b)$$
-    <div class="annotation">$\hat{Y} = 1$: the model flags the case &nbsp;|&nbsp; $A$: the group &nbsp;|&nbsp; read "|" as "among"</div>
+    <div class="annotation">$\hat{Y} = 1$: the model says "yes" &nbsp;|&nbsp; $A$: the group &nbsp;|&nbsp; read "|" as "among"</div>
   </div>
   <div class="callout callout-theory">
-    <strong>Example</strong> (made-up numbers). A model flags 3% of small payments, 4% of medium ones and 11% of large ones.<br/>
-    Gap = highest minus lowest = 11% &minus; 3% = <strong>8 points</strong>. With a limit of 5 points, the check fails.
+    <strong>Example</strong> (made-up numbers). A model invites applicants to an interview: 90 of 300 from the city, 48 of 200 from the country.<br/>
+    Rates: 30% and 24%. Gap: <strong>6 points</strong>. The company chose a limit of 10 points in advance, so the check passes.
   </div>
   <div class="callout callout-warning">
-    <strong>A failed check starts an investigation.</strong> Perhaps large payments really are fraud more often. Parity cannot tell, because it never looks at the truth.
+    <strong>What parity does not see:</strong> it counts decisions only. Whether the invited people were the right ones is a different question, and it needs a different measure.
   </div>
   <aside class="notes">
-    Time: ~1 min. In the exercise the data has no customer details, so bands of the amount stand in for customer groups. The method is the same for age or gender. The limit of 0.05 is chosen by the exercise. No law sets this number. If experts look bored: Demographic parity is satisfied by a random classifier. It is useful where the base rates themselves are suspect, for example because past policing or past lending shaped the labels.
+    Time: ~1 min. With more than two groups, take the highest rate minus the lowest. In the exercise the data has no customer details, so bands of the amount stand in for customer groups. The method is the same for age or gender. The limit in the exercise is chosen by the exercise. No law sets this number. If experts look bored: Demographic parity is satisfied by a random classifier. It is useful where the base rates themselves are suspect, for example because past policing or past lending shaped the labels.
   </aside>
 </section>
 
@@ -1758,23 +1756,23 @@ fpr = y_pred[mask][y_test[mask] == 0].mean()   # honest, but flagged</code></pre
 <section>
   <h2>Small Numbers Mislead</h2>
   <span class="marker marker-theory">Theory</span>
+  <p>A screening model sends healthy people to the doctor by mistake. How often, in each clinic?</p>
   <table style="font-size:0.8em;">
-    <thead><tr><th>Group</th><th>Real fraud cases</th><th>Caught</th><th>Recall</th></tr></thead>
+    <thead><tr><th>Clinic</th><th>Healthy people</th><th>False alarms</th><th>Rate</th><th>95% interval</th></tr></thead>
     <tbody>
-      <tr><td>Small payments</td><td>5</td><td>5</td><td>1.00</td></tr>
-      <tr><td>Large payments</td><td>4</td><td>3</td><td>0.75</td></tr>
+      <tr><td>City</td><td>600</td><td>30</td><td>5%</td><td>3% to 7%</td></tr>
+      <tr><td>Island</td><td>6</td><td>1</td><td>17%</td><td>0.4% to 64%</td></tr>
     </tbody>
   </table>
-  <p style="font-size:0.65em;color:#64748B;">Made-up example</p>
-  <p>The gap is 0.25, five times the limit of 0.05. <strong>Is the model unfair?</strong></p>
+  <p style="font-size:0.65em;color:#64748B;">Made-up example. Interval: which true rates fit what we saw (Clopper-Pearson).</p>
   <div class="callout callout-theory">
-    <strong>One case decides everything.</strong> Had the model caught one more, the gap would be zero. With four cases, recall can only be 0, 0.25, 0.5, 0.75 or 1.
+    <strong>Read the last column.</strong> The rate on the island could be far better than in the city, or far worse. Six people cannot tell us.
   </div>
   <div class="callout callout-foundations">
-    <strong>So:</strong> always print the counts beside the rates. Write "too few cases to judge, collect more", which is neither a pass nor a fail.
+    <strong>So:</strong> print the counts and an interval beside every rate.
   </div>
   <aside class="notes">
-    Time: ~1 min. Let the class argue before you show the first box. Fraud is rare. In the exercise's test data only a handful of fraud cases fall into each of the two lower bands, so this is not a theoretical problem. If experts look bored: Put an interval on it. For 3 of 4, a 95% Clopper-Pearson interval runs from about 0.19 to 0.99. The same method returns in lesson 10.5 for certified robustness.
+    Time: ~1 min. Cover the last column first and ask which clinic has the worse model. Then uncover it. Fraud is rare. In the exercise's test data only a handful of fraud cases fall into each of the two lower bands, so look at the counts there too. If experts look bored: The Clopper-Pearson interval is exact for counts and works for very small numbers. It returns in lesson 10.5 for certified robustness.
   </aside>
 </section>
 
@@ -1842,31 +1840,31 @@ fpr = y_pred[mask][y_test[mask] == 0].mean()   # honest, but flagged</code></pre
     <strong>Do not write what you plan.</strong> "A person reviews every flag" may stand here only if a person does it today.
   </div>
   <aside class="notes">
-    Time: ~1 min. The mapping from article to document is the seed of the next automation step in lesson 10.6. The last box comes back in the capstone. There, nobody reviews the flags, and the attestation has to say so. If experts look bored: Article 11 and Annex IV of the Act list the technical documentation for high-risk systems. A system card covers part of it, not all.
+    Time: ~1 min. The mapping from article to document is the seed of the next automation step in lesson 10.6. The last box comes back in the capstone. Look for sentences there that describe a plan, not a fact. If experts look bored: Article 11 and Annex IV of the Act list the technical documentation for high-risk systems. A system card covers part of it, not all.
   </aside>
 </section>
 
 <section>
   <h2>After Release: When Two Tests Disagree</h2>
   <span class="marker marker-advanced">Advanced</span>
-  <p>In week 3 of the exercise all amounts double. For this column, PSI stays below its limit while the KS test raises the alarm. Who is right?</p>
+  <p>Made-up example: a shop watches its delivery times. Most parcels need 1 to 3 days, one was lost and came after 90 days. Then a strike adds two days to every parcel.</p>
   <div class="dg">
     <svg width="1100" height="200" viewBox="0 0 1100 200" xmlns="http://www.w3.org/2000/svg">
-      <text x="260" y="22" class="t">Bins of equal width, before</text><text x="830" y="22" class="t">Bins of equal width, amounts doubled</text>
-      <g fill="#3B82F6"><rect x="40" y="38" width="46" height="112"/><rect x="88" y="145" width="46" height="5"/><rect x="472" y="148" width="46" height="2"/></g>
-      <g fill="#D97706"><rect x="610" y="43" width="46" height="107"/><rect x="658" y="142" width="46" height="8"/><rect x="706" y="148" width="46" height="2"/><rect x="1042" y="148" width="46" height="2"/></g>
+      <text x="280" y="22" class="t">Before the strike, bins of 9 days</text><text x="850" y="22" class="t">During the strike, same bins</text>
+      <g fill="#3B82F6"><rect x="40" y="38" width="46" height="112"/><rect x="472" y="148" width="46" height="2"/></g>
+      <g fill="#D97706"><rect x="610" y="38" width="46" height="112"/></g>
       <line x1="40" y1="151" x2="520" y2="151" stroke="#64748B" stroke-width="2"/><line x1="610" y1="151" x2="1090" y2="151" stroke="#64748B" stroke-width="2"/>
-      <text x="280" y="180" class="s">one huge payment stretches the scale: nearly all rows fall into bin 1</text>
-      <text x="850" y="180" class="s">still nearly all rows in bin 1</text>
+      <text x="280" y="180" class="s">1 to 3 days: all in the first bin</text>
+      <text x="850" y="180" class="s">3 to 5 days: still in the first bin</text>
     </svg>
   </div>
   <div class="columns">
-    <div class="col"><div class="callout callout-theory"><strong>PSI</strong> counts rows in bins. A few extreme values make the bins so wide that a doubling hides inside the first one.</div></div>
-    <div class="col"><div class="callout callout-theory"><strong>KS</strong> compares the sorted values and does not use bins. It sees the shift.</div></div>
+    <div class="col"><div class="callout callout-theory"><strong>PSI</strong> compares the bars. Here they look alike. The lost parcel set the width of the bins.</div></div>
+    <div class="col"><div class="callout callout-theory"><strong>KS</strong> compares the sorted values themselves. Bins do not matter to it.</div></div>
   </div>
-  <p style="font-size:0.85em;">The KS test is right. <code>DriftMonitor</code> reports drift if <strong>one</strong> of the two limits is crossed. The drawing is a sketch.</p>
+  <p style="font-size:0.85em;"><code>DriftMonitor</code> runs both tests and reports drift if <strong>one</strong> of the two limits is crossed. The drawing is a sketch.</p>
   <aside class="notes">
-    Time: ~2 min. DriftMonitor in the locked version cuts the range of the reference data into ten bins of equal width. One very large payment decides how wide they are. In week 2 the amounts rise by 30% on only 500 rows, and the tests may stay silent. No alarm does not mean no drift. If experts look bored: Remedies: take the logarithm of the amount before monitoring, or use bins with equal numbers of rows (quantile bins) in your own check.
+    Time: ~2 min. DriftMonitor in the locked version cuts the range of the reference data into ten bins of equal width. Exercise 10.4 prints both tests for several weeks. Look for a column in which they disagree, plot it, and explain it to your neighbour. Small changes on few rows may pass both tests. No alarm does not mean no drift. If experts look bored: Remedies: take the logarithm of the column before monitoring, or use bins with equal numbers of rows (quantile bins) in your own check.
   </aside>
 </section>
 
@@ -2014,25 +2012,25 @@ fpr = y_pred[mask][y_test[mask] == 0].mean()   # honest, but flagged</code></pre
           <line x1="40" y1="260" x2="480" y2="260" stroke="#64748B" stroke-width="2"/><line x1="40" y1="20" x2="40" y2="260" stroke="#64748B" stroke-width="2"/>
           <polyline points="50,225 170,225 170,150 300,150 300,95 390,95 390,45 470,45" fill="none" stroke="#4F46E5" stroke-width="4"/>
           <circle cx="235" cy="150" r="7" fill="#1E293B"/><text x="235" y="136" class="t">x</text>
-          <line x1="222" y1="172" x2="248" y2="172" stroke="#F43F5E" stroke-width="4"/><text x="245" y="194" class="s">tiny step: slope 0</text>
-          <line x1="130" y1="222" x2="345" y2="222" stroke="#0D9488" stroke-width="4"/><text x="340" y="246" class="s">big step: slope seen</text>
+          <line x1="130" y1="200" x2="340" y2="200" stroke="#0D9488" stroke-width="4"/><circle cx="130" cy="200" r="6" fill="#0D9488"/><circle cx="340" cy="200" r="6" fill="#0D9488"/>
+          <text x="305" y="226" class="s">compare the answers at both ends</text>
           <text x="260" y="286" class="s">one input column</text>
         </svg>
       </div>
     </div>
     <div class="col">
-      <p>A tree model gives the same answer until a value crosses a split point.</p>
+      <p>FGSM needs a slope. A tree model has none: its answer jumps at the split points and is flat in between.</p>
       <ul>
-        <li>With a tiny step you stay on the same stair. The slope is <strong>exactly 0</strong>.</li>
-        <li>FGSM then changes nothing and the model looks safe.</li>
+        <li>So we <strong>measure</strong> a slope: ask the model at two points and compare.</li>
+        <li>Between the points there must be room for a jump.</li>
       </ul>
-      <div class="callout callout-warning">
-        <strong>It is not safe.</strong> The attack was broken. The exercise therefore measures the slope over the full distance $\varepsilon$ that the attack may move.
+      <div class="callout callout-theory">
+        <strong>In the exercise</strong> the two points lie $\varepsilon$ to the left and $\varepsilon$ to the right of x, as far as the attack may move.
       </div>
     </div>
   </div>
   <aside class="notes">
-    Time: ~1 min. The slope is measured by asking the model twice: a bit higher and a bit lower. This is called a finite difference. It needs no access to the inside of the model. The formula: (loss at x plus delta, minus loss at x minus delta) divided by 2 delta. Exercise 10.5 sets delta to epsilon. "An attack that fails for technical reasons proves nothing. First show that your attack works on a model that you know to be weak." If experts look bored: The same mistake exists for neural networks, where it is called gradient masking. Athalye et al. (2018) broke several published defences that only hid their gradients.
+    Time: ~1 min. The method is called a finite difference: loss at the upper point minus loss at the lower point, divided by the distance. It needs no access to the inside of the model. An everyday example: parking costs 3 dollars for each started hour. Compare the price after 20 minutes and after 80 minutes, and you see how it grows. "Whenever you test your own defence, first show that the attack itself works, for example on a very simple model." If experts look bored: For neural networks, a defence that only hides its gradients is called gradient masking. Athalye et al. (2018) broke several published defences of this kind.
   </aside>
 </section>
 
@@ -2043,13 +2041,13 @@ fpr = y_pred[mask][y_test[mask] == 0].mean()   # honest, but flagged</code></pre
     $$\text{ASR} = \frac{\text{rows that were right and are now wrong}}{\text{rows that were right before the attack}}$$
   </div>
   <div class="callout callout-theory">
-    <strong>Example</strong> (made-up numbers). 500 rows, 400 right before the attack, 60 of these wrong afterwards: ASR = 60 / 400 = <strong>15%</strong>. The 100 rows that were wrong from the start do not count.
+    <strong>Example</strong> (made-up numbers). A sign reader in a car sees 80 photos and reads 64 correctly. Somebody puts stickers on the signs. Now 16 of the 64 are read wrongly: ASR = 16 / 64 = <strong>25%</strong>.
   </div>
   <div class="callout callout-warning">
     <strong>Choose the rows with care.</strong> Fraud is so rare that the first 500 test rows hold only a few cases. The exercise takes every fraud case and fills up with honest rows. Say so in the report.
   </div>
   <aside class="notes">
-    Time: ~1 min. You used the ASR in Module 9 for jailbreaks. The idea is the same: attempts that worked, divided by attempts that count. Report the ASR together with epsilon. "The ASR is 15%" is meaningless without "for changes of at most 0.1".
+    Time: ~1 min. You used the ASR in Module 9 for jailbreaks. The idea is the same: attempts that worked, divided by attempts that count. Report the ASR together with epsilon. "The ASR is 25%" is meaningless without the size of the change.
   </aside>
 </section>
 
@@ -2068,10 +2066,10 @@ for _ in range(10):
     X_adv = X_adv + epsilon / 4 * np.sign(slope)
     X_adv = X + np.clip(X_adv - X, -epsilon, epsilon)   # the projection</code></pre>
   <div class="callout callout-warning">
-    <strong>Never leave out the last line.</strong> Ten steps of $\varepsilon/4$ can add up to $2.5\,\varepsilon$. Without the projection the attack cheats, and its success rate means nothing.
+    <strong>The projection by hand:</strong> $x = 0.50$ and $\varepsilon = 0.2$, so the allowed range is 0.30 to 0.70. A step lands at 0.76. The clip brings it back to 0.70.
   </div>
   <aside class="notes">
-    Time: ~2 min. The projection is a simple clip here because the budget is a box. Compare it with the original x, not with the previous step. An attack without a limit always wins. In the end it turns one payment into a completely different one. The random start avoids getting stuck at a flat spot. If experts look bored: Madry et al. (2018) treat PGD as the standard first-order attack. On a tree model the extra steps may add little, and can even lose against FGSM. The exercise prints the difference. Look at the sign.
+    Time: ~2 min. The projection is a simple clip here because the budget is a box. Compare it with the original x, not with the previous step. The random start avoids getting stuck at a flat spot. If experts look bored: Madry et al. (2018) treat PGD as the standard first-order attack. On a tree model the extra steps may add little, and can even lose against FGSM. The exercise prints the difference. Look at the sign.
   </aside>
 </section>
 
@@ -2177,10 +2175,10 @@ for _ in range(10):
     </div>
   </div>
   <div class="callout callout-warning">
-    <strong>What it does not say.</strong> The answer stays the <em>same</em>. It need not be <em>right</em>. And the promise is about the vote, so you must use the vote in production, not the plain model.
+    <strong>What it does not say.</strong> $R$ is a statement about stability of the vote. Whether the vote is a good one, you measure separately with known labels.
   </div>
   <aside class="notes">
-    Time: ~2 min. Read the warning twice. The most common mistake is to certify the vote and then deploy the original model. The exercise therefore counts a certificate only when the vote is also correct. More noise allows a larger radius, but too much noise hides the signal and the vote gets worse. Watch both columns. If experts look bored: Cohen, Rosenfeld and Kolter (2019). The bound is tight for Gaussian noise. It follows from the Neyman-Pearson lemma, which you met in Module 2.
+    Time: ~2 min. Whoever wants to use the certificate has to deploy the voting, with all its model calls. Plan for the time it takes. The exercise therefore counts a certificate only when the vote is also correct. More noise allows a larger radius, but too much noise hides the signal and the vote gets worse. Watch both columns. If experts look bored: Cohen, Rosenfeld and Kolter (2019). The bound is tight for Gaussian noise. It follows from the Neyman-Pearson lemma, which you met in Module 2.
   </aside>
 </section>
 
@@ -2190,9 +2188,9 @@ for _ in range(10):
   <p>We saw only 200 votes, not all possible ones. Even 200 out of 200 does not mean 100%.</p>
   <pre><code class="language-python">from scipy.stats import beta, norm
 
-votes, n, sigma = 200, 200, 0.25
+votes, n, sigma = 200, 200, 0.5
 p_lower = beta.ppf(0.05, votes, n - votes + 1)    # 0.985
-radius = sigma * norm.ppf(p_lower)                # 0.54</code></pre>
+radius = sigma * norm.ppf(p_lower)                # 1.09</code></pre>
   <ul>
     <li><code>p_lower</code> lies below the true share in at least 95% of cases (Clopper-Pearson bound).</li>
     <li>With 200 votes, the radius can never exceed $2.17\,\sigma$. More votes raise this ceiling, slowly.</li>
@@ -2213,7 +2211,7 @@ radius = sigma * norm.ppf(p_lower)                # 0.54</code></pre>
     <thead><tr><th></th><th>FGSM / PGD test</th><th>Adversarial training</th><th>Randomised smoothing</th></tr></thead>
     <tbody>
       <tr><td><strong>What is it?</strong></td><td>A measurement</td><td>A defence</td><td>A defence with a certificate</td></tr>
-      <tr><td><strong>What you may claim</strong></td><td>"This attack succeeds in 15% of cases"</td><td>"This attack succeeds less often than before"</td><td>"No change below R flips this vote"</td></tr>
+      <tr><td><strong>What you may claim</strong></td><td>"This attack succeeds in 25% of cases"</td><td>"This attack succeeds less often than before"</td><td>"No change below R flips this vote"</td></tr>
       <tr><td><strong>What you may not claim</strong></td><td>"No attack works"</td><td>"The model is safe"</td><td>"The answer is right"</td></tr>
       <tr><td><strong>Price</strong></td><td>Time</td><td>Maybe accuracy</td><td>Many model calls for each answer</td></tr>
     </tbody>
@@ -2430,28 +2428,28 @@ radius = sigma * norm.ppf(p_lower)                # 0.54</code></pre>
 <section>
   <h2>From a Duty to a Check</h2>
   <span class="marker marker-theory">Theory</span>
-  <div class="step-row"><span class="step-number">1</span><div><strong>The text:</strong> "Look for risks again and again, and reduce them" (Article 9, in plain words)</div></div>
-  <div class="step-row"><span class="step-number">2</span><div><strong>What would we see?</strong> A model card with known limits. Drift checks that run.</div></div>
-  <div class="step-row"><span class="step-number">3</span><div><strong>As facts:</strong> <code>model_card_exists</code>, <code>drift_monitoring_active</code></div></div>
-  <div class="step-row"><span class="step-number">4</span><div><strong>As a rule:</strong> <code>model_card_exists AND drift_monitoring_active</code></div></div>
+  <div class="step-row"><span class="step-number">1</span><div><strong>The text:</strong> "A person can understand, overrule and stop it" (Article 14, in plain words)</div></div>
+  <div class="step-row"><span class="step-number">2</span><div><strong>What would we see?</strong> A named reviewer. A stop button that somebody has tried.</div></div>
+  <div class="step-row"><span class="step-number">3</span><div><strong>As facts:</strong> <code>reviewer_named</code>, <code>stop_button_tested</code></div></div>
+  <div class="step-row"><span class="step-number">4</span><div><strong>As a rule:</strong> <code>reviewer_named AND stop_button_tested</code></div></div>
   <div class="columns">
-    <div class="col"><div class="callout callout-theory"><strong>AND</strong> is strict. Every term must be true. One out of two is a fail, not half a pass.</div></div>
-    <div class="col"><div class="callout callout-warning"><strong>Something gets lost</strong> in every step. Article 9 asks for far more than two facts. A pass means "these two signs are present", not "the article is met".</div></div>
+    <div class="col"><div class="callout callout-theory"><strong>AND</strong> has the meaning it has in Python: the rule is true when all its terms are true.</div></div>
+    <div class="col"><div class="callout callout-warning"><strong>Something gets lost</strong> in every step. Article 14 asks for far more than two facts. A pass means "these two signs are present", not "the article is met".</div></div>
   </div>
   <aside class="notes">
-    Time: ~2 min. Do another one together: Article 14, human oversight. What would we see? A named person, the right to overrule, a log of overruled cases. Then turn it into facts. Step 2 is the hard part, and it needs a person who understands the text. Steps 3 and 4 are easy. If experts look bored: A rule is a predicate over artefacts. A check like this is sound only if passing it is necessary for compliance. It is never sufficient, so report failures with confidence and passes with caution.
+    Time: ~2 min. Do another one together: Article 12, automatic logs. What would we see? A log file, recent entries, a rule for how long they are kept. Then turn it into facts. Step 2 is the hard part, and it needs a person who understands the text. Steps 3 and 4 are easy. If experts look bored: A rule is a predicate over artefacts. A check like this is sound only if passing it is necessary for compliance. It is never sufficient, so report failures with confidence and passes with caution.
   </aside>
 </section>
 
 <section>
   <h2>The Audit Function</h2>
   <span class="marker marker-theory">Theory</span>
-  <pre><code class="language-python"># shortened from Exercise 10.6
+  <pre><code class="language-python"># the audit function of Exercise 10.6, shortened, with our own rules
 RULES = {
     "EU AI Act": [
-        ("Art 9 - Risk Management",
-         "model_card_exists AND drift_monitoring_active"),
-        ("Art 14 - Human Oversight", "human_oversight_defined")],
+        ("Art 12 - Record-keeping", "audit_trail_active"),
+        ("Art 14 - Human Oversight",
+         "reviewer_named AND stop_button_tested")],
     "PDPA": [("Retention Limitation", "retention_policy")],
 }
 
@@ -2465,29 +2463,32 @@ def audit(facts):
                 gaps.append((regulation, name, missing))
     return "NON_COMPLIANT" if gaps else "COMPLIANT", gaps</code></pre>
   <div class="callout callout-foundations">
-    <strong>Missing means false.</strong> <code>facts.get(t, False)</code> treats "nobody looked" like "no". The list of gaps names each missing fact, so somebody can work on it.
+    <strong>The useful result is the list.</strong> Each gap names the regulation, the duty and the facts to work on. The word <code>NON_COMPLIANT</code> alone helps nobody.
   </div>
   <aside class="notes">
-    Time: ~2 min. The rules are data and the function is code. When the law changes, you edit the table, not the function. Remember the opening case: the dates moved. No language model runs here. The same facts always give the same answer, and you can explain every line to an auditor. In the exercise, the four sets of rules are also written as Signatures, which serve as schemas again. If experts look bored: Ask the class where a language model could still help: reading documents to propose facts. A person then confirms them, and the rule engine decides.
+    Time: ~2 min. The rules are data and the function is code. When the law changes, you edit the table, not the function. Remember the opening case: the dates moved. No language model runs here. The same facts always give the same answer, and you can explain every line to an auditor. In the exercise, the four sets of rules are also written as Signatures, which serve as schemas again. A comment there says what each set is: the PDPA and the EU AI Act are laws, the MAS TRM Guidelines are supervisory guidance, and AI Verify is voluntary. The articles used are the duties for high-risk systems. For uses such as credit scoring they apply from 2 December 2027. If experts look bored: Ask the class where a language model could still help: reading documents to propose facts. A person then confirms them, and the rule engine decides.
   </aside>
 </section>
 
 <section>
   <h2>A Tick Is Not Evidence</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">facts = {"bias_audit_conducted": True}    # says who? since when?</code></pre>
-  <p>Somebody typed <code>True</code> half a year ago. The report still says PASS. <strong>The rules check the claim, not the evidence.</strong></p>
+  <pre><code class="language-python">facts = {"stop_button_tested": True}
+
+facts = {"stop_button_tested": {"value": True, "source": "test report 14",
+                                "date": "2026-12-01", "person": "duty engineer"}}</code></pre>
+  <p>Both lines say "yes". Only the second one can be <strong>checked by somebody else</strong>.</p>
   <table style="font-size:0.76em;">
-    <thead><tr><th>Instead of a typed True</th><th>Read it from</th></tr></thead>
+    <thead><tr><th>Fact</th><th>Where a program can read it</th></tr></thead>
     <tbody>
-      <tr><td><code>bias_audit_conducted</code></td><td>the date and the result of the last audit in the register</td></tr>
+      <tr><td><code>model_card_exists</code></td><td>the file itself, and its date</td></tr>
       <tr><td><code>audit_trail_active</code></td><td>the number of records in the audit file, above zero</td></tr>
       <tr><td><code>drift_monitoring_active</code></td><td>the time of the last drift report</td></tr>
       <tr><td><code>human_oversight_defined</code></td><td>the name of a person, and their last decision</td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. The exercise uses typed values so that you can see the logic. In the capstone most values come from a measurement or from a test that ran. Every fact needs three things: a source, a date and a responsible person. Running the check more often does not help. It repeats the same old claim more often.
+    Time: ~2 min. The exercise uses plain True and False so that you can see the logic. In the capstone, every compliance line that passes rests on a measurement or on a test that ran. Pick one line of the table and let the class write the two lines of Python that would read it.
   </aside>
 </section>
 
@@ -2495,24 +2496,28 @@ def audit(facts):
   <h2>When the Data Drifts, Audit Again</h2>
   <span class="marker marker-foundations">Foundations</span>
   <div class="dg">
-    <svg width="1100" height="215" viewBox="0 0 1100 215" xmlns="http://www.w3.org/2000/svg">
+    <svg width="1100" height="130" viewBox="0 0 1100 130" xmlns="http://www.w3.org/2000/svg">
       <defs><marker id="m10f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0D9488"/></marker></defs>
-      <g stroke-width="2"><rect x="10" y="45" width="200" height="90" rx="10" fill="#EFF6FF" stroke="#3B82F6"/><rect x="300" y="45" width="200" height="90" rx="10" fill="#FFFBEB" stroke="#D97706"/><rect x="590" y="45" width="200" height="90" rx="10" fill="#F0FDFA" stroke="#0D9488"/><rect x="880" y="45" width="210" height="90" rx="10" fill="#EEF2FF" stroke="#4F46E5"/></g>
-      <text x="110" y="82" class="t">DriftMonitor</text><text x="110" y="108" class="s">the data has changed</text>
-      <text x="400" y="75" class="t">Old bias audit</text><text x="400" y="98" class="s">no longer counts:</text><text x="400" y="118" class="s">set to False</text>
-      <text x="690" y="82" class="t">Run the audit</text><text x="690" y="108" class="s">lists the new gap</text>
-      <text x="985" y="82" class="t">A person</text><text x="985" y="108" class="s">decides and signs</text>
-      <g stroke="#0D9488" stroke-width="3"><line x1="210" y1="90" x2="295" y2="90" marker-end="url(#m10f1)"/><line x1="500" y1="90" x2="585" y2="90" marker-end="url(#m10f1)"/><line x1="790" y1="90" x2="875" y2="90" marker-end="url(#m10f1)"/></g>
-      <path d="M 985 137 L 985 185 L 110 185 L 110 140" fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#m10f1)"/>
-      <text x="548" y="206" class="s">new bias audit done, then keep watching</text>
+      <g stroke-width="2"><rect x="10" y="20" width="200" height="90" rx="10" fill="#EFF6FF" stroke="#3B82F6"/><rect x="300" y="20" width="200" height="90" rx="10" fill="#FFFBEB" stroke="#D97706"/><rect x="590" y="20" width="200" height="90" rx="10" fill="#F0FDFA" stroke="#0D9488"/><rect x="880" y="20" width="210" height="90" rx="10" fill="#EEF2FF" stroke="#4F46E5"/></g>
+      <text x="110" y="57" class="t">A signal</text><text x="110" y="83" class="s">such as a drift report</text>
+      <text x="400" y="57" class="t">Re-open checks</text><text x="400" y="83" class="s">those that depend on it</text>
+      <text x="690" y="57" class="t">Run the audit</text><text x="690" y="83" class="s">lists the open checks</text>
+      <text x="985" y="57" class="t">A person</text><text x="985" y="83" class="s">decides and signs</text>
+      <g stroke="#0D9488" stroke-width="3"><line x1="210" y1="65" x2="295" y2="65" marker-end="url(#m10f1)"/><line x1="500" y1="65" x2="585" y2="65" marker-end="url(#m10f1)"/><line x1="790" y1="65" x2="875" y2="65" marker-end="url(#m10f1)"/></g>
     </svg>
   </div>
-  <div class="columns">
-    <div class="col"><div class="callout callout-theory"><strong>Why the audit expires:</strong> it measured the model on the <em>old</em> data. Other customers, other amounts, perhaps other error rates in each group.</div></div>
-    <div class="col"><div class="callout callout-warning"><strong>Drift is not unfairness.</strong> It only means that the old answer no longer applies. Measure again before you judge.</div></div>
-  </div>
+  <table style="font-size:0.76em;">
+    <colgroup><col style="width:40%"><col style="width:60%"></colgroup>
+    <thead><tr><th>What changed?</th><th>Which checks do you open again?</th></tr></thead>
+    <tbody>
+      <tr><td>The data</td><td>those measured on data: accuracy, fairness, robustness</td></tr>
+      <tr><td>The model version</td><td>nearly all, and the model card</td></tr>
+      <tr><td>The people</td><td>oversight, clearances, the duty list</td></tr>
+      <tr><td>The law</td><td>the table of rules itself</td></tr>
+    </tbody>
+  </table>
   <aside class="notes">
-    Time: ~2 min. This is called continuous compliance: not one inspection a year, but a check whenever the ground moves. DriftMonitor does not start the audit. Your code reads overall_drift_detected and calls the audit function. The loop ends at a person on purpose. The program finds the gap and must not close it by itself. If experts look bored: DriftMonitor.schedule_monitoring takes a DriftSpec with an on_drift_detected callback. It runs only as long as the Python process does, so production needs a proper scheduler around it.
+    Time: ~2 min. This is called continuous compliance: not one inspection a year, but a check whenever the ground moves. In Exercise 10.6 the signal comes from DriftMonitor. It does not start the audit. Your code reads overall_drift_detected and calls the audit function. The chain ends at a person on purpose. The program finds the gap and must not close it by itself. If experts look bored: DriftMonitor.schedule_monitoring takes a DriftSpec with an on_drift_detected callback. It runs only as long as the Python process does, so production needs a proper scheduler around it.
   </aside>
 </section>
 
@@ -2522,7 +2527,7 @@ def audit(facts):
   <pre><code class="language-python">from nexus import Nexus
 
 async def compliance_check(model_id: str) -> dict:
-    facts = load_facts(model_id)       # your function: THIS model's facts
+    facts = load_facts(model_id)       # your function: reads the register
     status, gaps = audit(facts)
     return {"model_id": model_id, "status": status, "gaps": gaps}
 
@@ -2532,10 +2537,10 @@ app.register_handler("compliance_check", compliance_check,
 # app.start() would serve it at
 #   POST /workflows/compliance_check/execute</code></pre>
   <div class="callout callout-warning">
-    <strong>A bug that looks like success:</strong> if the handler ignores <code>model_id</code> and always audits the same facts, every model gets the same report, and the report carries the right name. Test with two models that must give different results.
+    <strong>Plan for wrong names.</strong> What should happen when somebody mistypes the <code>model_id</code>? Let <code>load_facts</code> raise an error. A polite empty report would be read as a result.
   </div>
   <aside class="notes">
-    Time: ~1 min. The exercise's version does audit the same facts for every model, and its docstring says so. Your job is to see why that would be dangerous in production. The exercise does not start the server. It calls the function directly, which is enough for a test. The audit agent is governed as well. Its envelope allows run_audit and generate_report, and blocks modify_model and delete_audit_log. The inspector must not be able to change what is inspected.
+    Time: ~1 min. Follow one request through the code: the name comes in, the facts are read, the audit runs, the report goes out. The exercise has no register yet, that comes in lesson 10.7. It works with one example pipeline and does not start the server. It calls the function directly. The audit agent is governed as well. Its envelope allows run_audit and generate_report, and blocks modify_model and delete_audit_log. The inspector must not be able to change what is inspected.
   </aside>
 </section>
 
@@ -2652,7 +2657,7 @@ await db.express.update("GovernedModel", str(row["id"]),
     <strong>Look at the default:</strong> a new model starts as <code>PENDING</code>. It is not compliant until somebody has checked it.
   </div>
   <aside class="notes">
-    Time: ~1 min. You used @db.model and db.express in Module 3. New is only what we store. A second table, GovernanceEvent, stores what happened: type, model, who, details, time. The first table is the state, the second is the history. You need both for an investigation. A practical trap: do not add "from __future__ import annotations" to this file. DataFlow needs the real types.
+    Time: ~1 min. You used @db.model and db.express in Module 3. New is only what we store. A second table, GovernanceEvent, stores what happened: type, model, who, details, time. The first table is the state, the second is the history. You need both for an investigation. A practical trap: do not switch on postponed annotations (a future import) in this file. DataFlow needs the real types.
   </aside>
 </section>
 
@@ -2662,40 +2667,40 @@ await db.express.update("GovernedModel", str(row["id"]),
   <p>A policy is a small test on one row of the register. Each policy has a severity.</p>
   <table style="font-size:0.74em;">
     <colgroup><col style="width:32%"><col style="width:46%"><col style="width:22%"></colgroup>
-    <thead><tr><th>Policy</th><th>Test</th><th>Severity</th></tr></thead>
+    <thead><tr><th>Policy (made-up example)</th><th>Test</th><th>Severity</th></tr></thead>
     <tbody>
-      <tr><td>Compliance status</td><td>is <code>COMPLIANT</code></td><td><span class="deny">BLOCKING</span></td></tr>
-      <tr><td>Drift</td><td>PSI below 0.25</td><td><span class="deny">BLOCKING</span></td></tr>
-      <tr><td>Origin of the data</td><td>hash is not empty</td><td><span class="deny">BLOCKING</span></td></tr>
-      <tr><td>Retirement</td><td>is not <code>RETIRED</code></td><td><span class="deny">BLOCKING</span></td></tr>
-      <tr><td>Recent audit</td><td>at most 90 days ago</td><td>WARNING</td></tr>
+      <tr><td>Owner</td><td>a named person is entered</td><td><span class="deny">BLOCKING</span></td></tr>
+      <tr><td>Drift</td><td>latest PSI is below the limit</td><td><span class="deny">BLOCKING</span></td></tr>
+      <tr><td>Model card</td><td>names the version that runs</td><td>WARNING</td></tr>
+      <tr><td>Contact</td><td>the telephone list was tested this month</td><td>WARNING</td></tr>
     </tbody>
   </table>
   <div class="columns">
-    <div class="col"><div class="callout callout-theory"><strong>One blocking rule broken:</strong> <code>BLOCKED</code>.<br/><strong>Only warnings:</strong> <code>APPROVED_WITH_WARNINGS</code>.<br/><strong>Everything met:</strong> <code>APPROVED</code>.</div></div>
-    <div class="col"><div class="callout callout-warning"><strong>Every warning needs an owner and a date.</strong> Otherwise warnings pile up until nobody reads them.</div></div>
+    <div class="col"><div class="callout callout-theory"><strong>The verdict is one of three words:</strong> <code>APPROVED</code>, <code>APPROVED_WITH_WARNINGS</code> or <code>BLOCKED</code>. The most serious broken rule decides.</div></div>
+    <div class="col"><div class="callout callout-warning"><strong>Treat a warning as a task:</strong> give it a person and a date.</div></div>
   </div>
   <aside class="notes">
-    Time: ~2 min. Quick check: all blocking rules are met and the last audit was 100 days ago. Verdict? APPROVED_WITH_WARNINGS. Which severity is right for which rule? If everything blocks, people find ways around the system. If nothing blocks, it is decoration. The limits 0.25 and 90 days are choices of the exercise. If experts look bored: Policies as data again: id, name, test, severity. Store the version of the policy set with each verdict, so that you can explain an old approval by the rules of that day.
+    Time: ~2 min. Quick check: a model has no owner, and its telephone list is old. Verdict? BLOCKED, because of the owner. Exercise 10.7 has five policies of its own. Before you run it, write beside each one the severity that you would choose, then compare. If everything blocks, people find ways around the system. If nothing blocks, it is decoration. If experts look bored: Policies as data again: id, name, test, severity. Store the version of the policy set with each verdict, so that you can explain an old approval by the rules of that day.
   </aside>
 </section>
 
 <section>
-  <h2>Two Alerts in a Row</h2>
+  <h2>How Many Alerts Before You Act?</h2>
   <span class="marker marker-theory">Theory</span>
-  <p>When should drift retire a model? One alert can be an unusual day. The exercise waits for <strong>two alerts in a row</strong>.</p>
+  <p>When should drift retire a model? Suppose a healthy model gives a false alert in 3% of checks.</p>
   <table style="font-size:0.8em;">
-    <thead><tr><th>Week</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>Retire?</th></tr></thead>
+    <thead><tr><th>You act after</th><th>Chance of a false alarm</th><th>Real drift is acted on</th></tr></thead>
     <tbody>
-      <tr><td>Model A</td><td>no</td><td>yes</td><td>no</td><td>no</td><td>yes</td><td>no, never two in a row</td></tr>
-      <tr><td>Model B</td><td>no</td><td>no</td><td><span class="deny">yes</span></td><td><span class="deny">yes</span></td><td></td><td><strong>yes, in week 4</strong></td></tr>
+      <tr><td>1 alert</td><td>3%</td><td>at once</td></tr>
+      <tr><td>2 alerts in a row (the exercise)</td><td>0.03 &middot; 0.03 = 0.09%</td><td>1 check later</td></tr>
+      <tr><td>3 alerts in a row</td><td>0.0027%</td><td>2 checks later</td></tr>
     </tbody>
   </table>
   <div class="callout callout-theory">
-    <strong>Fewer false alarms, slower reaction.</strong> If a healthy model gives a false alert in 3% of checks, two in a row happen in about 0.03 &middot; 0.03 = 0.09%, if the checks are independent. The price: real drift is acted on one check later.
+    <strong>You trade calm for speed.</strong> The more harm a bad model can do in one week, the fewer alerts you should wait for. The numbers assume that the checks are independent.
   </div>
   <aside class="notes">
-    Time: ~1 min. Model A still deserves a look. Alerts that come and go can be a season, or an upstream fault. For a high-risk model you might act on the first alert, and let a person confirm it within hours. If experts look bored: This is a run rule from statistical process control. The alternative is a cumulative statistic, which reacts to small but lasting shifts.
+    Time: ~1 min. Ask two groups to choose a row: one runs a film recommender, the other a model that sets the dose of a medicine. For a high-risk model you might act on the first alert, and let a person confirm it within hours. If experts look bored: This is a run rule from statistical process control. The alternative is a cumulative statistic, which reacts to small but lasting shifts.
   </aside>
 </section>
 
@@ -2739,67 +2744,68 @@ print(context.effective_clearance_level)    # read it back</code></pre>
 </section>
 
 <section>
-  <h2>Two Banks on One Platform</h2>
+  <h2>Many Customers on One Platform</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <p>Banks Alpha and Beta share one service. Each has its own engine, its own roles and its own audit file. In both, the ML agent has the address <code>D1-R1</code>.</p>
+  <p>Two clinics, North and South, rent the same service. Each has its own engine, its own roles and its own audit file.</p>
   <div class="columns">
     <div class="col">
-      <h3>Unsafe</h3>
-      <pre><code class="language-python">def request_access(address, bank, item):
-    engine = engines[bank]
-    return engine.check_access(
-        address, item, SUPERVISED)</code></pre>
-      <p style="font-size:0.82em;">Alpha's agent sends <code>D1-R1</code> to Beta. Beta sees <strong>its own</strong> agent and says yes.</p>
-    </div>
-    <div class="col">
-      <h3>Better</h3>
-      <pre><code class="language-python">def request_access(role, bank, item):
-    engine, roles = banks[bank]
-    if role not in roles:
+      <h3>From login to verdict</h3>
+      <pre><code class="language-python"># tenants: clinic -> (engine, roles)
+def request_access(login, item):
+    engine, roles = tenants[login.clinic]
+    if login.role not in roles:
         return "refused: unknown role"
     return engine.check_access(
-        roles[role], item, SUPERVISED)</code></pre>
-      <p style="font-size:0.82em;">A role of Alpha does not exist at Beta, so the request stops here.</p>
+        roles[login.role], item, SUPERVISED)</code></pre>
+    </div>
+    <div class="col">
+      <h3>What each clinic has for itself</h3>
+      <ul>
+        <li>Engine, with its rules</li>
+        <li>Table of role names and addresses</li>
+        <li>Audit file</li>
+        <li>Data, caches and model files</li>
+      </ul>
     </div>
   </div>
-  <div class="callout callout-warning">
-    <strong>The bank of the caller must come from the login</strong>, never from the request itself. Otherwise the caller simply writes "beta".
+  <div class="callout callout-foundations">
+    <strong>Start from who is asking.</strong> The login says which clinic and which role. Everything else is looked up from there.
   </div>
   <aside class="notes">
-    Time: ~2 min. An address is unique inside one organisation only. We said so in lesson 10.1, and here is the bug that follows from forgetting it. This is called multi-tenancy: several customers, the tenants, in one building. Role names must also be different between the banks for this to work. The login is the real solution, and in Kailash that is the job of Nexus. If experts look bored: Separate engines give separate rules and separate audit files. The data stores, caches and model files need the same separation, or the leak moves there.
+    Time: ~2 min. This is called multi-tenancy: several customers, the tenants, in one building. Exercise 10.7 does it with two banks. It looks up the role by its name, so role names must differ between the banks. A login is the stronger solution, and in Kailash that is the job of Nexus. Test it from the outside: log in as one clinic and ask for an item of the other. The answer must be no. If experts look bored: Separate engines give separate rules and separate audit files. The data stores, caches and model files need the same separation, or the leak moves there.
   </aside>
 </section>
 
 <section>
-  <h2>An Incident: More False Alarms for Some</h2>
+  <h2>An Incident: Some Wait Longer</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <p>After an update, honest customers with large payments complain. Their cards are blocked far more often than before.</p>
+  <p>Made-up example: a hospital model sorts requests for a call-back by urgency. Since Monday, older patients wait two days longer than before.</p>
   <div class="dg">
     <svg width="1100" height="150" viewBox="0 0 1100 150" xmlns="http://www.w3.org/2000/svg">
-      <defs><marker id="m10g1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0D9488"/></marker></defs>
-      <g stroke-width="2"><rect x="10" y="30" width="190" height="80" rx="10" fill="#EFF6FF" stroke="#3B82F6"/><rect x="300" y="30" width="200" height="80" rx="10" fill="#F0FDF4" stroke="#10B981"/><rect x="600" y="30" width="230" height="80" rx="10" fill="#FFF1F2" stroke="#F43F5E"/><rect x="930" y="30" width="160" height="80" rx="10" fill="#F8FAFC" stroke="#475569"/></g>
-      <text x="105" y="77" class="t">payment</text><text x="400" y="65" class="t">model</text><text x="400" y="90" class="s">unchanged</text>
-      <text x="715" y="65" class="t">new rule</text><text x="715" y="90" class="s">largest 10%: always flag</text><text x="1010" y="77" class="t">flag</text>
-      <g stroke="#0D9488" stroke-width="3"><line x1="200" y1="70" x2="295" y2="70" marker-end="url(#m10g1)"/><line x1="500" y1="70" x2="595" y2="70" marker-end="url(#m10g1)"/><line x1="830" y1="70" x2="925" y2="70" marker-end="url(#m10g1)"/></g>
+      <defs><marker id="m10g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0D9488"/></marker></defs>
+      <g stroke-width="2"><rect x="10" y="30" width="190" height="80" rx="10" fill="#EFF6FF" stroke="#3B82F6"/><rect x="300" y="30" width="200" height="80" rx="10" fill="#EFF6FF" stroke="#3B82F6"/><rect x="600" y="30" width="230" height="80" rx="10" fill="#EFF6FF" stroke="#3B82F6"/><rect x="930" y="30" width="160" height="80" rx="10" fill="#FFF1F2" stroke="#F43F5E"/></g>
+      <text x="105" y="65" class="t">intake</text><text x="105" y="90" class="s">telephone or app</text><text x="400" y="65" class="t">model</text><text x="400" y="90" class="s">urgency from 0 to 1</text>
+      <text x="715" y="65" class="t">sorting</text><text x="715" y="90" class="s">list for the call centre</text><text x="1010" y="65" class="t">waiting time</text><text x="1010" y="90" class="s">too long</text>
+      <g stroke="#0D9488" stroke-width="3"><line x1="200" y1="70" x2="295" y2="70" marker-end="url(#m10g2)"/><line x1="500" y1="70" x2="595" y2="70" marker-end="url(#m10g2)"/><line x1="830" y1="70" x2="925" y2="70" marker-end="url(#m10g2)"/></g>
     </svg>
   </div>
   <div class="columns">
-    <div class="col"><div class="callout callout-theory"><strong>Find the cause by comparison.</strong> Measure the false positive rate for large and small payments twice: with the rule, and without it. The gap appears only with the rule.</div></div>
-    <div class="col"><div class="callout callout-foundations"><strong>Customers meet the system</strong>, not the model. So the audit must cover model <em>and</em> rules, and a new rule needs the same check as a new model.</div></div>
+    <div class="col"><div class="callout callout-theory"><strong>Find the station.</strong> Measure each step for each age group, on last week's version and on this week's. The first step with a new difference is the place to look.</div></div>
+    <div class="col"><div class="callout callout-foundations"><strong>Here:</strong> the intake. A new version of the telephone form lost the field "symptoms", and older patients prefer the telephone.</div></div>
   </div>
   <aside class="notes">
-    Time: ~2 min. Let the class guess the cause first. Most will say "retrain the model". That would change nothing, because the model is not at fault. The false positive rate counts honest payments that are flagged. It is one half of equalised odds from lesson 10.4. Raising the limit until the check passes is not a fix. Say that sentence aloud. If experts look bored: This is an ablation: remove one component and measure again. It works for prompts, filters and thresholds in language model systems as well.
+    Time: ~2 min. Hide the right-hand box and let the class guess the cause first. Exercise 10.7 has an incident of its own, with payments. Use the same method there: measure step by step, for each group, before and after. Customers meet the whole chain. An audit that looks at one box only can miss the fault. If experts look bored: Replacing one component by its old version and measuring again is called an ablation. It works for prompts, filters and thresholds in language model systems as well.
   </aside>
 </section>
 
 <section>
   <h2>Incident Response</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <div class="step-row"><span class="step-number">1</span><div><strong>Limit the harm:</strong> switch the rule off, or let a person decide</div></div>
+  <div class="step-row"><span class="step-number">1</span><div><strong>Limit the harm:</strong> go back to the last good version, or let people take over</div></div>
   <div class="step-row"><span class="step-number">2</span><div><strong>Record:</strong> time, values, who knew what. Write it into the event table</div></div>
-  <div class="step-row"><span class="step-number">3</span><div><strong>Find the cause:</strong> model, data, rule or people?</div></div>
-  <div class="step-row"><span class="step-number">4</span><div><strong>Fix and check again:</strong> new bias audit, new model card</div></div>
-  <div class="step-row"><span class="step-number">5</span><div><strong>Change the process:</strong> no new rule without an audit. A named person signs</div></div>
+  <div class="step-row"><span class="step-number">3</span><div><strong>Find the cause:</strong> intake, data, model, sorting or people?</div></div>
+  <div class="step-row"><span class="step-number">4</span><div><strong>Fix and check again:</strong> repeat the measurement, update the documents</div></div>
+  <div class="step-row"><span class="step-number">5</span><div><strong>Change the process:</strong> which check would have found this earlier? Add it</div></div>
   <div class="callout callout-warning">
     <strong>Some clocks are set by law.</strong> A notifiable breach of personal data in Singapore: at most 3 calendar days. Serious incidents with high-risk systems in the EU: at once, and at most 15 days, less for the gravest cases, once those duties apply.
   </div>
@@ -2891,40 +2897,41 @@ print(context.effective_clearance_level)    # read it back</code></pre>
     <tbody>
       <tr><td>1</td><td>2.4</td><td>acceptable for some uses</td></tr>
       <tr><td>100</td><td>34</td><td>weak</td></tr>
-      <tr><td>10,000</td><td>1,337</td><td><span class="deny">protects nobody</span></td></tr>
+      <tr><td>1,000</td><td>183</td><td><span class="deny">no protection left</span></td></tr>
     </tbody>
   </table>
   <div class="columns">
     <div class="col"><div class="callout callout-theory"><strong>In 10.2</strong> the noise went into the training. Afterwards you may predict as often as you like, without further cost.</div></div>
-    <div class="col"><div class="callout callout-warning"><strong>Count the calls.</strong> <code>predict()</code> calls <code>predict_proba()</code> inside. Calling both doubles the number of noisy answers. Call once, keep the result.</div></div>
+    <div class="col"><div class="callout callout-warning"><strong>Here</strong> each noisy answer is a withdrawal. Reading a stored answer again costs nothing. Asking for a fresh one does.</div></div>
   </div>
   <aside class="notes">
-    Time: ~2 min. The numbers come from the exercise's function prediction_epsilon: one bank can shift the average of three clipped rows by at most the square root of 2, divided by 3. "The noise also hides most of the fraud signal. So the design fails twice: no privacy, and poor accuracy." The team therefore deploys another model, trained on the pooled data of all banks and without differential privacy. That is allowed in this simulation. The attestation must say it. If experts look bored: rho = n times (2/9) / 2, epsilon = rho + 2 sqrt(rho ln(1/delta)). To answer many queries privately, train a student model on a limited number of noisy labels. PATE (Papernot et al., 2017) does that.
+    Time: ~2 min. The numbers come from the exercise's function prediction_epsilon: one bank can shift the average of three clipped rows by at most the square root of 2, divided by 3. The noise also hides most of the fraud signal. So the design fails twice: no privacy, and poor accuracy. The team therefore deploys another model, trained on the pooled data of all banks and without differential privacy. That is allowed in this simulation. Ask what it means for the documents. If experts look bored: rho = n times (2/9) / 2, epsilon = rho + 2 sqrt(rho ln(1/delta)). To answer many queries privately, train a student model on a limited number of noisy labels. PATE (Papernot et al., 2017) does that.
   </aside>
 </section>
 
 <section>
   <h2>Describe the Model That Runs</h2>
   <span class="marker marker-foundations">Foundations</span>
+  <p>Projects try several models. Made-up example from a hospital:</p>
   <div class="columns">
     <div class="col">
       <div class="comparison-card">
-        <h4>Tested</h4>
-        <ul><li>Federated, three banks</li><li>Noise on every prediction</li><li>Low accuracy</li></ul>
+        <h4>Version 1, audited in May</h4>
+        <ul><li>14 columns</li><li>Bias audit passed</li><li>Replaced in June</li></ul>
       </div>
     </div>
     <div class="col">
       <div class="comparison-card" style="border-color:var(--ascent-primary);border-width:2px;">
-        <h4>Deployed</h4>
-        <ul><li>Trained on pooled data</li><li>No differential privacy</li><li>Trained with FGSM examples</li></ul>
+        <h4>Version 2, running today</h4>
+        <ul><li>20 columns, new training data</li><li>Better accuracy</li><li>No bias audit yet</li></ul>
       </div>
     </div>
   </div>
-  <div class="danger-box"><strong>Wrong:</strong> "The system was trained with differential privacy." One of the models was. Not the one that runs.</div>
-  <div class="safe-box"><strong>Right:</strong> "Differential privacy: no. A federated model with noise was tested and not deployed."</div>
-  <p style="font-size:0.88em;">The same holds for the bias audit. The first one covered the federated model, so the exercise <strong>repeats</strong> it for the deployed one.</p>
+  <div class="danger-box"><strong>Misleading:</strong> "Our model has passed a bias audit."</div>
+  <div class="safe-box"><strong>Clear:</strong> "Version 2 is running. Its bias audit is planned for July. Version 1 passed one in May."</div>
+  <p style="font-size:0.88em;">In the capstone the first bias audit covers the federated model. The exercise therefore <strong>repeats</strong> it for the deployed one.</p>
   <aside class="notes">
-    Time: ~1 min. Nobody lies in the wrong sentence on purpose. It slips in because the slide with the nice words was written before the plan changed. Leaving privacy out of the document would also be wrong. It would hide a fact that customers care about.
+    Time: ~1 min. Nobody writes the misleading sentence on purpose. It was true when it was written, and then the project moved on. A practical habit: put the version number into every sentence that makes a claim. The capstone has several models, so go through your attestation line by line and ask "which one?"
   </aside>
 </section>
 
@@ -2947,7 +2954,7 @@ await registry.promote_model(
     name=name, version=version.version, target_stage="production",
     reason="Capstone: all compliance policies passed")</code></pre>
   <div class="callout callout-warning">
-    <strong>The registry does not know your policies.</strong> <code>promote_model</code> will promote a model that breaks them all. If you promote first and check afterwards, a bad model is already in use when you find out.
+    <strong>Staging is the waiting room.</strong> The registry stores versions and their stages. The decision between the two stages is yours, and here it is the line with <code>if not all(...)</code>.
   </div>
   <aside class="notes">
     Time: ~2 min. A new version always starts in staging, where nobody depends on it. That is the safe place to check. The training data hash goes into the policy check as well. Hash the data that was really used, including the added FGSM rows. If experts look bored: Between staging and production there is also the stage shadow: the model answers real requests, but nobody acts on its answers. For a real launch, use it.
@@ -2979,26 +2986,24 @@ app.register_handler("score_transaction", score_transaction,
 </section>
 
 <section>
-  <h2>The 99.5% Trap</h2>
+  <h2>The Trap of High Accuracy</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <p>In the test data, 50 of 10,000 payments are fraud: 0.5%. Someone reports: <strong>"Accuracy 99.5%!"</strong></p>
-  <div class="columns">
-    <div class="col">
-      <div class="danger-box">
-        <strong>The laziest model</strong> always says "honest". It is right in 99.5% of cases and catches <strong>no fraud at all</strong>.
-      </div>
-    </div>
-    <div class="col">
-      <div class="safe-box">
-        <strong>Report instead</strong> recall, precision, AUC and the counts, and compare with the laziest model.
-      </div>
-    </div>
+  <p>Made-up example: a factory checks 4,000 screws, and 40 of them are broken. The new camera reports: <strong>"99% correct!"</strong></p>
+  <table style="font-size:0.8em;">
+    <thead><tr><th></th><th>Broken screws found</th><th>Good screws thrown away</th><th>Accuracy</th></tr></thead>
+    <tbody>
+      <tr><td>Camera A</td><td>30 of 40</td><td>30</td><td>99%</td></tr>
+      <tr><td>Camera B, not switched on</td><td><span class="deny">0 of 40</span></td><td>0</td><td>99%</td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-foundations">
+    <strong>Report instead</strong> recall, precision and the counts. Camera A: recall 30 / 40 = 75%, precision 30 / 60 = 50%.
   </div>
   <div class="callout callout-warning">
-    <strong>The same trap in the robustness line.</strong> The attack success rate counts only rows that were right before. If the attacked sample is mostly honest payments, a low rate says little about fraud.
+    <strong>Robustness has the same trap.</strong> The attack success rate counts only rows that were right before. Report it for the rare cases separately.
   </div>
   <aside class="notes">
-    Time: ~1 min. You met this in Module 3 under class imbalance. It returns here because a manager will read the attestation, and a single impressive number is dangerous in a document that people sign. Print your own dataset's fraud rate first, then judge the accuracy.
+    Time: ~1 min. You met this in Module 3 under class imbalance. It returns here because an attestation is read by people who will not ask how rare the event is. Print the share of rare cases in your own data first, then judge the accuracy.
   </aside>
 </section>
 
@@ -3010,7 +3015,7 @@ app.register_handler("score_transaction", score_transaction,
     <thead><tr><th>Section</th><th>Says</th><th>Evidence</th></tr></thead>
     <tbody>
       <tr><td>Model</td><td>name, version, how it was trained</td><td>registry entry</td></tr>
-      <tr><td>Privacy</td><td>federated: no. Private: no. What was tested</td><td>epsilon for 1 and for all predictions</td></tr>
+      <tr><td>Privacy</td><td>which method the deployed model used, and what was only tested</td><td>epsilon for 1 and for all predictions</td></tr>
       <tr><td>Fairness</td><td>parity gap, limit, pass or fail</td><td>audit of the deployed model</td></tr>
       <tr><td>Robustness</td><td>attack rate, share of certified rows</td><td>runs with epsilon, sigma and radius</td></tr>
       <tr><td>Governance</td><td>clearances, audit trail intact, <strong>number of entries</strong></td><td>the audit file</td></tr>
@@ -3022,36 +3027,27 @@ app.register_handler("score_transaction", score_transaction,
     <strong>Two forms:</strong> JSON for programs, and a readable report for people. Both come from the same dictionary, so they cannot contradict each other.
   </div>
   <aside class="notes">
-    Time: ~2 min. Each compliance line is built by a small function: COMPLIANT only if the evidence is there, otherwise NON_COMPLIANT. The audit trail counts as evidence only if it is intact and has more than zero entries. You saw why in lesson 10.1. If experts look bored: Some lines in the exercise are still asserted as True by hand, for example for Article 9. Ask students to find them and to replace one with a real check.
+    Time: ~2 min. Each compliance line is built by a small function: COMPLIANT only if the evidence is there, otherwise NON_COMPLIANT. The audit trail counts as evidence only if it is intact and has more than zero entries. You saw why in lesson 10.1. If experts look bored: No line in the exercise passes because somebody typed True. For Article 9, PACT must refuse one forbidden action and the drift monitor must have stored a check. Ask how far such a small test reaches, and which second test would make the line stronger.
   </aside>
 </section>
 
 <section>
-  <h2>The Right Answer Is NON_COMPLIANT</h2>
+  <h2>Writing Down a Gap</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <p class="lead">Your capstone ends with the verdict NON_COMPLIANT. That is not a mistake.</p>
-  <div class="columns">
-    <div class="col">
-      <h3>Two gaps are still open</h3>
-      <ul>
-        <li><strong>Human oversight:</strong> no person reviews a flagged payment yet</li>
-        <li><strong>Availability:</strong> no target for uptime, no recovery plan</li>
-      </ul>
-    </div>
-    <div class="col">
-      <h3>Three tempting ways out</h3>
-      <ul>
-        <li>"Most items are met, so: compliant"</li>
-        <li>Remove the two lines from the list</li>
-        <li>Deliver no report until all is done</li>
-      </ul>
-    </div>
-  </div>
+  <p class="lead">Your capstone attestation ends with open gaps. That is planned. How do you report a gap so that somebody can act on it?</p>
+  <table style="font-size:0.74em;">
+    <colgroup><col style="width:32%"><col style="width:20%"><col style="width:16%"><col style="width:32%"></colgroup>
+    <thead><tr><th>What is missing? (made-up)</th><th>Who closes it?</th><th>Until when?</th><th>What protects us until then?</th></tr></thead>
+    <tbody>
+      <tr><td>Datasheet: origin of two columns unknown</td><td>data owner</td><td>15 February</td><td>the two columns are not used</td></tr>
+      <tr><td>Log files are kept for one month only</td><td>IT operations</td><td>31 March</td><td>weekly copy by hand</td></tr>
+    </tbody>
+  </table>
   <div class="callout callout-foundations">
-    <strong>Hand in the honest report, with a plan:</strong> which gap, who closes it, until when. A requirement is met or it is not. There is no 80% compliant.
+    <strong>The verdict follows from the list.</strong> The exercise writes <code>COMPLIANT</code> only when every line is met. Otherwise it writes <code>NON_COMPLIANT</code> and names the open lines.
   </div>
   <aside class="notes">
-    Time: ~2 min. Go through the three ways out one by one, and let the class say what is wrong with each. The third sounds honest, but it keeps the decision makers in the dark. "Would you rather tell your manager about the gap, or have the regulator find it?" If experts look bored: A list of open gaps with owners and dates is itself a control. Risk management is about known and accepted risk, not about zero risk.
+    Time: ~2 min. Look for the open lines in the output of your own capstone. Then fill in this table for each of them. "Would you rather tell your manager about the gap, or have the regulator find it?" The last column is the one that management needs in order to decide: wait, or start with limits. If experts look bored: A list of open gaps with owners and dates is itself a control. Risk management is about known and accepted risk, not about zero risk.
   </aside>
 </section>
 
@@ -3226,7 +3222,7 @@ app.register_handler("score_transaction", score_transaction,
     <div class="col">
       <div class="callout callout-foundations">
         <strong>Everyone</strong>
-        <ul><li>A claim needs evidence</li><li>What is not allowed is refused</li><li>Data without names is not anonymous</li><li>Customers meet the system, not the model</li><li>An honest gap beats a false tick</li></ul>
+        <ul><li>A claim needs evidence</li><li>What is not allowed is refused</li><li>Data without names is not anonymous</li><li>Audit the whole system, not only the model</li><li>An honest gap beats a false tick</li></ul>
       </div>
     </div>
     <div class="col">
@@ -3388,14 +3384,11 @@ app.register_handler("score_transaction", score_transaction,
   <span class="marker marker-foundations">Foundations</span>
   <div class="columns">
     <div class="col">
-      <h3>The quiz of Module 10 asks you to</h3>
+      <h3>What you hand in</h3>
       <ul style="font-size:0.88em;">
-        <li>explain why a request was refused</li>
-        <li>combine the weights of several hospitals</li>
-        <li>choose noise and rounds for a privacy limit</li>
-        <li>read a bias audit with few cases</li>
-        <li>find the fault in an attack or in a handler</li>
-        <li>say what an attestation may claim</li>
+        <li>Exercises 10.1 to 10.8, each run from start to end</li>
+        <li>The quiz of Module 10, with at least 70%</li>
+        <li>The capstone, with all four dimensions met</li>
       </ul>
     </div>
     <div class="col">
@@ -3404,14 +3397,15 @@ app.register_handler("score_transaction", score_transaction,
         <li>Run all eight exercises and keep the output</li>
         <li>For each number, ask what would change it</li>
         <li>Break something on purpose, then look at what the check says</li>
+        <li>Explain each lesson to somebody in two sentences</li>
       </ul>
-      <div class="callout callout-foundations">
-        The questions ask for <strong>your judgement</strong> about code and output, not for definitions learned by heart.
-      </div>
     </div>
   </div>
+  <div class="callout callout-foundations">
+    <strong>Start with the lesson that you found hardest today.</strong> Its exercise is the best place to ask questions.
+  </div>
   <aside class="notes">
-    Time: ~1 min. The quiz has short pieces of code with a fault. Practise by reading, not only by running. A pocket calculator is enough for the numbers.
+    Time: ~1 min. Offer a fixed hour for questions before the quiz. Ask each student to name the one lesson that they will repeat first.
   </aside>
 </section>
 
@@ -3426,7 +3420,7 @@ app.register_handler("score_transaction", score_transaction,
       <ul>
         <li>Read one original paper from today: Mitchell (2019) is short and easy to read</li>
         <li>Contribute to the open-source Kailash SDK</li>
-        <li>Replace one typed "True" in your capstone with a real check</li>
+        <li>Make one check in your capstone stronger with a second test</li>
         <li>Add the MAS guidelines on AI as a fifth set of rules</li>
       </ul>
     </div>

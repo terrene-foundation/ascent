@@ -398,7 +398,7 @@
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. HDB is the public housing board of Singapore. Read the row aloud. Then show the trap. The split is by row, so the same answer lands on both sides. This is the leakage problem from Module 2. Ask: "How would you split instead?" Answer: by unique answer, so that no answer is in both parts. If experts look bored: "Group-aware splitting, just like splitting by patient in medical data." Next: "That is one property of good data. Here are five more."
+    Time: ~2 min. HDB is the public housing board of Singapore. Read the row aloud. Then show the trap. The split is by row, so the same answer lands on both sides. This is the leakage problem from Module 2. Exercise 1 prints both numbers. Ask: "How would you split instead?" Answer: by unique answer, so that no answer is in both parts. If experts look bored: "Group-aware splitting, just like splitting by patient in medical data." Next: "That is one property of good data. Here are five more."
   </aside>
 </section>
 
@@ -875,12 +875,12 @@ print(adapter.version, adapter.stage)   # 1 staging</code></pre>
     </div>
     <div class="col">
       <div class="callout callout-warning" style="margin-top:0;">
-        <strong>What else could the model learn?</strong> In all 500 pairs, the chosen answer is the longer one: 46 words on average, against 17. The model may simply learn "longer is better".
+        <strong>What else could the model learn?</strong> In all 500 rows, the chosen answer is the longer one: 46 words on average, against 17. The model may simply learn "longer is better". And the 500 rows hold only <strong>20 different pairs</strong>.
       </div>
     </div>
   </div>
   <aside class="notes">
-    Time: ~1 min. Read the two answers aloud and ask which one the class prefers, and why. Then ask what else differs between them. Wait for "it is longer". This is a real property of our practice data. The 500 pairs use only 20 different questions. Good enough to practise the set-up, too narrow for a real project. Next: "Where do such pairs come from?"
+    Time: ~1 min. Read the two answers aloud and ask which one the class prefers, and why. Then ask what else differs between them. Wait for "it is longer". This is a real property of our practice data. The other 480 rows are copies. After a random split, the same pairs are on both sides. Good enough to practise the set-up, too narrow for a real project. Exercise 2 prints both weak points: the copies and the length. Next: "Where do such pairs come from?"
   </aside>
 </section>
 
@@ -3222,18 +3222,18 @@ print(ran)     # []</code></pre>
   <pre><code class="language-python">from kailash.trust import ConfidentialityLevel, TrustPosture
 from pact.governance import KnowledgeItem
 
-predictions = KnowledgeItem(
-    item_id="model_predictions",
-    classification=ConfidentialityLevel.CONFIDENTIAL,
+applications = KnowledgeItem(
+    item_id="credit_applications",
+    classification=ConfidentialityLevel.SECRET,
     owning_unit_address=role_addr["pipeline_supervisor"],
-    compartments=frozenset(["model_predictions"]))
+    compartments=frozenset(["credit_applications"]))
 
 decision = engine.check_access(
-    role_addr["risk_officer"], predictions, TrustPosture.SUPERVISED)
+    role_addr["pipeline_supervisor"], applications, TrustPosture.SUPERVISED)
 print(decision.allowed)   # False
 print(decision.reason)    # says which question failed</code></pre>
   <aside class="notes">
-    Time: ~2 min. Go through the example with the class: which of the three questions says no? It is the third one. "Same branch" means: the owner's own branch, or a role above the owner. If experts look bored: "Default deny again. No rule that allows means no." Next: "Here are the results for three kinds of data."
+    Time: ~2 min. Go through the example with the class: which of the three questions says no, even to the owner of the data? It is the first one: SUPERVISED stops at CONFIDENTIAL. "Same branch" means: the owner's own branch, or a role above the owner. If experts look bored: "Default deny again. No rule that allows means no." Next: "Here are the results for three kinds of data."
   </aside>
 </section>
 
@@ -3473,7 +3473,7 @@ app.register_handler("score_application", score_application)</code></pre>
     </div>
     <div class="col">
       <div class="safe-box">
-        <strong>Right place:</strong> inside the function. Every caller passes the check: web page, command line, another program.
+        <strong>Right place:</strong> inside the function. Then the check runs on every call.
       </div>
     </div>
   </div>
@@ -3502,7 +3502,7 @@ app.register_handler("score_application", score_application)</code></pre>
     <strong>You write one function.</strong> Nexus gives it a web address and a command.
   </div>
   <aside class="notes">
-    Time: ~1 min. The text of Exercise 8 names MCP as a third channel of Nexus. In the installed version Nexus does not offer handlers as MCP tools, so use the MCPServer from Module 5 next to it. Do not start the server in a notebook: the cell would never finish. Next: "The capstone uses three packages. Where are the others?"
+    Time: ~1 min. Exercise 8 names the same two ways: API and command line. Nexus 2.0.1 does not offer the function over MCP, although its log prints "MCP Tool". For agents, use the MCPServer from Module 5. Do not start the server in a notebook: the cell would never finish. Next: "The capstone uses three packages. Where are the others?"
   </aside>
 </section>
 
@@ -3575,7 +3575,7 @@ app.register_handler("score_application", score_application)</code></pre>
     <thead><tr><th style="width:8%;">Ex</th><th>You do</th><th>Data</th><th>Look for this result</th></tr></thead>
     <tbody>
       <tr><td>1</td><td>Set up SFT with LoRA, register an adapter</td><td>1,000 questions and answers</td><td>How many values LoRA trains</td></tr>
-      <tr><td>2</td><td>Set up DPO and QLoRA, plan a judge</td><td>500 preference pairs</td><td>Two adapters in the registry</td></tr>
+      <tr><td>2</td><td>Set up DPO and QLoRA, plan a judge</td><td>500 rows, 20 different pairs</td><td>Two adapters in the registry</td></tr>
       <tr><td>3</td><td>Train a PPO agent for the shop</td><td>A simulated shop</td><td>Does PPO beat the (s, S) rule?</td></tr>
       <tr><td>4</td><td>Study merging, promote an adapter</td><td>5 test questions</td><td>Stage: staging, then production</td></tr>
       <tr><td>5</td><td>Write an organisation, compile it, check actions</td><td>YAML in the exercise</td><td>Who is blocked, and the reason</td></tr>

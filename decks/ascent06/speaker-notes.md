@@ -118,7 +118,7 @@ Total time: ~180 minutes (3 hours), plus a break of about 10 minutes
 **Talking points**:
 
 - HDB is the public housing board of Singapore. Read the row aloud.
-- Then show the trap. The split is by row, so the same answer lands on both sides. This is the leakage problem from Module 2.
+- Then show the trap. The split is by row, so the same answer lands on both sides. This is the leakage problem from Module 2. Exercise 1 prints both numbers.
 - Ask: "How would you split instead?" Answer: by unique answer, so that no answer is in both parts.
 - If experts look bored: "Group-aware splitting, just like splitting by patient in medical data."
   **Transition**: "That is one property of good data. Here are five more."
@@ -336,7 +336,8 @@ Total time: ~180 minutes (3 hours), plus a break of about 10 minutes
 
 - Read the two answers aloud and ask which one the class prefers, and why.
 - Then ask what else differs between them. Wait for "it is longer". This is a real property of our practice data.
-- The 500 pairs use only 20 different questions. Good enough to practise the set-up, too narrow for a real project.
+- The other 480 rows are copies. After a random split, the same pairs are on both sides. Good enough to practise the set-up, too narrow for a real project.
+- Exercise 2 prints both weak points: the copies and the length.
   **Transition**: "Where do such pairs come from?"
 
 ---
@@ -1299,7 +1300,7 @@ Total time: ~180 minutes (3 hours), plus a break of about 10 minutes
 **Time**: ~2 min (THEORY)
 **Talking points**:
 
-- Go through the example with the class: which of the three questions says no? It is the third one.
+- Go through the example with the class: which of the three questions says no, even to the owner of the data? It is the first one: SUPERVISED stops at CONFIDENTIAL.
 - "Same branch" means: the owner's own branch, or a role above the owner.
 - If experts look bored: "Default deny again. No rule that allows means no."
   **Transition**: "Here are the results for three kinds of data."
@@ -1404,7 +1405,7 @@ Total time: ~180 minutes (3 hours), plus a break of about 10 minutes
 **Time**: ~1 min
 **Talking points**:
 
-- The text of Exercise 8 names MCP as a third channel of Nexus. In the installed version Nexus does not offer handlers as MCP tools, so use the MCPServer from Module 5 next to it.
+- Exercise 8 names the same two ways: API and command line. Nexus 2.0.1 does not offer the function over MCP, although its log prints "MCP Tool". For agents, use the MCPServer from Module 5.
 - Do not start the server in a notebook: the cell would never finish.
   **Transition**: "The capstone uses three packages. Where are the others?"
 

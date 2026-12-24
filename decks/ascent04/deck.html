@@ -680,7 +680,7 @@ labels = result.labels          # one group number per row</code></pre>
 <section>
   <h1>4.2 EM &amp; Gaussian Mixture Models</h1>
   <p class="subtitle">What if a customer fits two groups? Give shares instead of one label.</p>
-  <aside class="notes">Time: ~0.5 min. K-means says "group 3". A mixture model says "70% group 3, 25% group 1, 5% group 2". EM stands for expectation-maximisation, the two steps that fit the model.</aside>
+  <aside class="notes">Time: ~0.5 min. K-means says "group 3". A mixture model says "55% group 3, 35% group 1, 10% group 2". EM stands for expectation-maximisation, the two steps that fit the model.</aside>
 </section>
 
 <!-- SLIDE 32 -->
@@ -699,7 +699,7 @@ labels = result.labels          # one group number per row</code></pre>
     <div class="col">
       <h3>GMM (soft)</h3>
       <p>Every point has a <strong>probability</strong> of belonging to each cluster.</p>
-      <p>"This customer is 70% luxury buyer, 25% bulk buyer, 5% sale hunter."</p>
+      <p>"This customer is 55% luxury buyer, 35% bulk buyer, 10% sale hunter."</p>
       <p style="color: var(--ascent-success);">Captures the real-world ambiguity in group membership.</p>
     </div>
   </div>
@@ -1124,11 +1124,11 @@ print(Vt[0])                                       # the recipe for PC1</code></
   <p>A <strong>loading</strong> is the weight of a column in a component's recipe. An example from customer data:</p>
   <table>
     <tr><th>Column</th><th>PC1</th><th>PC2</th></tr>
-    <tr><td>Total revenue</td><td><strong>0.62</strong> &#9733;</td><td>0.05</td></tr>
-    <tr><td>Number of orders</td><td><strong>0.58</strong> &#9733;</td><td>&minus;0.10</td></tr>
-    <tr><td>Average order value</td><td>0.35</td><td>0.22</td></tr>
+    <tr><td>Total revenue</td><td><strong>0.62</strong> &#9733;</td><td>0.10</td></tr>
+    <tr><td>Number of orders</td><td><strong>0.58</strong> &#9733;</td><td>0.02</td></tr>
+    <tr><td>Average order value</td><td>0.35</td><td>0.30</td></tr>
     <tr><td>Days since last order</td><td>&minus;0.38</td><td><strong>0.64</strong> &#9733;</td></tr>
-    <tr><td>Customer for how long</td><td>0.09</td><td><strong>0.73</strong> &#9733;</td></tr>
+    <tr><td>Customer for how long</td><td>0.09</td><td><strong>0.70</strong> &#9733;</td></tr>
   </table>
   <p>PC1 mixes revenue and orders: <strong>"how much they buy"</strong>. PC2: <strong>"long-standing, but quiet lately"</strong>.</p>
 <div class="callout callout-foundations">Look at the <strong>size</strong>, not the sign. The exercise marks loadings beyond &plusmn;0.4 with a star. A value near 0 means the column hardly matters for this component.</div>
@@ -1263,7 +1263,7 @@ test_scores = pca.transform(scaler.transform(X_test))   # only apply</code></pre
 <div class="columns"><div class="col">
 <h3>Two settings to try</h3>
 <ul>
-<li><code>n_neighbors</code>: how many neighbours count. Small: fine detail. Large: broad shape</li>
+<li><code>n_neighbors</code>: how many neighbours count. Small: fine detail. Large: wider neighbourhoods</li>
 <li><code>min_dist</code>: how tightly points may pack. 0: dense clumps. Large: spread out</li>
 </ul>
 </div><div class="col">
@@ -1278,7 +1278,7 @@ test_scores = pca.transform(scaler.transform(X_test))   # only apply</code></pre
 reducer.fit(X_pca[sample])               # learn the map from 3,000 customers
 new_points = reducer.transform(X_pca[:10_000])   # then place 10,000 customers</code></pre>
 <div class="callout callout-warning">The warnings about island size and distance apply here too.</div>
-  <aside class="notes">Time: ~1.5 min. UMAP stands for uniform manifold approximation and projection. fit and transform are separate. This is what makes UMAP usable in a live system. Exercise 3 tries three combinations, from local to global. If umap-learn is not installed, the exercise uses PCA instead.</aside>
+  <aside class="notes">Time: ~1.5 min. UMAP stands for uniform manifold approximation and projection. fit and transform are separate. This is what makes UMAP usable in a live system. Exercise 3 tries three combinations, from small to wide neighbourhoods. If umap-learn is not installed, the exercise uses PCA instead.</aside>
 </section>
 
 <!-- SLIDE 61 -->
@@ -1310,7 +1310,7 @@ new_points = reducer.transform(X_pca[:10_000])   # then place 10,000 customers</
   </table>
 <div class="callout callout-advanced"><strong>Their conclusion:</strong> the difference came from the default <em>starting positions</em> of the software, not from the methods. So start t-SNE with <code>init="pca"</code>, as Exercise 3 does.</div>
 <div class="callout callout-warning">If global distances matter for your decision, use PCA scores or the original columns. Neither t-SNE nor UMAP promises to keep them.</div>
-  <aside class="notes">Time: ~1 min. UMAP starts from an informed layout by default. Older t-SNE software started from random positions. A lesson for reading papers: when two methods are compared, check that the settings are comparable. This slide can be skipped.</aside>
+  <aside class="notes">Time: ~1 min. UMAP starts from an informed layout by default. Older t-SNE software started from random positions. A lesson for reading papers: when two methods are compared, check that the settings are comparable. Exercises 3 and 4 give the same warning in their output: with both methods, do not trust the distances between clusters. This slide can be skipped.</aside>
 </section>
 
 <!-- SLIDE 63 -->
@@ -1588,7 +1588,7 @@ scores = result.ensemble_model.predict_proba(X)[:, 1]</code></pre>
 <h3>A limit of that class</h3>
   <p class="small">It returns stored scores row by row. So it is right only for the <strong>whole table in its original order</strong>. Do not use <code>result.metrics</code> here: the engine computes them on a shuffled part.</p>
 </div></div>
-  <aside class="notes">Time: ~1.5 min. predict_proba returns one column per class. Column 1 is the class "fraud", hence [:, 1]. "Soft" averages probabilities. "Hard" counts votes. A wrapper, or adapter, is a common trick: it gives one object the interface that another one expects.</aside>
+  <aside class="notes">Time: ~1.5 min. predict_proba returns one column per class. Column 1 is the class "fraud", hence [:, 1]. "Soft" averages probabilities. "Hard" counts votes. The exercise computes its own AUC and average precision on the whole table, as the comment in the code explains. A wrapper, or adapter, is a common trick: it gives one object the interface that another one expects.</aside>
 </section>
 
 <!-- SLIDE 78 -->
@@ -1880,8 +1880,8 @@ topic_model.get_topic(0)      # the top words of topic 0</code></pre>
     <tr><td>resale, music</td><td>0.10</td><td>0.10</td><td>0.01</td><td>0.01</td><td><strong>0</strong></td></tr>
     <tr><td>goal, inflation</td><td>0.20</td><td>0.30</td><td>0.06</td><td>0.02</td><td><strong>&minus;0.28</strong></td></tr>
   </table>
-<div class="callout callout-warning">A topic's score is the average over all pairs of its top 10 words, 45 pairs. The lab code <strong>skips</strong> pairs that never meet, although strictly they count as &minus;1. So look at the words too.</div>
-  <aside class="notes">Time: ~2 min. NPMI stands for normalised pointwise mutual information. By chance: if two words were independent, multiply their shares. 0.1 times 0.1 is 0.01. Plus 1 means always together, 0 means as often as chance, minus 1 means never together. The example shares are made up.</aside>
+<div class="callout callout-warning">A topic's score is the average over all pairs of its top 10 words, 45 pairs. A pair that never meets counts as <strong>&minus;1</strong>. One stray word therefore pulls a topic down.</div>
+  <aside class="notes">Time: ~2 min. NPMI stands for normalised pointwise mutual information. By chance: if two words were independent, multiply their shares. 0.1 times 0.1 is 0.01. Plus 1 means always together, 0 means as often as chance, minus 1 means never together. The example shares are made up. In the lab, many topics score close to 1. That is not normal. A program filled in a few templates to write these articles, so the same words always come together. Expect much less from real news.</aside>
 </section>
 
 <!-- SLIDE 93 -->
@@ -2676,18 +2676,21 @@ scores = await server.get_metrics("credit_default_small")    # stored test resul
 <section>
   <h2>Which Version Is Answering?</h2>
   <span class="marker marker-theory">Theory</span>
-  <p>You retrain, and the registry now holds two versions:</p>
+<div class="callout callout-kailash"><strong>Always pass <code>version=</code> so that you know which model answers.</strong></div>
+  <p>An example: a new model runs in the shadow stage for a month. Every application goes to both models. Only one answer reaches the customer.</p>
+<pre><code class="language-python">NAME = "credit_default_small"
+live = await registry.get_model(NAME, stage="production")
+trial = await registry.get_model(NAME, stage="shadow")
+
+answer = await server.predict(NAME, features, version=live.version)    # for the customer
+compare = await server.predict(NAME, features, version=trial.version)  # only recorded</code></pre>
   <table>
-    <tr><th>Version</th><th>Stage</th><th>Call</th><th>Who answers</th></tr>
-    <tr><td>1</td><td>production</td><td><code>predict(name, features, version=1)</code></td><td>Version 1</td></tr>
-    <tr><td>2</td><td>staging, not yet approved</td><td><code>predict(name, features)</code></td><td>Version 2, the latest</td></tr>
+    <tr><th style="width:34%">After the month</th><th>What you do</th></tr>
+    <tr><td>The new model is better</td><td>Promote it to production. The code above stays the same</td></tr>
+    <tr><td>It is not</td><td>Archive it. No customer was affected</td></tr>
   </table>
-<div class="callout callout-kailash"><strong>Always pass <code>version=</code> so that you know which model answers.</strong> Ask the registry for the version in production and pass its number:</div>
-<pre><code class="language-python">approved = await registry.get_model("credit_default_small", stage="production")
-result = await server.predict("credit_default_small", features,
-                              version=approved.version)</code></pre>
-<div class="callout callout-foundations"><strong>Always return the version with the answer.</strong> <code>result.model_version</code> tells you later which model made a decision.</div>
-  <aside class="notes">Time: ~1 min. The exercise has only one version, so the question does not come up there. In a real service it does. These lines also give you a rollback, because the next request uses whatever version is in production. Promoting version 2 moves version 1 to archived. From there the registry allows only staging. So to go back, promote version 1 to staging first, then to production. Loading a model once at the start and never again is the opposite mistake: the service then keeps using an old model.</aside>
+<div class="callout callout-foundations"><strong>Always return the version with the answer.</strong> <code>answer.model_version</code> tells you later which model made a decision.</div>
+  <aside class="notes">Time: ~1 min. The exercise has only one version, so it calls predict without a number and gets the latest one. In a real service, name the version. The registry knows which version has which stage. Your code asks for the stage and passes the number on. To go back after a promotion: the old version is now archived, and from there the registry allows only staging. So promote it to staging first, then to production.</aside>
 </section>
 
 <!-- SLIDE 132 -->
@@ -2711,7 +2714,7 @@ async def predict_credit_default(
     return {"prediction": result.prediction, "probabilities": result.probabilities}</code></pre>
 <div class="callout callout-foundations">A <strong>handler</strong> is an ordinary function that Nexus offers to the outside world. You register it <strong>once</strong>. Nexus reads the names and types of its parameters and builds the doors: a web API and a command line (CLI).</div>
 <div class="callout callout-kailash"><strong>Test it first without any server:</strong> <code>await predict_credit_default(**row)</code>. It is still a normal function.</div>
-  <aside class="notes">Time: ~1.5 min. The line that starts with @ is a decorator. It registers the function below it. API stands for application programming interface: a way for one program to ask another. Do not add "from __future__ import annotations" to this file. Nexus needs the real types. The exercise does not start the server, because it would keep running.</aside>
+  <aside class="notes">Time: ~1.5 min. The line that starts with @ is a decorator. It registers the function below it. API stands for application programming interface: a way for one program to ask another. The other exercises start with a "future import" for annotations. Do not add it to this file, because Nexus needs the real types. The exercise does not start the server, because it would keep running.</aside>
 </section>
 
 <!-- SLIDE 133 -->

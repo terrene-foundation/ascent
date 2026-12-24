@@ -1679,7 +1679,7 @@ return "\n".join(high_corrs[:10])                               # return the top
 </table>
 <div class="callout callout-theory"><strong>Too small:</strong> the passage lacks the facts around it, and the model fills the gap. <strong>Too big:</strong> one passage mixes several topics, so the search is less exact, and you pay for text you do not need. A few hundred words is a common start. Then test.</div>
   <aside class="notes">
-    Time: ~1.5 min. Image: cut a book into index cards. One word per card is useless. One chapter per card is no help either. The exercise uses chunks of 30 words, because its texts have only about 40 words. That is far too small for real documents.
+    Time: ~1.5 min. Image: cut a book into index cards. One word per card is useless. One chapter per card is no help either. The exercise uses chunks of 30 words, because its texts have only 33 to 75 words. That is far too small for real documents.
   </aside>
 </section>
 
@@ -1699,7 +1699,7 @@ return "\n".join(high_corrs[:10])                               # return the top
 </div>
 <p>A sentence cut at the end of one chunk is whole, or nearly whole, in the next. The price: some text is stored and searched twice.</p>
   <aside class="notes">
-    Time: ~1.5 min. Without overlap, "AlertConfig lets you configure thresholds" and "for 8 alert types" would be in different chunks with no link. The two lines are the real chunks of the first text in the exercise. The bold part is in both. Six texts give 12 chunks. Students can check the formula with another length, such as 33 words: 25 divided by 22, rounded up, is 2.
+    Time: ~1.5 min. Without overlap, "AlertConfig lets you configure thresholds" and "for 8 alert types" would be in different chunks with no link. The two lines are the real chunks of the first text in the exercise. The bold part is in both. Six texts give 15 chunks. Students can check the formula with another length, such as 33 words: 25 divided by 22, rounded up, is 2.
   </aside>
 </section>
 
@@ -1736,7 +1736,7 @@ return "\n".join(high_corrs[:10])                               # return the top
 </tbody>
 </table>
 <p><strong>Dense retrieval:</strong> compute the cosine between the question and every chunk, and take the k chunks with the highest values (<strong>top-k</strong>).</p>
-<div class="callout callout-theory">With millions of chunks, comparing with all of them is slow. <strong>Vector databases</strong> use an index that finds <em>nearly</em> the nearest ones much faster. For our 12 chunks, comparing with all is fine.</div>
+<div class="callout callout-theory">With millions of chunks, comparing with all of them is slow. <strong>Vector databases</strong> use an index that finds <em>nearly</em> the nearest ones much faster. For our 15 chunks, comparing with all is fine.</div>
   <aside class="notes">
     Time: ~1 min. Compute chunk B with the class. Cosine looks at the direction and not at the length. So a long and a short text about the same topic can still be close. If experts look bored: a common index is HNSW, a graph in which you walk from neighbour to neighbour toward the question.
   </aside>
@@ -1772,7 +1772,7 @@ return "\n".join(high_corrs[:10])                               # return the top
 </div>
 <div class="callout callout-theory">A chunk with cosine 0.60 and half of the words: 0.42 + 0.15 = <strong>0.57</strong>. One with cosine 0.70 and no words: <strong>0.49</strong>. The first one wins.</div>
   <aside class="notes">
-    Time: ~1.5 min. Ask for a question where each one fails. Dense: an order number. Sparse: a question in other words than the document. The keyword part of this store is simpler than BM25. It counts which words of the question appear at all. Task 4 prints dense and hybrid results side by side. With only 12 chunks they are often the same.
+    Time: ~1.5 min. Ask for a question where each one fails. Dense: an order number. Sparse: a question in other words than the document. The keyword part of this store is simpler than BM25. It counts which words of the question appear at all. Task 4 prints dense and hybrid results side by side. With only 15 chunks they are often the same.
   </aside>
 </section>
 
@@ -2019,7 +2019,7 @@ At position 3: 2 of 3 are useful = 0.67</div>
 <tr><td>Scores for each version of your system</td><td><code>ExperimentTracker</code> from Module 2 can keep them</td></tr>
 </tbody>
 </table>
-<div class="callout callout-kailash"><strong>In Exercise 5.4:</strong> 12 chunks from six texts, three questions, two rough scores, dense against hybrid search, and the four RAGAS metrics explained.</div>
+<div class="callout callout-kailash"><strong>In Exercise 5.4:</strong> 15 chunks from six texts, three questions, two rough scores, dense against hybrid search, and the four RAGAS metrics explained.</div>
   <aside class="notes">
     Time: ~1 min. Not in this version: a built-in splitter, a re-ranker, and RAGAS itself. One question to close: "You have a high relevance score and a low faithfulness score. What do you do first?" Read the retrieved chunks. Next: We wrote tools inside one script. What if ten agents need the same tools?
   </aside>
@@ -3124,7 +3124,7 @@ report = await monitor.check_drift(MODEL_NAME, shifted_batch)</code></pre>
 <p>Above 0.1 is moderate, above 0.25 severe. The monitor also runs the <strong>KS test</strong>: a p-value below 0.01 means the two samples probably do not come from the same distribution.</p>
 <div class="callout callout-kailash">Nexus does not collect the requests for you. In real use your code stores them, and a timer runs this check on the newest batch.</div>
   <aside class="notes">
-    Time: ~1.5 min. PSI is from Module 4. The number is the same as in the made-up report of Lesson 5.6, moderate. GET /monitor/drift returns the severity and the drifted columns, only to roles that hold read:drift. Drift needs many rows. You cannot see it in one request.
+    Time: ~1.5 min. PSI is from Module 4. 0.17 is moderate, like the 0.18 in the made-up report of Lesson 5.6. GET /monitor/drift returns the severity and the drifted columns, only to roles that hold read:drift. Drift needs many rows. You cannot see it in one request.
   </aside>
 </section>
 

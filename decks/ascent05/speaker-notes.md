@@ -634,7 +634,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Image: cut a book into index cards. One word per card is useless. One chapter per card is no help either.
-- The exercise uses chunks of 30 words, because its texts have only about 40 words. That is far too small for real documents.
+- The exercise uses chunks of 30 words, because its texts have only 33 to 75 words. That is far too small for real documents.
 
 ## Slide 69: Overlap: Why Neighbours Share Words
 
@@ -643,7 +643,7 @@ Total time: ~180 minutes (3 hours)
 
 - Without overlap, "AlertConfig lets you configure thresholds" and "for 8 alert types" would be in different chunks with no link.
 - The two lines are the real chunks of the first text in the exercise. The bold part is in both.
-- Six texts give 12 chunks. Students can check the formula with another length, such as 33 words: 25 divided by 22, rounded up, is 2.
+- Six texts give 15 chunks. Students can check the formula with another length, such as 33 words: 25 divided by 22, rounded up, is 2.
 
 ## Slide 70: Embeddings: Text as Coordinates
 
@@ -670,7 +670,7 @@ Total time: ~180 minutes (3 hours)
 
 - Ask for a question where each one fails. Dense: an order number. Sparse: a question in other words than the document.
 - The keyword part of this store is simpler than BM25. It counts which words of the question appear at all.
-- Task 4 prints dense and hybrid results side by side. With only 12 chunks they are often the same.
+- Task 4 prints dense and hybrid results side by side. With only 15 chunks they are often the same.
 
 ## Slide 73: Joining Two Rankings Without Weights
 
@@ -1161,7 +1161,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1.5 min (THEORY)
 **Talking points**:
 
-- PSI is from Module 4. The number is the same as in the made-up report of Lesson 5.6, moderate.
+- PSI is from Module 4. 0.17 is moderate, like the 0.18 in the made-up report of Lesson 5.6.
 - GET /monitor/drift returns the severity and the drifted columns, only to roles that hold read:drift.
 - Drift needs many rows. You cannot see it in one request.
 

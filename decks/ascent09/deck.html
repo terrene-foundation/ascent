@@ -760,7 +760,7 @@ for rank in [4, 16, 64]:
     $$\max_\pi \; \mathbb{E}_{y \sim \pi}\left[r(x, y) - \beta \log \frac{\pi(y|x)}{\pi_{\text{ref}}(y|x)}\right]$$
   </div>
   <aside class="notes">
-    Time: ~1 min. Nothing new here. We only insert the definition of the KL divergence from two slides ago.
+    Time: ~1 min. Nothing new here. We only insert the definition of the KL divergence from three slides ago.
   </aside>
 </section>
 
@@ -1817,11 +1817,11 @@ results = await server.predict_batch("credit_model", records)</code></pre>
   <h2>The Wrong Answer Wins</h2>
   <span class="marker marker-foundations">Foundations</span>
   <div class="columns"><div class="col">
-  <div class="safe-box"><strong>Good answer, 44 words</strong><p style="font-size:0.9em;">"Singapore's PDPA requires organisations to obtain consent before collecting personal data. Key requirements: 1. Purpose limitation … 2. Notification …"</p></div>
+  <div class="safe-box"><strong>Good answer, 53 words</strong><p style="font-size:0.9em;">"Singapore's PDPA requires organisations to obtain consent before collecting personal data. Key requirements: 1. Purpose limitation … 2. Notification …"</p></div>
   </div><div class="col">
   <div class="danger-box"><strong>Gamed answer, 113 words</strong><p style="font-size:0.9em;">"… Key Points: 1. Compliance with MAS regulations is mandatory … 6. Further regulatory guidance 7. Supplementary compliance measures …"</p></div>
   </div></div>
-  <table><colgroup><col style="width:36%"><col style="width:22%"><col style="width:23%"><col style="width:19%"></colgroup><thead><tr><th>Score (0 to 1)</th><th>Good answer</th><th>Gamed answer</th><th>Who wins?</th></tr></thead><tbody><tr><td>Length</td><td>0.22</td><td>0.57</td><td>Gamed</td></tr><tr><td>Keywords</td><td>0.30</td><td>1.00</td><td>Gamed</td></tr><tr><td>Format</td><td>0.70</td><td>0.70</td><td>Tie</td></tr><tr><td><strong>Quality</strong> (our stand-in)</td><td><strong>0.63</strong></td><td><strong>0.39</strong></td><td><strong>Good</strong></td></tr></tbody></table>
+  <table><colgroup><col style="width:36%"><col style="width:22%"><col style="width:23%"><col style="width:19%"></colgroup><thead><tr><th>Score (0 to 1)</th><th>Good answer</th><th>Gamed answer</th><th>Who wins?</th></tr></thead><tbody><tr><td>Length</td><td>0.27</td><td>0.57</td><td>Gamed</td></tr><tr><td>Keywords</td><td>0.30</td><td>1.00</td><td>Gamed</td></tr><tr><td>Format</td><td>0.70</td><td>0.70</td><td>Tie</td></tr><tr><td><strong>Quality</strong> (our stand-in)</td><td><strong>0.65</strong></td><td><strong>0.38</strong></td><td><strong>Good</strong></td></tr></tbody></table>
   <div class="callout callout-warning">"Quality" here is another formula: 70% words shared with a reference answer, 30% for being short. In real life <strong>only people can judge true quality</strong>, and that is why proxies exist.</div>
   <aside class="notes">
     Time: ~2 min. Read a sentence of the gamed answer aloud with a serious voice. It sounds professional and says nothing. Then be honest about the last row: even our measure of quality is a formula, chosen for the exercise.
@@ -1877,7 +1877,7 @@ results = await server.predict_batch("credit_model", records)</code></pre>
   <h2>When the Ensemble Fails</h2>
   <span class="marker marker-theory">Theory</span>
   <p>We combine length, keywords, format and quality for the two answers from before:</p>
-  <table><colgroup><col style="width:29%"><col style="width:22%"><col style="width:24%"><col style="width:25%"></colgroup><thead><tr><th>Combination</th><th>Good answer</th><th>Gamed answer</th><th>Right choice?</th></tr></thead><tbody><tr><td>Weighted average</td><td>0.51</td><td>0.59</td><td>No</td></tr><tr><td>Lowest score</td><td>0.22</td><td>0.39</td><td>No</td></tr><tr><td>Geometric mean</td><td>0.41</td><td>0.63</td><td>No</td></tr></tbody></table>
+  <table><colgroup><col style="width:29%"><col style="width:22%"><col style="width:24%"><col style="width:25%"></colgroup><thead><tr><th>Combination</th><th>Good answer</th><th>Gamed answer</th><th>Right choice?</th></tr></thead><tbody><tr><td>Weighted average</td><td>0.53</td><td>0.58</td><td>No</td></tr><tr><td>Lowest score</td><td>0.27</td><td>0.38</td><td>No</td></tr><tr><td>Geometric mean</td><td>0.44</td><td>0.62</td><td>No</td></tr></tbody></table>
   <div class="danger-box"><strong>All three prefer the gamed answer.</strong> Length and keywords share one weakness: both reward padding. The good answer is short, so it gets a low score from both.</div>
   <div class="callout callout-theory">An ensemble helps only if its members <strong>fail in different ways</strong>. Three judges with the same prejudice are one judge.</div>
   <aside class="notes">
@@ -1888,7 +1888,7 @@ results = await server.predict_batch("credit_model", records)</code></pre>
 <section>
   <h2>A Harder Reward to Game</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <table><colgroup><col style="width:24%"><col style="width:45%"><col style="width:15%"><col style="width:15%"></colgroup><thead><tr><th>Signal</th><th>What it checks</th><th>Good</th><th>Gamed</th></tr></thead><tbody><tr><td>Grounding</td><td>Cites a regulation ID from the data set</td><td>0.00</td><td>0.00</td></tr><tr><td>Specificity</td><td>Concrete amounts, years, sections</td><td><strong>0.33</strong></td><td><strong>0.00</strong></td></tr><tr><td>Conciseness</td><td>Not longer than 200 words</td><td>1.00</td><td>1.00</td></tr><tr><td>Careful wording</td><td>"may vary", "please consult"</td><td>0.00</td><td>0.00</td></tr><tr><td>Reference overlap</td><td>Shares words with a checked answer</td><td><strong>0.71</strong></td><td><strong>0.49</strong></td></tr><tr><td><strong>Geometric mean</strong></td><td></td><td><strong>0.12</strong></td><td><strong>0.06</strong></td></tr></tbody></table>
+  <table><colgroup><col style="width:24%"><col style="width:45%"><col style="width:15%"><col style="width:15%"></colgroup><thead><tr><th>Signal</th><th>What it checks</th><th>Good</th><th>Gamed</th></tr></thead><tbody><tr><td>Grounding</td><td>Cites a regulation ID from the data set</td><td>0.00</td><td>0.00</td></tr><tr><td>Specificity</td><td>Concrete amounts, percentages, years, sections</td><td><strong>0.67</strong></td><td><strong>0.00</strong></td></tr><tr><td>Conciseness</td><td>Not longer than 200 words</td><td>1.00</td><td>1.00</td></tr><tr><td>Careful wording</td><td>"may vary", "please consult"</td><td>0.00</td><td>0.00</td></tr><tr><td>Reference overlap</td><td>Shares words with a checked answer</td><td><strong>0.75</strong></td><td><strong>0.46</strong></td></tr><tr><td><strong>Geometric mean</strong></td><td></td><td><strong>0.14</strong></td><td><strong>0.05</strong></td></tr></tbody></table>
   <ul><li>The good answer wins now. <strong>Only two of the five signals</strong> made the difference.</li><li>Both totals are low: neither answer cites a source, and a zero pulls the geometric mean down</li></ul>
   <div class="callout callout-warning">This reward can be gamed as well: "According to section 12, $500, 2024, may vary." <strong>Attack your own reward</strong> before you train with it.</div>
   <aside class="notes">
@@ -1946,7 +1946,7 @@ print(result.metrics, result.registered)</code></pre>
   <div class="step-row"><span class="step-number">1</span><div><strong>Read the answers with the highest reward.</strong> Tricks collect at the top.</div></div>
   <div class="step-row"><span class="step-number">2</span><div><strong>Keep a second measure</strong> that is never used in training, and plot both curves together</div></div>
   <div class="step-row"><span class="step-number">3</span><div><strong>Watch simple numbers:</strong> length, repeated phrases, share of refusals. A sudden jump is a warning.</div></div>
-  <div class="step-row"><span class="step-number">4</span><div><strong>Test for the opposite:</strong> pairs in which the shorter or less polished answer is the right one</div></div>
+  <div class="step-row"><span class="step-number">4</span><div><strong>Test against the trick:</strong> pairs in which the usual sign of quality, such as polish, points to the wrong answer</div></div>
   <div class="step-row"><span class="step-number">5</span><div><strong>Stop at the bend:</strong> when quality stops rising, more training only feeds the trick</div></div>
   <div class="callout callout-foundations">Back to the opening case: an evaluation for flattery would have been a second measure of this kind.</div>
   <aside class="notes">
