@@ -395,13 +395,8 @@
 
 /* ── Print/PDF ────────────────────────────────────────── */
 
-@media print {
-  .reveal .slides section {
-    page-break-after: always;
-  }
-
-  .marker {
-    position: static;
-    float: right;
-  }
+/* Reveal's print view removes the padding of every slide, which cuts off list
+   bullets and moves the marker into the text. Keep the layout of the screen. */
+html.reveal-print .reveal .slides section {
+  padding: 32px 48px !important;
 }
