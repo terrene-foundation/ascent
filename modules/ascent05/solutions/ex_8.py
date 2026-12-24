@@ -373,8 +373,9 @@ def add_model_info(app: Nexus) -> None:
     """Offer credit_model_info on every channel, and share a session between two of them."""
 
     @app.handler("credit_model_info", description="Which credit model is in use")
-    async def credit_model_info() -> dict:
-        return {"model": MODEL_NAME, "inputs": FEATURES}
+    async def credit_model_info(show_inputs: bool = True) -> dict:
+        # Nexus refuses a handler that has no parameter
+        return {"model": MODEL_NAME, "inputs": FEATURES if show_inputs else []}
 
     # The web API opens the session and leaves a note in it
     session_id = app.create_session(channel="api")
