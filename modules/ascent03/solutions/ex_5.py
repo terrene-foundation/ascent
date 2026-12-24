@@ -26,6 +26,7 @@ from dotenv import load_dotenv
 
 from kailash.workflow.builder import WorkflowBuilder
 from kailash.runtime import LocalRuntime
+from kailash.security import SecurityConfig, set_security_config
 from dataflow import DataFlow
 from kailash_ml import PreprocessingPipeline, ModelVisualizer
 from kailash_ml.interop import to_sklearn_input
@@ -59,7 +60,12 @@ credit = credit.drop("customer_id", "future_default_indicator")
 # To keep it short, each node only returns a small dict describing its step.
 # The real training happens in Task 3.
 
-workflow = WorkflowBuilder("credit_scoring_pipeline")
+# PythonCodeNode limits the memory of the WHOLE program to 512 MB from its first run
+# on Linux, also in Colab. That is too little for the libraries of this exercise, so
+# switch the limit off. 0 means "no limit".
+set_security_config(SecurityConfig(memory_limit=0))
+
+workflow = WorkflowBuilder()
 
 # Node 1: Data preprocessing (PythonCodeNode executes arbitrary Python)
 workflow.add_node(
@@ -117,7 +123,8 @@ workflow.add_connection("train", "result", "evaluate", "previous")
 # Build and execute
 runtime = LocalRuntime()
 print("=== Executing Workflow ===")
-results, run_id = runtime.execute(workflow.build())  # MUST use .build()
+# MUST call .build(); the name is for you, to recognise the workflow
+results, run_id = runtime.execute(workflow.build(name="credit_scoring_pipeline"))
 
 print(f"Run ID: {run_id}")
 print(f"Node results: {list(results.keys())}")

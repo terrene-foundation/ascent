@@ -176,7 +176,7 @@ QUIZ = {
                 "from kailash.workflow.builder import WorkflowBuilder\n"
                 "from kailash.runtime import LocalRuntime\n"
                 "\n"
-                "workflow = WorkflowBuilder('credit_scoring_pipeline')\n"
+                "workflow = WorkflowBuilder()\n"
                 "workflow.add_node('DataPreprocessNode', 'preprocess', {...})\n"
                 "workflow.add_node('ModelTrainNode', 'train', {...})\n"
                 "workflow.add_connection('preprocess', 'result', 'train', 'data')\n"
