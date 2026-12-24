@@ -200,6 +200,7 @@ print(f"Best K by {sweep.criterion}: {sweep.optimal_k}")
 # but it only separates 4 unusual customers from the other 9,996. That is a way
 # to find outliers, not customer groups that a team can use. So we first keep the
 # methods whose smallest cluster has at least 1% of the rows, then compare scores.
+# The 1% is our own choice, not a fixed rule: ask how small a group is still useful.
 top_score = max(results, key=lambda name: results[name]["silhouette"])
 print(
     f"\nHighest silhouette: {top_score} "
