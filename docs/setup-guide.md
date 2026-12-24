@@ -9,7 +9,7 @@ Three ways to run the course materials.
 Best performance, full async support, all Kailash features including Nexus deployment.
 
 ### Requirements
-- Python 3.10+
+- Python 3.11, 3.12 or 3.13. Do not use 3.14: the SDK version in this course loses the fields of a `Signature` there. `uv` picks a version that works, and downloads it if you do not have one
 - [uv](https://docs.astral.sh/uv/) package manager
 - 4GB+ RAM
 
