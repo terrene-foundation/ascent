@@ -8,11 +8,11 @@
 #   bag-of-words warmup, TF-IDF, NMF, then neural topic modelling.
 #
 # TASKS:
-#   1. TF-IDF warmup: bag-of-words, term frequency, inverse document frequency
-#   2. NMF topic extraction from TF-IDF matrix
-#   3. Load and preprocess Singapore news corpus
-#   4. Build BERTopic model (UMAP + HDBSCAN + c-TF-IDF)
-#   5. Evaluate topic coherence (NPMI) and visualise distributions
+#   1. TF-IDF warmup: word counts, TF-IDF weights, and topics with NMF
+#   2. Load and clean the Singapore news corpus
+#   3. Find topics with BERTopic (or TF-IDF + NMF if BERTopic is not installed)
+#   4. Evaluate topic coherence (NPMI)
+#   5. See how topics change over time, and visualise
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -39,6 +39,8 @@ except ImportError:
 # TF-IDF = Term Frequency × Inverse Document Frequency
 #   TF(t, d)  = count(t in d) / count(all words in d)
 #   IDF(t)    = log(N / df(t))     where df(t) = number of docs containing t
+#   scikit-learn uses log((1 + N) / (1 + df(t))) + 1 instead, and then scales each
+#   document to length 1, so its numbers differ. The idea is the same.
 
 from sklearn.feature_extraction.text import TfidfVectorizer, CountVectorizer
 
@@ -152,7 +154,7 @@ if BERTopic is not None:
     topics, probs = ____
 
     topic_info = topic_model.get_topic_info()
-    n_topics = len(topic_info) - 1  # Exclude outlier topic -1
+    n_topics = int((topic_info["Topic"] >= 0).sum())  # Exclude outlier topic -1
     print(f"\n=== BERTopic Results ===")
     print(f"Topics found: {n_topics}")
     print(f"Outlier documents: {(np.array(topics) == -1).sum():,}")
@@ -168,7 +170,8 @@ else:
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.decomposition import NMF
 
-    print("\nBERTopic not installed, using TF-IDF + NMF fallback")
+    print("\nBERTopic not installed, using TF-IDF + NMF instead")
+    print("To use BERTopic: uv pip install bertopic, then run this file again")
 
     # TODO: TfidfVectorizer(max_features=5000, stop_words="english", max_df=0.95, min_df=5)
     vectorizer = ____
@@ -326,8 +329,9 @@ print("\nSaved: ex3_topic_coherence.html")
 topic_counts = Counter(t for t in topics if t >= 0)
 size_data = {"Topic Size": [topic_counts.get(i, 0) for i in range(min(n_topics, 15))]}
 fig_size = viz.training_history(size_data, x_label="Topic ID")
+fig_size.update_traces(x=list(range(min(n_topics, 15))))  # real topic ids
 fig_size.update_layout(title="Topic Size Distribution")
 fig_size.write_html("ex3_topic_sizes.html")
 print("Saved: ex3_topic_sizes.html")
 
-print("\n✓ Exercise 5 complete — topic modeling with BERTopic / NMF")
+print("\n✓ Exercise 5 complete — topic modelling with BERTopic / NMF")

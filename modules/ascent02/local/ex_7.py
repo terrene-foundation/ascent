@@ -4,22 +4,24 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT02 — Exercise 7: Feature Engineering
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Engineer clinical features from messy ICU data using
-#   kailash-ml FeatureEngineer. Track all work with ExperimentTracker
-#   from the first exercise — building cumulative experiment history.
+# OBJECTIVE: Engineer clinical features from messy ICU data with Polars,
+#   describe them with a kailash-ml FeatureSchema, and record the work
+#   with ExperimentTracker.
 #
 # TASKS:
 #   1. Load and inspect messy ICU data (irregular vitals, multi-table)
-#   2. Create ExperimentTracker experiment (used across all M2 exercises)
+#   2. Create an ExperimentTracker experiment
 #   3. Handle temporal features with point-in-time correctness
-#   4. Engineer clinical features (rolling vitals, medication interactions)
-#   5. Validate features with FeatureSchema
+#   4. Engineer clinical features (vital sign summaries, medications, labs)
+#   5. Describe the features with FeatureSchema
 #   6. Log feature engineering run to ExperimentTracker
 #
 # DATA QUALITY:
 #   - Irregular time-series (vitals recorded at different frequencies)
+#   - Rows are not in time order, so they must be sorted before "first" and "last"
 #   - Multi-table joins (patients, admissions, vitals, medications, labs)
-#   - Clinical missing patterns (not MCAR — sicker patients get more tests)
+#   - The data is synthetic: most readings are dated outside every hospital stay,
+#     so most admissions end up with no vitals, medications or labs
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -28,7 +30,7 @@ import asyncio
 
 import polars as pl
 from kailash.db.connection import ConnectionManager
-from kailash_ml import FeatureEngineer, DataExplorer
+from kailash_ml import DataExplorer
 from kailash_ml.engines.experiment_tracker import ExperimentTracker
 from kailash_ml.types import FeatureSchema, FeatureField
 
@@ -74,32 +76,31 @@ print(patient_vitals.head(20))
 # Check recording frequency
 if patient_vitals.height > 1:
     time_diffs = patient_vitals.with_columns(
-        (pl.col("recorded_at").diff()).alias("time_gap")
+        (pl.col("recorded_at").str.to_datetime().diff()).alias("time_gap")
     )
     print(f"\nTime gaps between readings:")
     print(time_diffs.select("vital_name", "time_gap").head(10))
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 2: Set up ExperimentTracker (persists across all M2 exercises)
+# TASK 2: Set up ExperimentTracker (runs are saved in a database file)
 # ══════════════════════════════════════════════════════════════════════
 
 
 async def setup_tracking():
     """Initialize ExperimentTracker for Module 2."""
-    # TODO: Create and initialize a ConnectionManager for the shared DB
+    # TODO: Create a ConnectionManager for the database file
     conn = ____  # Hint: ConnectionManager("sqlite:///ascent02_experiments.db")
     await conn.initialize()
 
-    # TODO: Create and initialize an ExperimentTracker
+    # TODO: Create an ExperimentTracker that uses this connection
     tracker = ____  # Hint: ExperimentTracker(conn)
-    await tracker.initialize()
 
     # TODO: Create the Module 2 experiment with name, description, and tags
     experiment_id = await tracker.create_experiment(
         name=____,          # Hint: "ascent02_healthcare_features"
         description=____,   # Hint: "Feature engineering experiments on ICU data — Module 2"
-        tags=____,          # Hint: ["ascent02", "healthcare", "feature-engineering"]
+        tags=____,          # Hint: {"module": "ascent02", "topic": "feature-engineering"}
     )
     print(f"\nExperiment created: {experiment_id}")
 
@@ -120,9 +121,11 @@ conn, tracker, experiment_id = asyncio.run(setup_tracking())
 patient_admissions = patients.join(admissions, on="patient_id", how="inner")
 
 # Aggregate vitals PER ADMISSION with temporal correctness
-# Only use vitals recorded DURING this admission (between admit and discharge)
+# Only use vitals recorded DURING this admission (between admit and discharge).
+# The admission numbers written on the readings do not match the admissions table,
+# so we drop them and match each reading by patient and by time instead.
 vitals_features = (
-    vitals.join(
+    vitals.drop("admission_id").join(
         admissions.select("patient_id", "admission_id", "admit_time", "discharge_time"),
         on="patient_id",
         how="inner",
@@ -132,7 +135,13 @@ vitals_features = (
         (pl.col("recorded_at") >= pl.col("admit_time"))
         & (pl.col("recorded_at") <= pl.col("discharge_time"))
     )
+    # Put readings in time order, so "first" and "last" below mean what they say
+    .sort("recorded_at")
 )
+kept = vitals_features.height
+print(f"\nVital readings inside a hospital stay: {kept:,} of {vitals.height:,}")
+print("  Very few match, because this synthetic data gave readings and stays")
+print("  unrelated dates. In real data, stop here and find out why before you model.")
 
 # Pivot vital signs to columns and compute temporal aggregates
 vital_names = vitals_features["vital_name"].unique().to_list()
@@ -147,7 +156,7 @@ for vital in vital_names:
         pl.col("value").max().alias(f"{vital}_max"),
         # Trend: last reading minus first reading
         (pl.col("value").last() - pl.col("value").first()).alias(f"{vital}_trend"),
-        # Count of readings (proxy for severity — sicker patients get more monitoring)
+        # Count of readings (in a real hospital, sicker patients are measured more often)
         pl.col("value").count().alias(f"{vital}_count"),
     )
     vital_aggs.append(agg)
@@ -170,7 +179,8 @@ print(
 
 # Medication features — count of distinct medications, specific drug flags
 med_features = (
-    medications.join(
+    medications.drop("admission_id")
+    .join(
         admissions.select("patient_id", "admission_id", "admit_time", "discharge_time"),
         on="patient_id",
         how="inner",
@@ -200,7 +210,8 @@ features = features.join(med_features, on="admission_id", how="left")
 
 # Lab features — most recent lab values and abnormal counts
 lab_features = (
-    labs.join(
+    labs.drop("admission_id")
+    .join(
         admissions.select("patient_id", "admission_id", "admit_time", "discharge_time"),
         on="patient_id",
         how="inner",
@@ -251,7 +262,7 @@ print(f"Total feature columns: {len(features.columns)}")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Validate features with FeatureSchema
+# TASK 5: Describe features with FeatureSchema
 # ══════════════════════════════════════════════════════════════════════
 
 # TODO: Define a FeatureSchema for the ICU clinical features
@@ -301,8 +312,8 @@ async def log_feature_run():
     explorer = DataExplorer()
     profile = await explorer.profile(features)
 
-    # TODO: Log the run using the async context manager pattern
-    async with ____ as run:  # Hint: tracker.run(experiment_id, run_name="icu_clinical_features_v1")
+    # TODO: Start a run. The first argument is the NAME of the experiment from Task 2
+    async with ____ as run:  # Hint: tracker.run("ascent02_healthcare_features", run_name="icu_clinical_features_v1")
         await run.log_params(
             {
                 "source_tables": "patients,admissions,vitals,medications,labs",
@@ -322,14 +333,14 @@ async def log_feature_run():
             }
         )
         await run.set_tag("domain", "clinical")
-        run_id = run.id if hasattr(run, "id") else "logged"
+        run_id = run.run_id
 
     print(f"\n=== Experiment Run Logged ===")
     print(f"Run ID: {run_id}")
     print(f"Features: {len(features.columns)}, Samples: {features.height}")
 
     # List all runs in the experiment
-    runs = await tracker.list_runs(experiment_id)
+    runs = await tracker.list_runs("ascent02_healthcare_features")
     print(f"Total runs in experiment: {len(runs)}")
 
     return run_id
@@ -344,5 +355,5 @@ print(
     "\nExercise 7 complete — healthcare feature engineering with temporal correctness"
 )
 print(
-    "  ExperimentTracker is now tracking. Exercises 7 and 8 share this experiment history."
+    "  Exercises 5, 6 and 7 all save their runs in the same file, ascent02_experiments.db."
 )

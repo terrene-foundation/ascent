@@ -43,6 +43,12 @@ from shared import ASCENTDataLoader
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
+
 pipeline = PreprocessingPipeline()
 result = pipeline.setup(
     credit, target="default", seed=42, normalize=False, categorical_encoding="ordinal"
@@ -108,8 +114,7 @@ print(f"Brier:   {brier_score_loss(y_test, y_proba_smote):.4f}")
 print("\nSMOTE Failure Taxonomy:")
 print("  1. Lipschitz: interpolated samples may cross decision boundary")
 print("  2. Noise: noisy minority examples get amplified")
-print("  3. Dimensionality: with 45 features, NN distances converge")
-print(f"  → 92% citation rate in papers, ~6% production deployment")
+print(f"  3. Dimensionality: with {X_train.shape[1]} features, NN distances get closer together")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -160,15 +165,16 @@ print(f"  AUC-PR:  {average_precision_score(y_test, y_proba_cost_b):.4f}")
 def focal_loss_lgb(y_true, y_pred, gamma=2.0, alpha=0.25):
     """Custom focal loss for LightGBM."""
     p = 1.0 / (1.0 + np.exp(-y_pred))  # sigmoid
-    grad = alpha * (
-        -((1 - p) ** gamma)
-        * (gamma * p * np.log(np.clip(p, 1e-8, 1)) + (1 - p))
-        * y_true
-        + p**gamma
-        * (gamma * (1 - p) * np.log(np.clip(1 - p, 1e-8, 1)) + p)
-        * (1 - y_true)
-    )
-    # Approximation: uses CE Hessian; exact focal loss Hessian has gamma-dependent terms
+    log_p = np.log(np.clip(p, 1e-8, 1))
+    log_1mp = np.log(np.clip(1 - p, 1e-8, 1))
+    # Slope of the focal loss with respect to the raw score, worked out separately
+    # for real defaults (y=1) and for everyone else (y=0)
+    grad_pos = (1 - p) ** gamma * (gamma * p * log_p - (1 - p))
+    grad_neg = p**gamma * (p - gamma * (1 - p) * log_1mp)
+    grad = alpha * (y_true * grad_pos + (1 - y_true) * grad_neg)
+    # LightGBM also needs a second derivative. This is a simple positive stand-in,
+    # not the exact one. LightGBM uses it for the size of each step and also to
+    # choose where to split, so another stand-in would give somewhat different trees.
     hess = np.abs(grad) * (1 - np.abs(grad))
     hess = np.clip(hess, 1e-8, None)
     return grad, hess
@@ -225,7 +231,9 @@ for gamma in [0.0, 0.5, 1.0, 2.0, 5.0]:
 # TASK 5: Threshold optimisation from cost matrix
 # ══════════════════════════════════════════════════════════════════════
 # Optimal threshold: t* = cost_FP / (cost_FP + cost_FN)
-# This minimises expected total cost
+# This minimises expected total cost, IF the probabilities are calibrated.
+# scale_pos_weight pushes the probabilities up, so for this model the cheapest
+# threshold (which we search for below) can be higher than t*. Task 6 calibrates.
 
 # Use best model so far
 best_proba = y_proba_cost_a
@@ -234,7 +242,7 @@ best_proba = y_proba_cost_a
 optimal_threshold = cost_fp / (cost_fp + cost_fn)
 print(f"\n=== Threshold Optimisation ===")
 print(f"Cost matrix: FP=${cost_fp:,}, FN=${cost_fn:,}")
-print(f"Optimal threshold: {optimal_threshold:.4f}")
+print(f"Optimal threshold for calibrated probabilities: {optimal_threshold:.4f}")
 print(f"Default threshold (0.5) would miss many defaults!")
 
 # Evaluate at different thresholds

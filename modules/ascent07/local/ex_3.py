@@ -13,7 +13,7 @@
 #   2. Plot activation functions and their derivatives
 #   3. Build identical networks with different activations
 #   4. Train on same dataset, compare convergence with ModelVisualizer
-#   5. Analyze gradient magnitudes per layer
+#   5. Analyze how large each activation's gradient is
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -131,7 +131,7 @@ print(f"\nMNIST: features={n_features}, samples={n_samples}, classes={n_classes}
 
 
 class SimpleNetwork:
-    """3-layer network with configurable activation."""
+    """Network with one hidden layer and a choice of activation."""
 
     def __init__(
         self, input_dim: int, hidden_dim: int, output_dim: int, activation: str
@@ -209,13 +209,15 @@ for act_name in ["sigmoid", "relu", "gelu"]:
             # TODO: Output gradient d_out[k] = out[k] - y[k] (softmax + CE).
             d_out = ____
 
+            # TODO: Hidden deltas d_h1[j] = sum(d_out[k]*W2[j][k]) * activate_deriv(z1[j]).
+            # Do this before W2 changes: the error must travel back through the
+            # weights that produced it.
+            d_h1 = ____
+
             # TODO: Update W2 via net.W2[j][k] -= lr * d_out[k] * h1[j].
             ____
             # TODO: Update b2 via net.b2[k] -= lr * d_out[k].
             ____
-
-            # TODO: Hidden deltas d_h1[j] = sum(d_out[k]*W2[j][k]) * activate_deriv(z1[j]).
-            d_h1 = ____
 
             # TODO: Update W1 via net.W1[i][j] -= lr * d_h1[j] * x[i].
             ____
@@ -237,21 +239,24 @@ fig = viz.training_history(
     },
     x_label="Epoch",
 )
-print(f"\nConvergence comparison plotted.")
+fig.write_html("ex3_activation_losses.html")
+print(f"\nSaved: ex3_activation_losses.html (open it in a browser)")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Analyze gradient magnitudes per layer
+# TASK 5: Analyze how large each activation's gradient is
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n=== Gradient Analysis ===")
 print(f"Sigmoid max grad=0.25; 10 layers -> 0.25^10 = {0.25**10:.2e} (vanishing)")
 
 for act_name in ["sigmoid", "relu", "gelu"]:
-    # TODO: Sample 1000 random gauss(0,1) values; compute activation derivative; report mean and zero-fraction.
+    # TODO: For 1000 random z values from random.gauss(0, 1), collect the derivative
+    #       of this activation. mean_grad is the mean of the absolute values, abs(g).
+    #       zero_grads is the share of derivatives with abs(g) < 1e-6.
     grads = ____
     mean_grad = ____
     zero_grads = ____
     print(f"  {act_name}: mean|grad|={mean_grad:.4f}, zero_fraction={zero_grads:.1%}")
 
-print("\n✓ Exercise 3 complete — activation functions compared across architectures")
+print("\n✓ Exercise 3 complete — activation functions compared on the same network")

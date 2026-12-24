@@ -38,6 +38,12 @@ from shared import ASCENTDataLoader
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
+
 print(f"=== Singapore Credit Data ===")
 print(f"Shape: {credit.shape}")
 print(f"Default rate: {credit['default'].mean():.2%}")
@@ -183,7 +189,7 @@ for degree in [1, 3, 6, 10, 15]:
 
 print("\nBias-Variance Trade-off:")
 print("  As degree ↑: Bias² ↓, Variance ↑")
-print("  Sweet spot = where Bias² ≈ Variance")
+print("  Sweet spot = where Bias² + Variance is smallest")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -193,7 +199,7 @@ print("  Sweet spot = where Bias² ≈ Variance")
 #
 # Geometry: the L2 penalty defines a sphere in coefficient space.
 # The solution is where the MSE ellipsoid first touches the sphere.
-# Result: all coefficients shrink uniformly toward zero, none exactly zero.
+# Result: all coefficients shrink toward zero, none exactly zero.
 
 alphas = [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
 
@@ -399,6 +405,7 @@ viz = ModelVisualizer()
 #       Pass {f"||β||₂": [ridge_results[a]["coef_norm"] for a in alphas]}
 #       and x_label="Regularisation Strength (α)"
 fig = ____
+fig.update_traces(x=[str(a) for a in alphas])  # show the real α values, not 1, 2, 3…
 fig.update_layout(title="Ridge: Coefficient Norm vs Regularisation Strength")
 fig.write_html("ex1_ridge_path.html")
 
@@ -411,6 +418,7 @@ fig_sparse = viz.training_history(
     },
     x_label="Regularisation Strength (α)",
 )
+fig_sparse.update_traces(x=[str(a) for a in alphas])
 fig_sparse.update_layout(title="Lasso: Sparsity vs Regularisation Strength")
 fig_sparse.write_html("ex1_lasso_sparsity.html")
 
@@ -420,5 +428,5 @@ print(
 )
 print("  Key takeaways:")
 print("  1. Complexity ↑ → Bias² ↓, Variance ↑ — choose sweet spot via CV")
-print("  2. Ridge: uniform shrinkage, Lasso: sparse selection")
+print("  2. Ridge: shrinks every coefficient, Lasso: sets some to exactly zero")
 print("  3. Regularisation = Bayesian prior. Choosing α = specifying beliefs.")

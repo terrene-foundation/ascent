@@ -6,21 +6,23 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Build intuition for deep learning from a simple linear
 #   network up to a CNN with ResBlocks. Train with LR scheduling and
-#   gradient monitoring. Export to ONNX via OnnxBridge for deployment.
+#   gradient monitoring. Export the CNN to ONNX, a format other tools can run.
 #
 # TASKS:
-#   1. Simple linear network — forward pass, backprop by hand
+#   1. Simple linear network — forward pass and backward pass
 #   2. Build CNN architecture with residual connections (ResBlock)
 #   3. Train with cosine annealing LR scheduler
 #   4. Monitor gradients and training dynamics
-#   5. Export to ONNX with OnnxBridge
+#   5. Export to ONNX: check with OnnxBridge, export with PyTorch
 #   6. Validate ONNX model matches PyTorch predictions
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
-import polars as pl
+import onnxruntime as ort
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -29,7 +31,6 @@ from torch.utils.data import DataLoader, TensorDataset
 from kailash_ml import ModelVisualizer
 from kailash_ml.bridge.onnx_bridge import OnnxBridge
 
-from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
@@ -39,7 +40,7 @@ print(f"Device: {device}")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 1: Simple linear network — forward pass and backprop by hand
+# TASK 1: Simple linear network — forward pass and backward pass
 # ══════════════════════════════════════════════════════════════════════
 # Before building a CNN, understand the building blocks:
 # a single linear layer followed by sigmoid — binary classification.
@@ -49,6 +50,9 @@ print(f"Device: {device}")
 # Backward pass: ∂L/∂W = (ŷ - y) x'  ,  ∂L/∂b = (ŷ - y)
 # Update:        W ← W - η ∂L/∂W
 
+# These are the formulas. In the code, loss.backward() works out the slopes for us
+# and optimizer.step() does the update.
+
 rng_simple = np.random.default_rng(42)
 n_simple = 200
 n_feats_simple = 4
@@ -57,7 +61,7 @@ n_feats_simple = 4
 X_simple = rng_simple.standard_normal((n_simple, n_feats_simple)).astype(np.float32)
 y_simple = ((X_simple[:, 0] > 0) ^ (X_simple[:, 1] > 0)).astype(np.float32)
 
-print(f"=== Simple Linear Network (by hand) ===")
+print(f"=== Simple Linear Network ===")
 print(
     f"Task: XOR-like binary classification ({n_simple} samples, {n_feats_simple} features)"
 )
@@ -118,13 +122,10 @@ print(f"  Depth:  stacking layers = composing functions = exponential expressivi
 # ══════════════════════════════════════════════════════════════════════
 # TASK 1b: Load and prepare image data
 # ══════════════════════════════════════════════════════════════════════
-# Using synthetic data matching ChestX-ray14 characteristics
-# In production, load from ascent04/chest_xray_subset/
+# Made-up data: 5,000 images of random noise with random labels, in the shape of
+# small grayscale X-rays. It is enough to practise building, training and exporting
+# a CNN, but there is nothing real in it to learn.
 
-loader = ASCENTDataLoader()
-
-# Load pre-extracted features (flattened images or embeddings)
-# For the exercise, we create synthetic data matching medical image properties
 n_samples = 5000
 n_channels = 1  # Grayscale X-rays
 img_size = 64  # Downsampled for training speed
@@ -311,6 +312,8 @@ y_pred = np.vstack(all_preds)
 y_true = np.vstack(all_labels)
 
 print(f"\n=== Model Evaluation ===")
+print("(The images and labels are random numbers, so an AUC near 0.5, no better than")
+print(" guessing, is the correct result. With real X-rays you would hope for more.)")
 class_names = [
     "Condition_A",
     "Condition_B",
@@ -327,52 +330,55 @@ for i, name in enumerate(class_names):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Export to ONNX with OnnxBridge
+# TASK 5: Export to ONNX
 # ══════════════════════════════════════════════════════════════════════
+# ONNX is a file format for models. Once the CNN is in ONNX, a server can run it
+# without PyTorch installed.
 
 bridge = OnnxBridge()
 
-# Check compatibility
+# Ask OnnxBridge whether this kind of model can be turned into ONNX
 compat = bridge.check_compatibility(model, framework="pytorch")
 print(f"\n=== ONNX Compatibility ===")
 print(f"Compatible: {compat.compatible}")
 print(f"Confidence: {compat.confidence}")
 
-# Export
-export_result = bridge.export(
-    model=model,
-    framework="pytorch",
-    output_path="medical_cnn.onnx",
-    n_features=None,  # Not needed for CNN (uses sample input internally)
-)
+# OnnxBridge can check a PyTorch model, but in this version of kailash-ml its
+# export() only writes scikit-learn and LightGBM models. So we use PyTorch's own
+# exporter. It runs the model once on example images and records each step.
+onnx_path = "medical_cnn.onnx"
+model_cpu = model.cpu().eval()
+sample_input = torch.from_numpy(X_test[:10])
 
-print(f"\nExport result: {export_result.success}")
-if export_result.onnx_path:
-    print(f"ONNX path: {export_result.onnx_path}")
-    if export_result.model_size_bytes:
-        print(f"Model size: {export_result.model_size_bytes / 1024:.1f} KB")
-    print(f"Export time: {export_result.export_time_seconds:.2f}s")
+torch.onnx.export(
+    model_cpu,
+    (sample_input,),
+    onnx_path,
+    input_names=["image"],
+    output_names=["logits"],
+    # Let the number of images change from call to call
+    dynamic_axes={"image": {0: "batch"}, "logits": {0: "batch"}},
+    dynamo=False,  # the classic exporter, which needs no extra package
+)
+print(f"\nExported to: {onnx_path} ({os.path.getsize(onnx_path) / 1024:.1f} KB)")
 
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 6: Validate ONNX model
 # ══════════════════════════════════════════════════════════════════════
+# Run the same 10 images through both versions. The answers should be almost equal.
 
-if export_result.success and export_result.onnx_path:
-    sample_input = torch.from_numpy(X_test[:10]).to(device)
+session = ort.InferenceSession(onnx_path)
+onnx_logits = session.run(None, {"image": sample_input.numpy()})[0]
+with torch.no_grad():
+    torch_logits = model_cpu(sample_input).numpy()
 
-    validation = bridge.validate(
-        model=model,
-        onnx_path=export_result.onnx_path,
-        sample_input=sample_input,
-        tolerance=1e-4,
-    )
+max_diff = np.abs(onnx_logits - torch_logits).max()
 
-    print(f"\n=== ONNX Validation ===")
-    print(f"Valid: {validation.valid}")
-    print(f"Max difference: {validation.max_diff:.8f}")
-    print(f"Mean difference: {validation.mean_diff:.8f}")
-    print(f"Samples tested: {validation.n_samples}")
+print(f"\n=== ONNX Validation ===")
+print(f"Max difference: {max_diff:.8f}")
+print(f"Same answers (difference below 0.0001): {max_diff < 1e-4}")
+print(f"Samples tested: {len(sample_input)}")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -408,4 +414,4 @@ fig_grad.write_html("ex5_gradient_norms.html")
 print("\nSaved: ex5_loss_curves.html, ex5_lr_schedule.html, ex5_gradient_norms.html")
 
 print("\n✓ Exercise 7 complete — CNN training + ONNX export")
-print("  Next: Exercise 8 deploys this ONNX model via InferenceServer + Nexus")
+print("  Next: Exercise 8 puts a trained model behind InferenceServer + Nexus")

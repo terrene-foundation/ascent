@@ -8,13 +8,14 @@
 #   platform: trained model (M3) → InferenceServer → PACT governance
 #   → Nexus multi-channel deployment.
 #
-# This is the capstone exercise demonstrating the entire Kailash platform.
+# This is the capstone exercise. It joins the ML, governance and deployment parts
+# of the Kailash platform.
 #
 # TASKS:
 #   1. Train and register a real model in ModelRegistry
 #   2. Deploy via InferenceServer
 #   3. Apply PACT governance (operating envelopes)
-#   4. Deploy through Nexus (API + CLI + MCP)
+#   4. Register the governed prediction with Nexus (API + CLI + MCP)
 #   5. End-to-end governed prediction through all layers
 # ════════════════════════════════════════════════════════════════════════
 """
@@ -29,6 +30,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 import numpy as np
+from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.metrics import average_precision_score
+from sklearn.model_selection import train_test_split
 
 from kailash.db.connection import ConnectionManager
 from kailash_ml.engines.model_registry import ModelRegistry
@@ -46,6 +50,7 @@ from kailash.trust.pact.config import (
     DataAccessConstraintConfig,
     CommunicationConstraintConfig,
 )
+from kailash.trust.pact.stores import SqliteAuditLog
 
 from nexus import Nexus
 
@@ -54,20 +59,23 @@ from shared.kailash_helpers import setup_environment
 setup_environment()
 
 
+def count_audit_entries(db_path: Path) -> int:
+    """Number of records in an audit file. 0 means that nothing was recorded."""
+    return len(SqliteAuditLog(str(db_path)).get_all_entries())
+
+
 # ══════════════════════════════════════════════════════════════════════
 # TASK 1: Train and register a real model in ModelRegistry
 # ══════════════════════════════════════════════════════════════════════
 
 
 async def setup_model():
-    conn = ConnectionManager("sqlite:///ascent_capstone.db")
+    conn = ConnectionManager("sqlite:///:memory:")
     await conn.initialize()
 
     registry = ModelRegistry(conn)
 
     # Train a real sklearn model for credit default prediction
-    from sklearn.ensemble import GradientBoostingClassifier
-
     rng = np.random.default_rng(42)
     n_samples = 1000
 
@@ -89,7 +97,12 @@ async def setup_model():
         [annual_income, total_debt, credit_util, late_payments, account_age]
     )
     model = GradientBoostingClassifier(n_estimators=50, max_depth=3, random_state=42)
-    model.fit(X, default)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, default, test_size=0.2, random_state=42, stratify=default
+    )
+    model.fit(X_train, y_train)
+    # Area under the precision-recall curve, on rows the model has not seen
+    auc_pr = average_precision_score(y_test, model.predict_proba(X_test)[:, 1])
 
     # Serialize model as pickle bytes
     model_bytes = pickle.dumps(model)
@@ -106,15 +119,15 @@ async def setup_model():
             ],
             entity_id_column="application_id",
         ),
-        output_columns=["default_probability", "decision"],
-        output_dtypes=["float64", "utf8"],
+        output_columns=["default"],
+        output_dtypes=["int64"],
         model_type="classifier",
     )
 
     model_version = await registry.register_model(
         name="credit_default_production",
         artifact=model_bytes,
-        metrics=[MetricSpec(name="auc_pr", value=0.62)],
+        metrics=[MetricSpec(name="auc_pr", value=float(auc_pr))],
         signature=signature,
     )
 
@@ -130,6 +143,7 @@ async def setup_model():
     print(f"Stage: production")
     print(f"Artifact size: {len(model_bytes):,} bytes")
     print(f"Model type: GradientBoostingClassifier")
+    print(f"AUC-PR on held-out data: {auc_pr:.3f} (guessing: {y_test.mean():.3f})")
 
     return conn, registry, signature
 
@@ -148,7 +162,7 @@ async def setup_inference():
 
     print(f"\n=== InferenceServer ===")
     info = await server.get_model_info("credit_default_production")
-    print(f"Model: {info.get('name')} v{info.get('version')}")
+    print(f"Model: {info['name']} v{info['versions'][0]}")  # newest version first
     print(f"Stage: {info.get('stage')}")
 
     # Test prediction
@@ -193,7 +207,7 @@ teams:
 roles:
   - id: credit_agent
     name: "Credit Underwriting Agent"
-    is_primary_for_unit: lending
+    heads: lending
     agent: true
 
 clearances:
@@ -206,7 +220,13 @@ org_file = Path(tempfile.mktemp(suffix=".yaml"))
 org_file.write_text(org_yaml)
 
 loaded = load_org_yaml(str(org_file))
-gov_engine = GovernanceEngine(loaded.org_definition)
+# The sqlite store keeps an audit trail. By default an engine keeps none.
+audit_db = Path(tempfile.mkdtemp()) / "audit.db"
+gov_engine = GovernanceEngine(
+    loaded.org_definition,
+    store_backend="sqlite",
+    store_url=str(audit_db),
+)
 
 # Find agent address
 compiled = compile_org(loaded.org_definition)
@@ -256,17 +276,48 @@ org_file.unlink()
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Nexus multi-channel deployment
+# TASK 4: Nexus multi-channel registration
 # ══════════════════════════════════════════════════════════════════════
 
+
+async def score_application(application_id: str) -> dict:
+    """Ask PACT first, then score one application."""
+    verdict = gov_engine.verify_action(agent_addr, "predict_default")
+    if verdict.level != "auto_approved":
+        return {"allowed": False, "reason": verdict.reason}
+    result = await server.predict(
+        model_name="credit_default_production",
+        features={
+            # A real service would look these up by application_id
+            "annual_income": 85000,
+            "total_debt": 25000,
+            "credit_utilisation": 0.45,
+            "late_payments_12m": 1,
+            "account_age_months": 36,
+            "application_id": application_id,
+        },
+    )
+    return {
+        "allowed": True,
+        "reason": verdict.reason,
+        "prediction": result.prediction,
+        "model": f"{result.model_name} v{result.model_version}",
+        "milliseconds": result.inference_time_ms,
+    }
+
+
 app = Nexus()
+app.register_handler(
+    "score_application", score_application, description="Score a credit application"
+)
 
 print(f"\n=== Nexus Multi-Channel ===")
-print(f"Nexus provides unified deployment across:")
-print(f"  - API (REST endpoints)")
-print(f"  - CLI (command-line interface)")
-print(f"  - MCP (Model Context Protocol)")
-print(f"Nexus app created: {app is not None}")
+print(f"Registered handler: score_application")
+print(f"After app.start(), Nexus serves the same function in three ways:")
+print(f"  - API: POST /workflows/score_application/execute")
+print(f"  - CLI: the command line")
+print(f"  - MCP: a tool for AI agents (Model Context Protocol)")
+print(f"This exercise does not start the server. Task 5 calls the function directly.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -295,62 +346,42 @@ async def end_to_end():
     print(f"\n1. Application received")
     print(application)
 
-    print(f"2. Governance check: agent has permission to predict")
-    verdict = gov_engine.verify_action(agent_addr, "predict_default")
-    print(f"   → {verdict.level}: {verdict.reason}")
+    print(f"2. Governance check, then model prediction")
+    answer = await score_application("CAP-2026-001")
+    if not answer["allowed"]:
+        print(f"   → Blocked: {answer['reason']}")
+        return
+    print(f"   → Allowed: {answer['reason']}")
+    print(f"   → Prediction: {answer['prediction']} (1 = default expected, 0 = not)")
+    print(f"   → Model time: {answer['milliseconds']:.1f}ms")
 
-    print(f"\n3. ML model prediction via InferenceServer")
-    prediction = await server.predict(
-        model_name="credit_default_production",
-        features={
-            "annual_income": 85000,
-            "total_debt": 25000,
-            "credit_utilisation": 0.45,
-            "late_payments_12m": 1,
-            "account_age_months": 36,
-            "application_id": "CAP-2026-001",
-        },
-    )
-    print(f"   → Prediction: {prediction.prediction}")
-    print(
-        f"   → Inference: {prediction.inference_time_ms:.1f}ms via {prediction.inference_path}"
-    )
+    print(f"\n3. An action outside the envelope is refused")
+    refused = gov_engine.verify_action(agent_addr, "approve_loan")
+    print(f"   → approve_loan: {refused.level}. A person decides on the loan.")
 
-    # Interpret prediction
-    prob = prediction.prediction
-    if isinstance(prob, (list, np.ndarray)):
-        # For classifiers, prediction may be class label or probability
-        prob_display = prob
-    else:
-        prob_display = prob
-
-    print(f"\n4. Decision logic (rule-based on model output)")
-    print(f"   Model output: {prob_display}")
-    print(f"   Governance: action=predict_default → {verdict.level}")
-
-    print(f"\n5. Audit trail")
+    print(f"\n4. Audit trail")
     print(f"   → Application: CAP-2026-001")
-    print(f"   → Model: {prediction.model_name} v{prediction.model_version}")
+    print(f"   → Model: {answer['model']}")
     print(f"   → Agent: {agent_addr} (credit_agent)")
     print(f"   → Governance: actions={sorted(gov_context.allowed_actions)}")
     print(f"   → Clearance: {gov_context.effective_clearance_level}")
-    integrity = gov_engine.verify_audit_integrity()
-    print(f"   → Audit integrity: {'VALID' if integrity else 'BROKEN'}")
+    audit_ok, audit_problem = gov_engine.verify_audit_integrity()
+    print(f"   → Audit integrity: {'VALID' if audit_ok else audit_problem}")
+    print(f"   → Audit entries: {count_audit_entries(audit_db)}")
 
     print(f"\n{'=' * 70}")
     print(f"   PLATFORM STACK")
     print(f"{'=' * 70}")
     print(
-        f"""
-    Layer 6: Nexus    — Multi-channel (API + CLI + MCP)
-    Layer 5: PACT     — Governance (D/T/R, envelopes, audit)
-    Layer 4: Kaizen   — AI agents (Delegate, ReAct, RAG)
-    Layer 3: ML       — InferenceServer, DriftMonitor, ModelRegistry
-    Layer 2: DataFlow — Persistence, @db.model, db.express
-    Layer 1: Core SDK — WorkflowBuilder, runtime.execute(workflow.build())
-
-    Every layer is integrated. Every action is governed.
-    This is production ML.
+        """
+    Used here:
+      Nexus    — one function registered for API, CLI and MCP
+      PACT     — envelope, clearance and audit trail
+      ML       — ModelRegistry and InferenceServer
+    Used in other exercises:
+      Kaizen   — AI agents
+      DataFlow — databases
+      Core SDK — workflows
     """
     )
 
@@ -360,6 +391,6 @@ asyncio.run(end_to_end())
 # Clean up
 asyncio.run(conn.close())
 
-print("✓ Exercise 8 (CAPSTONE) complete — full Kailash platform deployment")
+print("✓ Exercise 8 (CAPSTONE) complete — a governed prediction service")
 print("  Module 6 complete: alignment, governance, RL, and governed deployment")
 print("  Module 6 capstone complete")

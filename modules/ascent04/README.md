@@ -1,6 +1,6 @@
 # Module 4: Unsupervised ML, NLP & Deep Learning
 
-**Kailash**: kailash-ml (AutoMLEngine, EnsembleEngine, DriftMonitor, InferenceServer), Nexus | **Scaffolding**: 40%
+**Kailash**: kailash-ml (ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer), Nexus | **Scaffolding**: 40%
 
 ## Lecture (3h)
 
@@ -10,14 +10,14 @@
 
 ## Lab (3h) — 8 Exercises
 
-1. Clustering comparison: K-means, spectral, HDBSCAN with AutoMLEngine
+1. Clustering comparison: K-means, spectral, HDBSCAN with ClusteringEngine
 2. EM algorithm and Gaussian Mixture Models on customer data
 3. Dimensionality reduction: PCA, t-SNE, UMAP comparison
 4. Anomaly detection with EnsembleEngine score blending
 5. NLP: BERTopic on Singapore news corpus with topic evolution
-6. DriftMonitor: deploy model, simulate drift, detect with PSI + KS test
-7. Deep learning foundations: CNN on chest X-ray with ONNX export
-8. Capstone: InferenceServer + Nexus multi-channel deployment
+6. DriftMonitor: simulate drift, detect with PSI + KS test
+7. Deep learning foundations: CNN on made-up X-ray-sized images with ONNX export
+8. Capstone: put a credit model into service with InferenceServer + Nexus
 
 ## Datasets
 

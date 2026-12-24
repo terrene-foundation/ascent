@@ -11,8 +11,8 @@
 #   1. Implement CrossEntropy from scratch
 #   2. Compare MSE vs CE on same classification task
 #   3. Implement Xavier and He initialization
-#   4. Train 10-layer network with each init strategy
-#   5. Visualize gradient flow per layer
+#   4. Send one image through a deep network with each init strategy
+#   5. Explain how the signal grows or shrinks per layer
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -131,19 +131,24 @@ def train_with_loss(loss_type: str, epochs: int = 15) -> list[float]:
                 loss = ____
             epoch_loss += loss
 
-            # TODO: Output gradient: CE simplifies to (out-y); MSE is 2*(out-y)/n_classes.
+            # TODO: Output gradient. For CE it is out[k] - y[k].
+            # For MSE the error also passes back through the softmax:
+            # d_out[k] = 2/n_classes * out[k] * ((out[k] - y[k]) - shared).
             if loss_type == "ce":
                 d_out = ____
             else:
+                shared = sum((out[c] - y[c]) * out[c] for c in range(n_classes))
                 d_out = ____
+
+            # TODO: Hidden pre-activations z_hidden[j] = sum(x[i]*W1[i][j]) + b1[j],
+            # and deltas d_h[j] = sum(d_out[k]*W2[j][k]) * (1 if z_hidden[j] > 0
+            # else 0). Do this before W2 changes.
+            z_hidden = ____
+            d_h = ____
 
             # TODO: Update W2 and b2.
             ____
             ____
-
-            # TODO: Hidden pre-activations and deltas d_h.
-            z_hidden = ____
-            d_h = ____
 
             # TODO: Update W1 and b1.
             ____
@@ -164,6 +169,9 @@ fig = viz.training_history({"mse_loss": mse_losses, "ce_loss": ce_losses})
 
 print(f"  MSE final loss:  {mse_losses[-1]:.4f}")
 print(f"  CE final loss:   {ce_losses[-1]:.4f}")
+print(f"  MSE fell by {1 - mse_losses[-1] / mse_losses[0]:.0%} after the first epoch")
+print(f"  CE fell by {1 - ce_losses[-1] / ce_losses[0]:.0%} after the first epoch")
+print(f"  The two losses use different scales, so compare the falls, not the values.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -200,7 +208,7 @@ for name, init_fn in [("Xavier", xavier_init), ("He", he_init), ("Zero", zero_in
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Train 10-layer network with each init strategy
+# TASK 4: Send one image through a deep network with each init strategy
 # ══════════════════════════════════════════════════════════════════════
 
 
@@ -233,7 +241,7 @@ def forward_deep(x: list[float], layers: list[dict]) -> list[list[float]]:
     return activations
 
 
-print(f"\n=== Deep Network (10 layers) ===")
+print(f"\n=== Deep Network (10 hidden layers, untrained) ===")
 n_deep_layers = 10
 
 for name, init_fn in [("Xavier", xavier_init), ("He", he_init)]:
@@ -247,11 +255,12 @@ for name, init_fn in [("Xavier", xavier_init), ("He", he_init)]:
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Visualize gradient flow per layer
+# TASK 5: How the signal grows or shrinks per layer
 # ══════════════════════════════════════════════════════════════════════
 
-print(f"\n=== Gradient Flow Analysis ===")
+print(f"\n=== Signal Size per Layer ===")
 print(f"Sigmoid/Tanh -> Xavier; ReLU/variants -> He.")
-print(f"Correct init keeps activation variance ~1.0 across all layers.")
+print(f"Right init: the variance of the signal stays about the same per layer.")
+print(f"Wrong init: a small loss per layer multiplies, so the signal fades out.")
 
 print("\n✓ Exercise 4 complete — loss functions and initialization strategies compared")

@@ -6,14 +6,15 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Understand GRPO (the algorithm behind DeepSeek-R1) —
 #   implement group-relative advantage estimation, verifiable reward
-#   functions, and the clipped GRPO update. Compare against PPO.
+#   functions, and the clipped GRPO update. Compare its baseline with
+#   the one PPO uses.
 #
 # TASKS:
 #   1. Implement GRPO objective (group-relative advantages)
 #   2. Implement verifiable reward function for SG regulatory Q&A
 #   3. Implement clipped GRPO update
-#   4. Compare GRPO vs PPO on regulatory Q&A
-#   5. Use AlignmentPipeline(method="grpo") at scale
+#   4. Compare the GRPO and PPO baselines on made-up rewards
+#   5. Set up AlignmentPipeline(method="grpo") with your reward function
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -34,6 +35,7 @@ from kailash_align import (
 )
 from kailash_align.config import LoRAConfig
 from kailash_align.registry import AdapterSignature
+from kailash_align.rewards import reward_registry
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -148,7 +150,7 @@ print(f"    Best completion: index {np.argmax(advantages[:group_size])}")
 # Examples: math correctness, code execution, format compliance.
 #
 # For SG regulatory Q&A, we define verifiable rewards based on:
-# 1. Citation accuracy (does the response cite a real regulation?)
+# 1. Citation (does the response name a regulation ID from the dataset?)
 # 2. Format compliance (structured answer with sections?)
 # 3. Keyword coverage (mentions key regulatory terms?)
 
@@ -184,7 +186,7 @@ def regulatory_reward(
     """
     scores = {}
 
-    # 1. Citation accuracy: does the response reference a real regulation?
+    # 1. Citation: does the response name a regulation ID from the dataset?
     citation_hits = sum(1 for reg_id in regulation_ids if reg_id in completion)
     scores["citation"] = min(1.0, citation_hits / 2)  # Cap at 1.0
 
@@ -198,7 +200,7 @@ def regulatory_reward(
     keyword_hits = sum(1 for kw in all_keywords if kw.lower() in completion.lower())
     scores["keywords"] = min(1.0, keyword_hits / 5)
 
-    # 4. Length reward: prefer 100-500 word responses
+    # 4. Length reward: prefer 50-500 word responses
     word_count = len(completion.split())
     if word_count < 50:
         scores["length"] = word_count / 50
@@ -213,6 +215,10 @@ def regulatory_reward(
     return scores
 
 
+# The regulations in this dataset are practice texts with made-up IDs. A citation
+# counts only if it is one of these IDs, because that is what code can check.
+pdpc_ids = [reg_id for reg_id in reg_ids if reg_id.startswith("PDPC")]
+
 # Test the reward function on sample completions
 good_completion = (
     "Under the Personal Data Protection Act (PDPA), organisations must obtain "
@@ -220,7 +226,7 @@ good_completion = (
     "1. Purpose limitation: data collected for stated purposes only\n"
     "2. Notification obligation: individuals must be informed of purposes\n"
     "3. Breach notification: PDPC must be notified within 3 days\n"
-    "Reference: PDPA Section 13, MAS Guidelines on Technology Risk Management"
+    f"References: {pdpc_ids[0]}, {pdpc_ids[1]}"
 )
 
 poor_completion = "Singapore has many regulations. They are important for business."
@@ -246,6 +252,8 @@ for component, score in poor_scores.items():
         print(f"    {component}: {score:.2f}")
 
 print(f"\n  Reward gap: {good_scores['total'] - poor_scores['total']:.2f}")
+print(f"  The reward checks form, not truth: a wrong answer that has the right IDs,")
+print(f"  keywords and layout would score just as well.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -355,16 +363,15 @@ for eps in [0.05, 0.1, 0.2, 0.3, 0.5]:
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Compare GRPO vs PPO on regulatory Q&A
+# TASK 4: Compare the GRPO and PPO baselines on made-up rewards
 # ══════════════════════════════════════════════════════════════════════
-# Conceptual comparison — GRPO eliminates the value network.
+# This simulation trains nothing. It draws random rewards and compares two ways to
+# turn them into advantages: GRPO compares each completion with its own group;
+# our stand-in for PPO compares it with one noisy guess for the whole batch.
+#
+# The full losses:
 # PPO: L = L^CLIP(policy) + c1 * L^VF(value) + c2 * S[pi](entropy)
 # GRPO: L = L^CLIP(policy) + kl_coef * KL(pi || pi_ref)
-#
-# GRPO advantages:
-# 1. No value network to train (saves memory and compute)
-# 2. Group normalization provides a natural, unbiased baseline
-# 3. Works with verifiable rewards (no learned reward model needed)
 
 
 def simulate_training_comparison(
@@ -372,11 +379,7 @@ def simulate_training_comparison(
     n_prompts_per_step: int = 10,
     group_size: int = 8,
 ) -> dict:
-    """Simulate GRPO vs PPO training dynamics.
-
-    GRPO: group-relative advantages, no value network
-    PPO: learned value baseline, requires value loss
-    """
+    """Compute the GRPO-style and PPO-style loss on the same random rewards."""
     grpo_losses = []
     ppo_losses = []
     grpo_rewards = []
@@ -433,26 +436,37 @@ print(
     f"{'Final loss (avg last 10)':<25} {grpo_final_loss:>12.6f} {ppo_final_loss:>12.6f}"
 )
 print(f"{'Loss variance':<25} {grpo_loss_var:>12.6f} {ppo_loss_var:>12.6f}")
-print(f"{'Value network params':<25} {'0':>12} {'d_model*4':>12}")
-print(f"{'Baseline type':<25} {'group stats':>12} {'learned V(s)':>12}")
-print(f"{'Reward requirement':<25} {'verifiable':>12} {'any':>12}")
-
-print(f"\n  GRPO advantages over PPO:")
-print(f"    1. No value network (saves ~25% memory)")
-print(f"    2. Group normalization is unbiased (no value function approximation error)")
-print(f"    3. More stable with verifiable rewards (math, code, structured QA)")
-print(f"    4. Simpler implementation (fewer hyperparameters)")
-print(f"\n  PPO advantages over GRPO:")
-print(f"    1. Works with any reward signal (not just verifiable)")
-print(f"    2. Single completion per prompt (GRPO needs G completions)")
-print(f"    3. More sample efficient when value function is accurate")
+print(f"{'Value network':<25} {'none':>12} {'needed':>12}")
+print(f"{'Baseline (real methods)':<25} {'group mean':>12} {'learned V(s)':>12}")
+print(
+    f"\n  The two losses are close, because both start from the same rewards and both"
+)
+print(f"  scale them to mean 0 and spread 1. This does not show which method trains")
+print(f"  a better model.")
+print(f"\n  In real training:")
+print(f"    GRPO has no value network to train, which saves memory and work,")
+print(f"    but it needs several completions for each prompt.")
+print(f"    PPO can learn from one completion per prompt,")
+print(f"    but it must also train the value network.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Use AlignmentPipeline(method="grpo") at scale
+# TASK 5: Set up AlignmentPipeline(method="grpo") with your reward function
 # ══════════════════════════════════════════════════════════════════════
 
 registry = AdapterRegistry()
+
+
+# GRPO scores completions with functions from a reward registry. We add ours under
+# the name "sg_regulatory", so that the configuration below can refer to it.
+@reward_registry.register("sg_regulatory")
+def sg_regulatory(completions, prompts, **kwargs):
+    """Score each completion with the reward function from Task 2."""
+    return [
+        regulatory_reward(c, p, reg_ids, regulatory_keywords)["total"]
+        for c, p in zip(completions, prompts)
+    ]
+
 
 grpo_config = AlignmentConfig(
     method="grpo",
@@ -472,7 +486,7 @@ grpo_config = AlignmentConfig(
         dropout=0.05,
         target_modules=("q_proj", "v_proj"),
     ),
-    reward_funcs=["accuracy"],  # Verifiable reward functions from RewardRegistry
+    reward_funcs=["sg_regulatory"],  # The function we registered above
     experiment_dir="./grpo_output",
 )
 
@@ -486,31 +500,21 @@ print(f"  KL coefficient: {grpo_config.grpo.kl_coef}")
 print(f"  Reward functions: {grpo_config.reward_funcs}")
 print(f"  Pipeline created: {pipeline is not None}")
 
-print(f"\nProduction usage (requires GPU):")
-print(f"  # Register reward function in RewardRegistry")
-print(f"  @reward_registry.register('sg_regulatory')")
-print(f"  def sg_reward(completions, prompts, **kwargs):")
-print(f"      return [regulatory_reward(c, p, reg_ids, keywords)['total']")
-print(f"              for c, p in zip(completions, prompts)]")
-print(f"")
-print(f"  # Train with GRPO")
-print(f"  config = AlignmentConfig(method='grpo', reward_funcs=['sg_regulatory'], ...)")
-print(
-    f"  result = await pipeline.train(dataset=prompt_dataset, adapter_name='sg_grpo_v1')"
-)
+print(f"\nThe training call. It does not run with the installed versions, because")
+print(f"kailash-align 0.3.1 passes settings that trl 1.0.0 no longer accepts:")
+print(f"  result = await pipeline.train(dataset=prompts, adapter_name='sg_grpo_v1')")
 
-# Show reasoning trace pattern (what GRPO produces in DeepSeek-R1)
-print(f"\n=== GRPO Reasoning Traces (DeepSeek-R1 Pattern) ===")
-print(f"  GRPO incentivizes step-by-step reasoning when reward is verifiable:")
+# DeepSeek-R1 used GRPO with checkable rewards, such as correct maths answers. Its
+# answers start with a reasoning part between <think> tags, like this:
+print(f"\n=== A Reasoning Answer (written by hand as an example) ===")
 print(f"  <think>")
-print(f"    The question asks about PDPA breach notification requirements.")
-print(f"    Under Section 26D, organisations must notify PDPC...")
-print(f"    The notification period is 3 calendar days...")
+print(f"    The question asks when an organisation must report a data breach.")
+print(f"    The PDPA covers this. The report goes to the PDPC...")
 print(f"  </think>")
-print(f"  Under the PDPA, organisations must notify the PDPC within 3 calendar days")
-print(f"  of assessing that a data breach is notifiable (Section 26D).")
+print(f"  Under the PDPA, an organisation must notify the PDPC within 3 calendar days")
+print(f"  of assessing that a data breach is notifiable.")
 print(f"")
-print(f"  The verifiable reward checks if the response correctly cites Section 26D")
-print(f"  and the 3-day notification period.")
+print(f"  To reward correct facts, a reward function would have to check them, for")
+print(f"  example by looking for '3 calendar days'. Ours does not do that yet.")
 
 print("\n=== Exercise 3 complete -- GRPO and group relative policy optimization ===")

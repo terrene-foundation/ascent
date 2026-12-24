@@ -4,30 +4,27 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT05 — Exercise 4: RAG Systems
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Build a RAGResearchAgent over Kailash SDK documentation and
-#   Singapore regulatory docs. Load real documents from the ascent05 dataset,
-#   evaluate retrieval quality, and compare dense vs hybrid retrieval.
+# OBJECTIVE: Build a RAGResearchAgent that answers from six short documents on
+#   the Kailash SDK and Singapore AI rules. Check the answers with two rough
+#   scores, and compare dense with hybrid retrieval.
 #
 # TASKS:
-#   1. Load real document corpus from ASCENTDataLoader (SDK docs + regulatory)
-#   2. Build RAGResearchAgent with document retrieval
-#   3. Evaluate retrieval quality (faithfulness, relevance)
-#   4. Compare dense vs hybrid retrieval
-#   5. Demonstrate RAGAS evaluation metrics
+#   1. Split the documents into overlapping chunks
+#   2. Build a RAGResearchAgent that searches only these chunks
+#   3. Write two rough scores: faithfulness and relevance
+#   4. Compare dense with hybrid retrieval on the same questions
+#   5. Read what the four RAGAS metrics measure
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
-import asyncio
 import os
 
-import polars as pl
 from dotenv import load_dotenv
 
-from kaizen import Signature, InputField, OutputField
+from kaizen.retrieval.vector_store import HybridVectorStore
 from kaizen_agents.agents.specialized.rag_research import RAGResearchAgent
 
-from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
@@ -37,19 +34,18 @@ if not model or not os.environ.get("OPENAI_API_KEY"):
     print("Set OPENAI_API_KEY and DEFAULT_LLM_MODEL in .env to run this exercise")
     raise SystemExit(0)
 
+# The document search needs this package. The first run downloads a model of about 90 MB.
 try:
-    import sentence_transformers as _st  # noqa: F401
+    import sentence_transformers  # noqa: F401
 except ImportError:
-    print(
-        "sentence-transformers not installed. Run: uv pip install sentence-transformers"
-    )
-    raise SystemExit(0)
+    raise SystemExit("sentence-transformers is missing. Run: uv sync --extra full")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 1: Prepare document corpus
+# TASK 1: Split the documents into chunks
 # ══════════════════════════════════════════════════════════════════════
 
+# Short summaries written for this exercise. A real system would load full documents.
 sdk_docs = [
     {
         "title": "DataExplorer — Automated Data Profiling",
@@ -63,12 +59,12 @@ sdk_docs = [
     },
     {
         "title": "DriftMonitor — Production Model Monitoring",
-        "content": "DriftMonitor detects data drift using PSI (Population Stability Index) and KS (Kolmogorov-Smirnov) tests. PSI > 0.1 indicates moderate drift, > 0.2 indicates severe drift. DriftSpec configures per-feature thresholds. Integrates with ModelRegistry for model lifecycle management.",
+        "content": "DriftMonitor detects data drift using PSI (Population Stability Index) and KS (Kolmogorov-Smirnov) tests. PSI > 0.1 indicates moderate drift, > 0.25 indicates severe drift. DriftSpec sets which features to check and the thresholds to use. Integrates with ModelRegistry for model lifecycle management.",
         "source": "kailash-ml docs",
     },
     {
         "title": "Singapore AI Verify Framework",
-        "content": "AI Verify is Singapore's AI governance testing framework. It assesses AI systems across 11 principles: transparency, explainability, fairness, human agency, robustness, safety, accountability, data governance, inclusive growth, environmental well-being, and interoperability. ISAGO 2.0 provides process-based governance assessment.",
+        "content": "AI Verify is Singapore's AI governance testing framework. It assesses AI systems across 11 principles: transparency, explainability, repeatability, safety, security, robustness, fairness, data governance, accountability, human agency and oversight, and inclusive growth with societal and environmental well-being. ISAGO 2.0 provides process-based governance assessment.",
         "source": "IMDA Singapore",
     },
     {
@@ -83,13 +79,35 @@ sdk_docs = [
     },
 ]
 
-documents = [d["content"] for d in sdk_docs]
-titles = [d["title"] for d in sdk_docs]
+# A long document covers many topics, so RAG systems split documents into chunks and
+# search the chunks. Real chunks often have a few hundred words. These documents are
+# short, so 30 words are enough here. Neighbouring chunks share some words, so that a
+# sentence cut at the end of one chunk keeps some of its context in the next.
+def split_into_chunks(text: str, size: int = 30, overlap: int = 8) -> list[str]:
+    """Split text into chunks of at most `size` words; neighbours share `overlap` words."""
+    # TODO: Implement split_into_chunks():
+    #   1. words = text.split()
+    #   2. Each chunk starts size - overlap words after the one before it. Use
+    #      range(0, max(len(words) - overlap, 1), size - overlap) for the start positions,
+    #      so that no chunk holds only words that the one before it already has
+    #   3. Return a list with " ".join(words[start : start + size]) for each start
+    ____
+    ____
+    ____
+
+
+# TODO: Make one list with every chunk of every document. For document number i (d) and
+#   part number j (part) of split_into_chunks(d["content"]), add the dictionary
+#   {"id": f"doc{i}-part{j}", "title": d["title"], "content": part, "metadata": {}}
+chunks = ____  # Hint: a list with two for loops, over enumerate(sdk_docs) and enumerate(split_into_chunks(d["content"]))
 
 print(f"=== Document Corpus ===")
-print(f"Documents: {len(documents)}")
+print(f"Documents: {len(sdk_docs)}, chunks: {len(chunks)}")
 for d in sdk_docs:
     print(f"  [{d['source']}] {d['title']}")
+print(f"The first two chunks share a few words:")
+for chunk in chunks[:2]:
+    print(f"  {chunk['id']}: {chunk['content']}")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -97,27 +115,33 @@ for d in sdk_docs:
 # ══════════════════════════════════════════════════════════════════════
 
 
-# TODO: Define RAGAnswer(Signature) with:
-#   InputField:  question (str)
-#   OutputField: answer (str), sources (list[str]), confidence (float),
-#                retrieval_quality (str)
-____
-____
-____
-____
-____
-____
-____
+questions = [
+    "How does Kailash detect data drift in production models?",
+    "What does Singapore's AI Verify framework require for financial AI?",
+    "How does PACT ensure agents cannot exceed their governance boundaries?",
+]
+
+
+# The agent reads its fields from JSON, so tell the model to answer in JSON.
+# Without this setting, this version of Kaizen offers the model extra tools, and
+# the model may call a tool instead of answering.
+JSON_ANSWER = {"type": "json_object"}
 
 
 def build_rag_agent():
     # TODO: Implement build_rag_agent():
-    #   1. Create RAGResearchAgent(model=model)
-    #   2. Build doc_dicts: [{"id": f"doc_{i}", "content": d, "title": sdk_docs[i]["title"], "metadata": {}} ...]
-    #   3. Call agent.vector_store.add_documents(doc_dicts)
-    #   4. For each of three questions (drift detection, AI Verify, PACT boundaries):
-    #      - Call agent.run(query=q); extract answer/sources/confidence; print and append
-    #   5. Return results list
+    #   1. Create store = HybridVectorStore(), then
+    #      RAGResearchAgent(model=model, vector_store=store, provider_config=JSON_ANSWER).
+    #      Without your own store the agent starts with five sample documents, and its
+    #      answers could use them.
+    #   2. Call store.add_documents(chunks)
+    #   3. For each q in questions: call agent.run(query=q). A failed agent returns its error
+    #      in the result and does not raise it, so raise RuntimeError when "error" is in the
+    #      result or "answer" is missing.
+    #   4. Print the answer, the sources and the confidence ("not given" when it is missing),
+    #      and append the result to a list. "sources" holds the ids of the chunks that the
+    #      agent retrieved.
+    #   5. Return (store, results)
     ____
     ____
     ____
@@ -131,7 +155,7 @@ def build_rag_agent():
     ____
 
 
-rag_results = build_rag_agent()
+store, rag_results = build_rag_agent()
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -139,11 +163,14 @@ rag_results = build_rag_agent()
 # ══════════════════════════════════════════════════════════════════════
 
 
+# These two scores only compare words, so they are rough. The real RAGAS metrics
+# ask a model whether each claim is supported.
 def evaluate_faithfulness(answer: str, context: str) -> float:
-    """Are all claims in the answer supported by the context?"""
+    """Share of answer sentences that have a longer word in common with the context."""
     # TODO: Split answer on "." into sentences with len > 10;
     #   count sentences where any word (len > 4) appears in context (lowercased)
-    #   return supported / len(sentences); return 1.0 if no sentences
+    #   return supported / len(sentences). Return 0.0 if there are no sentences:
+    #   an empty answer must not get a good score.
     ____
     ____
     ____
@@ -151,7 +178,7 @@ def evaluate_faithfulness(answer: str, context: str) -> float:
 
 
 def evaluate_relevance(question: str, answer: str) -> float:
-    """Does the answer address the question?"""
+    """Share of question words that also appear in the answer, doubled, up to 1."""
     # TODO: Compute word overlap: q_words & a_words (both lowercased sets from split())
     #   return min(overlap_ratio * 2, 1.0)
     ____
@@ -160,17 +187,13 @@ def evaluate_relevance(question: str, answer: str) -> float:
 
 
 print(f"\n=== RAGAS-style Evaluation ===")
-questions = [
-    "How does Kailash detect data drift in production models?",
-    "What does Singapore's AI Verify framework require for financial AI?",
-    "How does PACT ensure agents cannot exceed their governance boundaries?",
-]
 
 # TODO: For each (question, rag_result) pair:
-#   - Extract answer (try "answer", fallback "response"), sources, confidence (default 0.5)
-#   - Find relevant_docs by matching source_titles to sdk_docs titles (fallback: all docs)
+#   - Read the answer from result["answer"], and confidence = result.get("confidence")
+#   - Build relevant_docs: join the "content" of the chunks whose "id" is in result["sources"]
 #   - Call evaluate_faithfulness(answer, relevant_docs) and evaluate_relevance(q, answer)
-#   - Print Q{i+1}, faithfulness, relevance, and self-rated confidence (cast to float)
+#   - Print Q{i+1}, faithfulness, relevance, and the self-rated confidence. When the model
+#     gave no number, print "not given": do not invent one.
 ____
 ____
 ____
@@ -188,6 +211,15 @@ ____
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n=== Retrieval Strategy Comparison ===")
+for q in questions:
+    dense = store.search(q, top_k=3, similarity_threshold=0.0)
+    hybrid = store.hybrid_search(q, top_k=3)
+    print(f"\nQ: {q}")
+    print(f"  Dense:  {[d['title'] for d in dense]}")
+    print(f"  Hybrid: {[d['title'] for d in hybrid]}")
+print("A title that appears twice stands for two chunks of the same document.")
+print("With so few chunks the two lists can be the same.")
+
 print(
     """
 Dense retrieval (embedding similarity):
@@ -202,10 +234,10 @@ Sparse retrieval (BM25/TF-IDF):
   - No semantic understanding
 
 Hybrid (dense + sparse):
-  + Best of both worlds
-  + Re-ranking with cross-encoder for precision
-  - Most complex, highest latency
-  → This is what production RAG systems use
+  + Finds documents by meaning and by exact words
+  + Can be followed by re-ranking with a cross-encoder for precision
+  - More complex and slower than either one alone
+  → Many production RAG systems use it
 """
 )
 

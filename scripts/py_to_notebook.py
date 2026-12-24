@@ -201,6 +201,7 @@ def _detect_packages(source: str) -> str:
         "from kailash_kaizen": "kailash-kaizen",
         "from kaizen_agents": "kaizen-agents",
         "from kaizen": "kailash-kaizen",
+        "import sentence_transformers": "sentence-transformers",
         "from kailash_dataflow": "kailash-dataflow",
         "from dataflow": "kailash-dataflow",
     }

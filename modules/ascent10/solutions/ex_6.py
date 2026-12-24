@@ -5,15 +5,16 @@
 # ASCENT10 — Exercise 6: Regulatory Compliance Automation with PACT
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Build automated compliance checking -- define regulation
-#   schemas as Signatures, implement a ComplianceAuditAgent, trigger
-#   audits from DriftMonitor alerts, and deploy via Nexus.
+#   schemas as Signatures, write an audit function that checks them with
+#   rules, trigger audits from DriftMonitor alerts, and register the check
+#   with Nexus.
 #
 # TASKS:
 #   1. Define compliance schema using Signature for EU AI Act, MAS TRM,
 #      SG AI Verify, PDPA
-#   2. Implement ComplianceAuditAgent that inspects governance artefacts
+#   2. Write run_compliance_audit, a function that checks governance artefacts
 #   3. Run audit on governed pipeline, generate remediation recommendations
-#   4. Continuous compliance: DriftMonitor alert triggers audit agent
+#   4. Continuous compliance: a DriftMonitor alert triggers the audit
 #   5. Deploy compliance checker as Nexus endpoint
 # ════════════════════════════════════════════════════════════════════════
 """
@@ -31,7 +32,6 @@ import numpy as np
 import polars as pl
 
 from kaizen import Signature, InputField, OutputField
-from kaizen.core import Agent as BaseAgent
 from kailash.db.connection import ConnectionManager
 from kailash_ml.engines.drift_monitor import DriftMonitor
 from kailash.trust import ConfidentialityLevel, TrustPosture
@@ -44,6 +44,7 @@ from kailash.trust.pact.config import (
     DataAccessConstraintConfig,
     CommunicationConstraintConfig,
 )
+from kailash.trust.pact.stores import SqliteAuditLog
 from nexus import Nexus
 
 from shared import ASCENTDataLoader
@@ -52,11 +53,19 @@ from shared.kailash_helpers import setup_environment
 setup_environment()
 
 
+def count_audit_entries(db_path: Path) -> int:
+    """Number of records in an audit file. 0 means that nothing was recorded."""
+    return len(SqliteAuditLog(str(db_path)).get_all_entries())
+
+
 # ══════════════════════════════════════════════════════════════════════
 # TASK 1: Define compliance schemas using Signature
 # ══════════════════════════════════════════════════════════════════════
 
 print("=== Compliance Schemas (Regulation -> Assertion Predicates) ===\n")
+
+# The four Signatures below are schemas only: they list what each check reads and
+# returns. The audit in Task 2 uses plain rules and never runs a language model.
 
 
 class EUAIActComplianceSignature(Signature):
@@ -155,13 +164,13 @@ REGULATION_SCHEMAS = {
             ("Art 13 - Transparency", "model_card_exists"),
             ("Art 14 - Human Oversight", "human_oversight_defined"),
         ],
-        "required_risk_categories": ["HIGH"],
     },
     "MAS TRM": {
         "assertions": [
-            ("S7.2 - IT Risk Framework", "governance_framework_active"),
-            ("S7.5 - Audit Trail", "audit_trail_integrity"),
-            ("S8.1 - System Reliability", "drift_monitoring_active"),
+            ("Risk management framework", "governance_framework_active"),
+            ("Audit records", "audit_trail_integrity"),
+            ("System availability", "drift_monitoring_active"),
+            ("Incident management", "incident_response_defined"),
         ],
     },
     "SG AI Verify": {
@@ -169,14 +178,15 @@ REGULATION_SCHEMAS = {
             ("Accountability", "accountability_chain"),
             ("Fairness", "fairness_audit"),
             ("Transparency", "transparency_docs"),
+            ("Explainability", "explainability_available"),
         ],
     },
     "PDPA": {
         "assertions": [
             ("Consent Obligation", "consent_documented"),
-            ("Purpose Limitation", "data_minimisation"),
-            ("Access Protection", "access_controls"),
-            ("Retention Limit", "retention_policy"),
+            ("Purpose Limitation Obligation", "data_minimisation"),
+            ("Protection Obligation", "access_controls"),
+            ("Retention Limitation Obligation", "retention_policy"),
         ],
     },
 }
@@ -189,11 +199,11 @@ for reg_name, schema in REGULATION_SCHEMAS.items():
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 2: Implement ComplianceAuditAgent
+# TASK 2: Implement the compliance audit (rules only, no language model)
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"{'=' * 70}")
-print(f"=== ComplianceAuditAgent ===")
+print(f"=== Compliance Audit ===")
 print(f"{'=' * 70}\n")
 
 
@@ -221,8 +231,8 @@ def run_compliance_audit(artefacts: dict) -> dict:
         }
 
         for assertion_name, predicate in schema["assertions"]:
-            # Parse predicate (simple AND/OR logic)
-            terms = [t.strip() for t in predicate.replace("AND", ",").split(",")]
+            # Split "a AND b" into its terms; every term must be true
+            terms = [t.strip() for t in predicate.split(" AND ")]
             all_pass = all(artefacts.get(term, False) for term in terms)
 
             reg_result["assertions"].append(
@@ -320,7 +330,7 @@ print(f"{'=' * 70}\n")
 
 # Set up DriftMonitor
 rng = np.random.default_rng(42)
-reference_data = rng.normal(0, 1, (200, 10))
+reference_data = rng.normal(0, 1, (1000, 10))
 feature_names = [f"feature_{i}" for i in range(10)]
 
 
@@ -330,17 +340,15 @@ def on_drift_detected(drift_report, pipeline_artefacts: dict) -> dict:
     This models the continuous compliance loop:
     1. DriftMonitor checks PSI on production data
     2. If PSI > threshold, drift is flagged
-    3. Compliance audit agent is triggered automatically
-    4. Audit agent checks if model card is still valid
-    5. Generates remediation if drift invalidates compliance
+    3. The compliance audit runs automatically
+    4. The old bias audit no longer counts, because the data has changed
+    5. The audit lists what to do again
     """
     # Update artefacts based on drift
     updated_artefacts = pipeline_artefacts.copy()
     if drift_report.overall_drift_detected:
         # Drift invalidates the current bias audit (model may be biased on new data)
         updated_artefacts["bias_audit_conducted"] = False
-        # Drift means model card performance metrics may be stale
-        updated_artefacts["model_card_exists"] = True  # Card exists but may be outdated
 
     return run_compliance_audit(updated_artefacts)
 
@@ -350,7 +358,8 @@ async def _run_continuous_compliance():
     conn = ConnectionManager("sqlite:///:memory:")
     await conn.initialize()
     try:
-        monitor = DriftMonitor(conn, psi_threshold=0.2)
+        # Ten features means ten tests. A strict ks_threshold avoids false alarms.
+        monitor = DriftMonitor(conn, psi_threshold=0.2, ks_threshold=0.001)
         ref_df = pl.DataFrame(reference_data, schema=feature_names)
         await monitor.set_reference_data(
             model_name="compliance_monitor",
@@ -359,7 +368,7 @@ async def _run_continuous_compliance():
         )
 
         # Simulate stable traffic (no drift)
-        stable_data = rng.normal(0, 1, (200, 10))
+        stable_data = rng.normal(0, 1, (1000, 10))
         stable_df = pl.DataFrame(stable_data, schema=feature_names)
         stable_report = await monitor.check_drift("compliance_monitor", stable_df)
         print(f"Week 1 (stable): drift={stable_report.overall_drift_detected}")
@@ -367,7 +376,7 @@ async def _run_continuous_compliance():
             print(f"  No compliance audit triggered.\n")
 
         # Simulate drifted traffic (triggers audit)
-        drifted_data = rng.normal(0.8, 1.5, (200, 10))
+        drifted_data = rng.normal(0.8, 1.5, (1000, 10))
         drifted_df = pl.DataFrame(drifted_data, schema=feature_names)
         drift_report = await monitor.check_drift("compliance_monitor", drifted_df)
         print(f"Week 2 (drift): drift={drift_report.overall_drift_detected}")
@@ -388,8 +397,8 @@ async def _run_continuous_compliance():
 asyncio.run(_run_continuous_compliance())
 
 print(f"\nContinuous compliance loop:")
-print(f"  DriftMonitor (PSI > 0.2) -> ComplianceAuditAgent -> Remediation Plan")
-print(f"  This runs automatically; humans review remediation at approval gates.")
+print(f"  DriftMonitor (PSI > 0.2) -> compliance audit -> Remediation Plan")
+print(f"  A person still reviews the plan and approves each fix.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -400,19 +409,14 @@ print(f"\n{'=' * 70}")
 print(f"=== Nexus Compliance Endpoint ===")
 print(f"{'=' * 70}\n")
 
-# Define the compliance check as a Nexus-deployable handler
 app = Nexus()
 
 
 async def compliance_check_handler(model_id: str) -> dict:
     """Nexus endpoint: submit model_id, receive compliance report.
 
-    In production, this handler:
-    1. Looks up model metadata in ModelRegistry
-    2. Checks governance state via GovernanceEngine
-    3. Queries DriftMonitor for current drift status
-    4. Runs compliance audit against all regulation schemas
-    5. Returns structured JSON report
+    This version always audits pipeline_artefacts, whatever the model_id.
+    A real handler would look up each model's own artefacts first.
     """
     # Simulate model lookup
     artefact_state = pipeline_artefacts.copy()
@@ -424,8 +428,15 @@ async def compliance_check_handler(model_id: str) -> dict:
     return report
 
 
-# Demonstrate the endpoint
-print(f"Nexus endpoint: POST /compliance/check")
+app.register_handler(
+    "compliance_check",
+    compliance_check_handler,
+    description="Run the compliance audit for one model",
+)
+
+# The server is not started here. We call the same function directly instead.
+print(f"Registered handler: compliance_check")
+print(f"  Route once app.start() runs: POST /workflows/compliance_check/execute")
 print(f"  Input: {{'model_id': 'credit_fraud_detector_v1'}}")
 
 demo_report = asyncio.run(compliance_check_handler("credit_fraud_detector_v1"))
@@ -448,7 +459,7 @@ departments:
 roles:
   - id: audit_admin
     name: "Audit Administrator"
-    is_primary_for_unit: audit
+    heads: audit
 
   - id: audit_agent
     name: "Compliance Audit Agent"
@@ -467,7 +478,13 @@ clearances:
 comp_file = Path(tempfile.mktemp(suffix=".yaml"))
 comp_file.write_text(compliance_org_yaml)
 comp_loaded = load_org_yaml(str(comp_file))
-comp_engine = GovernanceEngine(comp_loaded.org_definition)
+# The sqlite store keeps an audit trail. By default an engine keeps none.
+audit_db = Path(tempfile.mkdtemp()) / "audit.db"
+comp_engine = GovernanceEngine(
+    comp_loaded.org_definition,
+    store_backend="sqlite",
+    store_url=str(audit_db),
+)
 
 comp_compiled = compile_org(comp_loaded.org_definition)
 comp_roles = {}
@@ -526,8 +543,9 @@ for action in ["run_audit", "generate_report", "modify_model", "delete_audit_log
     status = "ALLOW" if verdict.level == "auto_approved" else "BLOCK"
     print(f"  audit_agent -> {action}: {status}")
 
-integrity = comp_engine.verify_audit_integrity()
-print(f"\nAudit integrity: {'VALID' if integrity else 'BROKEN'}")
+audit_ok, audit_problem = comp_engine.verify_audit_integrity()
+print(f"\nAudit integrity: {'VALID' if audit_ok else audit_problem}")
+print(f"Audit entries: {count_audit_entries(audit_db)}")
 
 comp_file.unlink()
 

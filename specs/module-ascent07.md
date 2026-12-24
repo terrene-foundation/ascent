@@ -21,21 +21,21 @@ On completing M7 a student can:
 4. Apply loss functions (CrossEntropy) with Xavier vs He initialisation, diagnose vanishing gradients
 5. Implement backpropagation from scratch with gradient checking
 6. Compare optimisers (SGD, momentum, Adam) with learning rate scheduling (cosine annealing, warm restarts)
-7. Build a CNN for image classification with convolution, pooling, dropout, and export to ONNX via `OnnxBridge`
+7. Compute convolution and pooling by hand, explain dropout, train an MLP image classifier, and export it to ONNX via `OnnxBridge`
 8. Ship an end-to-end DL pipeline: data → train → register → export → serve
 
 ## Lesson Inventory
 
-| #   | Lesson                     | Theory                                                           | Kailash SDK                                                          | Exercise                                     |
-| --- | -------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------- |
-| 7.1 | Neural Network Foundations | Linear regression as neuron, forward pass, MSE, gradient descent | Manual implementation, `ModelVisualizer`                             | Linear regression as single-neuron network   |
-| 7.2 | Hidden Layers & XOR        | Multi-layer perceptron, decision boundaries, depth vs width      | `ModelVisualizer` for decision boundaries                            | Hidden layers solving XOR                    |
-| 7.3 | Activation Functions       | Sigmoid vs ReLU vs GELU, gradient flow, dead neurons             | `ModelVisualizer.training_history()`                                 | Activation function comparison               |
-| 7.4 | Loss & Initialisation      | CrossEntropy, Xavier vs He init, vanishing gradients             | Manual implementation, `ModelVisualizer`                             | Loss functions with weight initialisation    |
-| 7.5 | Backpropagation            | Chain rule, computational graph, gradient checking               | Manual implementation                                                | Backprop from scratch with gradient checking |
-| 7.6 | Optimisers & Scheduling    | SGD, momentum, Adam, cosine annealing, warm restarts             | Manual implementation, `ModelVisualizer`                             | Optimiser comparison with LR scheduling      |
-| 7.7 | CNNs                       | Convolution, pooling, dropout, architectures, ONNX export        | `OnnxBridge` (`export`, `validate`)                                  | CNN image classification with ONNX export    |
-| 7.8 | DL Pipeline Capstone       | End-to-end: data → train → register → export → serve             | `TrainingPipeline`, `ModelRegistry`, `OnnxBridge`, `InferenceServer` | Full DL pipeline with production serving     |
+| #   | Lesson                     | Theory                                                           | Kailash SDK                                                          | Exercise                                         |
+| --- | -------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------ |
+| 7.1 | Neural Network Foundations | Linear regression as neuron, forward pass, MSE, gradient descent | Manual implementation, `ModelVisualizer`                             | Linear regression as single-neuron network       |
+| 7.2 | Hidden Layers & XOR        | Multi-layer perceptron, decision boundaries, depth vs width      | `ModelVisualizer` for decision boundaries                            | Hidden layers solving XOR                        |
+| 7.3 | Activation Functions       | Sigmoid vs ReLU vs GELU, gradient flow, dead neurons             | `ModelVisualizer.training_history()`                                 | Activation function comparison                   |
+| 7.4 | Loss & Initialisation      | CrossEntropy, Xavier vs He init, vanishing gradients             | Manual implementation, `ModelVisualizer`                             | Loss functions with weight initialisation        |
+| 7.5 | Backpropagation            | Chain rule, computational graph, gradient checking               | Manual implementation                                                | Backprop from scratch with gradient checking     |
+| 7.6 | Optimisers & Scheduling    | SGD, momentum, Adam, cosine annealing, warm restarts             | Manual implementation, `ModelVisualizer`                             | Optimiser comparison with LR scheduling          |
+| 7.7 | CNNs                       | Convolution, pooling, dropout, architectures, ONNX export        | `OnnxBridge` (`export`, `validate`)                                  | Convolution by hand, MLP classifier, ONNX export |
+| 7.8 | DL Pipeline Capstone       | End-to-end: data → train → register → export → serve             | `TrainingPipeline`, `ModelRegistry`, `OnnxBridge`, `InferenceServer` | Full DL pipeline with production serving         |
 
 ## Datasets
 

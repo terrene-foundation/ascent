@@ -4,14 +4,14 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT04 — Exercise 6: Drift Monitoring
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Deploy M3's credit model, simulate drift, detect with PSI
+# OBJECTIVE: Watch the data behind M3's credit model, simulate drift, detect with PSI
 #   and KS tests. Frame as governance: you must prove your model still
 #   performs in production.
 #
 # TASKS:
 #   1. Establish reference distribution from training data
-#   2. Configure DriftMonitor with DriftSpec thresholds
-#   3. Simulate realistic data drift (feature shift, concept drift)
+#   2. Configure DriftMonitor thresholds
+#   3. Simulate realistic data drift (shifted features)
 #   4. Detect drift with PSI and KS statistics
 #   5. Analyse drift severity and affected features
 #   6. Governance discussion: monitoring obligations
@@ -25,7 +25,7 @@ import numpy as np
 import polars as pl
 from kailash.db.connection import ConnectionManager
 from kailash_ml import PreprocessingPipeline, ModelVisualizer
-from kailash_ml.engines.drift_monitor import DriftMonitor, DriftSpec
+from kailash_ml.engines.drift_monitor import DriftMonitor
 from kailash_ml.interop import to_sklearn_input
 
 from shared import ASCENTDataLoader
@@ -38,6 +38,12 @@ setup_environment()
 
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
+
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
 
 pipeline = PreprocessingPipeline()
 result = pipeline.setup(
@@ -80,7 +86,7 @@ async def setup_monitoring():
     ____
 
     print(f"\n=== DriftMonitor Configured ===")
-    print(f"PSI threshold: 0.1 (>0.2 = severe)")
+    print(f"PSI threshold: 0.1 (>0.25 = severe)")
     print(f"KS threshold: 0.05")
     print(f"Model: credit_default_lgbm")
 
@@ -97,6 +103,8 @@ conn, monitor = asyncio.run(setup_monitoring())
 # a) Feature drift: income distribution shifts (economic downturn)
 # b) Concept drift: same features, different default relationship
 # c) Gradual drift: slow shift over months
+# We simulate (a). DriftMonitor compares input columns, so it cannot see (b):
+# for that you need to check the model's results against what really happened.
 
 rng = np.random.default_rng(42)
 
@@ -104,13 +112,12 @@ rng = np.random.default_rng(42)
 # TODO: Just take feature columns from the test set
 no_drift = ____
 
-# Scenario B: Moderate drift (income drops 20%, debt rises 15%)
-# TODO: Use with_columns to multiply annual_income by 0.8 and total_debt by 1.15
+# Scenario B: Moderate drift (income drops 8%, debt-to-income rises 10%)
+# PSI grows quickly: a drop of 20% in income would already count as severe here.
+# TODO: Use with_columns to multiply income_sgd by 0.92 and debt_to_income by 1.10
 # Hint: result.test_data.select(feature_cols).with_columns(
-#         (pl.col("annual_income") * 0.8).alias("annual_income")
-#             if "annual_income" in feature_cols else pl.lit(0).alias("_fallback_income"),
-#         (pl.col("total_debt") * 1.15).alias("total_debt")
-#             if "total_debt" in feature_cols else pl.lit(0).alias("_fallback_debt"),
+#         (pl.col("income_sgd") * 0.92).alias("income_sgd"),
+#         (pl.col("debt_to_income") * 1.10).alias("debt_to_income"),
 #     )
 moderate_drift = ____
 
@@ -132,7 +139,7 @@ severe_drift = ____
 
 print(f"\n=== Simulated Drift Scenarios ===")
 print(f"A) No drift: test data from same distribution")
-print(f"B) Moderate: income -20%, debt +15%")
+print(f"B) Moderate: income -8%, debt-to-income +10%")
 print(f"C) Severe: multiple features shifted (crisis simulation)")
 
 
@@ -185,10 +192,12 @@ all_reports = asyncio.run(check_all_scenarios())
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n=== Drift Severity Analysis ===")
+print("The KS test uses a 5% cut-off on every feature, so with this many features one")
+print("or two can be flagged by chance even when nothing drifted. Look at PSI as well.")
 print(f"\nPSI Interpretation:")
 print(f"  < 0.1  : No significant drift")
-print(f"  0.1-0.2: Moderate drift — investigate")
-print(f"  > 0.2  : Severe drift — retrain model")
+print(f"  0.1-0.25: Moderate drift — investigate")
+print(f"  > 0.25 : Severe drift — consider retraining")
 
 for name, report in all_reports.items():
     # TODO: Collect r.psi for every entry in report.feature_results
@@ -197,7 +206,7 @@ for name, report in all_reports.items():
     print(f"  Mean PSI: {np.mean(psi_values):.4f}")
     print(f"  Max PSI:  {max(psi_values):.4f}")
     print(f"  Features above 0.1: {sum(1 for p in psi_values if p > 0.1)}")
-    print(f"  Features above 0.2: {sum(1 for p in psi_values if p > 0.2)}")
+    print(f"  Features above 0.25: {sum(1 for p in psi_values if p > 0.25)}")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -226,7 +235,7 @@ async def show_history():
     history = ____
     print(f"Drift check history: {len(history)} entries")
     for h in history[:5]:
-        print(f"  {h.get('checked_at', '?')}: severity={h.get('severity', '?')}")
+        print(f"  {h['checked_at']}: severity={h['overall_severity']}")
     await conn.close()
 
 

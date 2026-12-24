@@ -4,15 +4,16 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT08 — Exercise 4: Sequence Models — RNNs and LSTMs
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Understand sequence modeling with RNNs and LSTMs — vanishing
-#   gradients, gating mechanisms — for text classification.
+# OBJECTIVE: Understand sequence modeling with RNNs and LSTMs: vanishing
+#   gradients and gating mechanisms. The cells keep their random starting
+#   weights; nothing is trained in this exercise.
 #
 # TASKS:
 #   1. Implement vanilla RNN cell forward pass
 #   2. Demonstrate vanishing gradient problem
 #   3. Implement LSTM cell with gates (forget, input, output)
-#   4. Build bidirectional LSTM for sentiment analysis
-#   5. Compare RNN vs LSTM convergence with ModelVisualizer
+#   4. Build a bidirectional LSTM
+#   5. Compare RNN vs LSTM gradient flow with ModelVisualizer
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -75,6 +76,8 @@ class RNNCell:
     def __init__(self, input_dim: int, hidden_dim: int):
         self.hidden_dim = hidden_dim
         scale = 1.0 / math.sqrt(hidden_dim)
+        # Each weight matrix is a list of rows. "input_dim x hidden_dim" means
+        # input_dim rows, each a list of hidden_dim values from random.gauss(0, scale).
         # TODO: initialise W_xh (input_dim x hidden_dim) with Gaussian(0, scale)
         self.W_xh = ____
         # TODO: initialise W_hh (hidden_dim x hidden_dim) with Gaussian(0, scale)
@@ -84,8 +87,9 @@ class RNNCell:
 
     def forward(self, x: list[float], h_prev: list[float]) -> list[float]:
         """h_t[j] = tanh(b_h[j] + sum_k x[k]*W_xh[k][j] + sum_k h_prev[k]*W_hh[k][j])."""
-        # TODO: implement the per-unit computation and return h_new
-        ____
+        # TODO: h_new starts as hidden_dim zeros; loop over the units j, add up
+        #       the terms in the docstring formula, and store tanh(...) in h_new[j]
+        h_new = ____
         ____
         ____
         ____
@@ -94,9 +98,10 @@ class RNNCell:
 
     def forward_sequence(self, sequence: list[list[float]]) -> list[list[float]]:
         """Process a full sequence, return all hidden states."""
-        # TODO: init h as zero vector; loop over sequence, call forward, collect states
-        ____
-        ____
+        # TODO: h starts as hidden_dim zeros and hidden_states as an empty list;
+        #       loop over sequence: h = self.forward(x_t, h), then append h
+        h = ____
+        hidden_states = ____
         ____
         return hidden_states
 
@@ -120,16 +125,18 @@ for t, h in enumerate(states):
 def measure_gradient_flow(cell, seq_len: int) -> list[float]:
     """Sensitivity of final output to each input time step via perturbation."""
     epsilon = 1e-5
-    # TODO: build a random gaussian sequence of shape (seq_len, input_dim)
+    # TODO: build seq_len rows of input_dim values from random.gauss(0, 0.5)
     sequence = ____
-    # TODO: forward pass, final_output = sum(states[-1])
+    # TODO: states = cell.forward_sequence(sequence); final_output = sum(states[-1])
     ____
     ____
 
     sensitivities = []
     for t in range(seq_len):
-        # TODO: perturb input at time t (copy sequence, +epsilon on index 0)
-        # TODO: re-run forward_sequence, measure |new_output - final_output| / epsilon
+        # TODO: copy every row of sequence, then add epsilon to index 0 of row t
+        # TODO: run cell.forward_sequence on the copy, take the sum of its last
+        #       state, and append |new_output - final_output| / epsilon to
+        #       sensitivities
         ____
         ____
         ____
@@ -143,7 +150,8 @@ for seq_len in [10, 25, 50]:
     print(
         f"  len={seq_len}: grad[0]={g[0]:.6f}, grad[-1]={g[-1]:.6f}, ratio={g[0]/(g[-1]+1e-10):.2f}"
     )
-print(f"\ntanh derivatives < 1 multiply across steps — early inputs lose influence.")
+print(f"\nEarly inputs have less influence: this is the vanishing gradient problem.")
+print(f"At each step back, tanh slopes below 1 shrink the gradient again.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -182,6 +190,7 @@ class LSTMCell:
     ) -> tuple[list[float], list[float]]:
         """Single LSTM step: forget→input→cell→output gates → (h_t, c_t)."""
         combined = x + h_prev
+        # Each gate is self._gate(combined, its W, its b, sigmoid or tanh)
         # TODO: forget gate f_t with sigmoid
         f_t = ____
         # TODO: input gate i_t with sigmoid
@@ -213,7 +222,7 @@ for t, h in enumerate(lstm_states):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Bidirectional LSTM for sentiment
+# TASK 4: Bidirectional LSTM
 # ══════════════════════════════════════════════════════════════════════
 
 
@@ -229,7 +238,7 @@ class BiLSTM:
         """Concatenate [forward; backward] hidden states."""
         # TODO: forward pass through forward_lstm
         fwd_states = ____
-        # TODO: backward pass on reversed sequence, then re-reverse output
+        # TODO: run backward_lstm on sequence[::-1], then reverse its output
         bwd_states = ____
         # TODO: concatenate f+b at each time step
         return ____
@@ -239,26 +248,46 @@ bilstm = BiLSTM(input_dim, hidden_dim)
 bi_states = bilstm.forward_sequence(demo_seq)
 print(f"\nBiLSTM output dim: {len(bi_states[0])} (2×{hidden_dim})")
 print(f"Forward: left context | Backward: right context")
-print(f"Production: TrainingPipeline(feature_store, registry).fit(data)")
+print(f"To classify text, these states would feed a classifier, and all the")
+print(f"weights would be trained together. We stop at the forward pass here.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Compare RNN vs LSTM convergence
+# TASK 5: Compare RNN vs LSTM gradient flow
 # ══════════════════════════════════════════════════════════════════════
+
+# A new LSTM has forget-gate bias 1, so its forget gate starts near
+# sigmoid(1) = 0.73: some memory is lost at every step. Training can push the
+# gate towards 1. We copy that here by setting the bias to 5 (sigmoid(5) = 0.99).
+lstm_open = LSTMCell(input_dim, hidden_dim)
+lstm_open.b_f = [5.0] * hidden_dim
 
 rnn_grads = measure_gradient_flow(rnn, 50)
 lstm_grads = measure_gradient_flow(lstm, 50)
+open_grads = measure_gradient_flow(lstm_open, 50)
 
 print(f"\n--- Gradient Flow (seq_len=50) ---")
-print(f"{'t':<6} {'RNN':<14} {'LSTM'}")
+print(f"  {'t':<6} {'RNN':<14} {'LSTM (new)':<14} {'LSTM (gate near 1)'}")
 for t in [0, 10, 25, 40, 49]:
-    print(f"  {t:<6} {rnn_grads[t]:<14.6f} {lstm_grads[t]:.6f}")
+    print(f"  {t:<6} {rnn_grads[t]:<14.8f} {lstm_grads[t]:<14.8f} {open_grads[t]:.8f}")
 
 # TODO: instantiate ModelVisualizer
 viz = ____
 fig = viz.training_history(
-    metrics={"rnn_gradient": rnn_grads, "lstm_gradient": lstm_grads}
+    metrics={
+        "RNN": rnn_grads,
+        "LSTM (new)": lstm_grads,
+        "LSTM (gate near 1)": open_grads,
+    },
+    x_label="Position in the sequence",
+    y_label="Influence on the final output",
 )
-print(f"\nLSTM cell-state highway: forget-gate≈1 lets gradients pass unattenuated.")
+fig.update_layout(title="Influence of each input on the final output")
+fig.write_html("ex4_gradient_flow.html")
+print("\nChart saved: ex4_gradient_flow.html (open it in a browser)")
+print(f"\nEach model gets its own random sequence, so look at the overall pattern.")
+print(f"The new LSTM usually fades more slowly than the RNN, but it still fades.")
+print(f"With the forget gate near 1, early inputs keep far more influence:")
+print(f"the cell state carries them forward almost unchanged.")
 
 print("\n✓ Exercise 4 complete — RNN/LSTM cells, vanishing gradients, BiLSTM")

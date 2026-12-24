@@ -26,7 +26,6 @@ import tempfile
 
 import lightgbm as lgb
 import numpy as np
-import polars as pl
 from kailash.db.connection import ConnectionManager
 from kailash_ml import PreprocessingPipeline, ModelVisualizer
 from kailash_ml.interop import to_sklearn_input
@@ -57,6 +56,10 @@ setup_environment()
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 
+# future_default_indicator is known only AFTER a customer has defaulted, so a model
+# that sees it is reading the answer. This mistake is called leakage: drop it.
+credit = credit.drop("future_default_indicator")
+
 pipeline = PreprocessingPipeline()
 result = pipeline.setup(
     credit, target="default", seed=42, normalize=False, categorical_encoding="ordinal"
@@ -78,14 +81,9 @@ X_test, y_test, _ = to_sklearn_input(
 )
 feature_names = col_info["feature_columns"]
 
-# Cast string columns to Categorical so TrainingPipeline.train() can handle them
-# (the search API passes the raw DataFrame to train(), not the preprocessed one)
-string_cols = [
-    c
-    for c in credit.columns
-    if credit[c].dtype in (pl.Utf8, pl.String) and c != "customer_id"
-]
-credit = credit.with_columns([pl.col(c).cast(pl.Categorical) for c in string_cols])
+# Search on the training rows only. The test rows are kept for the check before
+# promotion, so they must not help to choose the settings.
+search_data = result.train_data
 
 # Build FeatureSchema for the search API (exclude customer_id — it's an entity ID, not a feature)
 schema = FeatureSchema(
@@ -202,7 +200,7 @@ async def run_search():
     search = HyperparameterSearch(pipeline=training_pipeline)
 
     search_result = await search.search(
-        data=credit,
+        data=search_data,
         schema=schema,
         base_model_spec=base_model_spec,
         search_space=search_space,
@@ -315,7 +313,7 @@ async def promote_model():
     print(f"Test AUC-ROC: {auc_roc:.4f}")
 
     # Quality gate: must exceed thresholds
-    min_auc_pr = 0.30  # Reasonable for 12% default rate
+    min_auc_pr = 0.30  # Random guessing would score about 0.13 here, the default rate
     if auc_pr >= min_auc_pr:
         promoted = await registry.promote_model(
             name="credit_default_lgbm",

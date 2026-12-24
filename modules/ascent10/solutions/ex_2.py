@@ -23,10 +23,12 @@ import os
 import pickle
 import tempfile
 import uuid
+import warnings
 from pathlib import Path
 
 import numpy as np
 import polars as pl
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, roc_auc_score
 
@@ -51,6 +53,10 @@ from shared.kailash_helpers import setup_environment
 
 setup_environment()
 
+# Each client takes only a few training steps per round, on purpose. This hides
+# scikit-learn's warning that training stopped early.
+warnings.filterwarnings("ignore", category=ConvergenceWarning)
+
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 1: Implement FedAvg with 3 virtual hospital clients
@@ -59,7 +65,8 @@ setup_environment()
 loader = ASCENTDataLoader()
 fraud_raw = loader.load("ascent04", "credit_card_fraud.parquet")
 
-# Sample 2000 rows for speed; keep class balance
+# Card transactions stand in for patient records here. Take 2,000 rows for speed,
+# with far more fraud (10%) than the full data has (0.5%).
 fraud_fraud = fraud_raw.filter(pl.col("is_fraud") == 1).head(200)
 fraud_legit = fraud_raw.filter(pl.col("is_fraud") == 0).head(1800)
 patients = pl.concat([fraud_fraud, fraud_legit]).sample(
@@ -72,10 +79,16 @@ print(f"Fraud rate: {patients['is_fraud'].mean():.4%}")
 
 feature_names = [c for c in patients.columns if c.startswith("v")] + ["amount"]
 X = patients.select(feature_names).to_numpy()
+# Give every feature mean 0 and standard deviation 1. Without this, amount is
+# hundreds of times larger than the rest, and the privacy noise in Task 2 swamps
+# the model. A real group of hospitals would have to agree on this scale without
+# sharing data.
+X = (X - X.mean(axis=0)) / X.std(axis=0)
 y = patients["is_fraud"].to_numpy()
 n = len(y)
 
-# Partition into 3 virtual clients (~1000 each, non-IID by amount)
+# Partition into 3 virtual clients (about 667 rows each). Sorting by amount makes
+# their data differ (non-IID).
 rng = np.random.default_rng(42)
 indices = np.argsort(patients["amount"].to_numpy())
 n_per_client = n // 3
@@ -92,9 +105,13 @@ for name, idx in client_indices.items():
     print(f"  {name}: {len(idx)} samples, target_rate={y[idx].mean():.4f}")
 
 
-def train_local_model(X_local: np.ndarray, y_local: np.ndarray) -> np.ndarray:
-    """Train a local logistic regression and return weight vector."""
-    model = LogisticRegression(max_iter=50, random_state=42)
+def train_local_model(
+    X_local: np.ndarray, y_local: np.ndarray, start_weights: np.ndarray
+) -> np.ndarray:
+    """Train for a few steps from start_weights and return the new weights."""
+    # warm_start=True makes fit() continue from the weights already in the model
+    model = LogisticRegression(max_iter=10, warm_start=True)
+    set_model_weights(model, start_weights)
     model.fit(X_local, y_local)
     # Return flattened weights (coef + intercept)
     return np.concatenate([model.coef_.flatten(), model.intercept_])
@@ -119,8 +136,8 @@ def fedavg(client_weights: list[tuple[np.ndarray, int]]) -> np.ndarray:
 def set_model_weights(model: LogisticRegression, weights: np.ndarray) -> None:
     """Set logistic regression weights from a flat vector."""
     n_features = len(weights) - 1
-    model.coef_ = weights[:n_features].reshape(1, -1)
-    model.intercept_ = weights[n_features:]
+    model.coef_ = weights[:n_features].reshape(1, -1).copy()
+    model.intercept_ = weights[n_features:].copy()
     model.classes_ = np.array([0, 1])
 
 
@@ -128,22 +145,12 @@ def set_model_weights(model: LogisticRegression, weights: np.ndarray) -> None:
 n_rounds = 3
 print(f"\n=== FedAvg Training ({n_rounds} rounds) ===")
 
-global_weights = None
+global_weights = np.zeros(len(feature_names) + 1)  # +1 for the intercept
 for round_num in range(1, n_rounds + 1):
     round_client_weights = []
     for name, (X_c, y_c) in client_data.items():
-        if global_weights is not None:
-            # Initialize local model with global weights
-            local_model = LogisticRegression(max_iter=50, random_state=42)
-            local_model.fit(X_c, y_c)
-            set_model_weights(local_model, global_weights)
-            # One more pass of local training
-            local_model.fit(X_c, y_c)
-            local_w = np.concatenate(
-                [local_model.coef_.flatten(), local_model.intercept_]
-            )
-        else:
-            local_w = train_local_model(X_c, y_c)
+        # Every client starts the round from the shared global weights
+        local_w = train_local_model(X_c, y_c, global_weights)
         round_client_weights.append((local_w, len(y_c)))
 
     global_weights = fedavg(round_client_weights)
@@ -165,6 +172,8 @@ print(f"\n  Centralized baseline: accuracy={cent_acc:.4f}, AUC={cent_auc:.4f}")
 print(
     f"  FedAvg gap: accuracy={abs(acc - cent_acc):.4f}, AUC={abs(auc - cent_auc):.4f}"
 )
+print("  These scores use the training rows, and this small sample is easy to")
+print("  separate. They do not show how the model would do on new data.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -187,24 +196,25 @@ def add_gaussian_noise(
 
     Noise ~ N(0, sigma^2 * S^2) where S is the sensitivity (clip norm).
     """
-    noise = np.random.normal(0, sigma * sensitivity, size=weights.shape)
+    noise = rng.normal(0, sigma * sensitivity, size=weights.shape)
     return weights + noise
 
 
 def moments_accountant(
     n_rounds: int,
     n_samples: int,
-    batch_size: int,
+    client_size: int,
     sigma: float,
     delta: float = 1e-5,
 ) -> float:
-    """Simple moments accountant for tracking privacy budget epsilon.
+    """Privacy budget epsilon for hiding whether one client took part.
 
-    Uses the basic composition theorem (advanced composition for tighter bounds).
-    epsilon = sqrt(2 * n_rounds * ln(1/delta)) / sigma + n_rounds / (2 * sigma^2)
+    One client's clipped update moves the average by at most q * S, where q is
+    its share of all rows. The noise has standard deviation sigma * S.
+    epsilon = sqrt(2 * n_rounds * ln(1/delta)) * q / sigma
+              + n_rounds * q^2 / (2 * sigma^2)
     """
-    q = batch_size / n_samples  # Sampling probability
-    # Advanced composition bound
+    q = client_size / n_samples  # One client's share of the average
     eps = np.sqrt(2 * n_rounds * np.log(1 / delta)) * (q / sigma)
     eps += n_rounds * q * q / (2 * sigma * sigma)
     return eps
@@ -216,40 +226,30 @@ def fedavg_dp(
     clip_norm: float,
     sigma: float,
 ) -> tuple[np.ndarray, float]:
-    """FedAvg with differential privacy (gradient clipping + Gaussian noise)."""
-    global_weights = None
+    """FedAvg with differential privacy (clipped updates + Gaussian noise)."""
+    global_weights = np.zeros(len(feature_names) + 1)
     total_samples = sum(len(y) for _, (_, y) in client_data.items())
 
     for round_num in range(1, n_rounds + 1):
         round_updates = []
         for name, (X_c, y_c) in client_data.items():
-            local_model = LogisticRegression(max_iter=50, random_state=42)
-            local_model.fit(X_c, y_c)
-            local_w = np.concatenate(
-                [local_model.coef_.flatten(), local_model.intercept_]
-            )
+            local_w = train_local_model(X_c, y_c, global_weights)
+            # Clip the change this client asks for, in every round
+            update = clip_gradients(local_w - global_weights, clip_norm)
+            round_updates.append((update, len(y_c)))
 
-            # Clip the update
-            if global_weights is not None:
-                update = local_w - global_weights
-                clipped_update = clip_gradients(update, clip_norm)
-                local_w = global_weights + clipped_update
-
-            round_updates.append((local_w, len(y_c)))
-
-        # Aggregate with FedAvg
-        aggregated = fedavg(round_updates)
-
-        # Add Gaussian noise to aggregated weights
-        aggregated = add_gaussian_noise(aggregated, clip_norm, sigma)
-        global_weights = aggregated
+        # Average the clipped updates, then add Gaussian noise
+        average_update = fedavg(round_updates)
+        global_weights = global_weights + add_gaussian_noise(
+            average_update, clip_norm, sigma
+        )
 
     # Compute privacy budget
     avg_client_size = total_samples // len(client_data)
     epsilon = moments_accountant(
         n_rounds=n_rounds,
         n_samples=total_samples,
-        batch_size=avg_client_size,
+        client_size=avg_client_size,
         sigma=sigma,
     )
 
@@ -258,8 +258,8 @@ def fedavg_dp(
 
 print(f"\n=== Differential Privacy Mechanism ===")
 print(f"Components:")
-print(f"  1. Gradient clipping: L2 norm bound = sensitivity S")
-print(f"  2. Gaussian noise: N(0, sigma^2 * S^2) added to aggregated weights")
+print(f"  1. Clipping: each client's update has an L2 norm of at most S")
+print(f"  2. Gaussian noise: N(0, sigma^2 * S^2) added to the average update")
 print(f"  3. Moments accountant: tracks cumulative epsilon across rounds")
 
 # Run DP-FedAvg
@@ -281,22 +281,26 @@ print(f"\n=== Privacy-Utility Trade-off ===")
 print(f"{'Sigma':<10} {'Epsilon':<12} {'Accuracy':<12} {'AUC':<12}")
 print("-" * 46)
 
-sigma_values = [0.5, 1.0, 2.0]
+sigma_values = [0.1, 0.5, 1.0, 2.0]
 results = []
+n_repeats = 20  # The noise is random, so average the scores of 20 runs
 for sigma in sigma_values:
-    w, eps = fedavg_dp(client_data, n_rounds=3, clip_norm=1.0, sigma=sigma)
-    m = LogisticRegression()
-    set_model_weights(m, w)
-    a = accuracy_score(y, m.predict(X))
-    au = roc_auc_score(y, m.predict_proba(X)[:, 1])
+    accs, aucs = [], []
+    for _ in range(n_repeats):
+        w, eps = fedavg_dp(client_data, n_rounds=3, clip_norm=1.0, sigma=sigma)
+        m = LogisticRegression()
+        set_model_weights(m, w)
+        accs.append(accuracy_score(y, m.predict(X)))
+        aucs.append(roc_auc_score(y, m.predict_proba(X)[:, 1]))
+    a, au = np.mean(accs), np.mean(aucs)
     results.append({"sigma": sigma, "epsilon": eps, "accuracy": a, "auc": au})
     print(f"{sigma:<10.1f} {eps:<12.4f} {a:<12.4f} {au:<12.4f}")
 
-# Map to approximate epsilon targets
 print(f"\nInterpretation:")
-print(f"  Low sigma (0.1) -> high epsilon (weak privacy, high utility)")
-print(f"  High sigma (5.0) -> low epsilon (strong privacy, lower utility)")
-print(f"  Target: epsilon <= 1.0 for meaningful differential privacy")
+print(f"  Low sigma (0.1) -> high epsilon: weak privacy, better scores")
+print(f"  High sigma (2.0) -> lower epsilon: stronger privacy, worse scores")
+print(f"  Many teams aim for epsilon of about 1 or less; no run here reaches it.")
+print(f"  With only 3 clients, hiding one of them takes a lot of noise.")
 print(f"  Centralized baseline: accuracy={cent_acc:.4f}, AUC={cent_auc:.4f}")
 
 
@@ -321,21 +325,21 @@ departments:
 roles:
   - id: aggregator
     name: "Federated Aggregator"
-    is_primary_for_unit: aggregation
+    heads: aggregation
 
   - id: client_a
     name: "Hospital A Training Agent"
-    is_primary_for_unit: hospital_a
+    heads: hospital_a
     agent: true
 
   - id: client_b
     name: "Hospital B Training Agent"
-    is_primary_for_unit: hospital_b
+    heads: hospital_b
     agent: true
 
   - id: client_c
     name: "Hospital C Training Agent"
-    is_primary_for_unit: hospital_c
+    heads: hospital_c
     agent: true
 
 clearances:
@@ -399,7 +403,7 @@ for client_id in ["client_a", "client_b", "client_c"]:
 
 # Verify cross-client inspection is blocked
 print(f"\n=== PACT Federated Governance ===")
-print(f"Each hospital is a PactGovernedAgent with isolated compartments.\n")
+print(f"Each hospital has its own department and its own PactGovernedAgent.\n")
 
 governed_clients = {}
 for client_id in ["client_a", "client_b", "client_c"]:
@@ -440,8 +444,11 @@ result = fed_engine.check_access(
 print(
     f"  Client B -> Client A data: {'ALLOW' if result.allowed else 'DENY'} ({result.reason})"
 )
+print("  The hospitals are separate departments with no sharing policy between them.")
+print("  That is why B is refused. Compartments matter only from SECRET upwards.")
 
-# Aggregator can access aggregated weights but not raw patient data
+# The aggregator reads its own aggregated weights. They are SECRET, and the
+# SUPERVISED posture stops at CONFIDENTIAL, so the server runs at DELEGATING.
 agg_item = KnowledgeItem(
     item_id="aggregated_model_weights",
     classification=ConfidentialityLevel.SECRET,
@@ -449,7 +456,7 @@ agg_item = KnowledgeItem(
     compartments=frozenset(["aggregated_weights"]),
 )
 result = fed_engine.check_access(
-    fed_roles["aggregator"], agg_item, TrustPosture.SUPERVISED
+    fed_roles["aggregator"], agg_item, TrustPosture.DELEGATING
 )
 print(f"  Aggregator -> aggregated weights: {'ALLOW' if result.allowed else 'DENY'}")
 
@@ -463,22 +470,26 @@ fed_file.unlink()
 
 async def deploy_federated():
     """Register and deploy the DP-federated model."""
-    conn = ConnectionManager("sqlite:///ascent10_federated.db")
+    conn = ConnectionManager("sqlite:///:memory:")
     await conn.initialize()
     try:
         registry = ModelRegistry(conn)
 
-        # Use the best DP-FedAvg model
+        # Use the sigma whose epsilon is closest to 1, then train once more
         best_result = min(results, key=lambda r: abs(r["epsilon"] - 1.0))
         best_sigma = best_result["sigma"]
         final_weights, final_eps = fedavg_dp(
-            client_data, n_rounds=5, clip_norm=1.0, sigma=best_sigma
+            client_data, n_rounds=3, clip_norm=1.0, sigma=best_sigma
         )
 
         # Serialize as a LogisticRegression model
         final_model = LogisticRegression()
         set_model_weights(final_model, final_weights)
         model_bytes = pickle.dumps(final_model)
+
+        # Score this model itself: its noise differs from the runs in Task 3
+        final_acc = accuracy_score(y, final_model.predict(X))
+        final_auc = roc_auc_score(y, final_model.predict_proba(X)[:, 1])
 
         signature = ModelSignature(
             input_schema=FeatureSchema(
@@ -495,9 +506,9 @@ async def deploy_federated():
             name="federated_fraud_dp",
             artifact=model_bytes,
             metrics=[
-                MetricSpec(name="accuracy", value=best_result["accuracy"]),
-                MetricSpec(name="auc", value=best_result["auc"]),
-                MetricSpec(name="dp_epsilon", value=best_result["epsilon"]),
+                MetricSpec(name="accuracy", value=final_acc),
+                MetricSpec(name="auc", value=final_auc),
+                MetricSpec(name="dp_epsilon", value=final_eps),
                 MetricSpec(name="dp_sigma", value=best_sigma),
             ],
             signature=signature,
@@ -505,8 +516,8 @@ async def deploy_federated():
 
         print(f"\n=== Federated Model Deployed ===")
         print(f"Model: {model_version.name} v{model_version.version}")
-        print(f"DP epsilon: {best_result['epsilon']:.4f} (sigma={best_sigma})")
-        print(f"Accuracy: {best_result['accuracy']:.4f}, AUC: {best_result['auc']:.4f}")
+        print(f"DP epsilon: {final_eps:.4f} (sigma={best_sigma})")
+        print(f"Accuracy: {final_acc:.4f}, AUC: {final_auc:.4f}")
 
         # Deploy via InferenceServer
         server = InferenceServer(registry, cache_size=5)
@@ -522,27 +533,28 @@ async def deploy_federated():
         print(f"Inference time: {test_result.inference_time_ms:.1f}ms")
 
         # DriftMonitor for distribution shift
-        monitor = DriftMonitor(conn, psi_threshold=0.2)
-        ref_df = pl.DataFrame(X[:200], schema=feature_names)
+        # 29 features means 29 tests; a strict ks_threshold avoids false alarms
+        monitor = DriftMonitor(conn, psi_threshold=0.2, ks_threshold=0.001)
+        ref_df = pl.DataFrame(X[:1000], schema=feature_names)
         await monitor.set_reference_data(
             model_name="federated_fraud_dp",
             reference_data=ref_df,
             feature_columns=feature_names,
         )
 
-        # Simulate production traffic with slight distribution shift
-        shifted_data = X[:50].copy()
-        shifted_data[:, -1] *= 1.5  # Shift amount distribution
+        # Simulate new traffic in which amounts are higher
+        shifted_data = X[1000:].copy()
+        shifted_data[:, -1] += 1.0  # One standard deviation, since X is scaled
         shifted_df = pl.DataFrame(shifted_data, schema=feature_names)
         drift_report = await monitor.check_drift("federated_fraud_dp", shifted_df)
 
         print(f"\n=== DriftMonitor ===")
         print(f"Features monitored: {len(feature_names)}")
-        print(f"PSI threshold: 0.2")
+        print(f"Flagged when PSI > 0.2 or the KS p-value < 0.001")
         print(f"Drift detected: {drift_report.overall_drift_detected}")
         if drift_report.feature_results:
             for feat_result in drift_report.feature_results:
-                flag = " [DRIFT]" if feat_result.psi > 0.2 else ""
+                flag = " [DRIFT]" if feat_result.drift_detected else ""
                 print(f"  {feat_result.feature_name}: PSI={feat_result.psi:.4f}{flag}")
 
         return server

@@ -6,7 +6,7 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Combine data from multiple tables using Polars joins, then
 #   aggregate the enriched dataset to produce a district-level summary
-#   that incorporates spatial context (MRT proximity, school density).
+#   that adds location features (MRT station spacing, number of schools).
 #
 # TASKS:
 #   1. Inspect HDB, MRT, and school datasets independently
@@ -28,7 +28,9 @@ loader = ASCENTDataLoader()
 hdb = loader.load("ascent01", "hdb_resale.parquet")
 
 # Auxiliary datasets for spatial enrichment
-# These contain pre-computed proximity data keyed on town name
+# One row per MRT station and one row per school, each labelled with its town.
+# distance_to_mrt_km is the distance from a station to the next nearest station
+# (nearest_mrt). It is not the distance from a flat to a station.
 mrt_stations = loader.load("ascent_assessment", "mrt_stations.parquet")
 schools = loader.load("ascent_assessment", "schools.parquet")
 
@@ -88,11 +90,21 @@ if unmatched:
 # how="left"  → keep all HDB rows regardless of match
 # on="town"   → match rows where hdb.town == mrt_stations.town
 #
-# .select() on the right table prevents duplicate columns and limits
-# which columns are brought across.
+# A town can have several stations. Joining that table as it is would repeat
+# every flat once per station (150,750 rows would become 567,223) and count each
+# sale several times. So first reduce it to ONE row per town: sort the stations
+# by distance, then keep the first (smallest) one in each town.
+mrt_by_town = (
+    mrt_stations.sort("distance_to_mrt_km")
+    .group_by("town")
+    .agg(
+        pl.col("nearest_mrt").first(),
+        pl.col("distance_to_mrt_km").first(),
+    )
+)
 
 hdb_enriched = hdb.join(
-    mrt_stations.select("town", "nearest_mrt", "distance_to_mrt_km"),
+    mrt_by_town,
     on="town",
     how="left",
 )
@@ -119,6 +131,7 @@ hdb_enriched = hdb_enriched.with_columns(
 
 print(f"\n=== After Enrichment ===")
 print(f"Shape: {hdb_enriched.shape}")
+print(f"Same number of rows as before? {hdb_enriched.height == hdb.height}")
 print(f"New columns: {[c for c in hdb_enriched.columns if c not in hdb.columns]}")
 print(
     hdb_enriched.select(
@@ -186,15 +199,17 @@ print(
     ).head(10)
 )
 
-# Which towns are closest to an MRT station?
-print(f"\n=== Towns Closest to MRT ===")
+# Which towns have MRT stations closest together?
+print(f"\n=== Towns With the Closest MRT Stations ===")
 print(
-    district_summary.sort("distance_to_mrt_km")
+    # nulls_last=True puts the towns without a distance at the end, not at the top
+    district_summary.sort("distance_to_mrt_km", nulls_last=True)
     .select("town", "nearest_mrt", "distance_to_mrt_km", "median_price")
     .head(10)
 )
 
-# Does MRT proximity correlate with price?
+# Is station spacing or the number of schools linked to price?
+# Towns with no MRT match have a NULL distance, so they are left out of the first one.
 corr_mrt_price = district_summary.select(
     pl.corr("distance_to_mrt_km", "median_price")
 ).item()
@@ -205,7 +220,7 @@ print(f"\nCorrelation: MRT distance ↔ median price: {corr_mrt_price:.3f}")
 print(f"Correlation: school count ↔ median price:  {corr_school_price:.3f}")
 print("(Positive school_count corr = more schools → higher price)")
 print(
-    "(Positive MRT distance corr = farther from MRT → higher price, negative = closer → higher price)"
+    "(Positive MRT distance corr = stations farther apart → higher price, negative = closer together → higher price)"
 )
 
 print("\n✓ Exercise 4 complete — joins and multi-table aggregation")

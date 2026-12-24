@@ -36,6 +36,12 @@ from shared import ASCENTDataLoader
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
+
 # TODO: Instantiate PreprocessingPipeline and call setup() with credit,
 #       target="default", seed=42, normalize=False, categorical_encoding="ordinal"
 pipeline = ____
@@ -53,7 +59,7 @@ X_test, y_test, _ = to_sklearn_input(
 )
 feature_names = col_info["feature_columns"]
 
-# Train best model from Exercise 1
+# Train a LightGBM model like the one in Exercise 2, with extra weight on defaults
 # TODO: Build LGBMClassifier with n_estimators=500, learning_rate=0.1, max_depth=6,
 #       scale_pos_weight=(1 - y_train.mean()) / y_train.mean(),
 #       random_state=42, verbose=-1
@@ -83,17 +89,21 @@ else:
 
 print(f"\n=== SHAP Values ===")
 print(f"Shape: {shap_vals.shape} (samples × features)")
-print(f"Expected value (base rate): {explainer.expected_value}")
+print(f"Expected value (average raw score, not a probability): {explainer.expected_value}")
 
-# Verify additivity: sum of SHAP values + expected = model output
+# Verify additivity: sum of SHAP values + expected value = the model's raw score
 sample_idx = 0
 shap_sum = shap_vals[sample_idx].sum() + (
     explainer.expected_value[1]
     if isinstance(explainer.expected_value, list)
     else explainer.expected_value
 )
-model_output = model.predict_proba(X_test[sample_idx : sample_idx + 1])[:, 1][0]
-print(f"Sample 0: SHAP sum = {shap_sum:.4f}, model output = {model_output:.4f}")
+# For this model SHAP explains the RAW score (log-odds: any number, plus or minus),
+# not the probability, so we compare it with the raw score
+model_output = model.predict_proba(
+    X_test[sample_idx : sample_idx + 1], raw_score=True
+)[0]
+print(f"Sample 0: SHAP sum = {shap_sum:.4f}, model raw score = {model_output:.4f}")
 print(
     f"  Additivity check: {'✓ PASS' if abs(shap_sum - model_output) < 0.01 else '✗ FAIL'}"
 )
@@ -114,16 +124,17 @@ importance_ranking = sorted(
 
 print(f"\n=== Global Feature Importance (SHAP) ===")
 for name, imp in importance_ranking[:15]:
-    bar = "█" * int(imp * 200)
+    bar = "█" * int(imp * 40)
     print(f"  {name:<30} {imp:.4f} {bar}")
 
-# Visualise with ModelVisualizer
+# Visualise with ModelVisualizer. This chart shows LightGBM's OWN importance (how
+# often it splits on each feature), not SHAP. Compare its order with the list above.
 viz = ModelVisualizer()
 # TODO: Build viz.feature_importance(model, feature_names, top_n=15)
 fig = ____
-fig.update_layout(title="SHAP Feature Importance: Credit Default Prediction")
-fig.write_html("ex3_shap_importance.html")
-print("Saved: ex3_shap_importance.html")
+fig.update_layout(title="LightGBM Feature Importance (number of splits)")
+fig.write_html("ex4_lightgbm_importance.html")
+print("Saved: ex4_lightgbm_importance.html")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -147,7 +158,7 @@ for feat in top_features:
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Interaction effects
+# TASK 3 (continued): Interaction effects
 # ══════════════════════════════════════════════════════════════════════
 
 # SHAP interaction values (O(TL²D²) — more expensive)
@@ -175,7 +186,7 @@ for f1, f2, strength in interaction_strengths[:10]:
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4 (LIME): Model-agnostic local linear approximations
+# TASK 4: LIME — model-agnostic local linear approximations
 # ══════════════════════════════════════════════════════════════════════
 # LIME generates perturbed samples around x, weights by proximity, and
 # fits a sparse linear model. Coefficients = local feature importances.
@@ -209,7 +220,8 @@ try:
 
 except ImportError:
     print("\n=== LIME (lime not installed) ===")
-    print("Install with: pip install lime")
+    print("The LIME step was skipped, because the lime package is not installed.")
+    print("To do it: run  uv pip install lime  and then run this file again.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -241,7 +253,7 @@ for label, idx in [("Highest Risk", high_risk_idx), ("Lowest Risk", low_risk_idx
 # ══════════════════════════════════════════════════════════════════════
 
 # Check if protected attributes are in the features
-protected_candidates = ["age", "gender", "ethnicity", "marital_status"]
+protected_candidates = ["age", "gender", "race", "nationality", "marital_status"]
 protected_in_model = [f for f in protected_candidates if f in feature_names]
 
 if protected_in_model:

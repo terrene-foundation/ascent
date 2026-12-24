@@ -2,129 +2,120 @@
 # SPDX-License-Identifier: Apache-2.0
 """
 # ════════════════════════════════════════════════════════════════════════
-# ASCENT04 — Exercise 8: M4 Capstone — Unsupervised + DL Pipeline
+# ASCENT04 — Exercise 8: M4 Capstone — Put a Model into Service
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Deploy the ONNX model from Exercise 7 via InferenceServer,
-#   expose through Nexus (API + CLI + MCP simultaneously). Use
-#   ModelSignature for input validation.
+# OBJECTIVE: Train a small credit model, register it, serve predictions with
+#   InferenceServer, and offer them through Nexus as a web API and as a tool
+#   for AI agents. The model's signature checks the inputs.
 #
 # TASKS:
-#   1. Register ONNX model in ModelRegistry
-#   2. Configure InferenceServer with ModelSignature
+#   1. Train a small model with TrainingPipeline, which also registers it
+#   2. Configure InferenceServer
 #   3. Test inference through InferenceServer
-#   4. Register with Nexus for multi-channel deployment
-#   5. Test predictions through Nexus session
+#   4. Register a prediction handler with Nexus
+#   5. Test the handler
 #   6. Access control discussion (primes PACT in M6)
+#
+# WHY NOT THE CNN FROM EXERCISE 7? InferenceServer in this version of kailash-ml
+#   takes one row of numbers at a time. The CNN needs a whole image, so it would
+#   need its own server. Here we serve a model that fits.
 # ════════════════════════════════════════════════════════════════════════
 """
-from __future__ import annotations
-
+# (There is no "from __future__ import annotations" in this file, because Nexus
+#  reads the real types, such as float, from the handler function in Task 4.)
 import asyncio
-from pathlib import Path
 
 import numpy as np
 import polars as pl
 from kailash.db.connection import ConnectionManager
-from kailash_ml.engines.model_registry import ModelRegistry
 from kailash_ml.engines.inference_server import InferenceServer
-from kailash_ml.types import FeatureSchema, FeatureField, ModelSignature
+from kailash_ml.engines.model_registry import ModelRegistry
+from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec, TrainingPipeline
+from kailash_ml.types import FeatureField, FeatureSchema
+from nexus import Nexus
 
+from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
 
 
-# ══════════════════════════════════════════════════════════════════════
-# TASK 1: Register ONNX model in ModelRegistry
-# ══════════════════════════════════════════════════════════════════════
+# ── Data Loading ──────────────────────────────────────────────────────
+
+loader = ASCENTDataLoader()
+credit = loader.load("ascent03", "sg_credit_scoring.parquet")
+
+MODEL_NAME = "credit_default_small"
+FEATURES = [
+    "age",
+    "credit_utilization",
+    "payment_history_score",
+    "debt_to_income",
+    "num_late_payments",
+]
+
+# The five inputs as decimal numbers, and the column to predict
+model_data = credit.select(pl.col(FEATURES).cast(pl.Float64), "default")
+print(f"=== Credit Data ===")
+print(f"Rows: {model_data.height:,}, inputs: {len(FEATURES)}")
 
 
-async def register_onnx_model():
+# ══════════════════════════════════════════════════════════════════════
+# TASK 1: Train a small model and register it
+# ══════════════════════════════════════════════════════════════════════
+
+# TrainingPipeline keeps 20% of the rows for testing, trains the model on the rest,
+# scores it on the test rows, and saves it in the ModelRegistry.
+async def train_and_register():
     conn = ConnectionManager("sqlite:///ascent04_deployment.db")
     await conn.initialize()
 
     registry = ModelRegistry(conn)
+    pipeline = TrainingPipeline(feature_store=None, registry=registry)
 
-    # Load ONNX model bytes, or train a small sklearn model as fallback
-    import pickle
-    from sklearn.dummy import DummyClassifier
+    # The schema says which inputs the model needs. It becomes part of the model's
+    # signature, and InferenceServer uses that to reject requests with missing inputs.
+    schema = FeatureSchema(
+        name="credit_input",
+        features=[FeatureField(name=f, dtype="float64") for f in FEATURES],
+        entity_id_column="customer_id",
+    )
 
-    onnx_path = Path("medical_cnn.onnx")
-    _use_dummy = not onnx_path.exists()
-    if not _use_dummy:
-        model_bytes = onnx_path.read_bytes()
-    else:
-        # Train a small dummy model so InferenceServer can load valid bytes
-        dummy = DummyClassifier(strategy="prior")
-        dummy.fit(np.zeros((10, 5)), np.array([0] * 8 + [1] * 2))
-        model_bytes = pickle.dumps(dummy)
-        print(
-            "⚠ ONNX model not found — using dummy sklearn model. Run Exercise 7 first."
-        )
-
-    # Define model signature — adapts to dummy model when ONNX is unavailable
-    if _use_dummy:
-        input_features = [
-            FeatureField(name=f"feat_{i}", dtype="float32") for i in range(5)
-        ]
-    else:
-        input_features = [
-            FeatureField(
-                name="image",
-                dtype="float32",
-                description="Grayscale image tensor (1, 64, 64)",
-            ),
-        ]
-
-    signature = ModelSignature(
-        input_schema=FeatureSchema(
-            name="medical_image_input",
-            features=input_features,
-            entity_id_column="patient_id",
+    training = await pipeline.train(
+        data=model_data,
+        schema=schema,
+        model_spec=ModelSpec(
+            model_class="lightgbm.LGBMClassifier",
+            hyperparameters={"n_estimators": 100, "random_state": 42, "verbose": -1},
+            framework="lightgbm",
         ),
-        output_columns=[
-            "condition_a",
-            "condition_b",
-            "condition_c",
-            "condition_d",
-            "condition_e",
-        ],
-        output_dtypes=["float32"] * 5,
-        model_type="classifier",
+        eval_spec=EvalSpec(metrics=["auc"], split_strategy="holdout", test_size=0.2),
+        experiment_name=MODEL_NAME,
     )
+    test_auc = training.metrics["auc"]
+    model_version = training.model_version
+    print(f"AUC-ROC on test data: {test_auc:.4f}")
 
-    # Register
-    from kailash_ml.types import MetricSpec
-
-    model_version = await registry.register_model(
-        name="medical_cnn_v1",
-        artifact=model_bytes,
-        metrics=[
-            MetricSpec(name="auc_condition_a", value=0.75),
-            MetricSpec(name="auc_condition_b", value=0.72),
-        ],
-        signature=signature,
-    )
-
-    print(f"=== Model Registered ===")
+    print(f"\n=== Model Registered ===")
     print(f"Name: {model_version.name}")
     print(f"Version: {model_version.version}")
     print(f"Stage: {model_version.stage}")
+    # The registry also tries to convert the model to ONNX, the format from Exercise 7
     print(f"ONNX status: {model_version.onnx_status}")
 
     # Promote to production
     model_version = await registry.promote_model(
-        name="medical_cnn_v1",
+        name=MODEL_NAME,
         version=model_version.version,
         target_stage="production",
-        reason="Passed quality gates for ASCENT04 deployment exercise",
+        reason=f"ASCENT04 deployment exercise, test AUC-ROC={test_auc:.4f}",
     )
     print(f"Promoted to: {model_version.stage}")
 
-    return conn, registry, signature, _use_dummy
+    return conn, registry
 
 
-conn, registry, signature, USE_DUMMY_MODEL = asyncio.run(register_onnx_model())
+conn, registry = asyncio.run(train_and_register())
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -135,16 +126,14 @@ conn, registry, signature, USE_DUMMY_MODEL = asyncio.run(register_onnx_model())
 async def setup_inference():
     server = InferenceServer(registry, cache_size=5)
 
-    # Warm the cache with our model (may fail for non-pickle-compatible artifacts)
-    try:
-        await server.warm_cache(["medical_cnn_v1"])
-    except Exception as exc:
-        print(f"⚠ Cache warming skipped: {exc}")
+    # Load the model now, so the first request does not have to wait for it
+    await server.warm_cache([MODEL_NAME])
 
     # Check model info
-    info = await server.get_model_info("medical_cnn_v1")
+    info = await server.get_model_info(MODEL_NAME)
     print(f"\n=== InferenceServer ===")
-    print(f"Model info: {info}")
+    print(f"Model: {info['name']}, stage: {info['stage']}")
+    print(f"Inputs: {[f['name'] for f in info['signature']['input_schema']['features']]}")
 
     return server
 
@@ -156,57 +145,40 @@ server = asyncio.run(setup_inference())
 # TASK 3: Test inference
 # ══════════════════════════════════════════════════════════════════════
 
+# Eleven customers as dicts such as {"age": 41.0, ...}, the form of a request
+test_rows = model_data.select(FEATURES).sample(n=11, seed=1).to_dicts()
+
 
 async def test_inference():
     # Single prediction
-    rng = np.random.default_rng(42)
-    if USE_DUMMY_MODEL:
-        sample_features = {f"feat_{i}": float(rng.standard_normal()) for i in range(5)}
-        sample_features["patient_id"] = "patient_001"
-    else:
-        sample_features = {
-            "image": rng.standard_normal((1, 64, 64)).tolist(),
-            "patient_id": "patient_001",
-        }
-
     result = await server.predict(
-        model_name="medical_cnn_v1",
-        features=sample_features,
+        model_name=MODEL_NAME,
+        features=test_rows[0],
     )
 
     print(f"\n=== Single Prediction ===")
-    print(f"Prediction: {result.prediction}")
-    print(f"Probabilities: {result.probabilities}")
+    print(f"Input: {test_rows[0]}")
+    print(f"Prediction: {result.prediction} (1 = default, 0 = no default)")
+    print(f"Probabilities [no default, default]: {result.probabilities}")
     print(f"Model: {result.model_name} v{result.model_version}")
     print(f"Inference time: {result.inference_time_ms:.2f}ms")
     print(f"Inference path: {result.inference_path}")
 
     # Batch prediction
-    if USE_DUMMY_MODEL:
-        batch = [
-            {
-                **{f"feat_{j}": float(rng.standard_normal()) for j in range(5)},
-                "patient_id": f"patient_{i:03d}",
-            }
-            for i in range(10)
-        ]
-    else:
-        batch = [
-            {
-                "image": rng.standard_normal((1, 64, 64)).tolist(),
-                "patient_id": f"patient_{i:03d}",
-            }
-            for i in range(10)
-        ]
-
     batch_results = await server.predict_batch(
-        model_name="medical_cnn_v1",
-        records=batch,
+        model_name=MODEL_NAME,
+        records=test_rows[1:],
     )
 
     print(f"\n=== Batch Prediction ({len(batch_results)} samples) ===")
     avg_time = np.mean([r.inference_time_ms for r in batch_results])
     print(f"Average inference time: {avg_time:.2f}ms")
+
+    # The signature protects the model: a request with a missing input is refused
+    try:
+        await server.predict(model_name=MODEL_NAME, features={"age": 41.0})
+    except ValueError as exc:
+        print(f"\nRequest with missing inputs refused: {exc}")
 
     return result, batch_results
 
@@ -215,78 +187,66 @@ single_result, batch_results = asyncio.run(test_inference())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Register with Nexus for multi-channel deployment
+# TASK 4: Register a prediction handler with Nexus
+# ══════════════════════════════════════════════════════════════════════
+# A handler is an ordinary function that Nexus offers to the outside world.
+# You register it once, and Nexus makes it available in several ways.
+
+app = Nexus()
+
+
+@app.handler("predict_credit_default", description="Predict credit default risk")
+async def predict_credit_default(
+    age: float,
+    credit_utilization: float,
+    payment_history_score: float,
+    debt_to_income: float,
+    num_late_payments: float,
+) -> dict:
+    features = {
+        "age": age,
+        "credit_utilization": credit_utilization,
+        "payment_history_score": payment_history_score,
+        "debt_to_income": debt_to_income,
+        "num_late_payments": num_late_payments,
+    }
+    result = await server.predict(model_name=MODEL_NAME, features=features)
+    return {"prediction": result.prediction, "probabilities": result.probabilities}
+
+
+print(f"\n=== Nexus ===")
+print("When app.start() runs, the handler can be reached as:")
+print("  - Web API:  POST /workflows/predict_credit_default/execute")
+print("  - CLI:      python -m nexus.cli run predict_credit_default --param age=35 ...")
+print("  - MCP tool: workflow_predict_credit_default (for AI agents)")
+print("(We do not start the server here, because it would keep running.)")
+
+# A session keeps track of one user's conversation across these channels
+session = app.create_session()
+print(f"\nNexus session created: {session}")
+
+
+# ══════════════════════════════════════════════════════════════════════
+# TASK 5: Test the handler
 # ══════════════════════════════════════════════════════════════════════
 
 
-async def deploy_nexus():
-    """Deploy via Nexus — API + CLI + MCP from a single registration."""
-    from nexus import Nexus
+async def test_handler():
+    """Call the same function that Nexus calls when a request comes in."""
+    answer = await predict_credit_default(**test_rows[0])
 
-    app = Nexus()
+    print(f"\n=== Handler Test ===")
+    print(f"Answer: {answer}")
+    print(f"Same as Task 3: {answer['prediction'] == single_result.prediction}")
 
-    # Register inference endpoints with Nexus
-    try:
-        server.register_endpoints(app)
-    except (ImportError, ModuleNotFoundError):
-        print("⚠ kailash_nexus not installed — skipping endpoint auto-registration")
+    # Look up the scores stored with the model
+    metrics = await server.get_metrics(MODEL_NAME)
+    print(f"\nStored model metrics: {metrics}")
 
-    print(f"\n=== Nexus Multi-Channel Deployment ===")
-    print("Registered channels:")
-    print("  • REST API:  POST /predict/medical_cnn_v1")
-    print("  • CLI:       nexus predict medical_cnn_v1 --input data.json")
-    print("  • MCP Tool:  predict_medical_cnn_v1(features)")
-    print()
-    print("All three channels share:")
-    print("  - Same InferenceServer (model loaded once)")
-    print("  - Same ModelSignature (input validation)")
-    print("  - Same caching and batching")
-
-    # Create session for stateful interaction
-    session = app.create_session()
-    print(f"\nNexus session created: {session}")
-
-    return app, session
+    return answer
 
 
-app, session = asyncio.run(deploy_nexus())
-
-
-# ══════════════════════════════════════════════════════════════════════
-# TASK 5: Test through Nexus session
-# ══════════════════════════════════════════════════════════════════════
-
-
-async def test_nexus_prediction():
-    """Test prediction through Nexus unified session."""
-    rng = np.random.default_rng(99)
-    if USE_DUMMY_MODEL:
-        test_input = {
-            **{f"feat_{i}": float(rng.standard_normal()) for i in range(5)},
-            "patient_id": "patient_nexus_test",
-        }
-    else:
-        test_input = {
-            "image": rng.standard_normal((1, 64, 64)).tolist(),
-            "patient_id": "patient_nexus_test",
-        }
-
-    # Through InferenceServer (same result regardless of channel)
-    result = await server.predict("medical_cnn_v1", test_input)
-
-    print(f"\n=== Nexus Prediction Test ===")
-    print(f"Input: patient_nexus_test")
-    print(f"Output: {result.prediction}")
-    print(f"Inference path: {result.inference_path}")
-
-    # Performance metrics
-    metrics = await server.get_metrics("medical_cnn_v1")
-    print(f"\nServer metrics: {metrics}")
-
-    return result
-
-
-nexus_result = asyncio.run(test_nexus_prediction())
+handler_answer = asyncio.run(test_handler())
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -298,11 +258,11 @@ print(
 === Access Control: Who Can Access This API? ===
 
 Current state: NO access control. Anyone who can reach the server
-can call predict(). For a medical diagnosis model, this is dangerous.
+can call predict(). For a model used in credit decisions, this is dangerous.
 
 Questions to consider:
-1. Who should be able to request predictions? (doctors? nurses? billing?)
-2. What data classification level are medical images? (likely: Restricted)
+1. Who should be able to request predictions? (loan officers? marketing? the customer?)
+2. How sensitive is a customer's credit data? (likely: Restricted)
 3. Should predictions be logged for audit? (yes — regulatory requirement)
 4. What happens if the model is wrong? (liability, appeal mechanism)
 
@@ -312,11 +272,6 @@ In Module 6, you'll wrap this with PACT GovernanceEngine:
   - D/T/R addressing: Department/Team/Role-based access control
   - AuditChain: tamper-evident logging of every prediction
 
-The pattern:
-  from pact import GovernanceEngine, PactGovernedAgent
-  governed = PactGovernedAgent(agent, governance_context)
-  # Agent can predict, but governance limits what data it accesses
-
 This is NOT a compliance checkbox. This is competitive advantage:
 companies that can PROVE their AI is governed win regulated markets.
 """
@@ -325,7 +280,7 @@ companies that can PROVE their AI is governed win regulated markets.
 # Clean up
 asyncio.run(conn.close())
 
-print("✓ Exercise 8 complete — InferenceServer + Nexus multi-channel deployment")
+print("✓ Exercise 8 complete — InferenceServer + Nexus deployment")
 print(
     "  Module 4 complete: 8 exercises covering unsupervised ML, NLP, DL, and deployment"
 )

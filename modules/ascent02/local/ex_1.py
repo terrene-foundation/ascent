@@ -6,14 +6,14 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Apply Bayesian inference with conjugate priors, compute
 #   posteriors analytically, and compare credible vs confidence intervals.
-#   Visualise posteriors using ModelVisualizer.
+#   Compare the intervals in charts made with ModelVisualizer.
 #
 # TASKS:
 #   1. Compute MLE for HDB resale price parameters (Normal distribution)
-#   2. Specify conjugate priors (Normal-Normal for mean, Gamma for precision)
+#   2. Specify a conjugate prior for the mean (Normal-Normal, with σ treated as known)
 #   3. Derive and compute posterior distributions analytically
 #   4. Compare Bayesian credible intervals with bootstrap confidence intervals
-#   5. Visualise posteriors and bootstrap distributions using ModelVisualizer
+#   5. Compare the intervals and bootstrap results using ModelVisualizer
 #
 # THEORY:
 #   Normal-Normal conjugate: prior μ ~ N(μ₀, σ₀²), likelihood x ~ N(μ, σ²)
@@ -72,7 +72,7 @@ mle_se = np.sqrt(cramer_rao_bound)
 print(f"\n=== MLE Estimates ===")
 print(f"μ̂ = ${mle_mean:,.0f}")
 print(f"σ̂ = ${mle_std:,.0f}")
-print(f"Fisher information I(μ) = {fisher_info:.4f}")
+print(f"Fisher information I(μ) = {fisher_info:.3e}")
 print(f"Cramér-Rao lower bound: Var(μ̂) ≥ {cramer_rao_bound:.2f}")
 print(f"MLE standard error: ${mle_se:,.2f}")
 
@@ -167,7 +167,8 @@ boot_ci_upper = ____  # Hint: np.percentile(bootstrap_means, 97.5)
 
 # BCa confidence interval using scipy
 # TODO: Call stats.bootstrap with method="BCa" and confidence_level=0.95
-bca_result = ____  # Hint: stats.bootstrap((prices,), statistic=np.mean, n_resamples=n_bootstrap, confidence_level=0.95, method="BCa", random_state=42)
+# batch=100 works on 100 resamples at a time; all at once needs several GB of memory
+bca_result = ____  # Hint: stats.bootstrap((prices,), statistic=np.mean, n_resamples=n_bootstrap, batch=100, confidence_level=0.95, method="BCa", random_state=42)
 bca_ci_lower = bca_result.confidence_interval.low
 bca_ci_upper = bca_result.confidence_interval.high
 

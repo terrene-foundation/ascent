@@ -4,15 +4,15 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT06 — Exercise 6: Governed Agents
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Wrap a Kaizen agent with PactGovernedAgent. Define operating
-#   envelopes and demonstrate that agents cannot modify their own
-#   governance (frozen GovernanceContext).
+# OBJECTIVE: Check an agent's tool calls with PactGovernedAgent. Define an operating
+#   envelope, run one allowed and one blocked tool call, and show that an agent
+#   cannot modify its own governance (frozen GovernanceContext).
 #
 # TASKS:
 #   1. Create GovernanceEngine from a YAML organization
-#   2. Wrap an agent with PactGovernedAgent
-#   3. Test governance enforcement via verify_action
-#   4. Demonstrate frozen context and tool registration
+#   2. Create a PactGovernedAgent for the role
+#   3. Register tools, then test verify_action and execute_tool
+#   4. Demonstrate the frozen context
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from kailash.trust import ConfidentialityLevel
-from pact import GovernanceEngine, GovernanceContext, PactGovernedAgent
+from pact import GovernanceBlockedError, GovernanceEngine, PactGovernedAgent
 from pact import compile_org, load_org_yaml
 from pact.governance import RoleClearance, RoleEnvelope
 from kailash.trust.pact.config import (
@@ -61,7 +61,7 @@ teams:
 roles:
   - id: ml_agent
     name: "ML Analysis Agent"
-    is_primary_for_unit: data_science
+    heads: data_science
     agent: true
 
 clearances:
@@ -125,11 +125,10 @@ org_file.unlink()
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 2: Wrap agent with PactGovernedAgent
+# TASK 2: Create a PactGovernedAgent
 # ══════════════════════════════════════════════════════════════════════
 
-# PactGovernedAgent wraps the engine, NOT the base agent directly
-# It takes: engine, role_address, posture
+# It holds the engine and one role's address, and checks each tool call for them
 governed = PactGovernedAgent(
     engine=engine,
     role_address=agent_addr,
@@ -170,7 +169,6 @@ for action, description in test_cases:
 
 # Test tool execution through governed agent
 print(f"\n=== Tool Execution via PactGovernedAgent ===")
-print(f"Registered tools: {list(governed._registered_tools.keys())}")
 print(f"Unregistered tools are DEFAULT-DENY")
 print()
 print(f"PactGovernedAgent.execute_tool() flow:")
@@ -180,6 +178,33 @@ print(f"  3. If BLOCKED → raise GovernanceBlockedError")
 print(f"  4. If HELD → raise GovernanceHeldError")
 print(f"  5. If FLAGGED → log warning, proceed")
 print(f"  6. If AUTO_APPROVED → proceed silently")
+
+# Two practice tools. Each one adds its name to `ran` when it really runs.
+ran: list[str] = []
+
+
+def profile_data() -> str:
+    ran.append("profile_data")
+    return "practice profile: 3 columns, no missing values"
+
+
+def deploy_model() -> str:
+    ran.append("deploy_model")
+    return "deployed"
+
+
+# This call is allowed: the tool is registered and its action is in the envelope
+result = governed.execute_tool("profile_data", _tool_fn=profile_data)
+print(f"\nprofile_data returned: {result}")
+
+# This call is blocked, and it is blocked before deploy_model() can run
+try:
+    governed.execute_tool("deploy_model", _tool_fn=deploy_model)
+    print("ERROR: deploy_model should have been blocked!")
+except GovernanceBlockedError as e:
+    print(f"deploy_model blocked: {e}")
+
+print(f"Tools that really ran: {ran}")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -208,9 +233,7 @@ GovernanceContext is a frozen dataclass:
 
 WHY frozen?
   1. Agents cannot escalate their own privileges
-  2. Context is immutable proof of what was authorized
-  3. AuditChain can verify context was not tampered with
-  4. Monotonic tightening is guaranteed (child <= parent)
+  2. A context keeps saying what was allowed when it was made
 """
 )
 

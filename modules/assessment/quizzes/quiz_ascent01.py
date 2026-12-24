@@ -446,17 +446,17 @@ QUIZ = {
             "options": [
                 "A) confusion_matrix() should be called confusion_heatmap()",
                 "B) ModelVisualizer must be imported from kailash_ml.engines.model_visualizer",
-                "C) confusion_matrix() expects a 2D list of floats (list[list[float]]), not a Polars DataFrame — you must build the correlation matrix as a nested list first",
+                "C) confusion_matrix() is for classification results: it takes y_true and y_pred and has no matrix parameter. For correlations, compute the values first and draw them with a Plotly heatmap, as Exercise 6 does",
                 "D) labels must be a Polars Series, not a Python list",
             ],
             "answer": "C",
             "explanation": (
-                "ModelVisualizer.confusion_matrix() accepts a plain Python 2D list as the matrix argument. "
-                "In Exercise 6, the correlation values are computed with a nested loop using .pearson_corr() "
-                "and assembled into a list[list[float]] before being passed to the visualiser. "
-                "Passing the raw DataFrame causes a TypeError because the method cannot iterate the Polars structure."
+                "ModelVisualizer.confusion_matrix(y_true, y_pred, labels) counts how often each predicted "
+                "class met each true class. Python raises TypeError because there is no parameter called matrix. "
+                "In Exercise 6, the correlations are computed with pl.corr() in a nested loop, "
+                "collected in a list[list[float]] and passed to go.Heatmap(z=...)."
             ),
-            "learning_outcome": "Pass correctly typed arguments to ModelVisualizer methods",
+            "learning_outcome": "Tell a confusion matrix from a correlation heatmap and choose the right chart",
         },
         {
             "id": "1.6.2",
@@ -464,25 +464,24 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "intermediate",
             "question": (
-                "Exercise 6 uses viz.feature_importance() to create a bar chart of median HDB "
-                "price by town even though no ML model is involved. A student asks: "
-                "why use feature_importance() for a bar chart instead of a generic chart library? "
-                "And what is the correct argument type for the importance_dict parameter?"
+                "Exercise 6 draws the median HDB price by town with px.bar(). A student wants to use "
+                "viz.feature_importance() instead, because it also draws bars. Why does this not work?"
             ),
             "options": [
-                "A) There is no good reason; you should use plotly.express.bar() directly for non-ML charts",
-                "B) importance_dict must be a Polars Series with a label index",
-                "C) feature_importance() is the only bar chart method; it requires a trained sklearn model as input",
-                "D) ModelVisualizer provides a consistent API across all EDA chart types — feature_importance() accepts any dict[str, float] mapping labels to values, not just ML feature importances",
+                "A) It works, but only when the towns are sorted by name first",
+                "B) feature_importance() can only show ten bars, and there are 26 towns",
+                "C) feature_importance() needs a Polars Series with the town names as its index",
+                "D) feature_importance(model, feature_names) reads the importances from a trained model. Median prices do not come from a model, so a general bar chart such as px.bar() is the right tool",
             ],
             "answer": "D",
             "explanation": (
-                "The Kailash course uses ModelVisualizer for all visualisation to keep the API surface consistent. "
-                "feature_importance() is a horizontal bar chart that accepts any dict[str, float]. "
-                "In Exercise 6 you pass {town_name: median_price} — the semantics are 'rank by value', "
-                "which works equally well for feature importances, prices, volumes, or any ranked metric."
+                "feature_importance() asks a trained model how much each input mattered, and draws the answer. "
+                "Without a model it has nothing to draw. "
+                "Plotly's px.bar() takes any table and the names of two columns, so it suits prices, volumes "
+                "and other summaries. ModelVisualizer has three general charts of its own: histogram(), "
+                "scatter() and box_plot()."
             ),
-            "learning_outcome": "Reuse ModelVisualizer methods beyond their original ML context",
+            "learning_outcome": "Choose between a model chart and a general chart",
         },
         {
             "id": "1.6.3",
@@ -498,19 +497,19 @@ QUIZ = {
                 "and explain what a positive r between price_per_sqm and year means for buyers."
             ),
             "options": [
-                "A) viz.scatter_plot(x_values=hdb['year'].to_list(), y_values=hdb['price_per_sqm'].drop_nulls().to_list(), x_label='Year', y_label='Price per sqm (S$)'); positive r means per-sqm prices rose over time independent of flat size",
-                "B) viz.scatter_plot(x_values=hdb['year'].to_list(), y_values=hdb['resale_price'].to_list()); a positive r means prices rose over time",
-                "C) viz.feature_distribution(values=hdb['price_per_sqm'].to_list(), feature_name='Price per sqm'); scatter_plot() only accepts pre-sampled arrays",
-                "D) viz.training_history(history={'price_per_sqm': hdb['price_per_sqm'].to_list()}); year must be the x_label not a value list",
+                "A) viz.scatter(hdb, x='year', y='price_per_sqm', title='Price per sqm by Year'); positive r means per-sqm prices rose over time independent of flat size",
+                "B) viz.scatter(hdb, x='year', y='resale_price'); a positive r means prices rose over time",
+                "C) viz.histogram(hdb, column='price_per_sqm'); scatter() only accepts pre-sampled arrays",
+                "D) viz.training_history({'price_per_sqm': hdb['price_per_sqm'].to_list()}); year must be the x_label not a value list",
             ],
             "answer": "A",
             "explanation": (
-                "scatter_plot() requires x_values and y_values as plain Python lists plus optional axis labels. "
-                "drop_nulls() removes any rows where price_per_sqm is null to avoid list alignment issues. "
+                "viz.scatter() takes a Polars DataFrame and the names of the columns for x and y. "
+                "It leaves out the rows in which one of the two values is null. "
                 "A positive Pearson r between year and price_per_sqm shows that even after normalising by flat size, "
                 "prices have risen — buyers pay more per square metre each year, independent of flat size inflation."
             ),
-            "learning_outcome": "Construct correct ModelVisualizer scatter_plot() call and interpret correlation direction",
+            "learning_outcome": "Construct correct ModelVisualizer scatter() call and interpret correlation direction",
         },
         # ── Lesson 7 & 8: DataExplorer, PreprocessingPipeline ─────────────
         {
@@ -701,7 +700,7 @@ QUIZ = {
                 "opened by the teaching assistant. What is wrong?"
             ),
             "code": (
-                "fig = viz.feature_distribution(values=prices, feature_name='Resale Price')\n"
+                "fig = viz.histogram(hdb, column='resale_price')\n"
                 "fig.show()  # Shows in Jupyter — but this is the local format exercise\n"
                 "# Missing: fig.write_html(...)"
             ),
