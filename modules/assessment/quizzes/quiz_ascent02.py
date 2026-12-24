@@ -25,17 +25,28 @@ QUIZ = {
                 "Why is it closer to the sample mean than to the prior mean, although n is only 20?"
             ),
             "options": [
-                "A) The prior is wrong; a correct prior would always equal the sample mean",
-                "B) Normal-Normal conjugacy always places the posterior mean exactly at the sample mean",
-                "C) The posterior mean weights each side by its precision. The data has n/σ² = 20/78,000², about 8.2 times the prior's 1/σ₀² = 1/50,000², so the data gets about 89% of the weight",
-                "D) The posterior mean is closer to the sample mean because the prior std is too small"
+                (
+                    "A) The prior mean is wrong by S$35,000, and the method moves a wrong prior onto the "
+                    "sample mean"
+                ),
+                (
+                    "B) The Normal-Normal method returns the sample mean, apart from a small rounding error"
+                ),
+                (
+                    "C) Each side is weighted by its precision, and the data's n/σ² is about 8 times the "
+                    "prior's 1/σ₀²"
+                ),
+                (
+                    "D) The prior's standard deviation is smaller than the sample's, so the prior gets less "
+                    "of the weight"
+                )
             ],
             "answer": "C",
             "explanation": (
-                "In Normal-Normal conjugacy, the posterior precision is 1/σ₀² + n/σ². "
-                "Here n/σ² = 3.29×10⁻⁹ and 1/σ₀² = 4×10⁻¹⁰. The data's share is 3.29 / 3.69 = 89%, "
-                "and 0.89 × 485,000 + 0.11 × 450,000 is about 481,200. "
-                "A smaller prior std would pull the result towards the prior, not away from it. "
+                "In Normal-Normal conjugacy, the posterior precision is 1/σ₀² + n/σ². Here n/σ² = "
+                "3.29×10⁻⁹ and 1/σ₀² = 4×10⁻¹⁰. So the data's precision is about 8.2 times the prior's. "
+                "The data's share is 3.29 / 3.69 = 89%, and 0.89 × 485,000 + 0.11 × 450,000 is about "
+                "481,200. A smaller prior std would pull the result towards the prior, not away from it. "
                 "With more flats the data's weight grows towards 100%. In Exercise 1, with 33,046 flats, "
                 "the posterior mean is almost equal to the MLE."
             ),
@@ -47,23 +58,37 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "advanced",
             "question": (
-                "Exercise 1 computes a 95% Bayesian credible interval [CI_low, CI_high] "
-                "and a 95% bootstrap confidence interval. A regulator asks: "
-                "'Does this mean there is a 95% probability the true mean lies in [CI_low, CI_high]?' "
-                "Answer correctly for the Bayesian interval and the bootstrap interval separately."
+                "Exercise 1 computes a 95% Bayesian credible interval [CI_low, CI_high] and a 95% "
+                "bootstrap confidence interval. A regulator asks: 'Does this mean there is a 95% "
+                "probability the true mean lies in [CI_low, CI_high]?' What is the right answer for each "
+                "interval?"
             ),
             "options": [
-                "A) Bayesian credible interval: yes, given the prior and data, there is 95% posterior probability the mean lies in the interval. Bootstrap confidence interval: no — it means 95% of such intervals constructed from repeated samples would contain the true mean; any single interval either does or does not contain it",
-                "B) Yes for both — both intervals have 95% probability of containing the true mean",
-                "C) Neither — only a full posterior distribution can make probability statements",
-                "D) Bootstrap interval: yes; Bayesian interval: no — the Bayesian interval depends on the prior which may be wrong"
+                (
+                    "A) Bayesian: yes, given the prior and the data. Bootstrap: no, the 95% describes the "
+                    "method"
+                ),
+                (
+                    "B) Bayesian: yes, given the prior and the data. Bootstrap: yes, it was built from the "
+                    "same data"
+                ),
+                (
+                    "C) Bayesian: no, only a full posterior gives a probability. Bootstrap: no, it has no "
+                    "posterior"
+                ),
+                (
+                    "D) Bayesian: no, because the prior may be wrong. Bootstrap: yes, because it uses only "
+                    "the data"
+                )
             ],
             "answer": "A",
             "explanation": (
-                "The frequentist confidence interval is a statement about the procedure, not a single interval. "
-                "The Bayesian credible interval is a statement about the parameter given the observed data and prior. "
-                "This distinction matters for regulatory communication: a 95% credible interval gives a direct "
-                "probability statement, which is what most stakeholders intuitively want."
+                "The frequentist confidence interval is a statement about the procedure, not a single "
+                "interval: 95% of the intervals built from repeated samples would contain the true mean. "
+                "Any one interval contains it or does not. The Bayesian credible interval is a statement "
+                "about the parameter given the observed data and prior. This distinction matters for "
+                "regulatory communication: a 95% credible interval gives a direct probability statement, "
+                "which is what most stakeholders intuitively want."
             ),
             "learning_outcome": "Correctly interpret Bayesian credible intervals vs frequentist confidence intervals",
         },
@@ -83,19 +108,31 @@ QUIZ = {
                 "should we ship the feature?' What do you advise and why?"
             ),
             "options": [
-                "A) No — the SRM (Sample Ratio Mismatch) indicates that the assignment or the data collection went wrong. The p-value of 0.0000067 is far below 0.01, so a true 50/50 split would almost never give these counts. Any observed lift may be a selection artifact, not a causal effect of the feature",
-                "B) Yes — a 2% lift is significant and the sample is large",
-                "C) Borderline — run the experiment for another week to get a balanced split",
-                "D) Yes — 10,420 and 9,780 are close enough, and the test is only a formality"
+                (
+                    "A) No. These counts are very unlikely under a true 50/50 split, so the lift may not come"
+                    " from the feature"
+                ),
+                (
+                    "B) Yes. With more than 20,000 users in the test, a lift of 2% is large enough to be "
+                    "significant"
+                ),
+                (
+                    "C) Not yet. Run the test for one more week, so that the two groups become equal in size"
+                ),
+                (
+                    "D) Yes. The split of 51.6% to 48.4% is close to 50/50, and the very low p-value confirms"
+                    " that it is correct"
+                )
             ],
             "answer": "A",
             "explanation": (
-                "χ² = (10,420 - 10,100)²/10,100 + (9,780 - 10,100)²/10,100 = 20.28. "
-                "The split of 51.6% to 48.4% looks harmless, but with 20,200 users it is "
-                "extremely unlikely under a true 50/50 assignment. "
-                "The groups may then differ in more than the feature, so the comparison is not valid. "
-                "Do not ship on this data. Find the cause first "
-                "(for example a bucketing bug, bot traffic in one arm, or lost log entries), then run the test again."
+                "χ² = (10,420 - 10,100)²/10,100 + (9,780 - 10,100)²/10,100 = 20.28. The split of 51.6% to"
+                " 48.4% looks harmless, but with 20,200 users it is extremely unlikely under a true 50/50"
+                " assignment: the p-value is far below 0.01. This is a sample ratio mismatch (SRM). It "
+                "shows that the assignment or the data collection went wrong. The groups may then differ "
+                "in more than the feature, so the comparison is not valid. More weeks do not repair a "
+                "faulty assignment. Do not ship on this data. Find the cause first (for example a "
+                "bucketing bug, bot traffic in one arm, or lost log entries), then run the test again."
             ),
             "learning_outcome": "Interpret SRM chi-square results and decide experiment validity",
         },
@@ -105,27 +142,38 @@ QUIZ = {
             "type": "process_doc",
             "difficulty": "advanced",
             "question": (
-                "An A/B test measures three metrics at once: conversion rate, "
-                "average order value (AOV), and revenue per user. All three are higher in the treatment group. "
-                "You use the Bonferroni correction from Exercise 3 with α=0.05, so the adjusted threshold is 0.0167. "
-                "Your p-values are: conversion=0.009, AOV=0.042, revenue=0.018. "
-                "Which metrics survive Bonferroni correction, and what conclusion do you draw "
-                "about the treatment's effect on overall business value?"
+                "An A/B test measures three metrics at once: conversion rate, average order value (AOV), "
+                "and revenue per user. All three are higher in the treatment group. You use the "
+                "Bonferroni correction from Exercise 3 with α=0.05, so the adjusted threshold is 0.0167. "
+                "Your p-values are: conversion=0.009, AOV=0.042, revenue=0.018. Which metrics survive "
+                "Bonferroni correction, and what can you conclude about the treatment?"
             ),
             "options": [
-                "A) All three survive; the treatment improves the full funnel",
-                "B) None survive; Bonferroni is too conservative for business decisions",
-                "C) Only conversion survives (0.009 < 0.0167); AOV (0.042) and revenue (0.018) fail the corrected threshold. There is reliable evidence that more people buy, but not that they spend more per order or that total revenue rises",
-                "D) AOV and revenue survive; conversion is the primary metric and must not be corrected"
+                (
+                    "A) All three, because each p-value is below 0.05. More people buy, they spend more, and "
+                    "revenue rises"
+                ),
+                (
+                    "B) None, because the three p-values together are above 0.0167. The test shows no effect "
+                    "of the treatment"
+                ),
+                (
+                    "C) Only conversion. More people buy, but there is no reliable evidence that they spend "
+                    "more"
+                ),
+                (
+                    "D) Conversion and revenue, because 0.018 is close to 0.0167. More people buy, and total "
+                    "revenue rises"
+                )
             ],
             "answer": "C",
             "explanation": (
-                "Bonferroni correction: α_adj = 0.05/3 = 0.0167. "
-                "Only conversion (0.009) is below 0.0167. "
-                "AOV (0.042) and revenue (0.018) both fail. "
-                "This does not prove that spending stays the same. It means that this test gives no "
-                "statistically reliable evidence of a change at the corrected threshold. "
-                "For now, the business case must rest on the conversion lift alone."
+                "Bonferroni correction: α_adj = 0.05/3 = 0.0167. Only conversion (0.009) is below 0.0167."
+                " AOV (0.042) and revenue (0.018) both fail. The threshold is fixed before the test, so a"
+                " value close to it does not count. This does not prove that spending stays the same. It "
+                "means that this test gives no statistically reliable evidence, at the corrected "
+                "threshold, that people spend more per order or that total revenue rises. For now, the "
+                "business case must rest on the conversion lift alone."
             ),
             "learning_outcome": "Apply Bonferroni correction across multiple metrics and interpret business impact",
         },
@@ -136,8 +184,8 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student implements bootstrap confidence intervals but every run gives "
-                "a different interval even with the same data. What is missing?"
+                "A student implements bootstrap confidence intervals but every run gives a different "
+                "interval even with the same data. What is the cause?"
             ),
             "code": (
                 "def bootstrap_ci(data, n_bootstrap=1000, ci=0.95):\n"
@@ -149,13 +197,13 @@ QUIZ = {
                 "    hi = np.percentile(boot_means, (1 + ci) / 2 * 100)\n"
                 "    return lo, hi\n"
                 "\n"
-                "ci = bootstrap_ci(revenue_data)  # no seed"
+                "ci = bootstrap_ci(revenue_data)"
             ),
             "options": [
-                "A) np.random.choice() should be np.random.sample()",
-                "B) percentile boundaries are computed incorrectly for 95% CI",
-                "C) replace=True should be replace=False for bootstrap",
-                "D) np.random.seed() or a Generator with a fixed seed is missing — without it, the random resampling differs each run, making results non-reproducible"
+                "A) np.random.choice() draws from a normal distribution and not from the data",
+                "B) The two percentile limits are wrong, so it is not a 95% interval",
+                "C) replace=True draws some values twice; a bootstrap needs replace=False",
+                "D) No random seed is fixed, so each run draws a different set of samples"
             ],
             "answer": "D",
             "explanation": (
@@ -180,20 +228,33 @@ QUIZ = {
                 "Which method should you report to regulators and why?"
             ),
             "options": [
-                "A) Percentile — it corrects for skewness automatically",
-                "B) Basic (pivotal) — it is the most conservative and protects against false positives",
-                "C) BCa — it corrects for both bias in the bootstrap estimate and skewness in the sampling distribution, so it is usually the most accurate of the three when the distribution is asymmetric",
-                "D) The mean of all three intervals — averaging reduces variance"
+                (
+                    "A) Percentile: it reads its limits from the distribution, so it corrects for the skew by"
+                    " itself"
+                ),
+                (
+                    "B) Basic (pivotal): it mirrors the percentile interval, so its long side points the "
+                    "right way"
+                ),
+                (
+                    "C) BCa: it corrects for bias and for skewness, so it is usually the most accurate of the"
+                    " three"
+                ),
+                (
+                    "D) The mean of all three intervals: the errors of the three methods cancel each other "
+                    "out"
+                )
             ],
             "answer": "C",
             "explanation": (
-                "The percentile interval reads its limits straight from the bootstrap distribution. "
-                "It makes no correction when that distribution is shifted or when the standard error "
-                "changes with the value of the statistic, and both are common with skewed data. "
-                "The BCa interval applies two corrections: the bias correction (z₀) adjusts for "
-                "the shift, and the acceleration (a) adjusts for the changing standard error. "
-                "The basic interval mirrors the percentile interval around the estimate, "
-                "so with skewed data its long side often points the wrong way."
+                "The percentile interval reads its limits straight from the bootstrap distribution. It "
+                "makes no correction when that distribution is shifted or when the standard error changes"
+                " with the value of the statistic, and both are common with skewed data. The BCa interval"
+                " applies two corrections: the bias correction (z₀) adjusts for the shift, and the "
+                "acceleration (a) adjusts for the changing standard error. The basic interval mirrors the"
+                " percentile interval around the estimate, so with skewed data its long side often points"
+                " the wrong way. So BCa is usually the most accurate of the three when the distribution "
+                "is skewed. The mean of three intervals makes no such correction."
             ),
             "learning_outcome": "Select the appropriate bootstrap CI method based on distribution shape",
         },
@@ -204,18 +265,20 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "You apply CUPED, as in Exercise 5, to another experiment. "
-                "The pre-experiment covariate X (pre-period revenue) "
-                "has correlation ρ = 0.68 with the post-period metric Y (revenue). "
-                "The unadjusted variance is Var(Y) = 12,400. "
-                "What is the variance of the CUPED-adjusted metric Y_adj, "
-                "and by approximately what factor does the confidence interval width shrink?"
+                "You apply CUPED, as in Exercise 5, to another experiment. The pre-experiment covariate X"
+                " (pre-period revenue) has correlation ρ = 0.68 with the post-period metric Y (revenue). "
+                "The unadjusted variance is Var(Y) = 12,400. What is the variance of the CUPED-adjusted "
+                "metric Y_adj, and by about how much does the confidence interval become narrower?"
             ),
             "options": [
-                "A) Var(Y_adj) = 12,400 × 0.68 = 8,432; CI width shrinks by 32%",
-                "B) CUPED does not reduce variance when ρ > 0.5; additional covariates are needed",
-                "C) Var(Y_adj) = 12,400 × (1 - 0.68) = 3,968; CI width shrinks by 68%",
-                "D) Var(Y_adj) = 12,400 × (1 - 0.68²) = 12,400 × 0.5376 = 6,666; the CI width is multiplied by √(1 - 0.68²) ≈ 0.733, a 26.7% reduction"
+                "A) Var(Y_adj) = 12,400 × 0.68 = 8,432; the interval becomes about 32% narrower",
+                "B) Var(Y_adj) = 12,400 × 0.68² = 5,734; the interval becomes about 32% narrower",
+                (
+                    "C) Var(Y_adj) = 12,400 × (1 - 0.68) = 3,968; the interval becomes about 68% narrower"
+                ),
+                (
+                    "D) Var(Y_adj) = 12,400 × (1 - 0.68²) = 6,666; the interval becomes about 27% narrower"
+                )
             ],
             "answer": "D",
             "explanation": (
@@ -234,16 +297,27 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "In Exercise 5, you use ExperimentTracker to log the CUPED run. "
-                "A colleague suggests logging only the unadjusted result 'because it is simpler'. "
-                "What information do you lose, "
-                "and how does the exercise record it?"
+                "In Exercise 5, you use ExperimentTracker to log the CUPED run. A colleague suggests "
+                "logging only the unadjusted result 'because it is simpler'. What do you lose, and how "
+                "can the tracker record it?"
             ),
             "options": [
-                "A) You lose the record of which pre-experiment covariate was used, its coefficient θ, the variance reduction and the adjusted lift. Inside 'async with tracker.run(...) as run:', run.log_params() stores the settings and run.log_metrics() stores the numbers",
-                "B) Nothing is lost; ExperimentTracker automatically applies CUPED when it detects a covariate",
-                "C) Nothing is lost if you call run.log_cuped(), which works out all of this from the unadjusted result",
-                "D) You lose only the p-value; ExperimentTracker cannot store numbers, so write it to a CSV file"
+                (
+                    "A) The covariate, θ and the adjusted lift; log_params() stores settings, log_metrics() "
+                    "stores numbers"
+                ),
+                (
+                    "B) Nothing; the tracker applies CUPED by itself as soon as it detects a covariate in the"
+                    " data"
+                ),
+                (
+                    "C) Nothing; run.log_cuped() can work out the adjusted result later from the unadjusted "
+                    "one"
+                ),
+                (
+                    "D) Only the adjusted p-value; the tracker stores settings but no numbers, so write it to"
+                    " a CSV file"
+                )
             ],
             "answer": "A",
             "explanation": (
@@ -263,25 +337,36 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "You repeat the DiD analysis of Exercise 6 for another cooling measure. "
-                "Before the policy date, prices in the treatment towns already rise much faster "
-                "than in the control towns. What does this mean for your DiD estimate, "
-                "and which robustness check from Exercise 6 can confirm the problem?"
+                "You repeat the DiD analysis of Exercise 6 for another cooling measure. Before the policy"
+                " date, prices in the treatment towns already rise much faster than in the control towns."
+                " What does this mean for your DiD estimate, and what do you do next?"
             ),
             "options": [
-                "A) Pre-period divergence is expected; DiD adjusts for it automatically",
-                "B) Parallel trends only need to hold after the policy date; pre-period divergence is irrelevant",
-                "C) DiD is still valid as long as the pre-period is longer than the post-period",
-                "D) Different trends before the policy date speak against the parallel trends assumption, so the DiD estimate is probably biased. The placebo test can confirm it: apply the DiD design to a fake, earlier policy date, where the true effect is zero. If DiD finds a significant 'effect' there, do not trust the design"
+                (
+                    "A) DiD removes the difference between the trends, so the estimate is sound. Report it "
+                    "with its standard error"
+                ),
+                (
+                    "B) Trends matter only after the policy date, so the estimate is sound. Compare the later"
+                    " trends to confirm it"
+                ),
+                (
+                    "C) The estimate is biased only if the pre-period is short. Add earlier months until it "
+                    "is the longer period"
+                ),
+                (
+                    "D) The estimate is probably biased. Run a placebo test: the same DiD with a fake, "
+                    "earlier policy date"
+                )
             ],
             "answer": "D",
             "explanation": (
-                "DiD's key identifying assumption is parallel counterfactual trends: "
-                "absent the treatment, both groups would have moved together. "
-                "Nobody can observe this after the policy date, "
-                "but different trends before it are strong evidence against it. "
-                "The placebo test in Exercise 6 moves the policy date one year earlier, where "
-                "no true effect should exist. If DiD still finds a 'significant' effect, "
+                "DiD's key identifying assumption is parallel counterfactual trends: absent the "
+                "treatment, both groups would have moved together. Nobody can observe this after the "
+                "policy date, but different trends before it are strong evidence against it. DiD removes "
+                "a constant gap between the groups, not a difference in trend, and a longer pre-period "
+                "does not change that. The placebo test in Exercise 6 moves the policy date one year "
+                "earlier, where no true effect should exist. If DiD still finds a 'significant' effect, "
                 "the design is detecting differences that were already there, not causal effects."
             ),
             "learning_outcome": "Test and interpret the parallel trends assumption in DiD designs",
@@ -299,24 +384,31 @@ QUIZ = {
             "code": (
                 "from kailash_ml import FeatureEngineer\n"
                 "engineer = FeatureEngineer()\n"
-                "# The student tries to 'fit' the engineer as if it were an sklearn transformer\n"
                 "features = engineer.fit(vitals_df, target='mortality')\n"
                 "selected = engineer.transform(vitals_df)"
             ),
             "options": [
-                "A) FeatureEngineer has no fit() and no transform(). Its two steps are generate(), which creates candidate features, and select(), which ranks them against the target and keeps the best",
-                "B) FeatureEngineer requires a target column, but 'mortality' is a reserved name",
-                "C) FeatureEngineer must be called with await because it runs asynchronously",
-                "D) vitals_df must be converted to a numpy array before passing to FeatureEngineer"
+                (
+                    "A) FeatureEngineer has no fit() or transform(); its steps are generate() and select()"
+                ),
+                (
+                    "B) FeatureEngineer reserves the name 'mortality'; the target column needs another name"
+                ),
+                (
+                    "C) FeatureEngineer runs asynchronously; fit() and transform() must be called with await"
+                ),
+                (
+                    "D) FeatureEngineer takes only NumPy arrays; vitals_df must be converted before fit()"
+                )
             ],
             "answer": "A",
             "explanation": (
-                "FeatureEngineer is a Kailash engine with its own API, not an sklearn transformer. "
-                "The correct pattern is: candidates = engineer.generate(vitals_df, schema) "
-                "followed by selected = engineer.select(candidates.data, candidates, target='mortality'). "
-                "The schema is a FeatureSchema that names the columns to build from. "
-                "Neither call needs await. "
-                "The fit/transform naming comes from sklearn, so here it causes AttributeError."
+                "FeatureEngineer is a Kailash engine with its own API, not an sklearn transformer. The "
+                "correct pattern is: candidates = engineer.generate(vitals_df, schema) followed by "
+                "selected = engineer.select(candidates.data, candidates, target='mortality'). generate() "
+                "creates candidate features. select() ranks them against the target and keeps the best. "
+                "The schema is a FeatureSchema that names the columns to build from. Neither call needs "
+                "await. The fit/transform naming comes from sklearn, so here it causes AttributeError."
             ),
             "learning_outcome": "Use the correct FeatureEngineer API (generate/select, not fit/transform)",
         },
@@ -326,26 +418,30 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "In a hospital, doctors order a lactate test mainly for patients who look very ill. "
-                "You build a table with one row per ICU admission and profile it with DataExplorer: "
-                "lactate_level has 62% nulls "
-                "and creatinine has 41% nulls. Why does this missing data pattern matter "
-                "for choosing between plain mean imputation and imputation with an indicator column?"
+                "In a hospital, doctors order a lactate test mainly for patients who look very ill. You "
+                "build a table with one row per ICU admission and profile it with DataExplorer: "
+                "lactate_level has 62% nulls and creatinine has 41% nulls. Should you fill the nulls with"
+                " the mean alone, or also add an indicator column?"
             ),
             "options": [
-                "A) The missingness is informative: a null in lactate_level often means that the doctor saw no reason for the test. Mean imputation alone hides this. A binary indicator column (lactate_level_is_null = 1/0) keeps the information as a feature for the model",
-                "B) The missing data is MCAR so any imputation is equivalent",
-                "C) 62% nulls means the column should always be dropped",
-                "D) Median imputation is always superior to mean imputation regardless of missing mechanism"
+                (
+                    "A) Add an indicator: a null often means that the doctor saw no need for the test"
+                ),
+                (
+                    "B) The mean alone: the nulls are spread by chance (MCAR), so they tell you nothing"
+                ),
+                "C) Neither: a column with more than 50% nulls holds no information, so drop it",
+                "D) The mean alone: a null often means that the patient was too ill for the test"
             ],
             "answer": "A",
             "explanation": (
-                "The values are not missing completely at random (not MCAR): whether a value exists depends on "
-                "how ill the patient looks. If the recorded data explains this fully, it is called MAR. "
-                "If it depends on the missing value itself, it is MNAR. "
-                "In both cases, mean imputation gives every untested patient the average of the tested, sicker "
-                "patients. An indicator column lets the model learn from "
-                "'this patient did not get a lactate test'."
+                "The values are not missing completely at random (not MCAR): whether a value exists "
+                "depends on how ill the patient looks. If the recorded data explains this fully, it is "
+                "called MAR. If it depends on the missing value itself, it is MNAR. In both cases, mean "
+                "imputation gives every untested patient the average of the tested, sicker patients. An "
+                "indicator column (lactate_level_is_null = 1 or 0) lets the model learn from 'this "
+                "patient did not get a lactate test'. That is useful even when 62% of the values are "
+                "missing."
             ),
             "learning_outcome": "Distinguish MCAR/MAR/MNAR and choose imputation strategy accordingly",
         },
@@ -357,7 +453,7 @@ QUIZ = {
             "difficulty": "intermediate",
             "question": (
                 "A student wants to save features with FeatureStore, but the script stops with a "
-                "RuntimeError at fs.initialize(). What is missing from this async function?"
+                "RuntimeError at fs.initialize(). What is wrong with this async function?"
             ),
             "code": (
                 "async def store_features():\n"
@@ -371,19 +467,18 @@ QUIZ = {
                 "asyncio.run(store_features())"
             ),
             "options": [
-                "A) table_prefix must not have underscores",
-                "B) asyncio.run() cannot be used with FeatureStore; use a thread pool instead",
-                "C) FeatureStore must be imported from kailash_ml.feature_store, not kailash_ml",
-                "D) await conn.initialize() is missing after creating the ConnectionManager — it opens the connection to the database, and without it fs.initialize() cannot create its tables"
+                "A) table_prefix must not end with an underscore, so no table can be created",
+                "B) asyncio.run() cannot run FeatureStore, so the function needs a thread pool",
+                "C) register_features() must come before fs.initialize(), so that a table exists",
+                "D) await conn.initialize() is missing, so there is no open database connection"
             ],
             "answer": "D",
             "explanation": (
-                "ConnectionManager('...') only remembers the address. "
-                "await conn.initialize() opens the connection. "
-                "FeatureStore.initialize() then uses this connection to create its own table. "
-                "Without an open connection it raises "
-                "'RuntimeError: ConnectionManager is not initialized'. "
-                "The pattern is always: create → await initialize → use → await close."
+                "ConnectionManager('...') only remembers the address. await conn.initialize() must come "
+                "next: it opens the connection. FeatureStore.initialize() then uses this connection to "
+                "create its own table. Without an open connection it raises 'RuntimeError: "
+                "ConnectionManager is not initialized'. The pattern is always: create → await initialize "
+                "→ use → await close."
             ),
             "learning_outcome": "Follow the ConnectionManager initialisation lifecycle correctly",
         },
@@ -399,19 +494,35 @@ QUIZ = {
                 "you would have to write yourself with a Parquet file?"
             ),
             "options": [
-                "A) It reads every table faster than Parquet, and it keeps all features in memory",
-                "B) It compresses data better than Parquet, and it encrypts each column",
-                "C) (1) Retrieval by date: get_features(..., as_of=date) returns, for each entity, the latest row stamped on or before that date. (2) Registered schemas: each feature set has a name, a version and typed fields, and registering a different definition under the same name raises an error",
-                "D) It stores column types, which Parquet cannot do, and it trains the model on the features"
+                (
+                    "A) It reads every table faster than Parquet, and it keeps all features in memory between"
+                    " two runs"
+                ),
+                (
+                    "B) It finds values that were computed with future data, and it removes them before the "
+                    "training"
+                ),
+                (
+                    "C) It returns the latest row up to a given date, and it refuses a changed schema under "
+                    "an old name"
+                ),
+                (
+                    "D) It stores the type of each column, and it records by itself which model used which "
+                    "features"
+                )
             ],
             "answer": "C",
             "explanation": (
-                "With a plain file, everybody writes the date filter again, and one mistake lets data from the "
-                "future into training. With as_of, the store applies the filter. "
-                "It relies on the timestamps you gave it: it cannot see how a value was computed, "
-                "so your feature code must also avoid future data. "
+                "With a plain file, everybody writes the date filter again, and one mistake lets data "
+                "from the future into training. With get_features(..., as_of=date), the store applies the"
+                " filter: for each entity, it returns the latest row stamped on or before that date. Each"
+                " registered schema has a name, a version and typed fields, and a different definition "
+                "under the same name raises an error. Parquet also stores column types, but it does not "
+                "check them against a definition. The store relies on the timestamps you gave it: it "
+                "cannot see how a value was computed, so your feature code must also avoid future data. "
                 "The store does not record which model used which features. Exercise 8 does that with "
-                "ExperimentTracker, by logging the schema name, its version and the cut-off date with the run."
+                "ExperimentTracker, by logging the schema name, its version and the cut-off date with the"
+                " run."
             ),
             "learning_outcome": "Explain point-in-time retrieval and registered schemas as FeatureStore value propositions",
         },
@@ -428,19 +539,32 @@ QUIZ = {
                 "exactly the features it was trained on?"
             ),
             "options": [
-                "A) Store the new column in hdb_features; the production model ignores columns it does not know",
-                "B) Register the new definition under the same name with version=2; FeatureStore keeps both and returns the version that each model needs",
-                "C) Register the new set under a new name, hdb_features_v2. The production model keeps calling fs.get_features(entity_ids, feature_names, schema=schema_v1, as_of=prediction_time), which reads only the table of version 1",
-                "D) Give the new column the name of an old one, so that the number of columns stays the same"
+                (
+                    "A) Add the column to hdb_features; the production model ignores columns that it does not"
+                    " know"
+                ),
+                (
+                    "B) Register it as hdb_features with version=2; the store keeps both versions, and each "
+                    "model picks one"
+                ),
+                (
+                    "C) Register it under a new name, hdb_features_v2; the production model keeps reading "
+                    "with schema_v1"
+                ),
+                (
+                    "D) Store the new values in a column that exists; the number of columns then stays the "
+                    "same"
+                )
             ],
             "answer": "C",
             "explanation": (
-                "Production models have a fixed input contract — the exact feature columns and their meaning. "
-                "FeatureStore keeps one table for each schema NAME. Registering a changed definition "
-                "under an existing name raises ValueError, even with a new version number. "
-                "That is why Exercise 8 uses the name hdb_property_features_v2. "
-                "The old table stays as it was, and schema_v1 always leads to it. "
-                "as_of leaves out rows that are stamped later than the prediction time."
+                "Production models have a fixed input contract — the exact feature columns and their "
+                "meaning. FeatureStore keeps one table for each schema NAME. Registering a changed "
+                "definition under an existing name raises ValueError, even with a new version number. "
+                "That is why Exercise 8 uses the name hdb_property_features_v2. The old table stays as it"
+                " was, and schema_v1 always leads to it: fs.get_features(entity_ids, feature_names, "
+                "schema=schema_v1, as_of=prediction_time). as_of leaves out rows that are stamped later "
+                "than the prediction time."
             ),
             "learning_outcome": "Use separate FeatureStore schema names to protect production model input contracts",
         },
@@ -451,25 +575,29 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "When computing the MLE for a Bernoulli parameter (e.g., the share of viewings that end in a sale), "
-                "you observe 42 successes in 180 trials. The MLE is p̂ = 0.233. "
-                "A student argues 'MLE always gives the most likely value so we can report it alone'. "
-                "What does this argument miss, and what does the Fisher Information "
-                "tell you about the reliability of this estimate?"
+                "When computing the MLE for a Bernoulli parameter (e.g., the share of viewings that end "
+                "in a sale), you observe 42 successes in 180 trials. The MLE is p̂ = 0.233. A student "
+                "argues 'MLE always gives the most likely value so we can report it alone'. The Fisher "
+                "Information is I(p) = n / (p(1-p)) ≈ 1006. What does it tell you about this argument?"
             ),
             "options": [
-                "A) Nothing is missing: MLE is always reliable regardless of sample size; Fisher Information is irrelevant",
-                "B) A single number hides its uncertainty. Fisher Information I(p) = n / (p(1-p)) measures the precision of the MLE — a higher I means a lower Cramér-Rao bound. For n=180 and p=0.233, I ≈ 1006, giving SE = 1/√1006 ≈ 0.032. The 95% CI is [0.172, 0.295], which is fairly wide",
-                "C) MLE is biased for Bernoulli parameters; use Bayes estimate instead",
-                "D) Fisher Information only applies to continuous distributions",
+                (
+                    "A) The student is right: with I(p) ≈ 1006, far above n = 180, the estimate has no error"
+                ),
+                "B) The estimate is uncertain: the standard error is 1 / √I(p), about 0.032",
+                (
+                    "C) The estimate is biased: the MLE of a share is too low by 1 / √I(p), about 0.032"
+                ),
+                "D) The estimate is almost exact: the standard error is 1 / I(p), about 0.001",
             ],
             "answer": "B",
             "explanation": (
-                "The MLE is the value that makes the observed data most likely. That does not make it precise. "
-                "Fisher Information measures how sharply the likelihood peaks around the MLE. "
-                "I(p) = n/(p(1-p)) for Bernoulli. The Cramér-Rao bound gives the minimum variance "
-                "of an unbiased estimator: Var(p̂) >= 1/I(p). "
-                "For n=180, the SE is ~3.2 percentage points — meaningful uncertainty for business decisions."
+                "The MLE is the value that makes the observed data most likely. That does not make it "
+                "precise. Fisher Information measures how sharply the likelihood peaks around the MLE. A "
+                "higher I(p) means a smaller possible error. The Cramér-Rao bound gives the minimum "
+                "variance of an unbiased estimator: Var(p̂) >= 1/I(p). The MLE of a share is unbiased. "
+                "Here SE = 1/√1006 ≈ 0.032, or 3.2 percentage points, and the 95% CI is [0.172, 0.295]. "
+                "This is fairly wide, so report it together with the estimate."
             ),
             "learning_outcome": "Use Fisher Information to quantify MLE reliability and compute Cramer-Rao bound",
         },
@@ -494,19 +622,20 @@ QUIZ = {
                 "    return np.mean(np.abs(perm_diffs) >= np.abs(observed_diff))"
             ),
             "options": [
-                "A) combined must be sorted before permutation",
-                "B) The loop never shuffles combined — it reuses the original array each time, so all 10,000 'permutations' are identical to the real data. Fix: perm = rng.permutation(combined), with rng = np.random.default_rng(42) before the loop",
-                "C) np.concatenate should be np.stack for 1D arrays",
-                "D) The comparison should be > instead of >=, which makes the p-value correct",
+                "A) combined is not sorted, so its first part does not match the control group",
+                "B) The loop never shuffles combined, so every 'permutation' is the real data",
+                "C) np.concatenate() mixes the two groups; np.stack() would keep them apart",
+                "D) The comparison >= also counts equal values; with > the p-value is correct",
             ],
             "answer": "B",
             "explanation": (
-                "The permutation test relies on randomly reassigning observations to groups. "
-                "Without a shuffle, every iteration uses the original order: "
-                "perm[:n_control] is always the control group, so every perm_diff equals the observed difference. "
-                "All 10,000 values pass the test '>= observed', and the p-value is 1.0. "
-                "With > instead, it would always be 0.0, which is just as wrong. "
-                "A Generator with a fixed seed makes the shuffles random but repeatable."
+                "The permutation test relies on randomly reassigning observations to groups. Without a "
+                "shuffle, every iteration uses the original order: perm[:n_control] is always the control"
+                " group, so every perm_diff equals the observed difference. All 10,000 values pass the "
+                "test '>= observed', and the p-value is 1.0. With > instead, it would always be 0.0, "
+                "which is just as wrong. The fix: perm = rng.permutation(combined), with rng = "
+                "np.random.default_rng(42) before the loop. A Generator with a fixed seed makes the "
+                "shuffles random but repeatable."
             ),
             "learning_outcome": "Implement a correct permutation test with random shuffling on each iteration",
         },
@@ -522,19 +651,32 @@ QUIZ = {
                 "and what does one shared experiment give the three bootstrap runs?"
             ),
             "options": [
-                "A) One experiment is simpler to manage; there is no analytical benefit",
-                "B) ExperimentTracker only allows one run per experiment; Exercise 4 logs its runs by mistake",
-                "C) The three bootstrap runs answer one question with the same metrics (ci_lower, ci_upper, ci_width). In one experiment, list_runs() returns them together and compare_runs() puts their values side by side. CUPED and DiD study different data and different questions, so their numbers cannot be ranked against each other",
-                "D) ExperimentTracker averages the metrics of all runs in an experiment, and DiD would change the average"
+                (
+                    "A) An experiment holds the runs of one exercise file only. In it, the names of the runs "
+                    "must differ"
+                ),
+                (
+                    "B) An experiment holds three runs at most. In it, the tracker marks the run with the "
+                    "best interval"
+                ),
+                (
+                    "C) The bootstrap runs answer one question. In one experiment, their shared metrics can "
+                    "be compared"
+                ),
+                (
+                    "D) The tracker averages all runs of an experiment. In it, the average interval is the "
+                    "final result"
+                )
             ],
             "answer": "C",
             "explanation": (
-                "ExperimentTracker organises work as experiments → runs → params and metrics. "
-                "Put runs in one experiment when you want to choose between them or explain their differences: "
-                "here, the same median with three interval methods. "
-                "list_runs(experiment_name) returns the runs, and compare_runs(run_ids) aligns their params and "
-                "metrics by name. The names must match: a metric that only one run has shows None for the others. "
-                "An A/B test on shop revenue and a study of flat prices share no such question."
+                "ExperimentTracker organises work as experiments → runs → params and metrics. Put runs in"
+                " one experiment when you want to choose between them or explain their differences: here,"
+                " the same median with three interval methods, each with ci_lower, ci_upper and ci_width."
+                " list_runs(experiment_name) returns the runs, and compare_runs(run_ids) aligns their "
+                "params and metrics by name. The names must match: a metric that only one run has shows "
+                "None for the others. An A/B test on shop revenue and a study of flat prices share no "
+                "such question, so their numbers cannot be ranked against each other."
             ),
             "learning_outcome": "Decide which runs belong in one ExperimentTracker experiment so that they can be compared",
         },
@@ -544,28 +686,41 @@ QUIZ = {
             "type": "process_doc",
             "difficulty": "advanced",
             "question": (
-                "The vitals table in Exercise 7 is an irregular time-series: "
-                "readings come at different intervals. "
-                "Suppose you compute the average heart rate of the last hour with Polars, "
-                "and the result is null for 31% of rows. "
-                "Explain the root cause, which way of filling the nulls would leak future data, "
-                "and how a FeatureSchema helps you to notice them."
+                "The vitals table in Exercise 7 is an irregular time-series: readings come at different "
+                "intervals. Suppose you compute the average heart rate of the last hour with Polars, and "
+                "the result is null for 31% of rows. You declare the column as "
+                "FeatureField(nullable=False) and call FeatureStore.compute(). You could fill the nulls "
+                "forward (with the last earlier value) or backward (with the next later value). Which "
+                "statement about the cause, the filling and the check is right?"
             ),
             "options": [
-                "A) Null rolling features are a data loading bug; reload the vitals table",
-                "B) Some 1-hour windows contain no reading, so there is nothing to average. A backward fill would copy a LATER reading into an earlier row: the model would see data it could not have at prediction time. A forward fill uses only earlier readings, but they may be old. Declare the column as FeatureField(nullable=False), and FeatureStore.compute() raises ValueError while it still holds nulls, so you must decide what to do",
-                "C) A forward fill leaks future data and a backward fill does not; FeatureSchema chooses the right one by itself",
-                "D) 31% nulls means the feature should be dropped; FeatureSchema removes every column with more than 20% nulls",
+                (
+                    "A) The file was loaded in the wrong order. Both fills leak future data. compute() sorts "
+                    "the rows"
+                ),
+                (
+                    "B) Some windows hold no reading. A backward fill leaks future data. compute() raises an "
+                    "error"
+                ),
+                (
+                    "C) Some windows hold no reading. A forward fill leaks future data. compute() fills the "
+                    "nulls"
+                ),
+                (
+                    "D) One hour is too long for a window. Neither fill leaks future data. compute() drops "
+                    "the column"
+                ),
             ],
             "answer": "B",
             "explanation": (
-                "A 1-hour window in which nobody measured the heart rate has no average. "
-                "The gap can carry information of its own, because stable patients are often measured less. "
-                "Forward fill repeats the last known value, which was available at that time. "
-                "Backward fill brings in a value from the future, which is leakage. "
-                "A FeatureSchema on its own is only a description. The check happens in FeatureStore.compute(). "
-                "store() does not check, so call compute() first. "
-                "Then fill forward, add an indicator column, or keep the nulls and declare the column nullable."
+                "A 1-hour window in which nobody measured the heart rate has no average. The gap can "
+                "carry information of its own, because stable patients are often measured less. Forward "
+                "fill repeats the last known value, which was available at that time, although it may be "
+                "old. Backward fill brings in a value from the future, which is leakage. A FeatureSchema "
+                "on its own is only a description. The check happens in FeatureStore.compute(): it raises"
+                " ValueError while a column with nullable=False still holds nulls, so you must decide "
+                "what to do. store() does not check, so call compute() first. Then fill forward, add an "
+                "indicator column, or keep the nulls and declare the column nullable."
             ),
             "learning_outcome": "Diagnose irregular time-series nulls, identify backward-fill leakage, and apply FeatureSchema null validation",
         },
@@ -576,25 +731,34 @@ QUIZ = {
             "difficulty": "intermediate",
             "question": (
                 "You repeat one bootstrap interval from Exercise 4 with different numbers of resamples "
-                "(100, 1000, 10000) and log the three runs to ExperimentTracker. The CI widths are "
-                "[47.2, 41.8, 41.3] respectively. "
-                "What does this convergence pattern tell you about the choice of n_bootstrap, "
-                "and at what value would you stop increasing it?"
+                "(100, 1000, 10000) and log the three runs to ExperimentTracker. The CI widths are [47.2,"
+                " 41.8, 41.3] respectively. What does this convergence pattern tell you about the choice "
+                "of n_bootstrap, and where would you stop for routine use?"
             ),
             "options": [
-                "A) From 1000 to 10000 resamples the width changes by only about 1% (41.8 to 41.3), so 1000 is enough for routine use. The random error of the bootstrap itself shrinks as O(1/√B): ten times more resamples reduce it by about 68%, but at 1000 it is already small",
-                "B) Never stop: the interval becomes narrower without limit when n_bootstrap grows",
-                "C) n_bootstrap should equal the sample size; use n_bootstrap=len(data)",
-                "D) The convergence means bootstrap is not applicable to this data distribution"
+                (
+                    "A) Stop at 1000: with ten times more resamples, the width changes by only about 1%"
+                ),
+                (
+                    "B) Go on after 10000: the interval becomes narrower without limit when n_bootstrap grows"
+                ),
+                (
+                    "C) Stop at the sample size: with fewer resamples than rows, some rows are left out"
+                ),
+                (
+                    "D) Stop at 100: it gives the widest interval, and a wider interval is more accurate"
+                )
             ],
             "answer": "A",
             "explanation": (
-                "The random error of a bootstrap result falls as O(1/√B), where B is the number of resamples. "
-                "Ten times more resamples leave 1/√10 ≈ 32% of it, a reduction of about 68%. "
-                "From 100 to 1000 this changed the width visibly. "
-                "From 1000 to 10000 the change (41.8 → 41.3) no longer matters for practical decisions. "
-                "The width does not go to zero: it settles at a value set by the data and the sample size. "
-                "For a final report, 10000 is still a good choice if it is quick to compute."
+                "The random error of a bootstrap result falls as O(1/√B), where B is the number of "
+                "resamples. Ten times more resamples leave 1/√10 ≈ 32% of it, a reduction of about 68%. "
+                "From 100 to 1000 this changed the width visibly. From 1000 to 10000 the change (41.8 → "
+                "41.3) no longer matters for practical decisions. The width does not go to zero: it "
+                "settles at a value set by the data and the sample size. For a final report, 10000 is "
+                "still a good choice if it is quick to compute. The number of resamples does not depend "
+                "on the number of rows, because every resample already has the size of the data. The "
+                "wider interval at 100 comes from random error, and it is not more accurate."
             ),
             "learning_outcome": "Use logged CI widths to justify a sufficient n_bootstrap value",
         },
@@ -619,10 +783,19 @@ QUIZ = {
                 "tracker = ExperimentTracker(conn)"
             ),
             "options": [
-                "A) ExperimentTracker always writes to ascent.db; the address cannot be changed",
-                "B) The address in .env must be in quotation marks, otherwise it is ignored",
-                "C) Import get_connection_manager before ExperimentTracker, because the order of the imports decides",
-                "D) Nothing in the script reads the .env file. Import setup_environment from shared.kailash_helpers and call setup_environment() before get_connection_manager()",
+                (
+                    "A) ExperimentTracker writes only to ascent.db; copy the runs to team_runs.db after each "
+                    "run"
+                ),
+                (
+                    "B) The address in the .env file has no quotation marks; add them, or Python ignores the "
+                    "line"
+                ),
+                (
+                    "C) The imports are in the wrong order; import get_connection_manager before "
+                    "ExperimentTracker"
+                ),
+                "D) Nothing in the script reads the .env file; first call setup_environment()",
             ],
             "answer": "D",
             "explanation": (
@@ -642,27 +815,38 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "You check an online experiment every week with an always-valid p-value, as in Exercise 5. "
-                "It stays above 0.05 for the first 3 weeks, then drops below 0.05 in week 4. "
-                "Your manager says: 'Next time, let us use the traditional test. "
-                "Its p-value was already 0.03 in week 2, so we could have shipped then.' "
-                "Why is this reasoning wrong, and what does 'always-valid' mean for early stopping?"
+                "You check an online experiment every week with an always-valid p-value, as in Exercise "
+                "5. It stays above 0.05 for the first 3 weeks, then drops below 0.05 in week 4. Your "
+                "manager says: 'Next time, let us use the traditional test. Its p-value was already 0.03 "
+                "in week 2, so we could have shipped then.' What do you answer?"
             ),
             "options": [
-                "A) The manager is right; the first sub-0.05 p-value is always the correct stopping point",
-                "B) A traditional p-value is valid for one look that was planned in advance. Stopping at the first of several looks with p < 0.05 gives a false positive rate well above 5%. 'Always-valid' means that the false positive rate stays at or below 5% even if you check after every week and stop when the p-value crosses 0.05, so stopping in week 4 is sound",
-                "C) The traditional p-value is wrong only because week 2 has fewer users; with twice as many users it could be checked at any time",
-                "D) The always-valid p-value is just a lagging indicator; use the traditional p-value for decision timing",
+                (
+                    "A) Good idea: the first p-value below 0.05 is the right moment to stop, whichever test "
+                    "you use"
+                ),
+                (
+                    "B) The traditional p-value is valid for one planned look, the always-valid one for a "
+                    "stop after any look"
+                ),
+                (
+                    "C) Week 2 had too few users; with twice as many, the traditional p-value could be "
+                    "checked every week"
+                ),
+                (
+                    "D) The always-valid p-value only reacts later; both tests give the same rate of false "
+                    "positives"
+                ),
             ],
             "answer": "B",
             "explanation": (
-                "Traditional hypothesis testing assumes a single look at the end. "
-                "Each additional look at the growing data gives chance another opportunity: "
-                "with 10 equally spaced looks at α=0.05, the false positive rate is about 19%, not 5%. "
-                "Always-valid (anytime-valid) p-values, such as those of the "
-                "mixture sequential probability ratio test (mSPRT), keep the Type I error "
-                "under control at every possible stopping time. "
-                "The price is that they usually need more data to reach 0.05."
+                "Traditional hypothesis testing assumes a single look at the end. Each additional look at"
+                " the growing data gives chance another opportunity: with 10 equally spaced looks at "
+                "α=0.05, the false positive rate is about 19%, not 5%. Always-valid (anytime-valid) "
+                "p-values, such as those of the mixture sequential probability ratio test (mSPRT), keep "
+                "the Type I error (the false positive rate) at or below 5% at every possible stopping "
+                "time. So it was sound to stop in week 4. The price is that they usually need more data "
+                "to reach 0.05."
             ),
             "learning_outcome": "Explain why always-valid p-values are required for sequential testing and early stopping",
         },
@@ -687,19 +871,30 @@ QUIZ = {
                 "asyncio.run(save_features())  # after the second run: 30,000 rows"
             ),
             "options": [
-                "A) Replace store() with fs.upsert(), which overwrites the old rows",
-                "B) store() always adds rows. It does not check whether the same entity and timestamp are already there, and the second run adds the same 15,000 rows again. Store each row only once: for a full rebuild, start from an empty database file, as Exercise 8 does; for an update, pass only the new rows",
-                "C) features_df needs a column called 'index'; store() then skips rows it already has",
-                "D) Nothing is wrong; keep the rows with the latest timestamp after retrieving",
+                (
+                    "A) store() cannot replace old rows; use fs.upsert() instead, which overwrites them"
+                ),
+                (
+                    "B) store() always adds rows; store each row only once, or rebuild from an empty file"
+                ),
+                (
+                    "C) features_df needs a column 'index'; with it, store() skips the rows it already has"
+                ),
+                (
+                    "D) The rows are stored correctly; after reading, keep those with the latest timestamp"
+                ),
             ],
             "answer": "B",
             "explanation": (
-                "register_features() does nothing the second time, because the same schema is already registered. "
-                "store() then inserts the rows again. FeatureStore has no method that replaces or deletes rows, "
-                "and changing only the version number does not help: the schema's name decides the table. "
-                "The two copies have the same timestamp, so a filter on the latest timestamp keeps both. "
-                "list_schemas() shows a row_count for each schema: "
-                "look at it before you store, and you see whether the rows are already there."
+                "register_features() does nothing the second time, because the same schema is already "
+                "registered. store() then inserts the same 15,000 rows again, because it does not check "
+                "whether an entity and timestamp are already there. For a full rebuild, start from an "
+                "empty database file, as Exercise 8 does. For an update, pass only the new rows. "
+                "FeatureStore has no method that replaces or deletes rows, and changing only the version "
+                "number does not help: the schema's name decides the table. The two copies have the same "
+                "timestamp, so a filter on the latest timestamp keeps both. list_schemas() shows a "
+                "row_count for each schema: look at it before you store, and you see whether the rows are"
+                " already there."
             ),
             "learning_outcome": "Prevent FeatureStore duplicate rows by storing each row only once",
         },
@@ -709,27 +904,39 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "Exercise 3 applies Benjamini-Hochberg (BH-FDR) correction as an alternative "
-                "to Bonferroni. Suppose you test three metrics: conversion (p=0.009), AOV (p=0.042) and revenue (p=0.018). "
-                "BH-FDR with α=0.05 and m=3 gives thresholds k=1: 0.017, k=2: 0.033, k=3: 0.050. "
-                "Rank the p-values and determine which survive BH-FDR. "
-                "Does this differ from Bonferroni, and when should you prefer each?"
+                "Exercise 3 applies Benjamini-Hochberg (BH-FDR) correction as an alternative to "
+                "Bonferroni. Suppose you test three metrics: conversion (p=0.009), AOV (p=0.042) and "
+                "revenue (p=0.018). BH-FDR with α=0.05 and m=3 gives thresholds k=1: 0.017, k=2: 0.033, "
+                "k=3: 0.050. Which metrics survive each correction, and when does BH-FDR suit better?"
             ),
             "options": [
-                "A) BH-FDR and Bonferroni always give identical results; they differ only in computation",
-                "B) BH-FDR requires independent p-values; since conversion, AOV, and revenue are correlated, it cannot be applied",
-                "C) BH-FDR is always less conservative; always prefer it over Bonferroni",
-                "D) Ranked p-values: p(1)=0.009 ≤ 0.017 ✓, p(2)=0.018 ≤ 0.033 ✓, p(3)=0.042 ≤ 0.050 ✓. All three survive BH-FDR vs only one under Bonferroni. Use Bonferroni when controlling FWER (zero false positives critical, e.g., clinical trials); use BH-FDR when controlling FDR (acceptable to have some false positives among many discoveries, e.g., exploratory metric analysis)"
+                (
+                    "A) BH-FDR: only conversion. Bonferroni: only conversion. The two differ in the "
+                    "calculation, so use either one"
+                ),
+                (
+                    "B) BH-FDR: conversion and revenue. Bonferroni: only conversion. BH-FDR suits a search "
+                    "among many metrics"
+                ),
+                (
+                    "C) BH-FDR: all three. Bonferroni: only conversion. BH-FDR suits a trial where no false "
+                    "positive is allowed"
+                ),
+                (
+                    "D) BH-FDR: all three. Bonferroni: only conversion. BH-FDR suits a search among many "
+                    "metrics"
+                )
             ],
             "answer": "D",
             "explanation": (
-                "BH-FDR step: rank p-values ascending, threshold k = (k/m)α. "
-                "p(1)=0.009: threshold = (1/3)×0.05 = 0.017. 0.009 ≤ 0.017 ✓. "
-                "p(2)=0.018: threshold = (2/3)×0.05 = 0.033. 0.018 ≤ 0.033 ✓. "
-                "p(3)=0.042: threshold = (3/3)×0.05 = 0.050. 0.042 ≤ 0.050 ✓. "
-                "All three survive. BH-FDR controls the expected fraction of false discoveries (FDR), "
-                "not the probability of any false discovery (FWER). "
-                "For exploratory business metrics, FDR control is often the right trade-off."
+                "BH-FDR step: rank p-values ascending, threshold k = (k/m)α. p(1)=0.009: threshold = "
+                "(1/3)×0.05 = 0.017. 0.009 ≤ 0.017 ✓. p(2)=0.018: threshold = (2/3)×0.05 = 0.033. 0.018 ≤"
+                " 0.033 ✓. p(3)=0.042: threshold = (3/3)×0.05 = 0.050. 0.042 ≤ 0.050 ✓. All three "
+                "survive, against only one under Bonferroni (threshold 0.017). BH-FDR controls the "
+                "expected fraction of false discoveries (FDR), not the probability of any false discovery"
+                " (FWER). For exploratory business metrics, FDR control is often the right trade-off: "
+                "some false positives among many findings are acceptable. Where a single false positive "
+                "does harm, as in a clinical trial, use Bonferroni."
             ),
             "learning_outcome": "Apply BH-FDR step-up procedure and choose between FWER and FDR control based on context",
         },
@@ -745,20 +952,32 @@ QUIZ = {
                 "and what does the choice of σ₀ communicate to a stakeholder?"
             ),
             "options": [
-                "A) The diffuse prior gives a posterior mean exactly equal to the MLE; the other prior gives 500,000",
-                "B) Both posterior means are very close to the MLE, because the prior precision 1/σ₀² is tiny next to n/σ². σ₀=100,000 pulls the result towards 500,000 by less than 0.1% of the distance, σ₀=500,000 by even less. A diffuse prior says 'I have almost no prior knowledge'; σ₀=100,000 says 'I believe the mean is near 500,000, with moderate confidence'",
-                "C) The diffuse prior pulls the posterior mean further towards 500,000, because a larger σ₀ gives the prior more weight",
-                "D) σ₀ never affects the posterior mean, for any n; it affects only the width of the interval",
+                (
+                    "A) The diffuse prior gives the MLE and the other one gives 500,000. A small σ₀ says "
+                    "'ignore the data'"
+                ),
+                (
+                    "B) Both means are very close to the MLE. A small σ₀ says 'I am fairly sure', a large one"
+                    " 'I know little'"
+                ),
+                (
+                    "C) The diffuse prior pulls the mean further towards 500,000. A large σ₀ says 'I am very "
+                    "sure'"
+                ),
+                (
+                    "D) σ₀ does not affect the mean, only the width of the interval. A large σ₀ says 'my "
+                    "sample is small'"
+                ),
             ],
             "answer": "B",
             "explanation": (
-                "Normal-Normal posterior precision: 1/σ₀² + n/σ². "
-                "The data gives n/σ² = 2,000/129,000² = 1.2×10⁻⁷. "
-                "With σ₀=500,000 the prior adds 4×10⁻¹², with σ₀=100,000 it adds 1×10⁻¹⁰. "
-                "The prior's share is 0.003% in the first case and 0.08% in the second. "
-                "The practical difference is communication: informative priors document domain expertise; "
-                "diffuse priors signal the analysis is data-driven. With only a few observations, "
-                "the choice would change the result."
+                "Normal-Normal posterior precision: 1/σ₀² + n/σ². The data gives n/σ² = 2,000/129,000² = "
+                "1.2×10⁻⁷. With σ₀=500,000 the prior adds 4×10⁻¹², with σ₀=100,000 it adds 1×10⁻¹⁰. The "
+                "prior's share is 0.003% in the first case and 0.08% in the second, so each prior moves "
+                "the result towards 500,000 by less than 0.1% of the distance. The practical difference "
+                "is communication: informative priors document domain expertise; diffuse priors signal "
+                "the analysis is data-driven. σ₀=100,000 says 'I believe the mean is near 500,000, with "
+                "moderate confidence'. With only a few observations, the choice would change the result."
             ),
             "learning_outcome": "Explain prior width's effect on posterior in Normal-Normal conjugate with large n",
         },
