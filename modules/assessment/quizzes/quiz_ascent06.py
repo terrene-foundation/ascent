@@ -990,7 +990,7 @@ QUIZ = {
             ),
             "options": [
                 "A) verify_action must come from Nexus, not from the governance engine.",
-                "B) The function needs a second copy for each of the three channels.",
+                "B) The function needs its own copy for each channel.",
                 "C) The model runs before the permission is checked.",
                 "D) The features must be sent as a list, not as a dictionary.",
             ],
@@ -1011,19 +1011,19 @@ QUIZ = {
             "difficulty": "advanced",
             "question": (
                 "The capstone registers score_application once with Nexus, and it can then "
-                "be used through the API, the command line and MCP. The PACT check is "
-                "inside score_application. A teammate wants to move the check into the web "
-                "page that calls the API. What would go wrong?"
+                "be used through the API and the command line. The PACT check is inside "
+                "score_application. A teammate wants to move the check into the web page "
+                "that calls the API. What would go wrong?"
             ),
             "options": [
                 "A) Nexus would refuse to start, because a handler must contain a check.",
-                "B) Calls from the command line and from MCP would skip the check.",
-                "C) The check would run three times for every call.",
-                "D) Nothing: all three channels go through the web page.",
+                "B) Calls from the command line and from other programs would skip the check.",
+                "C) The check would run twice for every call.",
+                "D) Nothing: every call goes through the web page.",
             ],
             "answer": "B",
             "explanation": (
-                "Nexus offers the same function through three channels. A check inside the "
+                "Nexus offers the same function to several kinds of caller. A check inside the "
                 "function runs for every caller. A check in the web page protects only the "
                 "people who use the web page. For the same reason, every new handler needs "
                 "its own check: PACT does not watch functions that never ask it."

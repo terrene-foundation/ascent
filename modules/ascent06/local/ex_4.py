@@ -68,10 +68,11 @@ eval_prompts = [
         "prompt": "How does MAS regulate AI systems used in financial services?",
         "category": "regulation",
         "reference": (
-            "MAS regulates AI in financial services through FEAT principles (Fairness, Ethics, "
-            "Accountability, Transparency). Key requirements: model risk management framework, "
-            "ongoing monitoring, explainability for customer-facing decisions (especially credit), "
-            "board oversight of AI governance, and regular model validation by independent parties."
+            "MAS published the FEAT principles in 2018 (Fairness, Ethics, Accountability, "
+            "Transparency). They are guidance, not law. In October 2026 it issued Guidelines on "
+            "AI Risk Management for all financial institutions, in effect in steps from October "
+            "2027. They expect a responsible board, a list of all AI uses, and controls over the "
+            "whole life cycle, such as testing, explainability, human oversight and monitoring."
         ),
     },
     {

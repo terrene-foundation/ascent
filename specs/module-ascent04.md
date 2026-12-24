@@ -32,17 +32,20 @@ On completing M4 a student can:
 | 4.2 | EM & Gaussian Mixture Models  | EM algorithm, GMM, BIC selection, soft assignments | `ModelVisualizer`, `ClusteringEngine`                       | GMM on e-commerce customer segmentation  |
 | 4.3 | Dimensionality Reduction      | PCA, t-SNE, UMAP, explained variance, perplexity   | `ModelVisualizer` for embeddings                            | PCA / t-SNE / UMAP comparison            |
 | 4.4 | Anomaly Detection & Ensembles | IsolationForest, LOF, score blending, ensembles    | `EnsembleEngine` (`blend()`, `stack()`, `bag()`, `boost()`) | Anomaly detection with ensemble scoring  |
-| 4.5 | NLP: Text to Topics           | TF-IDF, BM25, Word2Vec, BERTopic, NPMI coherence   | `ModelVisualizer` for topics                                | BERTopic on Singapore news corpus        |
+| 4.5 | NLP: Text to Topics           | TF-IDF, BM25, Word2Vec, BERTopic, NPMI coherence   | `ModelVisualizer` for topics                                | Topics in a synthetic news corpus        |
 | 4.6 | Drift Monitoring              | PSI, KS test, performance degradation, monitoring  | `DriftMonitor`, `ConnectionManager`                         | Simulate drift in credit data, detect it |
 | 4.7 | Deep Learning Foundations     | Backprop, gradient flow, CNN, ResBlock, BatchNorm  | `ModelVisualizer.training_history()`; `OnnxBridge` check    | CNN with ONNX export through PyTorch     |
 | 4.8 | Capstone: Inference + Nexus   | Model serving, `InferenceServer`, multi-channel    | `ModelRegistry`, `InferenceServer`, `Nexus`                 | InferenceServer + Nexus: web API + CLI   |
 
 ## Datasets
 
-- E-commerce (200K rows, clustering + segmentation)
-- Credit Card Fraud (284K txs, anomaly detection)
-- Singapore News (50K docs, topic modelling)
-- ChestX-ray14 sample (10K images, CNN + ONNX)
+All data is synthetic (see `datasets.md`, "What is committed today"):
+
+- `ascent04/ecommerce_customers` (100,000 customers, clustering + segmentation, 4.1-4.3)
+- `ascent04/credit_card_fraud` (50,000 payments, 0.5% fraud, anomaly detection, 4.4)
+- `ascent04/sg_news_corpus` (5,000 articles, topic modelling, 4.5)
+- `ascent03/sg_credit_scoring` (100,000 applications, 4.6 and 4.8)
+- 4.7 makes 5,000 random-noise images with random labels, in the shape of small X-rays, in the exercise itself
 
 ## Kailash Surface Area
 

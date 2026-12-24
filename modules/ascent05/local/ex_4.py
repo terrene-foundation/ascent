@@ -64,13 +64,13 @@ sdk_docs = [
     },
     {
         "title": "Singapore AI Verify Framework",
-        "content": "AI Verify is Singapore's AI governance testing framework. It assesses AI systems across 11 principles: transparency, explainability, repeatability, safety, security, robustness, fairness, data governance, accountability, human agency and oversight, and inclusive growth with societal and environmental well-being. ISAGO 2.0 provides process-based governance assessment.",
+        "content": "AI Verify is Singapore's AI governance testing framework. It assesses AI systems across 11 principles: transparency, explainability, repeatability, safety, security, robustness, fairness, data governance, accountability, human agency and oversight, and inclusive growth with societal and environmental well-being. Using it is voluntary: organisations test themselves with technical tests and process checks. It is not a licence.",
         "source": "IMDA Singapore",
     },
     {
-        "title": "MAS Guidelines on AI in Financial Services",
-        "content": "The Monetary Authority of Singapore requires financial institutions to ensure AI models are fair, ethical, accountable, and transparent (FEAT). Key requirements: model risk management, ongoing monitoring, explainability for customer-facing decisions, and regular model validation. Enhanced scrutiny for credit scoring and anti-money laundering models.",
-        "source": "MAS Guidelines",
+        "title": "MAS on AI in Financial Services",
+        "content": "The Monetary Authority of Singapore (MAS) published the FEAT principles in 2018: fairness, ethics, accountability and transparency. They are principles, not a law. On 7 October 2026 MAS issued Guidelines on Artificial Intelligence Risk Management for all financial institutions. They take effect in steps from 7 October 2027. MAS expects a responsible board, a list of all AI uses, and controls over the whole life cycle, such as explainability, human oversight and monitoring for drift.",
+        "source": "MAS publications",
     },
     {
         "title": "PACT Governance Framework",
@@ -117,7 +117,7 @@ for chunk in chunks[:2]:
 
 questions = [
     "How does Kailash detect data drift in production models?",
-    "What does Singapore's AI Verify framework require for financial AI?",
+    "What does Singapore's AI Verify framework check in an AI system?",
     "How does PACT ensure agents cannot exceed their governance boundaries?",
 ]
 

@@ -55,6 +55,12 @@ train_data = sft_data[:n_train]
 eval_data = sft_data[n_train:]
 print(f"\nTrain: {train_data.height}, Eval: {eval_data.height}")
 
+# Does the evaluation part hold anything new? Look before you trust the split.
+seen = eval_data["response"].is_in(train_data["response"].to_list()).mean()
+print(f"Different answers in all rows: {sft_data['response'].n_unique()}")
+print(f"Evaluation answers that are also in the training rows: {seen:.0%}")
+print(f"So a good evaluation score here would show memory, not understanding.")
+
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 2: Configure AlignmentConfig

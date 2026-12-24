@@ -235,7 +235,7 @@ for gamma in [0.0, 0.5, 1.0, 2.0, 5.0]:
 # scale_pos_weight pushes the probabilities up, so for this model the cheapest
 # threshold (which we search for below) can be higher than t*. Task 6 calibrates.
 
-# Use best model so far
+# Use the cost-sensitive model (Method A)
 best_proba = y_proba_cost_a
 
 # Derive optimal threshold from cost matrix
@@ -245,31 +245,46 @@ print(f"Cost matrix: FP=${cost_fp:,}, FN=${cost_fn:,}")
 print(f"Optimal threshold for calibrated probabilities: {optimal_threshold:.4f}")
 print(f"Default threshold (0.5) would miss many defaults!")
 
+# Choose the threshold on validation rows: training rows that this copy of the model
+# has not seen. The test rows only check the choice afterwards.
+X_fit, X_val, y_fit, y_val = train_test_split(
+    X_train, y_train, test_size=0.2, random_state=42, stratify=y_train
+)
+val_model = lgb.LGBMClassifier(
+    n_estimators=300, scale_pos_weight=scale_weight, random_state=42, verbose=-1
+)
+val_model.fit(X_fit, y_fit)
+val_proba = val_model.predict_proba(X_val)[:, 1]
+
 # Evaluate at different thresholds
 thresholds = np.arange(0.01, 0.50, 0.01)
 best_cost = float("inf")
 best_t = 0.5
 
 for t in thresholds:
-    y_pred_t = (best_proba >= t).astype(int)
-    fp = ((y_pred_t == 1) & (y_test == 0)).sum()
-    fn = ((y_pred_t == 0) & (y_test == 1)).sum()
+    y_pred_t = (val_proba >= t).astype(int)
+    fp = ((y_pred_t == 1) & (y_val == 0)).sum()
+    fn = ((y_pred_t == 0) & (y_val == 1)).sum()
     total_cost = fp * cost_fp + fn * cost_fn
     if total_cost < best_cost:
         best_cost = total_cost
         best_t = t
 
-print(f"Empirically optimal threshold: {best_t:.3f}")
-print(f"Minimum total cost: ${best_cost:,.0f}")
+print(f"Cheapest threshold on the validation rows: {best_t:.3f}")
 
-# Compare with default threshold
+# Now use the test rows, once, to compare it with the default threshold
+y_pred_best = (best_proba >= best_t).astype(int)
+fp_b = ((y_pred_best == 1) & (y_test == 0)).sum()
+fn_b = ((y_pred_best == 0) & (y_test == 1)).sum()
+cost_best = fp_b * cost_fp + fn_b * cost_fn
+print(f"Test cost at threshold={best_t:.2f}: ${cost_best:,.0f}")
 y_pred_default = (best_proba >= 0.5).astype(int)
 fp_d = ((y_pred_default == 1) & (y_test == 0)).sum()
 fn_d = ((y_pred_default == 0) & (y_test == 1)).sum()
 cost_default = fp_d * cost_fp + fn_d * cost_fn
-print(f"Cost at threshold=0.5: ${cost_default:,.0f}")
+print(f"Test cost at threshold=0.5: ${cost_default:,.0f}")
 print(
-    f"Savings from optimisation: ${cost_default - best_cost:,.0f} ({(cost_default - best_cost) / cost_default:.1%})"
+    f"Savings from optimisation: ${cost_default - cost_best:,.0f} ({(cost_default - cost_best) / cost_default:.1%})"
 )
 
 

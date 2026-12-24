@@ -39,11 +39,13 @@ On completing M1 a student can:
 
 ## Datasets
 
-- Singapore HDB Resale Transactions (15M+ rows)
-- Singapore Economic Indicators (monthly, ~2K rows)
-- Singapore Taxi Trips (~2M rows)
+All data is synthetic unless noted (see `datasets.md`, "What is committed today"):
 
-See `datasets.md` for sources, sizes, and hosting.
+- `ascent01/sg_weather` (1,004 days, 1.1)
+- `ascent01/hdb_resale` (150,750 flat sales, 1.2-1.6)
+- `ascent_assessment/mrt_stations` (150) and `schools` (242): small reference tables of real places (1.4)
+- `ascent01/sg_cpi`, `sg_employment` and `sg_fx_rates` (180, 60 and 3,912 rows, 1.7)
+- `ascent01/sg_taxi_trips` (50,000 trips, 1.8)
 
 ## Kailash Surface Area
 

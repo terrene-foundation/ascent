@@ -5,7 +5,7 @@
 ## Lecture (3h)
 
 - **6A** Fine-Tuning & Alignment: LoRA/QLoRA/DoRA theory, RLHF pipeline, DPO/GRPO, alignment data quality, evaluation (perplexity, BERTScore, LLM-as-judge), catastrophic forgetting trade-offs
-- **6B** AI Governance: EU AI Act (risk tiers, GPAI rules), Singapore AI Verify (ISAGO 2.0), MAS guidelines, PACT D/T/R grammar, operating envelopes, bias/fairness metrics, algorithmic auditing, model cards
+- **6B** AI Governance: EU AI Act (risk tiers, GPAI rules), Singapore AI Verify, ISAGO, MAS guidelines, PACT D/T/R grammar, operating envelopes, bias/fairness metrics, algorithmic auditing, model cards
 - **6C** RL & Advanced Topics: MDPs, Bellman equations, DQN, PPO, SAC, practical RL (dynamic pricing, recommendations), multi-modal AI, federated learning, differential privacy
 
 ## Lab (3h) — 8 Exercises
@@ -21,4 +21,9 @@
 
 ## Datasets
 
-Domain Q&A (SFT, 1000 pairs), Preference pairs (DPO, 500), Singapore Hansard, Gymnasium environments
+All data is synthetic, written by a program, unless noted.
+
+- `ascent06/sg_domain_qa` (1,000 question-answer pairs, 6.1)
+- `ascent06/preference_pairs` (500 rows that repeat 20 pairs, 6.2)
+- `ascent03/sg_credit_scoring` (100,000 loan applications, 6.7)
+- 6.3 simulates its inventory environment and 6.8 its loan data in the exercise; 6.4, 6.5 and 6.6 define their models, organisations and rules there

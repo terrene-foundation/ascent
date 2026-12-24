@@ -504,6 +504,21 @@ audit_entries = count_audit_entries(audit_db)
 # An empty trail also passes the integrity check, but it proves nothing
 trail_ok = audit_ok and audit_entries > 0
 
+# More evidence, each taken from what this program did:
+# PACT refuses an action that is not in the envelope
+refused = cap_engine.verify_action(cap_roles["fraud_agent"], "modify_model")
+envelope_ok = refused.level == "blocked"
+# The drift monitor has stored at least one check of the deployed model
+drift_log = asyncio.run(monitor.get_drift_history("capstone_fraud_regulated"))
+drift_ok = len(drift_log) > 0
+# The model reads the PCA features and the amount, and nothing else
+inputs_ok = all(f == "amount" or f.startswith("v") for f in feature_names)
+# Every AI agent reports to a role
+org_roles = cap_loaded.org_definition.roles
+leads_ok = all(r.reports_to_role_id for r in org_roles if r.agent_id)
+print(f"Envelope refuses modify_model: {envelope_ok}, drift checked: {drift_ok}")
+print(f"Only expected inputs: {inputs_ok}, every agent has a lead: {leads_ok}")
+
 
 def status(evidence: bool, text: str) -> str:
     """One checklist line: COMPLIANT only if the evidence is there."""
@@ -524,9 +539,11 @@ def status(evidence: bool, text: str) -> str:
 # TODO:     certified_percentage
 # TODO:   governance: audit_trail_integrity (audit_ok) and audit_entries
 # TODO:   compliance: "EU AI Act", "MAS TRM", "PDPA" and "SG AI Verify", each a
-# TODO:     dict of {requirement: status(evidence, text)}. Use trail_ok as the
-# TODO:     evidence for record-keeping, and "not access.allowed" for the PDPA
-# TODO:     requirement "Protection"
+# TODO:     dict of {requirement: status(evidence, text)}. Never write True by
+# TODO:     hand: use the evidence from above. trail_ok shows record-keeping,
+# TODO:     envelope_ok and drift_ok risk management, inputs_ok the PDPA requirement
+# TODO:     "Purpose Limitation", "not access.allowed" the PDPA requirement
+# TODO:     "Protection", and leads_ok accountability
 # TODO:   deployment: what is running
 # TODO:   overall_verdict: "COMPLIANT" to begin with
 # TODO: Pass status(False, ...) for anything you did not build. For example, no
@@ -570,7 +587,7 @@ print(
 )
 
 print(f"\n5. GOVERNANCE")
-print(f"   PACT governed: YES")
+print(f"   PACT governed: {'YES' if envelope_ok else 'NO'}")
 print(
     f"   Audit trail integrity: {'VALID' if attestation['governance']['audit_trail_integrity'] else 'BROKEN'}"
 )

@@ -14,7 +14,7 @@
 #   3. PCA loadings — which features drive each principal component
 #   4. Reconstruction error as a function of retained components
 #   5. t-SNE — local structure, perplexity hyperparameter
-#   6. UMAP — global structure, hyperparameter tuning, out-of-sample
+#   6. UMAP — neighbourhood graph, hyperparameter tuning, out-of-sample
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -264,8 +264,13 @@ print("  3. No out-of-sample extension — new points require full refit")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 6: UMAP — global structure, hyperparameter tuning
+# TASK 6: UMAP — neighbourhood graph, hyperparameter tuning
 # ══════════════════════════════════════════════════════════════════════
+
+# You often read that UMAP also preserves global structure. That is disputed. Much of
+# the overall layout comes from the starting positions, and with equal starting
+# positions t-SNE does about as well (Kobak and Linderman, 2021). So do not read
+# meaning into the distances between UMAP clusters either.
 
 print(f"\n=== UMAP Hyperparameter Comparison ===")
 
@@ -273,7 +278,7 @@ if UMAP_AVAILABLE:
     umap_configs = [
         {"n_neighbors": 5, "min_dist": 0.1, "label": "local (n_nbrs=5)"},
         {"n_neighbors": 15, "min_dist": 0.1, "label": "default (n_nbrs=15)"},
-        {"n_neighbors": 50, "min_dist": 0.5, "label": "global (n_nbrs=50)"},
+        {"n_neighbors": 50, "min_dist": 0.5, "label": "wide (n_nbrs=50)"},
     ]
 
     umap_results = {}
@@ -307,9 +312,9 @@ if UMAP_AVAILABLE:
     print("\nOut-of-sample: UMAP supports reducer.transform(new_X)")
     print("UMAP vs t-SNE decision guide:")
     print("  Use t-SNE:  exploratory visualisation, understanding local clusters")
-    print(
-        "  Use UMAP:   need out-of-sample transform, large datasets, global structure"
-    )
+    print("  Use UMAP:   need out-of-sample transform, large datasets")
+    print("  With both:  distances between clusters are NOT reliable. The overall")
+    print("              layout depends largely on the starting positions")
 
 else:
     pca_2d = PCA(n_components=2, random_state=42)
@@ -343,7 +348,7 @@ print(
 ├──────────────────┼─────────────┼──────────────┼───────────────┼──────────────┤
 │ PCA              │ Yes         │ Yes          │ Yes           │ O(np min(n,p))│
 │ t-SNE            │ No          │ Local only   │ No            │ O(n log n)   │
-│ UMAP             │ No          │ Both         │ Yes           │ O(n)         │
+│ UMAP             │ No          │ Disputed     │ Yes           │ O(n)         │
 └──────────────────┴─────────────┴──────────────┴───────────────┴──────────────┘
 
 Practical Recommendations:

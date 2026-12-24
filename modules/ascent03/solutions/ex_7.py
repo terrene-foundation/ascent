@@ -44,6 +44,7 @@ from kailash_ml.types import (
     ModelSignature,
 )
 from sklearn.metrics import roc_auc_score, average_precision_score
+from sklearn.model_selection import cross_val_score
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -170,7 +171,6 @@ config = SearchConfig(
     metric_to_optimize="auc",  # ROC-AUC (supported by kailash-ml)
     direction="maximize",
     n_trials=20,
-    early_stopping_patience=10,
     timeout_seconds=120,
 )
 
@@ -180,6 +180,9 @@ base_model_spec = ModelSpec(
     framework="sklearn",
 )
 
+# kailash-ml 0.9.0 cuts the rows into five folds, but it trains only once, on four of
+# them, and scores on the fifth. So each trial gets one score, not an average. That is quick
+# enough for a search. Task 4 checks the winner on all five folds.
 eval_spec = EvalSpec(
     metrics=["auc", "f1", "accuracy"],
     split_strategy="stratified_kfold",
@@ -213,7 +216,7 @@ async def run_search():
     print(f"Best params:")
     for k, v in search_result.best_params.items():
         print(f"  {k}: {v}")
-    print(f"Best metrics: {search_result.best_metrics}")
+    print(f"Best metrics (one fold only): {search_result.best_metrics}")
     print(f"Best trial: #{search_result.best_trial_number}")
     print(f"Total trials: {len(search_result.all_trials)}")
     print(f"Time: {search_result.total_time_seconds:.1f}s")
@@ -267,12 +270,19 @@ async def register_model():
     best_params["random_state"] = 42
     best_params["verbose"] = -1
 
+    # The search scored one fold, so check the best settings on all five
+    cv_auc = cross_val_score(
+        lgb.LGBMClassifier(**best_params), X_train, y_train, cv=5, scoring="roc_auc"
+    )
+    print(f"\nBest settings on all five folds: AUC {cv_auc.mean():.4f}")
+    print(f"  Lowest fold {cv_auc.min():.4f}, highest fold {cv_auc.max():.4f}")
+
     best_model = lgb.LGBMClassifier(**best_params)
     best_model.fit(X_train, y_train)
 
     # Register in ModelRegistry (serialize model to bytes)
     model_bytes = pickle.dumps(best_model)
-    best_score = search_result.best_metrics.get("auc", 0)
+    best_score = float(cv_auc.mean())
     model_version = await registry.register_model(
         name="credit_default_lgbm",
         artifact=model_bytes,
@@ -341,11 +351,10 @@ async def compare_versions():
     """List all registered models and their stages."""
     models = await registry.list_models()
     print(f"\n=== Model Registry ===")
+    # list_models gives names and newest version numbers. Each version has its own
+    # stage, so the stages come from get_model_versions below.
     for m in models:
-        print(
-            f"  {m.get('name', '?')} (v{m.get('version', '?')}): "
-            f"stage={m.get('stage', '?')}"
-        )
+        print(f"  {m['name']}: newest version v{m['latest_version']}")
 
     # Get production model
     try:

@@ -764,6 +764,21 @@ audit_entries = count_audit_entries(audit_db)
 # An empty trail also passes the integrity check, but it proves nothing
 trail_ok = audit_ok and audit_entries > 0
 
+# More evidence, each taken from what this program did:
+# PACT refuses an action that is not in the envelope
+refused = cap_engine.verify_action(cap_roles["fraud_agent"], "modify_model")
+envelope_ok = refused.level == "blocked"
+# The drift monitor has stored at least one check of the deployed model
+drift_log = asyncio.run(monitor.get_drift_history("capstone_fraud_regulated"))
+drift_ok = len(drift_log) > 0
+# The model reads the PCA features and the amount, and nothing else
+inputs_ok = all(f == "amount" or f.startswith("v") for f in feature_names)
+# Every AI agent reports to a role
+org_roles = cap_loaded.org_definition.roles
+leads_ok = all(r.reports_to_role_id for r in org_roles if r.agent_id)
+print(f"Envelope refuses modify_model: {envelope_ok}, drift checked: {drift_ok}")
+print(f"Only expected inputs: {inputs_ok}, every agent has a lead: {leads_ok}")
+
 
 def status(evidence: bool, text: str) -> str:
     """One checklist line: COMPLIANT only if the evidence is there."""
@@ -808,7 +823,7 @@ attestation = {
         },
     },
     "governance": {
-        "pact_governed": True,
+        "pact_governed": envelope_ok,
         "org_id": "capstone_regulated",
         "fraud_agent_clearance": str(governed_fraud.context.effective_clearance_level),
         "audit_agent_clearance": str(governed_audit.context.effective_clearance_level),
@@ -818,7 +833,9 @@ attestation = {
     },
     "compliance": {
         "EU AI Act": {
-            "Art 9 (Risk Management)": status(True, "PACT envelopes + DriftMonitor"),
+            "Art 9 (Risk Management)": status(
+                envelope_ok and drift_ok, "tested: PACT envelope and drift check"
+            ),
             "Art 10 (Data Governance)": status(bias_pass, "bias gap within 0.05"),
             "Art 12 (Record-keeping)": status(
                 trail_ok, "PACT audit trail kept and intact"
@@ -831,21 +848,25 @@ attestation = {
             ),
         },
         "MAS TRM": {
-            "Risk management framework": status(True, "PACT governance active"),
+            "Risk management framework": status(
+                envelope_ok, "tested: PACT blocks an action outside the envelope"
+            ),
             "Audit records": status(trail_ok, "PACT audit trail kept and intact"),
             "System availability": status(
                 False, "no uptime target or recovery plan yet"
             ),
         },
         "PDPA": {
-            "Purpose Limitation": status(True, "only PCA features and amount used"),
+            "Purpose Limitation": status(
+                inputs_ok, "the model reads only PCA features and amount"
+            ),
             "Protection": status(
                 not access.allowed,
                 "tested: PACT refuses raw transactions to another department",
             ),
         },
         "SG AI Verify": {
-            "Accountability": status(True, "every agent reports to a named lead"),
+            "Accountability": status(leads_ok, "every agent reports to a named lead"),
             "Fairness": status(bias_pass, "bias gap within 0.05"),
             "Transparency": status(
                 "deployed_model" in model_card, "model card covers this model"
@@ -855,7 +876,7 @@ attestation = {
     "deployment": {
         "inference_server": True,
         "nexus_handler": "score_transaction (registered, server not started)",
-        "drift_monitoring": True,
+        "drift_monitoring": drift_ok,
         "psi_threshold": 0.2,
     },
     "overall_verdict": "COMPLIANT",
@@ -903,7 +924,7 @@ print(
 )
 
 print(f"\n5. GOVERNANCE")
-print(f"   PACT governed: YES")
+print(f"   PACT governed: {'YES' if envelope_ok else 'NO'}")
 print(
     f"   Audit trail integrity: {'VALID' if attestation['governance']['audit_trail_integrity'] else 'BROKEN'}"
 )

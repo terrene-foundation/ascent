@@ -39,9 +39,11 @@ On completing M5 a student can:
 
 ## Datasets
 
-- E-commerce + credit (familiar data from prior modules — reduces cognitive load)
-- Kailash SDK docs (RAG corpus — dogfooding the SDK)
-- Singapore AI Verify corpus (for 5.4 RAG + 5.5 tools)
+All data is synthetic unless noted (see `datasets.md`, "What is committed today"):
+
+- `ascent04/ecommerce_customers` (100,000 customers, 5.1 and 5.5)
+- `ascent03/sg_credit_scoring` (100,000 loan applications, 5.3 and 5.5-5.8)
+- 5.2 and 5.4 write their small examples in the exercise: cluster descriptions, and six short texts about the SDK and AI rules
 
 ## Kailash Surface Area
 

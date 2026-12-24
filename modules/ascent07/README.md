@@ -21,4 +21,9 @@
 
 ## Datasets
 
-MNIST sample, Fashion-MNIST sample, HDB resale prices, synthetic spirals
+All data is synthetic, written by a program, unless noted.
+
+- `ascent07/hdb_resale_sample` (2,000 flat sales, 7.1)
+- `ascent07/synthetic_spirals` (500 points, 7.2)
+- `ascent07/mnist_sample` (3,000 images, 7.3-7.6)
+- `ascent07/fashion_mnist_sample` (3,000 images, 7.7 and 7.8)

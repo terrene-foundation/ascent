@@ -219,7 +219,7 @@ print(
 In production, you MUST prove your model still performs.
 DriftMonitor is how you meet this obligation.
 
-1. REGULATORY: MAS AI guidelines require ongoing model validation
+1. REGULATORY: MAS guidelines (issued October 2026) expect banks to monitor AI models
 2. OPERATIONAL: Drift detection → retrain trigger → ModelRegistry update
 3. AUDIT TRAIL: Every drift check is logged (get_drift_history)
 4. ALERTING: DriftSpec.on_drift_detected for automated notifications

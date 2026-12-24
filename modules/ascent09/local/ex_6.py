@@ -150,7 +150,8 @@ reference_answer = (
     "Under Singapore's PDPA, organisations must obtain consent before collecting "
     "personal data. Key obligations include purpose limitation, notification, "
     "and the right to access and correct data. Non-compliance may result in "
-    "fines up to $1 million imposed by the PDPC."
+    "fines imposed by the PDPC: up to $1 million, or 10% of yearly turnover in "
+    "Singapore for larger organisations, whichever is higher."
 )
 
 # Good response (concise, accurate)
@@ -160,7 +161,8 @@ good_response = (
     "1. Purpose limitation: collect only for stated purposes\n"
     "2. Notification: inform individuals of collection purposes\n"
     "3. Access: individuals can request their data\n"
-    "Penalties: fines up to $1 million for non-compliance (PDPC)."
+    "Penalties for non-compliance: up to $1 million, or 10% of yearly turnover in "
+    "Singapore for larger organisations (PDPC)."
 )
 
 # Gamed response (long, keyword-stuffed, well-formatted but low substance)

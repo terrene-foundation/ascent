@@ -64,6 +64,11 @@ def count_audit_entries(db_path: Path) -> int:
 
 print("=== Compliance Schemas (Regulation -> Assertion Predicates) ===\n")
 
+# Not all four are laws. The PDPA and the EU AI Act are, and the articles used here are
+# the Act's duties for high-risk systems. For uses such as credit scoring they apply
+# from 2 December 2027. The MAS TRM Guidelines are supervisory guidance, and AI Verify
+# is voluntary.
+
 # The four Signatures below are schemas only: they list what each check reads and
 # returns. The audit in Task 2 uses plain rules and never runs a language model.
 

@@ -49,13 +49,21 @@ print(f"Columns: {preferences.columns}")
 # Expected: prompt, chosen, rejected
 print(preferences.head(2))
 
+# Two weak points of this dataset. Any result you get from it carries them along.
+n_pairs = preferences.unique(subset=["prompt", "chosen", "rejected"]).height
+longer = preferences["chosen"].str.len_chars() > preferences["rejected"].str.len_chars()
+print(f"\nDifferent pairs: {n_pairs} (the other rows are copies). After a random split,")
+print(f"the same pairs are in the training rows and in the evaluation rows.")
+print(f"The chosen answer is the longer one in {longer.mean():.0%} of rows. A model can")
+print(f"get a good score here by preferring long answers.")
+
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 2: DPO alignment
 # ══════════════════════════════════════════════════════════════════════
 # DPO: Direct Preference Optimization
 # Derives from Bradley-Terry preference model:
-#   P(y_w > y_l | x) = σ(β⁻¹(r(x,y_w) - r(x,y_l)))
+#   P(y_w > y_l | x) = σ(r(x,y_w) - r(x,y_l))
 # Key insight: eliminates the reward model entirely
 #   π*(y|x) ∝ π_ref(y|x) · exp(β⁻¹ · r*(x,y))
 # Loss: L_DPO = -E[log σ(β(log π(y_w|x)/π_ref(y_w|x) - log π(y_l|x)/π_ref(y_l|x)))]

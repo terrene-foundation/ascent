@@ -21,4 +21,8 @@
 
 ## Datasets
 
-Singapore news articles, Parliament speeches, product reviews
+All data is synthetic, written by a program, unless noted.
+
+- `ascent08/sg_news_articles` (5,000 articles, 8.1, 8.3, 8.6 and 8.8)
+- `ascent08/sg_parliament_speeches` (500 speeches with invented text, 8.2)
+- `ascent08/sg_product_reviews` (2,000 reviews, 8.4, 8.5 and 8.7)
