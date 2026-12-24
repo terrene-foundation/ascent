@@ -193,7 +193,7 @@
   <h1>Module 9</h1>
   <h2 style="border: none;">Fine-Tuning, Alignment &amp; RL</h2>
   <p class="subtitle">ASCENT — ML Engineering from Foundations to Mastery</p>
-  <p class="provocation">"Bloomberg's model was 10x smaller than GPT-3 — but beat it on finance tasks. Size is not intelligence. Architecture is."</p>
+  <p class="provocation">"Bloomberg's model was 3.5x smaller than GPT-3 — but beat it on finance tasks. Size is not intelligence. Architecture is."</p>
   <div class="slide-footer">
     <span>ASCENT Module 9</span>
     <span>Terrene Foundation</span>
@@ -216,14 +216,14 @@
         <tr><th>Module</th><th>You Learned</th><th>Kailash Engines</th></tr>
       </thead>
       <tbody>
-        <tr><td>M1</td><td>Python, Polars, EDA</td><td>DataExplorer, PreprocessingPipeline, ModelVisualizer</td></tr>
-        <tr><td>M2</td><td>Statistical Foundations, probability</td><td>ExperimentTracker, ModelVisualizer</td></tr>
-        <tr><td>M3</td><td>Feature Engineering &amp; Experiment Design</td><td>FeatureStore, FeatureEngineer, ExperimentTracker</td></tr>
-        <tr><td>M4</td><td>Supervised ML, model zoo, evaluation</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry</td></tr>
-        <tr><td>M5</td><td>LLMs, AI Agents &amp; RAG Systems</td><td>WorkflowBuilder, DataFlow, EnsembleEngine</td></tr>
-        <tr><td>M6</td><td>Alignment, Governance, RL &amp; Production</td><td>AutoMLEngine, DriftMonitor</td></tr>
+        <tr><td>M1</td><td>Statistics, probability, data fluency</td><td>DataExplorer, PreprocessingPipeline, ModelVisualizer</td></tr>
+        <tr><td>M2</td><td>Feature Engineering &amp; Experiment Design</td><td>FeatureEngineer, FeatureStore, ExperimentTracker</td></tr>
+        <tr><td>M3</td><td>Supervised ML, theory to production</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry</td></tr>
+        <tr><td>M4</td><td>Unsupervised ML, anomaly detection, NLP</td><td>ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer</td></tr>
+        <tr><td>M5</td><td>LLMs, AI Agents &amp; RAG Systems</td><td>Delegate, BaseAgent, Signature, MCPServer</td></tr>
+        <tr><td>M6</td><td>Alignment, Governance, RL &amp; Production</td><td>AlignmentPipeline, RLTrainer, GovernanceEngine</td></tr>
         <tr><td>M7</td><td>Deep Learning, neural networks, CNNs</td><td>OnnxBridge, InferenceServer</td></tr>
-        <tr><td>M8</td><td>NLP &amp; Transformers, attention, BERT, GPT</td><td>ModelVisualizer, AutoMLEngine (text)</td></tr>
+        <tr><td>M8</td><td>NLP &amp; Transformers, attention, BERT, GPT</td><td>ModelVisualizer, AutoMLEngine</td></tr>
       </tbody>
     </table>
     <div class="callout callout-foundations">
@@ -242,7 +242,7 @@
       <li><strong>Attention mechanism</strong> — Q, K, V matrices, scaled dot-product</li>
       <li><strong>Transformer architecture</strong> — encoder-decoder, self-attention</li>
       <li><strong>Positional encoding</strong> — how transformers know word order</li>
-      <li><strong>InferenceServer</strong> — serve deep learning models in production</li>
+      <li><strong>InferenceServer</strong> — serve registered models in production</li>
     </ul>
     <div class="callout callout-kailash">
       You understand how transformers work internally. Now we scale them up to billions of parameters and give them the ability to <em>use tools</em>, <em>search knowledge</em>, and <em>take actions</em>.
@@ -293,9 +293,9 @@
         <tr><td>C</td><td>RAG Systems</td><td>Retrieval, embedding, vector DBs</td></tr>
         <tr><td>D</td><td>AI Agents</td><td>Agent loop, tools, multi-agent</td></tr>
         <tr><td>E</td><td>MCP &amp; Tool Integration</td><td>Protocol, servers, security</td></tr>
-        <tr><td>F</td><td>Production Deployment</td><td>Nexus: API + CLI + MCP</td></tr>
+        <tr><td>F</td><td>Production Deployment</td><td>Nexus: one handler, one web API</td></tr>
         <tr><td>G</td><td>LLM Evaluation</td><td>Benchmarks, LLM-as-judge</td></tr>
-        <tr><td>H</td><td>Kailash Integration</td><td>Kaizen, ML Agents, Nexus</td></tr>
+        <tr><td>H</td><td>Kailash Integration</td><td>Kaizen, ML agents, Nexus</td></tr>
       </tbody>
     </table>
     <aside class="notes">
@@ -321,7 +321,7 @@
           <li>Sentiment analysis, NER, question answering — all financial tasks</li>
         </ul>
         <div class="callout callout-warning">
-          <strong>The lesson:</strong> A smaller model with domain knowledge + specialized tools beats a giant generalist. This is the agent thesis.
+          <strong>The lesson:</strong> A smaller model with domain knowledge can beat a giant generalist. Agents take the next step: they add tools and live data.
         </div>
       </div>
       <div class="col-narrow">
@@ -334,7 +334,7 @@
       </div>
     </div>
     <aside class="notes">
-      Time: ~3 min. Start with the story: "Bloomberg — one of the most data-rich companies on Earth — decided to train their own model. They didn't try to build the biggest model. They built a focused one." Ask: "Why would a smaller model beat a larger one?" Expected answer: domain-specific training data. Then add: "And tools. Bloomberg's model could access live financial data."
+      Time: ~3 min. Start with the story: "Bloomberg — one of the most data-rich companies on Earth — decided to train their own model. They didn't try to build the biggest model. They built a focused one." Ask: "Why would a smaller model beat a larger one?" Expected answer: domain-specific training data. Then add: "BloombergGPT had no tools and no live data. Agents add those."
     </aside>
   </section>
 
@@ -352,7 +352,7 @@
       </div>
     </div>
     <div class="callout callout-kailash">
-      <strong>Kailash approach:</strong> Kaizen agents wrap any LLM with tools, memory, and structured contracts. You build the specialist, not the generalist.
+      <strong>Kailash approach:</strong> Kaizen agents wrap an LLM with tools, memory, and structured contracts. You build the specialist, not the generalist.
     </div>
     <aside class="notes">
       Time: ~2 min. Analogy: "A monolithic model is like one person who read every book once. An agent is a person with access to a library, a calculator, and a phone." For experts: "The Plan-and-Execute pattern — using a frontier model for planning and smaller models for execution — reduces costs by up to 90%."
@@ -375,10 +375,10 @@
     <table>
       <thead><tr><th>Component</th><th>Kailash</th><th>Purpose</th></tr></thead>
       <tbody>
-        <tr><td>LLM</td><td><code>Delegate</code></td><td>Structured LLM calls with cost tracking</td></tr>
-        <tr><td>Tools</td><td><code>ReActAgent</code></td><td>Tool selection and execution loop</td></tr>
-        <tr><td>Memory</td><td><code>RAGResearchAgent</code></td><td>Document retrieval and context</td></tr>
-        <tr><td>Contracts</td><td><code>Signature</code></td><td>Typed input/output contracts</td></tr>
+        <tr><td>LLM</td><td><code>Delegate</code></td><td>LLM loop with an estimated cost and a budget</td></tr>
+        <tr><td>Tools</td><td><code>ToolRegistry</code></td><td>The functions a Delegate may call</td></tr>
+        <tr><td>Memory</td><td><code>MemoryAgent</code></td><td>Recent turns of a conversation</td></tr>
+        <tr><td>Contracts</td><td><code>Signature</code></td><td>Named inputs and outputs (<code>BaseAgent</code>)</td></tr>
       </tbody>
     </table>
     <aside class="notes">
@@ -958,7 +958,7 @@
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. Analogy: "Pre-training teaches the model English. SFT teaches it to be a helpful assistant. RLHF teaches it to be a safe and responsible assistant." Note: "We'll dive deep into alignment methods in M10 — today we just need to know why post-training exists."
+      Time: ~2 min. Analogy: "Pre-training teaches the model English. SFT teaches it to be a helpful assistant. RLHF teaches it to be a safe and responsible assistant." Note: "The exercises of M9 go deep into alignment methods — today we just need to know why post-training exists."
     </aside>
   </section>
 
@@ -968,13 +968,13 @@
     <p>The Chinchilla scaling law tells us how to allocate a fixed compute budget optimally:</p>
     <div class="equation-box">
       <span class="katex-display">C \approx 6ND</span>
-      <div class="annotation">C = compute (FLOPs), N = parameters, D = data tokens. Optimal: scale N and D equally.</div>
+      <div class="annotation">C = compute (FLOPs), N = parameters, D = data tokens. Optimal: grow N and D in the same proportion.</div>
     </div>
     <div class="columns">
       <div class="col">
         <h3>Compute-Optimal</h3>
         <ul>
-          <li>For fixed budget C, optimal N and D are equal</li>
+          <li>If the budget C grows, N and D should grow at the same rate: about 20 tokens per parameter</li>
           <li>Chinchilla (70B, 1.4T tokens) beat Gopher (280B, 300B tokens)</li>
         </ul>
       </div>
@@ -982,7 +982,7 @@
         <h3>Inference-Optimal (2024+)</h3>
         <ul>
           <li>Over-train smaller models beyond Chinchilla optimal</li>
-          <li>Llama 3 8B trained on 15T tokens (18x "optimal")</li>
+          <li>Llama 3 8B trained on 15T tokens (94x "optimal")</li>
           <li>Cheaper to deploy: small model, high quality</li>
         </ul>
       </div>
@@ -1412,7 +1412,7 @@
       <strong>Key insight:</strong> Verifying K tokens in parallel is the same cost as generating 1 token. If the draft model is accurate 80% of the time, you get ~3-4x speedup with zero quality loss.
     </div>
     <div class="callout callout-advanced">
-      <strong>Zero quality loss:</strong> Speculative decoding produces EXACTLY the same output as the target model alone. Rejected draft tokens are re-sampled from the target model's distribution. This is mathematically guaranteed.
+      <strong>Zero quality loss:</strong> Speculative decoding draws its output from exactly the same distribution as the target model alone. A rejected draft token is replaced by a sample from a corrected target distribution. This is mathematically guaranteed.
     </div>
     <aside class="notes">
       Time: ~2 min. For experts: "The magic is that verification is parallelizable but generation is not. The draft model generates tokens sequentially (cheap), then the target model verifies them all in one forward pass (expensive but parallel). Accepted tokens are free speedup."
@@ -1677,7 +1677,7 @@
         <div class="arrow">&rarr;</div>
         <div>
           <strong>Kaizen Delegate</strong><br>
-          <small>Wraps any LLM with structured contracts</small>
+          <small>Runs an LLM in a loop with your tools</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -1698,8 +1698,8 @@
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>LLMCostTracker</strong><br>
-          <small>Budget enforcement per agent</small>
+          <strong>budget_usd= parameter</strong><br>
+          <small>Estimated spending limit per Delegate</small>
         </div>
       </div>
     </div>
@@ -1854,9 +1854,9 @@
   <section>
     <h2>LLM API Patterns</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <pre><code class="language-python"># Standard LLM API call pattern (used by all major providers)
+    <pre><code class="language-python"># LLM API call (Anthropic SDK; other providers use similar names)
 response = client.messages.create(
-    model="claude-sonnet-4",
+    model=model,  # read from your .env file
     max_tokens=1024,
     system="You are a financial analyst specializing in Singapore markets.",
     messages=[
@@ -1867,10 +1867,10 @@ response = client.messages.create(
 )
 
 # Access the response
-print(response.content)        # Text response
-print(response.usage.input)    # Input tokens used
-print(response.usage.output)   # Output tokens generated
-print(response.stop_reason)    # "end_turn" or "tool_use"</code></pre>
+print(response.content[0].text)      # Text response
+print(response.usage.input_tokens)   # Input tokens used
+print(response.usage.output_tokens)  # Output tokens generated
+print(response.stop_reason)          # "end_turn" or "tool_use"</code></pre>
     <aside class="notes">
       Time: ~2 min. "This is the pattern you'll use thousands of times. Create a message, specify the model, set parameters, optionally provide tools. Every LLM API works this way — the differences are in the details (model names, specific parameters)."
     </aside>
@@ -1990,11 +1990,11 @@ print(response.stop_reason)    # "end_turn" or "tool_use"</code></pre>
       <tbody>
         <tr><td>Prompt engineering</td><td>0 (examples in prompt)</td><td>Low (API calls)</td><td>Format, tone, simple tasks</td></tr>
         <tr><td>RAG</td><td>Documents (no labels)</td><td>Medium (embedding + VectorDB)</td><td>Knowledge, factual answers, citations</td></tr>
-        <tr><td>Fine-tuning (M10)</td><td>1K-100K labeled examples</td><td>High (GPU hours)</td><td>Domain expertise, style, behavior</td></tr>
+        <tr><td>Fine-tuning (M9)</td><td>1K-100K labeled examples</td><td>High (GPU hours)</td><td>Domain expertise, style, behavior</td></tr>
       </tbody>
     </table>
     <div class="callout callout-foundations">
-      <strong>Decision tree:</strong> Start with prompting. If the model doesn't know the facts &rarr; add RAG. If the model knows the facts but doesn't behave correctly &rarr; fine-tune (M10). Most applications need prompting + RAG. Fine-tuning is the last resort.
+      <strong>Decision tree:</strong> Start with prompting. If the model doesn't know the facts &rarr; add RAG. If the model knows the facts but doesn't behave correctly &rarr; fine-tune (M9). Most applications need prompting + RAG. Fine-tuning is the last resort.
     </div>
     <aside class="notes">
       Time: ~2 min. "This is the most important practical decision in the module. Most people jump to fine-tuning when prompting + RAG would solve their problem. Fine-tuning is expensive and requires labeled data. RAG is cheap and requires only documents. Start simple."
@@ -2068,14 +2068,16 @@ data = json.loads(response.content)</code></pre>
 tools = [{
     "name": "get_weather",
     "parameters": {
-        "location": {"type": "string"},
-        "unit": {"type": "string"}
+        "type": "object",
+        "properties": {
+            "location": {"type": "string"},
+            "unit": {"type": "string"}}
     }
 }]</code></pre>
       </div>
     </div>
     <div class="callout callout-kailash">
-      <strong>Kailash Signature:</strong> Typed input/output contracts that enforce structure automatically. The model MUST return data matching your schema — or the agent retries.
+      <strong>Kailash Signature:</strong> Names the inputs and outputs of a <code>BaseAgent</code>. If the model leaves out an output field, the agent returns an error. It does not check types and does not ask again, so your code must.
     </div>
     <aside class="notes">
       Time: ~2 min. The key point: "Function calling is how agents use tools. The model doesn't just generate text — it generates a structured instruction to call a specific function with specific arguments." This bridges to the agents section later.
@@ -2086,7 +2088,7 @@ tools = [{
     <h2>Prompt Templates</h2>
     <span class="marker marker-foundations">Foundations</span>
     <p>Reusable prompt patterns that can be filled in with specific data:</p>
-    <pre><code class="language-python">from kailash_kaizen import Signature, InputField, OutputField
+    <pre><code class="language-python">from kaizen import Signature, InputField, OutputField
 
 class AnalyzeData(Signature):
     """You are a data analyst. Analyze the dataset and provide insights."""
@@ -2097,10 +2099,10 @@ class AnalyzeData(Signature):
     insights: list[str] = OutputField(desc="Key findings from the analysis")
     recommendations: list[str] = OutputField(desc="Actionable recommendations")</code></pre>
     <div class="callout callout-kailash">
-      This Kailash Signature IS the prompt template — but typed, validated, and reusable. No string formatting, no missing variables, no type mismatches.
+      This Kailash Signature IS the prompt template, and it is reusable. No string formatting. A missing output field is reported as an error, but types are not checked.
     </div>
     <aside class="notes">
-      Time: ~2 min. Emphasize: "Instead of manually writing prompts as strings, Kailash lets you define them as Python classes with typed fields. This prevents the entire class of bugs where you forget a variable or pass the wrong type."
+      Time: ~2 min. Emphasize: "Instead of manually writing prompts as strings, Kailash lets you define them as Python classes with named fields. The names keep input and output consistent. The type hints tell the model what you want, but this version does not check the types of the answer."
     </aside>
   </section>
 </section>
@@ -2245,7 +2247,7 @@ class AnalyzeData(Signature):
       </div>
     </div>
     <div class="callout callout-kailash">
-      <strong>Kailash ReActAgent:</strong> This exact pattern — think, act, observe, repeat — is the foundation of Kaizen's agent loop. Every tool call is logged, every reasoning step is traceable.
+      <strong>Kailash Delegate:</strong> This exact pattern — think, act, observe, repeat — is the loop a <code>Delegate</code> runs with your tools. Each tool call arrives as an event, so your code can record it.
     </div>
     <aside class="notes">
       Time: ~3 min. This is the bridge to the agents section. "ReAct is the most important prompting pattern because it turns an LLM from a text generator into an agent that can take actions. The key insight: let the model think out loud, then act, then observe the result, then think again."
@@ -2359,10 +2361,10 @@ class AnalyzeData(Signature):
       <li><strong>Monitoring:</strong> Log all prompts and responses for post-hoc analysis</li>
     </ul>
     <div class="callout callout-kailash">
-      <strong>Kailash approach:</strong> Kaizen Signatures enforce output schemas. LLMCostTracker enforces budget limits. Tool permissions are declared at agent construction, not runtime.
+      <strong>Kailash approach:</strong> A Kaizen Signature names the expected outputs. <code>budget_usd</code> and <code>max_turns</code> limit a Delegate. A Delegate can call only the tools in the <code>ToolRegistry</code> you give it.
     </div>
     <aside class="notes">
-      Time: ~2 min. "Defense in depth. No single technique is sufficient. You need all of these layers working together." Emphasize: "Kailash's Signature contracts are your first line of defense — the model can't return arbitrary data if the output type is enforced."
+      Time: ~2 min. "Defense in depth. No single technique is sufficient. You need all of these layers working together." Emphasize: "A Signature reports a missing output field, but it does not judge the content. Your own code must check the values before anything acts on them."
     </aside>
   </section>
 </section>
@@ -2482,7 +2484,7 @@ Always respond with JSON: {"answer": "...", "sources": [...], "confidence": 0-1}
         <div class="arrow">&rarr;</div>
         <div>
           <strong>Kaizen Signature</strong><br>
-          <small>Typed, validated, reusable contracts</small>
+          <small>Named, reusable contracts</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -2492,8 +2494,8 @@ Always respond with JSON: {"answer": "...", "sources": [...], "confidence": 0-1}
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>Signature.examples</strong><br>
-          <small>Structured example data</small>
+          <strong>Signature docstring</strong><br>
+          <small>Write your examples into the instructions</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -2503,13 +2505,13 @@ Always respond with JSON: {"answer": "...", "sources": [...], "confidence": 0-1}
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>SequentialPattern</strong><br>
-          <small>Automated pipeline with type checking</small>
+          <strong>create_sequential_pipeline</strong><br>
+          <small>Each stage receives the previous output</small>
         </div>
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. "Prompt engineering as a discipline is being absorbed into frameworks. Instead of manually crafting prompts, you define Signatures. Instead of manually chaining prompts, you use SequentialPattern. The patterns are the same — the implementation is more robust."
+      Time: ~2 min. "Prompt engineering as a discipline is being absorbed into frameworks. Instead of manually crafting prompts, you define Signatures. Instead of manually chaining prompts, you can use create_sequential_pipeline. The patterns are the same — there is less code to write."
     </aside>
   </section>
 </section>
@@ -3019,9 +3021,8 @@ Always respond with JSON: {"answer": "...", "sources": [...], "confidence": 0-1}
     <h2>Building a RAG Pipeline: Step by Step</h2>
     <span class="marker marker-foundations">Foundations</span>
     <pre><code class="language-python">import polars as pl
-from kailash_kaizen import RAGResearchAgent, Signature, InputField, OutputField
 
-# Step 1: Load and chunk documents
+# Step 1: Load and chunk documents (your own helper functions)
 docs = load_pdf_directory("data/mas_regulations/")
 chunks = recursive_chunk(docs, max_tokens=512, overlap=50)
 
@@ -3229,7 +3230,7 @@ print(results)
         <div class="arrow">&rarr;</div>
         <div>
           <strong>RAGResearchAgent</strong><br>
-          <small>Complete RAG in one agent</small>
+          <small>Embeds, retrieves and answers; you chunk</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -3239,8 +3240,8 @@ print(results)
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>rerank=True parameter</strong><br>
-          <small>Built-in cross-encoder re-ranking</small>
+          <strong>Your own re-ranking step</strong><br>
+          <small>This version has no built-in re-ranker</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -3256,7 +3257,7 @@ print(results)
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. "RAGResearchAgent wraps the entire RAG pipeline: chunking, embedding, retrieval, re-ranking, and generation. You configure it once and it handles the complexity. Use ExperimentTracker from M3 to compare different RAG configurations."
+      Time: ~2 min. "RAGResearchAgent wraps embedding, retrieval and generation. You split the documents into chunks yourself, and this version does not re-rank. Use ExperimentTracker from M2 to compare different RAG configurations."
     </aside>
   </section>
 </section>
@@ -3499,9 +3500,11 @@ tools = [{
     "name": "search_database",
     "description": "Search the HDB resale price database",
     "parameters": {
-        "town": {"type": "string", "description": "Town name"},
-        "min_price": {"type": "number"},
-        "flat_type": {"type": "string"}
+        "type": "object",
+        "properties": {
+            "town": {"type": "string", "description": "Town name"},
+            "min_price": {"type": "number"},
+            "flat_type": {"type": "string"}}
     }
 }]
 
@@ -3529,7 +3532,7 @@ tools = [{
       </tbody>
     </table>
     <div class="callout callout-kailash">
-      <strong>Kailash MemoryAgent:</strong> Manages conversation history with automatic summarization. When the context window fills up, older messages are summarized to preserve key information while freeing tokens.
+      <strong>Kailash MemoryAgent:</strong> Keeps the last turns of each session in memory (<code>max_history_turns</code>, 10 by default). Older turns are dropped. It does not summarize them, and nothing is kept after the program stops.
     </div>
     <aside class="notes">
       Time: ~2 min. "Memory is what separates a sophisticated agent from a simple chatbot. Without memory, every conversation starts from scratch. With memory, the agent learns your preferences, remembers past interactions, and builds context over time." Analogy: "It's the difference between calling a random support agent vs calling YOUR dedicated account manager."
@@ -3640,7 +3643,8 @@ tools = [{
   <section>
     <h2>Kailash Kaizen: Agent Framework</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <pre><code class="language-python">from kailash_kaizen import Signature, InputField, OutputField, Delegate
+    <pre><code class="language-python">from kaizen import Signature, InputField, OutputField
+from kaizen.core.base_agent import BaseAgent, BaseAgentConfig
 
 # 1. Define the contract
 class AnalyzeHDB(Signature):
@@ -3649,21 +3653,19 @@ class AnalyzeHDB(Signature):
     insights: list[str] = OutputField(desc="Key price insights")
     recommendation: str = OutputField(desc="Buy/wait recommendation")
 
-# 2. Create the agent
-agent = Delegate(
-    signature=AnalyzeHDB,
-    model="claude-sonnet-4",
-    tools=[search_hdb, get_mrt_data, calculate_psf]
-)
+# 2. Create the agent (model is read from your .env file)
+config = BaseAgentConfig(llm_provider="openai", model=model,
+                         response_format={"type": "json_object"})
+agent = BaseAgent(config=config, signature=AnalyzeHDB())
 
 # 3. Run it
-result = await agent(town="Tampines")
-print(result.insights)  # Typed, validated output</code></pre>
+result = agent.run(town="Tampines")
+print(result.get("insights", result))  # A dictionary with your fields</code></pre>
     <div class="callout callout-kailash">
-      <strong>Signature = typed contract.</strong> The model MUST return data matching your schema. No free-form text that you have to parse. No type mismatches at runtime.
+      <strong>Signature = named contract.</strong> You get a dictionary with your output fields. If a field is missing, <code>result["error"]</code> says so. Types are not checked, so check the values yourself.
     </div>
     <aside class="notes">
-      Time: ~2 min. "Notice three things: (1) The contract is defined as a Python class, not a string prompt. (2) Tools are passed in at construction, not called manually. (3) The output is typed — result.insights is a list of strings, guaranteed." This is the Kailash difference from raw API calls.
+      Time: ~2 min. "Notice three things: (1) The contract is defined as a Python class, not a string prompt. (2) The signature goes in as an instance, AnalyzeHDB(). (3) The output is a dictionary with the names you chose — but this version does not check that insights really is a list." Tools come on the next slide: they belong to Delegate.
     </aside>
   </section>
 
@@ -3674,36 +3676,36 @@ print(result.insights)  # Typed, validated output</code></pre>
       <div class="col">
         <h3>Delegate (recommended)</h3>
         <ul>
-          <li>High-level agent builder</li>
+          <li>High-level agent loop</li>
           <li>Handles tool routing automatically</li>
-          <li>Built-in cost tracking</li>
+          <li>Estimated cost against a budget</li>
           <li>Streaming and events</li>
-          <li>Use for 90% of agent tasks</li>
+          <li>Use for tasks with tools; answers in text</li>
         </ul>
         <pre><code class="language-python">agent = Delegate(
-    signature=MyTask,
-    model="claude-sonnet-4",
-    tools=[tool_a, tool_b]
+    model=model,
+    tools=registry,  # a ToolRegistry
+    budget_usd=0.50
 )</code></pre>
       </div>
       <div class="col">
-        <h3>BaseAgent (custom)</h3>
+        <h3>BaseAgent (named fields)</h3>
         <ul>
-          <li>Full control over agent loop</li>
-          <li>Custom reasoning strategies</li>
-          <li>Custom memory management</li>
-          <li>Override think/act/observe</li>
-          <li>Use for novel architectures</li>
+          <li>One Signature in, named fields out</li>
+          <li>Returns a dictionary</li>
+          <li>Custom reasoning through a strategy</li>
+          <li>Plain call: <code>run()</code>, no <code>await</code></li>
+          <li>Use when code reads the answer</li>
         </ul>
-        <pre><code class="language-python">class MyAgent(BaseAgent):
-    async def think(self, state):
-        ...
-    async def act(self, action):
-        ...</code></pre>
+        <pre><code class="language-python">agent = BaseAgent(
+    config=config,
+    signature=MyTask()
+)
+result = agent.run(question="...")</code></pre>
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. "Start with Delegate. It handles the agent loop, tool routing, cost tracking, and error handling. Only drop down to BaseAgent when you need a custom reasoning strategy — like implementing Reflexion or LATS."
+      Time: ~2 min. "Start with Delegate. It handles the agent loop, tool routing and a cost estimate, and it reports failures as events. Use BaseAgent with a Signature when your code needs named fields instead of text."
     </aside>
   </section>
 </section>
@@ -3717,29 +3719,29 @@ print(result.insights)  # Typed, validated output</code></pre>
     <table>
       <thead><tr><th>Agent</th><th>Role</th><th>Input</th><th>Output</th></tr></thead>
       <tbody>
-        <tr><td>DataScientist</td><td>Feature suggestions</td><td>Dataset + task</td><td>Feature engineering ideas</td></tr>
-        <tr><td>FeatureEngineer</td><td>Auto feature engineering</td><td>Dataset + suggestions</td><td>Engineered features</td></tr>
-        <tr><td>ModelSelector</td><td>Algorithm recommendation</td><td>Task + data profile</td><td>Ranked model suggestions</td></tr>
-        <tr><td>ExperimentInterpreter</td><td>Result analysis</td><td>Metrics + plots</td><td>Plain-language interpretation</td></tr>
-        <tr><td>DriftAnalyst</td><td>Monitoring interpretation</td><td>DriftMonitor alerts</td><td>Impact assessment + actions</td></tr>
-        <tr><td>RetrainingDecision</td><td>Retrain recommendations</td><td>Drift + metrics</td><td>Retrain/don't retrain + plan</td></tr>
+        <tr><td>DataScientistAgent</td><td>Data assessment</td><td>Data profile (text)</td><td>Analysis plan and advice</td></tr>
+        <tr><td>FeatureEngineerAgent</td><td>Feature ideas</td><td>Data profile + target (text)</td><td>Suggested features</td></tr>
+        <tr><td>ModelSelectorAgent</td><td>Algorithm recommendation</td><td>Data description + task (text)</td><td>Model suggestions</td></tr>
+        <tr><td>ExperimentInterpreterAgent</td><td>Result analysis</td><td>Metrics (text)</td><td>Plain-language interpretation</td></tr>
+        <tr><td>DriftAnalystAgent</td><td>Monitoring interpretation</td><td>Drift report (text)</td><td>Impact assessment + actions</td></tr>
+        <tr><td>RetrainingDecisionAgent</td><td>Retrain recommendations</td><td>Drift + performance (text)</td><td>Retrain/don't retrain + plan</td></tr>
       </tbody>
     </table>
     <aside class="notes">
-      Time: ~3 min. "These agents don't replace you — they augment you. DataScientist suggests features you might not think of. ModelSelector explains WHY it recommends XGBoost over Random Forest for your specific data. DriftAnalyst interprets monitoring alerts in plain language."
+      Time: ~3 min. "These agents don't replace you — they augment you. Each one makes a single model call on a text description. It does not see your data and it does not change anything. DataScientistAgent assesses your data profile. ModelSelectorAgent explains WHY it recommends a model. DriftAnalystAgent interprets monitoring alerts in plain language."
     </aside>
   </section>
 
   <section>
     <h2>Agent Double Opt-In</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <p>ML agents use a <strong>double opt-in</strong> pattern — the human confirms both the suggestion and the action:</p>
+    <p>Use ML agents with a <strong>double opt-in</strong> — a human confirms both the suggestion and the action. You build these two checks; the SDK does not enforce them:</p>
     <div class="flow-arrow">
       <div class="box">Agent<br><small>suggests</small></div>
       <span class="arr">&rarr;</span>
       <div class="box" style="border-color: var(--ascent-alert);">Human<br><small>reviews</small></div>
       <span class="arr">&rarr;</span>
-      <div class="box">Agent<br><small>implements</small></div>
+      <div class="box">Your code<br><small>implements</small></div>
       <span class="arr">&rarr;</span>
       <div class="box" style="border-color: var(--ascent-alert);">Human<br><small>approves</small></div>
     </div>
@@ -3747,33 +3749,34 @@ print(result.insights)  # Typed, validated output</code></pre>
       <strong>Why double opt-in?</strong> ML decisions have real consequences. An agent might suggest dropping a feature that causes bias issues, or recommend a model that's accurate but not interpretable. The human makes the judgment call — the agent provides the analysis.
     </div>
     <aside class="notes">
-      Time: ~2 min. "This is the human-on-the-loop model. The agent does the heavy lifting — analysis, computation, comparison — but the human makes decisions at two key gates: 'Is this suggestion good?' and 'Is this implementation correct?'"
+      Time: ~2 min. "The agent gives advice, but the human makes decisions at two key gates: 'Is this suggestion good?' and 'Is this implementation correct?' The agents in kailash-ml only return advice, so both gates live in your code."
     </aside>
   </section>
 
   <section>
-    <h2>LLMCostTracker: Budget Enforcement</h2>
+    <h2>Delegate: Budget and Turn Limits</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <pre><code class="language-python">from kailash_kaizen import Delegate, LLMCostTracker
-
-# Set a hard budget limit
-tracker = LLMCostTracker(max_budget_usd=5.00)
+    <pre><code class="language-python">from kaizen_agents import Delegate
+from kaizen_agents.delegate import BudgetExhausted, TextDelta
 
 agent = Delegate(
-    signature=AnalyzePortfolio,
-    model="claude-sonnet-4",
-    tools=[search_filings, analyze_balance_sheet],
-    cost_tracker=tracker
+    model=model,
+    tools=registry,   # a ToolRegistry with your functions
+    budget_usd=5.00,  # no new run after this estimated cost
+    max_turns=10,     # stops one long run
 )
 
-# Agent will stop and report when budget is exhausted
-result = await agent(portfolio="tech_growth")
-print(f"Total cost: ${tracker.total_cost:.4f}")</code></pre>
+async for event in agent.run("Analyze the tech growth portfolio"):
+    if isinstance(event, TextDelta):
+        print(event.text, end="")
+    elif isinstance(event, BudgetExhausted):
+        print("Budget used up")
+print(f"Estimated cost: ${agent.consumed_usd:.4f}")</code></pre>
     <div class="callout callout-kailash">
-      <strong>Budget is enforced by Kailash, not by trust.</strong> The agent physically cannot exceed the budget — the framework cuts off LLM calls when the limit is reached. This prevents runaway costs from agent loops.
+      <strong>Two limits, because one is not enough.</strong> The cost is an estimate, added after each run. When it reaches the budget, the next run is refused. One long run can still go over, so set <code>max_turns</code> too.
     </div>
     <aside class="notes">
-      Time: ~2 min. "One of the biggest risks with agents is cost overrun. An agent in a loop can burn through hundreds of dollars of API calls in minutes. LLMCostTracker makes this impossible — it's a hard limit, not a guideline."
+      Time: ~2 min. "One of the biggest risks with agents is cost overrun. An agent in a loop can burn through a lot of money in API calls. budget_usd refuses the next run once the estimate reaches the limit, and max_turns stops a single run that loops. Also set a spending limit in your provider account: that one uses real prices."
     </aside>
   </section>
 </section>
@@ -3816,7 +3819,7 @@ print(f"Total cost: ${tracker.total_cost:.4f}")</code></pre>
         <tr><td>Parallel</td><td>Independent agents, merge results</td><td>Independent subtasks</td></tr>
         <tr><td>Hierarchical</td><td>Nested supervisor-worker trees</td><td>Complex organizations</td></tr>
         <tr><td>Debate</td><td>Agents argue, synthesize consensus</td><td>Decision-making, verification</td></tr>
-        <tr><td>Handoff</td><td>Agent passes context to next agent</td><td>Stateful workflows</td></tr>
+        <tr><td>Handoff</td><td>Agent passes the task to a better-suited agent</td><td>Escalation, routing</td></tr>
       </tbody>
     </table>
     <aside class="notes">
@@ -3827,28 +3830,27 @@ print(f"Total cost: ${tracker.total_cost:.4f}")</code></pre>
   <section>
     <h2>Kailash Multi-Agent Patterns</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <pre><code class="language-python">from kailash_kaizen import (
-    SupervisorWorkerPattern,
-    SequentialPattern,
-    ParallelPattern,
-    HandoffPattern
+    <pre><code class="language-python">from kaizen_agents.patterns.patterns import create_supervisor_worker_pattern
+
+as_json = {"response_format": {"type": "json_object"}}
+team = create_supervisor_worker_pattern(
+    num_workers=3,
+    supervisor_config={"model": large_model, **as_json},
+    worker_config={"model": small_model, **as_json},
+    coordinator_config={"model": small_model, **as_json},
 )
 
-# Supervisor-Worker: research team
-team = SupervisorWorkerPattern(
-    supervisor=Delegate(signature=ProjectManager, model="claude-opus-4"),
-    workers=[
-        Delegate(signature=Researcher, model="claude-sonnet-4"),
-        Delegate(signature=Analyst, model="claude-sonnet-4"),
-        Delegate(signature=Writer, model="claude-haiku-4"),
-    ]
-)
-result = await team(task="Analyze Singapore PropTech market")</code></pre>
+# The supervisor splits the goal, the workers do the tasks
+tasks = team.delegate("Analyze Singapore PropTech market", num_tasks=3)
+for worker in team.workers:
+    for task in worker.get_assigned_tasks():
+        worker.execute_task(task)
+report = team.aggregate_results(tasks[0]["request_id"])</code></pre>
     <div class="callout callout-kailash">
-      <strong>Cost optimization built in:</strong> Notice the model selection — expensive model for the supervisor (needs to plan), mid-tier for analysis (needs to reason), cheap for writing (executes a clear brief). This is the heterogeneous architecture pattern.
+      <strong>You choose the models:</strong> The larger model goes to the supervisor (needs to plan), the smaller one to the workers (they follow a clear brief). This is the heterogeneous architecture pattern.
     </div>
     <aside class="notes">
-      Time: ~2 min. "The supervisor uses the most capable model because it needs to plan and coordinate. The workers use cheaper models because they execute well-defined subtasks. This can reduce costs by 70-90% compared to using the expensive model for everything."
+      Time: ~2 min. "The supervisor uses the most capable model because it needs to plan and coordinate. The workers use cheaper models because they execute well-defined subtasks. How much this saves depends on your models and tasks, so measure it." If asked about other patterns: "There are ready-made functions for sequential pipelines, handoff and debate. For parallel work, use Pipeline.parallel or asyncio.gather."
     </aside>
   </section>
 
@@ -3882,7 +3884,7 @@ result = await team(task="Analyze Singapore PropTech market")</code></pre>
       <strong>MCP for tools, A2A for agents.</strong> MCP connects an agent to tools. A2A connects an agent to other agents. Together, they form the interoperability layer for the agent ecosystem.
     </div>
     <aside class="notes">
-      Time: ~3 min. "A2A is like a phone system for agents. Any agent, regardless of which framework built it, can discover other agents via their Agent Card (like a business card) and send them tasks. A Kailash agent can delegate work to a LangGraph agent and vice versa." Key detail: "Google created A2A in April 2025. Over 50 companies adopted it. It's now under the Linux Foundation."
+      Time: ~3 min. "A2A is like a phone system for agents. Any agent, regardless of which framework built it, can discover other agents via their Agent Card (like a business card) and send them tasks. An agent built with one framework can delegate work to an agent built with another." Key detail: "Google created A2A in April 2025. Over 50 companies adopted it. It's now under the Linux Foundation."
     </aside>
   </section>
 
@@ -3925,7 +3927,7 @@ result = await team(task="Analyze Singapore PropTech market")</code></pre>
       </div>
     </div>
     <div class="callout callout-kailash">
-      <strong>Kailash mitigations:</strong> Signature contracts restrict outputs. LLMCostTracker enforces budgets. Tool permissions declared at construction. PACT governance (M10) adds organizational-level controls.
+      <strong>Kailash mitigations:</strong> Signatures report missing outputs. <code>budget_usd</code> and <code>max_turns</code> limit a Delegate. It can call only the tools you register. PACT governance (M10) adds organizational-level controls.
     </div>
     <aside class="notes">
       Time: ~2 min. "Every agent you build must account for these three risks. Prompt injection is the attacker. Tool misuse is the accident. Cost overruns are the oversight failure. Kailash gives you tools for all three, but you must use them." Emphasize: "We'll go deeper into governance in M10."
@@ -3955,9 +3957,13 @@ result = await team(task="Analyze Singapore PropTech market")</code></pre>
   "name": "search_hdb_resale",
   "description": "Search HDB resale transactions by town, flat type, and year range. Returns price, area, and date.",
   "parameters": {
-    "town": {"type": "string", "enum": ["Tampines", ...]},
-    "flat_type": {"type": "string", "enum": ["3-room", "4-room", "5-room"]},
-    "year_from": {"type": "integer", "minimum": 2000}
+    "type": "object",
+    "properties": {
+      "town": {"type": "string", "enum": ["Tampines", ...]},
+      "flat_type": {"type": "string", "enum": ["3-room", "4-room", "5-room"]},
+      "year_from": {"type": "integer", "minimum": 2000}
+    },
+    "required": ["town"]
   }
 }</code></pre>
       </div>
@@ -3976,13 +3982,13 @@ result = await team(task="Analyze Singapore PropTech market")</code></pre>
       <tbody>
         <tr><td>Tool failure</td><td>API timeout, invalid response</td><td>Retry with backoff, try alternative tool</td></tr>
         <tr><td>Invalid output</td><td>Model returns wrong format</td><td>Re-prompt with error feedback</td></tr>
-        <tr><td>Budget exhaustion</td><td>LLMCostTracker limit reached</td><td>Return partial results with explanation</td></tr>
-        <tr><td>Reasoning loop</td><td>Agent repeats same action</td><td>Max iterations limit, escalate to human</td></tr>
+        <tr><td>Budget exhaustion</td><td><code>budget_usd</code> reached</td><td>Return partial results with explanation</td></tr>
+        <tr><td>Reasoning loop</td><td>Agent repeats same action</td><td>Turn limit (<code>max_turns</code>), escalate to human</td></tr>
         <tr><td>Context overflow</td><td>Too many tool results</td><td>Summarize intermediate results</td></tr>
       </tbody>
     </table>
     <div class="callout callout-kailash">
-      <strong>Kaizen handles these:</strong> Automatic retry with exponential backoff, Signature validation on every output, configurable max_iterations, context window management via MemoryAgent.
+      <strong>What Kaizen gives you:</strong> A Delegate limits its turns and its estimated cost, and reports failures as events. A BaseAgent reports missing output fields. Retries, fallback tools and re-prompting are your code.
     </div>
     <aside class="notes">
       Time: ~2 min. "The difference between a demo agent and a production agent is error handling. Demo agents crash on the first unexpected response. Production agents recover, retry, and gracefully degrade."
@@ -3992,29 +3998,29 @@ result = await team(task="Analyze Singapore PropTech market")</code></pre>
   <section>
     <h2>Agent Tracing and Observability</h2>
     <span class="marker marker-theory">Theory</span>
-    <pre><code class="language-python"># Every agent action is traceable
-agent = Delegate(
-    signature=AnalyzeMarket,
-    model="claude-sonnet-4",
-    tools=[search_data, compute_metrics],
-    trace=True  # Enable full trace logging
-)
+    <pre><code class="language-python"># A Delegate reports each step as an event: record the events
+from kaizen_agents import Delegate
+from kaizen_agents.delegate import ToolCallStart, ToolCallEnd, TurnComplete
 
-result = await agent(market="Singapore")
+agent = Delegate(model=model, tools=registry, budget_usd=1.0)
+trace = []
 
-# Inspect the trace
-for step in result.trace:
-    print(f"Step {step.index}: {step.action_type}")
-    print(f"  Input: {step.input}")
-    print(f"  Output: {step.output}")
-    print(f"  Tokens: {step.tokens_used}")
-    print(f"  Cost: ${step.cost:.4f}")
-    print(f"  Duration: {step.duration_ms}ms")</code></pre>
+async for event in agent.run("Analyze the Singapore market"):
+    if isinstance(event, ToolCallStart):
+        trace.append(("call", event.name))
+    elif isinstance(event, ToolCallEnd):
+        trace.append(("result", event.name, event.error or event.result))
+    elif isinstance(event, TurnComplete):
+        trace.append(("done", event.usage))
+
+for step in trace:
+    print(step)
+print(f"Estimated cost: ${agent.consumed_usd:.4f}")</code></pre>
     <div class="callout callout-theory">
       <strong>Why tracing matters:</strong> When an agent gives a wrong answer, you need to see every step it took. Which tool did it call? What did the tool return? Where did the reasoning go wrong? Without traces, debugging agents is impossible.
     </div>
     <aside class="notes">
-      Time: ~2 min. "Always enable tracing in development and production. The trace log is your debugger. When a customer reports a wrong answer, pull the trace and you'll see exactly where the agent went wrong — which tool returned bad data, or where the reasoning broke."
+      Time: ~2 min. "Always record a trace in development and production. Delegate has no trace option in this version, so your code collects the events. ToolCallStart does not carry the arguments: log those inside your tool function. The trace log is your debugger. When a customer reports a wrong answer, pull the trace and you'll see exactly where the agent went wrong — which tool returned bad data, or where the reasoning broke."
     </aside>
   </section>
 
@@ -4028,21 +4034,22 @@ for step in result.trace:
       <span class="arr">&rarr;</span>
       <div class="box">Technical Agent<br><small>handles diagnosis</small></div>
     </div>
-    <pre><code class="language-python">from kailash_kaizen import HandoffPattern
+    <pre><code class="language-python">from kaizen_agents import Delegate
 
-pipeline = HandoffPattern(agents={
-    "support": Delegate(signature=CustomerSupport, model="claude-haiku-4"),
-    "technical": Delegate(signature=TechnicalDiagnosis, model="claude-sonnet-4"),
-    "billing": Delegate(signature=BillingInquiry, model="claude-haiku-4"),
-})
+support = Delegate(model=small_model, budget_usd=0.5,
+                   system_prompt="You are customer support. Collect the facts.")
+technical = Delegate(model=large_model, budget_usd=0.5,
+                     system_prompt="You diagnose technical faults.")
 
-# Agent decides when to hand off
-# "I need to transfer you to our technical team for this issue."</code></pre>
+# Your code passes the context on
+notes = support.run_sync(f"Summarize this problem for an engineer: {message}")
+answer = technical.run_sync(
+    f"Customer wrote: {message}\nNotes from support: {notes}")</code></pre>
     <div class="callout callout-theory">
-      <strong>Key property:</strong> The handoff carries conversation history and working memory. The receiving agent doesn't start from scratch — it has full context of the conversation so far.
+      <strong>Key property:</strong> A handoff must carry the context. The receiving agent knows only what your code puts into its prompt. It does not see the earlier conversation by itself.
     </div>
     <aside class="notes">
-      Time: ~2 min. "Handoff is like transferring a phone call to a specialist. The specialist gets a summary of the conversation so the customer doesn't have to repeat everything. In Kailash, HandoffPattern manages this context transfer automatically."
+      Time: ~2 min. "Handoff is like transferring a phone call to a specialist. The specialist gets a summary of the conversation so the customer doesn't have to repeat everything." If asked: "Kailash also has create_handoff_pattern. It does something else: it tries a task at tier 1 and escalates it to the next tier when that agent says it cannot handle it. It does not transfer a conversation."
     </aside>
   </section>
 
@@ -4089,8 +4096,8 @@ pipeline = HandoffPattern(agents={
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>ReActAgent / Delegate</strong><br>
-          <small>Built-in reasoning loop</small>
+          <strong>Delegate + ToolRegistry</strong><br>
+          <small>Built-in loop with your tools</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -4100,8 +4107,8 @@ pipeline = HandoffPattern(agents={
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>SupervisorWorkerPattern</strong><br>
-          <small>Declarative team definition</small>
+          <strong>create_supervisor_worker_pattern</strong><br>
+          <small>Ready-made supervisor and workers</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -4111,13 +4118,13 @@ pipeline = HandoffPattern(agents={
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>Signature + LLMCostTracker + PACT</strong><br>
-          <small>Structural enforcement</small>
+          <strong>Budget + turn limit + PACT</strong><br>
+          <small>Limits outside the prompt</small>
         </div>
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. "The pattern: understand the theory, then let Kailash handle the implementation complexity. ReAct becomes ReActAgent. Multi-agent becomes SupervisorWorkerPattern. Safety becomes Signature + CostTracker + PACT. You focus on the problem, not the plumbing."
+      Time: ~2 min. "The pattern: understand the theory, then let Kailash handle the implementation complexity. ReAct becomes a Delegate with a ToolRegistry. Multi-agent becomes create_supervisor_worker_pattern. Safety becomes a budget, a turn limit and PACT. You focus on the problem, not the plumbing."
     </aside>
   </section>
 </section>
@@ -4131,7 +4138,7 @@ pipeline = HandoffPattern(agents={
     <table>
       <thead><tr><th>Framework</th><th>Approach</th><th>Best For</th></tr></thead>
       <tbody>
-        <tr><td>Kailash Kaizen</td><td>Signature-based, typed contracts</td><td>Production, type safety, ML integration</td></tr>
+        <tr><td>Kailash Kaizen</td><td>Signature-based contracts, Delegate loop</td><td>Named outputs, budgets, ML integration</td></tr>
         <tr><td>LangGraph</td><td>Graph-based state machines</td><td>Complex state management</td></tr>
         <tr><td>CrewAI</td><td>Role-based agent teams</td><td>Quick prototyping, team metaphor</td></tr>
         <tr><td>OpenAI Agents SDK</td><td>Handoff-based</td><td>OpenAI ecosystem</td></tr>
@@ -4143,39 +4150,39 @@ pipeline = HandoffPattern(agents={
       <strong>Key differentiators:</strong> Orchestration model (graph vs role vs handoff), state management (checkpointed vs ephemeral), and protocol support (MCP, A2A). Choose based on your deployment needs, not hype.
     </div>
     <aside class="notes">
-      Time: ~3 min. "There are many agent frameworks. The differences that matter: how state is managed, how agents coordinate, and how tools are integrated. Kailash's advantage is typed contracts and deep ML engine integration."
+      Time: ~3 min. "There are many agent frameworks. The differences that matter: how state is managed, how agents coordinate, and how tools are integrated. Kailash works with named contracts and connects to the ML engines of this course."
     </aside>
   </section>
 
   <section>
     <h2>Building a ReAct Agent from Scratch</h2>
     <span class="marker marker-theory">Theory</span>
-    <pre><code class="language-python">from kailash_kaizen import ReActAgent, Signature, InputField, OutputField
+    <pre><code class="language-python">from kaizen_agents import Delegate
+from kaizen_agents.delegate.loop import ToolRegistry
 
-class ResearchTask(Signature):
-    """Research a topic using web search and analysis tools."""
-    topic: str = InputField(desc="Research topic")
-    depth: str = InputField(desc="shallow or deep", default="shallow")
-    report: str = OutputField(desc="Research report with citations")
-    sources: list[str] = OutputField(desc="URLs of sources used")
-
-# Define tools
+# A tool is an async function that returns text
 async def search_web(query: str) -> str:
-    """Search the web for information."""
     ...
 
-async def analyze_text(text: str, question: str) -> str:
-    """Analyze text to answer a specific question."""
-    ...
+registry = ToolRegistry()
+registry.register(
+    name="search_web",
+    description="Search the web. Returns titles, URLs and excerpts.",
+    parameters={"type": "object",
+                "properties": {"query": {"type": "string"}},
+                "required": ["query"]},
+    executor=search_web,
+)
 
-researcher = ReActAgent(
-    signature=ResearchTask,
-    model="claude-sonnet-4",
-    tools=[search_web, analyze_text],
-    max_iterations=10,
+researcher = Delegate(
+    model=model,
+    tools=registry,
+    system_prompt="Think, call a tool, read the result. Cite your sources.",
+    max_turns=10,
+    budget_usd=1.0,
 )</code></pre>
     <aside class="notes">
-      Time: ~2 min. "ReActAgent handles the think-act-observe loop automatically. You define the task Signature and the available tools. The agent decides which tools to use, in what order, and when it has enough information to answer."
+      Time: ~2 min. "Delegate handles the think-act-observe loop automatically. You register the tools and set the limits. The agent decides which tools to use, in what order, and when it has enough information to answer." If asked: "Kaizen also has a ReActAgent. It takes its tools from MCP servers only and has fixed input and output fields."
     </aside>
   </section>
 
@@ -4203,29 +4210,23 @@ researcher = ReActAgent(
   <section>
     <h2>Agent Memory Architecture</h2>
     <span class="marker marker-theory">Theory</span>
-    <pre><code class="language-python">from kailash_kaizen import MemoryAgent, Delegate
+    <pre><code class="language-python">from kaizen_agents import Delegate
+from kaizen_agents.agents.specialized.memory_agent import MemoryAgent
 
-# MemoryAgent manages conversation history
-memory_agent = MemoryAgent(
-    max_messages=100,           # Keep last 100 messages
-    summarize_threshold=50,     # Summarize when reaching 50 messages
-    model="claude-haiku-4",     # Use cheap model for summarization
-)
+# MemoryAgent keeps the last turns of each session
+chat = MemoryAgent(model=model, max_history_turns=10,
+                   provider_config={"type": "json_object"})
 
-# Wrap your main agent with memory
-agent = Delegate(
-    signature=CustomerSupport,
-    model="claude-sonnet-4",
-    tools=[search_knowledge_base, lookup_order],
-    memory=memory_agent,
-)
+chat.run(message="My order number is 4711.", session_id="user_123")
+result = chat.run(message="What is my order number?", session_id="user_123")
+print(result["response"])  # The first message is still in its memory
 
-# Across multiple turns
-await agent(message="What's my order status?", session_id="user_123")
-await agent(message="When will it arrive?", session_id="user_123")  # Remembers context
-await agent(message="Can I change the address?", session_id="user_123")  # Still in context</code></pre>
+# One Delegate object remembers its own conversation, and it can use tools
+agent = Delegate(model=model, tools=registry, budget_usd=0.5)
+agent.run_sync("What's the status of order 4711?")
+agent.run_sync("When will it arrive?")  # Remembers the order</code></pre>
     <aside class="notes">
-      Time: ~2 min. "MemoryAgent is the solution to the 'context window fills up' problem. After 50 messages, it automatically summarizes older messages, freeing space for new ones. The user never notices — continuity is maintained."
+      Time: ~2 min. "MemoryAgent keeps the last 10 turns per session and drops older ones. That keeps the prompt short, but the agent forgets what was dropped. It does not summarize. Its memory lives in the program: after a restart it is empty. For long-term memory, store the facts yourself, for example with DataFlow."
     </aside>
   </section>
 
@@ -4239,14 +4240,14 @@ await agent(message="Can I change the address?", session_id="user_123")  # Still
         <tr><td style="text-align:left;">RAG Agent (Sonnet)</td><td>3K in + 500 out</td><td>$0.017</td><td>$17.00</td></tr>
         <tr><td style="text-align:left;">ReAct Agent (Sonnet)</td><td>5K in + 1K out</td><td>$0.030</td><td>$30.00</td></tr>
         <tr><td style="text-align:left;">Multi-Agent (mixed)</td><td>10K in + 2K out</td><td>$0.045</td><td>$45.00</td></tr>
-        <tr><td style="text-align:left;">Research Agent (Opus)</td><td>20K in + 5K out</td><td>$0.375</td><td>$375.00</td></tr>
+        <tr><td style="text-align:left;">Research Agent (Opus)</td><td>20K in + 5K out</td><td>$0.675</td><td>$675.00</td></tr>
       </tbody>
     </table>
     <div class="callout callout-warning">
-      <strong>Cost containment:</strong> Without LLMCostTracker, a malfunctioning agent loop can burn $100+ in minutes. Always set budget limits. Always use the cheapest model that works.
+      <strong>Cost containment:</strong> Without limits, a malfunctioning agent loop can burn a lot of money in minutes. Always set <code>budget_usd</code> and <code>max_turns</code>. Always use the cheapest model that works.
     </div>
     <aside class="notes">
-      Time: ~2 min. "These are real-world cost estimates. A simple Q&A chatbot using Haiku costs $1/day for 1,000 queries. A research agent using Opus costs $375/day. Know your economics before deploying." Ask: "Which of these makes business sense for your use case?"
+      Time: ~2 min. "These are real-world cost estimates. A simple Q&A chatbot using Haiku costs $1/day for 1,000 queries. A research agent using Opus at $15 in and $75 out per million tokens costs $675/day. Know your economics before deploying." Ask: "Which of these makes business sense for your use case?"
     </aside>
   </section>
 
@@ -4256,7 +4257,7 @@ await agent(message="Can I change the address?", session_id="user_123")  # Still
     <div class="grid-3">
       <div class="cell" style="border-left: 4px solid var(--ascent-error);">
         <h4>Infinite Loop</h4>
-        <p>Agent keeps calling the same tool. Fix: max_iterations, loop detection, escalation.</p>
+        <p>Agent keeps calling the same tool. Fix: max_turns, loop detection, escalation.</p>
       </div>
       <div class="cell" style="border-left: 4px solid var(--ascent-error);">
         <h4>Over-Tooling</h4>
@@ -4272,7 +4273,7 @@ await agent(message="Can I change the address?", session_id="user_123")  # Still
       </div>
       <div class="cell" style="border-left: 4px solid var(--ascent-error);">
         <h4>No Observability</h4>
-        <p>Can't debug why agent gave wrong answer. Fix: always enable tracing, log tool calls.</p>
+        <p>Can't debug why agent gave wrong answer. Fix: always record a trace, log tool calls.</p>
       </div>
       <div class="cell" style="border-left: 4px solid var(--ascent-error);">
         <h4>Wrong Model</h4>
@@ -4356,29 +4357,28 @@ await agent(message="Can I change the address?", session_id="user_123")  # Still
   <section>
     <h2>Building an MCP Server</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <pre><code class="language-python">from kailash_mcp import MCPServer, tool
+    <pre><code class="language-python">from kailash_mcp import MCPServer
+from kailash_ml import DataExplorer
 
 server = MCPServer("ml-tools")
+datasets = {"hdb": hdb, "credit": credit}  # Polars DataFrames
 
 @server.tool()
-async def explore_dataset(dataset_name: str, max_rows: int = 1000) -> dict:
-    """Run DataExplorer on a dataset and return summary statistics."""
-    from kailash_ml import DataExplorer
-    explorer = DataExplorer()
-    result = await explorer.explore(dataset_name, max_rows=max_rows)
-    return result.to_dict()
+async def explore_dataset(dataset_name: str, max_rows: int = 1000) -> str:
+    """Profile a dataset: rows, columns, types and quality alerts."""
+    df = datasets[dataset_name].head(max_rows)
+    profile = await DataExplorer().profile(df)
+    return (f"{profile.n_rows} rows, {profile.n_columns} columns, "
+            f"types {profile.type_summary}, {len(profile.alerts)} alerts")
 
 @server.tool()
-async def train_model(dataset: str, target: str, algorithm: str = "xgboost") -> dict:
-    """Train a model using TrainingPipeline and return metrics."""
-    from kailash_ml import TrainingPipeline
-    pipeline = TrainingPipeline()
-    result = await pipeline.train(dataset=dataset, target=target, algorithm=algorithm)
-    return {"accuracy": result.accuracy, "model_id": result.model_id}
+async def target_rate(dataset_name: str, column: str) -> str:
+    """Return the mean of a numeric column, such as a default rate."""
+    return f"{datasets[dataset_name][column].mean():.4f}"
 
-server.run()  # Starts MCP server on stdio or HTTP</code></pre>
+server.run()  # Serves over stdio: the client starts this program</code></pre>
     <aside class="notes">
-      Time: ~2 min. "This MCP server exposes two ML tools: dataset exploration and model training. Any MCP client — Claude Desktop, ChatGPT, your own agent — can discover and use these tools. You write the tool once, and it works everywhere."
+      Time: ~2 min. "This MCP server exposes two data tools: dataset exploration and the mean of a column. An MCP client that can start a local program over stdio can discover and use these tools. In this version MCPServer runs over stdio or WebSocket, not over Streamable HTTP."
     </aside>
   </section>
 
@@ -4448,7 +4448,7 @@ server.run()  # Starts MCP server on stdio or HTTP</code></pre>
     <h2>MCP Resources: Data Access</h2>
     <span class="marker marker-theory">Theory</span>
     <p>MCP Resources expose data sources that agents can read:</p>
-    <pre><code class="language-python">from kailash_mcp import MCPServer, resource
+    <pre><code class="language-python">from kailash_mcp import MCPServer
 
 server = MCPServer("data-platform")
 
@@ -4458,16 +4458,16 @@ async def hdb_prices() -> dict:
     import polars as pl
     df = pl.read_csv("data/hdb_resale.csv")
     return {
-        "schema": df.schema,
+        "schema": str(df.schema),
         "row_count": len(df),
         "columns": df.columns,
         "sample": df.head(5).to_dicts()
     }
 
 @server.resource("data://mas/regulations/{notice_id}")
-async def mas_regulation(notice_id: str) -> dict:
+async def mas_regulation(notice_id: str) -> str:
     """MAS regulatory notice content."""
-    return load_regulation(notice_id)</code></pre>
+    return load_regulation(notice_id)  # Your own function</code></pre>
     <div class="callout callout-theory">
       <strong>Resources vs Tools:</strong> Resources are read-only data sources. Tools are actions with side effects. Use resources for data access, tools for operations that change state.
     </div>
@@ -4547,8 +4547,8 @@ async def analyze_prompt(dataset_name: str) -> str:
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>Auto-registration from workflows/nodes</strong><br>
-          <small>Expose existing workflows as MCP tools</small>
+          <strong>@server.tool()</strong><br>
+          <small>A function that runs your workflow becomes a tool</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -4558,13 +4558,13 @@ async def analyze_prompt(dataset_name: str) -> str:
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>Nexus mcp_enabled=True</strong><br>
-          <small>MCP server generated from same codebase</small>
+          <strong>Nexus + MCPServer</strong><br>
+          <small>Nexus serves the web API, MCPServer the agents</small>
         </div>
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. "Kailash makes MCP integration seamless. If you have a workflow, you can expose it as an MCP server with a decorator. If you use Nexus, the MCP server is generated automatically alongside the API and CLI."
+      Time: ~2 min. "With kailash_mcp you write a function and add a decorator. To offer a workflow, call it inside such a function. Nexus serves the web API. In this version agents cannot reach Nexus handlers over MCP, so for agents you run an MCPServer that calls the same functions."
     </aside>
   </section>
 </section>
@@ -4577,7 +4577,7 @@ async def analyze_prompt(dataset_name: str) -> str:
   <section>
     <h2>F — Kailash Nexus: Multi-Channel Deployment</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <p>Nexus deploys your workflow to <strong>three channels simultaneously</strong> from one codebase:</p>
+    <p>Write your logic <strong>once</strong>, then offer it to web apps, scripts and agents:</p>
     <div class="flow-arrow">
       <div class="box">Your<br>Workflow</div>
       <span class="arr">&rarr;</span>
@@ -4590,159 +4590,155 @@ async def analyze_prompt(dataset_name: str) -> str:
       <span class="arr" style="visibility: hidden;">&rarr;</span>
       <div class="box" style="border-color: var(--ascent-depth); visibility: hidden;">Nexus</div>
       <span class="arr">&rarr;</span>
-      <div class="box">CLI<br><small>(command-line)</small></div>
+      <div class="box">CLI<br><small>(calls the API)</small></div>
     </div>
     <div class="flow-arrow" style="margin-top: -8px;">
       <div class="box" style="visibility: hidden;">Your<br>Workflow</div>
       <span class="arr" style="visibility: hidden;">&rarr;</span>
-      <div class="box" style="border-color: var(--ascent-depth); visibility: hidden;">Nexus</div>
+      <div class="box" style="border-color: var(--ascent-depth);">MCPServer</div>
       <span class="arr">&rarr;</span>
-      <div class="box">MCP<br><small>(agent-accessible)</small></div>
+      <div class="box">MCP<br><small>(for agents)</small></div>
     </div>
     <div class="callout callout-kailash">
-      <strong>Zero-config:</strong> You write the workflow once. Nexus handles HTTP routing, CLI argument parsing, and MCP server setup. One <code>nexus.serve()</code> call deploys all three channels.
+      <strong>What runs:</strong> <code>app.start()</code> starts the web API. The <code>nexus</code> command line is a client of that API. In this version Nexus offers no MCP tools, so agents get their own <code>MCPServer</code> that calls the same functions.
     </div>
     <aside class="notes">
-      Time: ~2 min. "Nexus solves the deployment problem. Usually, you'd write a REST API, then a CLI wrapper, then an MCP server — three separate codebases for the same logic. Nexus generates all three from your workflow definition."
+      Time: ~2 min. "Nexus turns a function or a workflow into a web API without route code. The command line client comes with it. For agents, put the same function behind an MCPServer from the previous section. The logic stays in one place." The Nexus log also prints a line about an MCP tool. In this version no MCP server is running.
     </aside>
   </section>
 
   <section>
     <h2>Nexus: Quick Start</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <pre><code class="language-python">from kailash_nexus import NexusPlatform
-from my_agent import analyze_hdb_agent
+    <pre><code class="language-python">from nexus import Nexus
+from my_agent import analyze_town  # your async function
 
-# Create platform
-platform = NexusPlatform(name="hdb-analyzer")
+# Create the app
+app = Nexus(api_port=8000)
 
-# Register your agent as a service
-platform.register(
-    name="analyze",
-    handler=analyze_hdb_agent,
-    description="Analyze HDB resale prices for a given town"
-)
+# Register your agent as a handler
+@app.handler("analyze", description="Analyze HDB resale prices for a town")
+async def analyze(town: str) -> dict:
+    return {"analysis": await analyze_town(town)}
 
-# Deploy all channels at once
-platform.serve(
-    api_port=8000,        # REST API
-    cli_enabled=True,     # CLI tool
-    mcp_enabled=True,     # MCP server
-)
-# That's it. Three channels, one command.</code></pre>
+# Start the web API (this call waits until you stop it)
+app.start()
+
+# POST http://localhost:8000/workflows/analyze/execute
+# {"inputs": {"town": "Tampines"}}</code></pre>
     <aside class="notes">
-      Time: ~2 min. Show the three ways to use the deployed service: "curl localhost:8000/analyze?town=Tampines" for API, "hdb-analyzer analyze --town Tampines" for CLI, and any MCP client for the MCP channel.
+      Time: ~2 min. Show how to use the running service: a POST request to /workflows/analyze/execute with the inputs in the body, or "python -m nexus.cli run analyze --param town=Tampines" in a second terminal. In this version the command runs the handler but prints no result, so use the API to see the answer.
     </aside>
   </section>
 
   <section>
     <h2>Authentication and RBAC</h2>
     <span class="marker marker-theory">Theory</span>
-    <pre><code class="language-python">from kailash_nexus import NexusPlatform, JWTAuth, RBACMiddleware
+    <pre><code class="language-python">from nexus.auth import JWTConfig
+from nexus.auth.plugin import NexusAuthPlugin
+from nexus.auth.rbac import require_permission_dep
 
-platform = NexusPlatform(name="ml-platform")
+app.add_plugin(NexusAuthPlugin(
+    jwt=JWTConfig(secret=jwt_secret, algorithm="HS256"),
+    rbac={"analyst": ["read:*", "predict:*"],
+          "engineer": ["read:*", "predict:*", "train:*"],
+          "admin": ["*"]},
+))
 
-# JWT authentication
-platform.add_middleware(JWTAuth(secret="...from-env..."))
-
-# Role-based access control
-platform.add_middleware(RBACMiddleware({
-    "analyst": ["explore", "predict"],      # Read-only access
-    "engineer": ["explore", "predict", "train"],  # Can train models
-    "admin": ["*"],                          # Full access
-}))</code></pre>
+# Each endpoint names the permission it needs
+@app.endpoint("/train", methods=["POST"],
+              dependencies=[Depends(require_permission_dep("train:model"))])
+async def train() -> dict: ...</code></pre>
     <table>
       <thead><tr><th>Auth Method</th><th>Best For</th><th>Nexus Support</th></tr></thead>
       <tbody>
-        <tr><td>API Keys</td><td>Server-to-server</td><td>Built-in</td></tr>
-        <tr><td>JWT Tokens</td><td>User authentication</td><td>Built-in</td></tr>
-        <tr><td>OAuth 2.0</td><td>Third-party access</td><td>Via middleware</td></tr>
+        <tr><td>API Keys</td><td>Server-to-server</td><td>Option of <code>JWTConfig</code></td></tr>
+        <tr><td>JWT Tokens</td><td>User authentication</td><td><code>JWTConfig</code></td></tr>
+        <tr><td>OAuth 2.0</td><td>Third-party access</td><td>Providers in <code>nexus.auth.sso</code></td></tr>
       </tbody>
     </table>
     <aside class="notes">
-      Time: ~2 min. "Authentication answers: who are you? Authorization answers: what can you do? RBAC (Role-Based Access Control) lets you define roles with specific permissions. An analyst can explore and predict but can't train new models — that's reserved for engineers."
+      Time: ~2 min. "Authentication answers: who are you? Authorization answers: what can you do? RBAC (Role-Based Access Control) lets you define roles with specific permissions. An analyst can read and predict but can't train new models — that's reserved for engineers." Point out the dependencies argument: "The endpoint must ask for a permission. Without this line, any valid token is enough." Depends comes from FastAPI.
     </aside>
   </section>
 
   <section>
     <h2>Middleware Stack</h2>
     <span class="marker marker-theory">Theory</span>
-    <p>Nexus middleware runs on every request — logging, rate limiting, CORS, auth — in order:</p>
+    <p><code>NexusAuthPlugin</code> checks every request in this order:</p>
     <div class="flow-arrow">
       <div class="box">Request</div>
       <span class="arr">&rarr;</span>
-      <div class="box">Logging</div>
+      <div class="box">Audit Log</div>
       <span class="arr">&rarr;</span>
       <div class="box">Rate Limit</div>
       <span class="arr">&rarr;</span>
-      <div class="box">Auth</div>
+      <div class="box">Token (JWT)</div>
       <span class="arr">&rarr;</span>
-      <div class="box">CORS</div>
+      <div class="box">Role (RBAC)</div>
       <span class="arr">&rarr;</span>
       <div class="box">Handler</div>
     </div>
     <table>
-      <thead><tr><th>Middleware</th><th>Purpose</th></tr></thead>
+      <thead><tr><th>Setting</th><th>Purpose</th></tr></thead>
       <tbody>
-        <tr><td>RequestLogger</td><td>Log every request/response for audit</td></tr>
-        <tr><td>RateLimiter</td><td>Prevent abuse: per-user, per-endpoint limits</td></tr>
-        <tr><td>CORSMiddleware</td><td>Control which domains can call your API</td></tr>
-        <tr><td>AuthMiddleware</td><td>Validate tokens, extract user identity</td></tr>
-        <tr><td>DriftMiddleware</td><td>Run DriftMonitor on every prediction request</td></tr>
+        <tr><td><code>audit=AuditConfig(...)</code></td><td>Write every request to the log</td></tr>
+        <tr><td><code>rate_limit=RateLimitConfig(...)</code></td><td>Limit the requests per minute</td></tr>
+        <tr><td><code>jwt=JWTConfig(...)</code></td><td>Validate tokens, extract user identity</td></tr>
+        <tr><td><code>rbac={role: [permissions]}</code></td><td>Which role may do what</td></tr>
+        <tr><td><code>Nexus(cors_origins=[...])</code></td><td>Control which websites may call your API from a browser</td></tr>
       </tbody>
     </table>
     <aside class="notes">
-      Time: ~2 min. "Middleware is like airport security checkpoints. Every request passes through each checkpoint in order. If any checkpoint rejects the request (invalid token, rate limit exceeded), the request never reaches your handler." Highlight DriftMiddleware: "This automatically monitors every prediction for data drift — connected to your M4 DriftMonitor."
+      Time: ~2 min. "Middleware is like airport security checkpoints. Every request passes through each checkpoint in order. If any checkpoint rejects the request (invalid token, rate limit exceeded), the request never reaches your handler." If asked about your own checks: "app.add_middleware takes a class and its arguments. The last one you add sees the request first." Drift checks are not middleware: see the next slide.
     </aside>
   </section>
 
   <section>
     <h2>Monitoring and DriftMonitor Integration</h2>
     <span class="marker marker-theory">Theory</span>
-    <pre><code class="language-python"># DriftMonitor middleware — automatic drift detection on every prediction
-from kailash_ml import DriftMonitor
-from kailash_nexus import DriftMiddleware
+    <pre><code class="language-python"># An endpoint that compares the latest requests with the training data
+from kailash_ml.engines.drift_monitor import DriftMonitor
 
-monitor = DriftMonitor(
-    reference_data=training_data,
-    methods=["psi", "ks"],
-    alert_threshold=0.2
-)
+monitor = DriftMonitor(conn, psi_threshold=0.1, ks_threshold=0.01)
+await monitor.set_reference_data("hdb_price", training_data, features)
 
-platform.add_middleware(DriftMiddleware(
-    monitor=monitor,
-    on_drift=lambda alert: notify_slack(alert)
-))</code></pre>
+@app.endpoint("/monitor/drift", methods=["GET"],
+              dependencies=[Depends(require_permission_dep("read:drift"))])
+async def monitor_drift() -> dict:
+    report = await monitor.check_drift("hdb_price", latest_requests())
+    return {"severity": report.overall_severity,
+            "drifted": report.drifted_features}</code></pre>
     <div class="callout callout-kailash">
-      <strong>Full loop:</strong> Train with TrainingPipeline (M4) &rarr; Register with ModelRegistry &rarr; Serve with Nexus &rarr; Monitor with DriftMonitor &rarr; Alert when data shifts &rarr; Retrain. End-to-end ML lifecycle.
+      <strong>Full loop:</strong> Train with TrainingPipeline (M3) &rarr; Register with ModelRegistry &rarr; Serve with Nexus &rarr; Monitor with DriftMonitor &rarr; Alert when data shifts &rarr; Retrain. End-to-end ML lifecycle.
     </div>
     <aside class="notes">
-      Time: ~2 min. "This connects M4's DriftMonitor to M9's Nexus deployment. Every prediction request is automatically checked for data drift. If the incoming data looks different from training data, you get an alert. No manual monitoring needed."
+      Time: ~2 min. "This connects M4's DriftMonitor to a Nexus deployment. Drift is a property of many rows, so you compare a batch of recent requests with the training data. Nexus does not collect the requests or run the check by itself: your code stores them, and a scheduler calls this endpoint and sends the alert."
     </aside>
   </section>
 
   <section>
     <h2>Session Management</h2>
     <span class="marker marker-theory">Theory</span>
-    <p>For conversational agents, Nexus manages sessions — maintaining state across multiple interactions:</p>
-    <pre><code class="language-python"># Stateful agent with session management
-platform.register(
-    name="chat",
-    handler=chat_agent,
-    session_config={
-        "max_history": 50,        # Keep last 50 messages
-        "ttl_minutes": 60,        # Session expires after 1 hour
-        "summarize_after": 20,    # Auto-summarize after 20 messages
-    }
-)
+    <p>A Nexus session is a place for shared notes. Your code decides what goes in:</p>
+    <pre><code class="language-python"># Create a session, and keep its id
+session_id = app.create_session(channel="api")
 
-# Client includes session ID
-# POST /chat {"session_id": "abc123", "message": "Follow up on my earlier question"}</code></pre>
+# Write a note in the shared data
+app.sync_session(session_id, "api")["data"]["town"] = "Tampines"
+
+# Later, read it again
+session = app.sync_session(session_id, "api")
+print(session["data"]["town"])
+
+# Conversation history: MemoryAgent keeps it per session id
+result = chat.run(message="Follow up on my earlier question",
+                  session_id=session_id)</code></pre>
     <div class="callout callout-theory">
-      <strong>Scaling sessions:</strong> For single-server deployment, sessions live in memory. For multi-server deployment, Nexus stores sessions in Redis or PostgreSQL, enabling horizontal scaling without session loss.
+      <strong>Scaling sessions:</strong> Both kinds of session live in the memory of one program and are lost when it stops. For several servers, store the conversation yourself, for example in PostgreSQL with DataFlow.
     </div>
     <aside class="notes">
-      Time: ~2 min. "Session management is critical for production agents. Users expect continuity — 'remember what I asked 5 minutes ago.' Nexus handles session storage, expiry, and summarization automatically."
+      Time: ~2 min. "Session management is critical for production agents. Users expect continuity — 'remember what I asked 5 minutes ago.' Nexus gives you a session id and a shared dictionary. It does not expire sessions, summarize them or save them to a database: that is your code."
     </aside>
   </section>
 
@@ -4772,7 +4768,7 @@ platform.register(
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. "Production deployment is not just 'make it work' — it's 'make it work reliably at scale under adversarial conditions.' This checklist covers the non-negotiables. Every item is either built into Nexus or available as middleware."
+      Time: ~2 min. "Production deployment is not just 'make it work' — it's 'make it work reliably at scale under adversarial conditions.' This checklist covers the non-negotiables. Nexus gives you tokens, roles, a rate limit and an audit log through NexusAuthPlugin. Alerting, drift checks and a shared session store are your own code."
     </aside>
   </section>
 </section>
@@ -4783,32 +4779,28 @@ platform.register(
   <section>
     <h2>Webhooks: Event-Driven Notifications</h2>
     <span class="marker marker-theory">Theory</span>
-    <pre><code class="language-python">from kailash_nexus import NexusPlatform, WebhookManager
+    <pre><code class="language-python">import httpx
 
-webhooks = WebhookManager()
+async def send_webhook(url: str, payload: dict) -> None:
+    async with httpx.AsyncClient(timeout=10) as client:
+        response = await client.post(url, json=payload)
+        response.raise_for_status()
 
-# Register webhook for drift alerts
-webhooks.register(
-    event="drift_detected",
-    url="https://slack.com/webhook/your-channel",
-    payload_template={
-        "text": "Drift detected on model {model_id}: PSI={psi_score:.3f}"
-    }
-)
+# After a drift check
+report = await monitor.check_drift("hdb_price", latest_batch)
+if report.overall_drift_detected:
+    await send_webhook(slack_url, {  # URL from your .env file
+        "text": f"Drift detected: {report.drifted_features}"})
 
-# Register webhook for prediction errors
-webhooks.register(
-    event="prediction_error",
-    url="https://pagerduty.com/api/trigger",
-    payload_template={
-        "severity": "critical",
-        "summary": "Model {model_id} prediction failed: {error}"
-    }
-)
-
-platform.add_webhooks(webhooks)</code></pre>
+# Around a prediction
+try:
+    result = await server.predict(model_name="hdb_price", features=row)
+except Exception as error:
+    await send_webhook(alert_url, {
+        "severity": "critical", "summary": f"Prediction failed: {error}"})
+    raise</code></pre>
     <aside class="notes">
-      Time: ~2 min. "Webhooks let your system push events to external services. When DriftMonitor detects a shift, Slack gets notified. When a prediction fails, PagerDuty creates an alert. This is how you build a production monitoring system."
+      Time: ~2 min. "Webhooks let your system push events to external services. DriftMonitor and Nexus do not send these messages by themselves, so your code posts them: one after a drift check, one when a prediction fails. This is how you build a production monitoring system."
     </aside>
   </section>
 
@@ -4832,7 +4824,7 @@ platform.add_webhooks(webhooks)</code></pre>
       <strong>Streaming for agents:</strong> Use Server-Sent Events (SSE) for agent responses. Users see the response as it's generated, rather than waiting for the entire response. This dramatically improves perceived latency.
     </div>
     <aside class="notes">
-      Time: ~2 min. "Good API design is table stakes for production ML. Include health checks (for load balancers), batch endpoints (for efficiency), and streaming (for UX). Nexus generates most of these automatically from your workflow definition."
+      Time: ~2 min. "Good API design is table stakes for production ML. Include health checks (for load balancers), batch endpoints (for efficiency), and streaming (for UX). Nexus gives each registered handler its own execute address. You write the other paths with @app.endpoint. This version does not add batch, drift or streaming endpoints by itself."
     </aside>
   </section>
 
@@ -4880,8 +4872,8 @@ platform.add_webhooks(webhooks)</code></pre>
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>Nexus platform.serve()</strong><br>
-          <small>One codebase, three channels</small>
+          <strong>Nexus app.start() + MCPServer</strong><br>
+          <small>The same functions behind both</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -4891,8 +4883,8 @@ platform.add_webhooks(webhooks)</code></pre>
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>Nexus middleware stack</strong><br>
-          <small>Pluggable, composable middleware</small>
+          <strong>NexusAuthPlugin</strong><br>
+          <small>Tokens, roles, rate limit, audit log</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -4902,13 +4894,13 @@ platform.add_webhooks(webhooks)</code></pre>
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>DriftMiddleware</strong><br>
-          <small>Inline monitoring on every prediction</small>
+          <strong>DriftMonitor endpoint</strong><br>
+          <small>Your endpoint checks the latest batch</small>
         </div>
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. "Nexus eliminates the deployment busywork. Instead of writing API routes, CLI parsers, and MCP servers separately, you define your workflow once and Nexus generates all three. Add middleware for auth, monitoring, and rate limiting — done."
+      Time: ~2 min. "Nexus eliminates the deployment busywork. Instead of writing API routes and a command line client, you register a function once. NexusAuthPlugin adds tokens, roles and rate limits. For agents, offer the same function through an MCPServer. The drift check is an endpoint you write."
     </aside>
   </section>
 </section>
@@ -5054,9 +5046,8 @@ Reference: {ground_truth}
     <span class="marker marker-theory">Theory</span>
     <pre><code class="language-python"># Evaluation pipeline for your RAG agent
 import polars as pl
+from kailash.db.connection import ConnectionManager
 from kailash_ml import ExperimentTracker
-
-tracker = ExperimentTracker()
 
 # Define test cases
 test_cases = [
@@ -5068,19 +5059,20 @@ test_cases = [
 # Run evaluation
 results = []
 for case in test_cases:
-    response = await rag_agent(question=case["question"])
+    result = rag_agent.run(query=case["question"])  # a dictionary
     results.append({
-        "question": case["question"],
-        "expected": case["expected"],
-        "actual": response.answer,
-        "correct": case["expected"] in response.answer,
-        "sources_match": case["source"] in str(response.sources),
-        "latency_ms": response.latency_ms,
-        "tokens_used": response.tokens_used,
+        "correct": case["expected"] in result["answer"],
+        "sources_match": case["source"] in str(result["sources"]),
     })
+scores = pl.DataFrame(results)
 
 # Log to ExperimentTracker
-tracker.log_experiment("rag_eval_v3", metrics=aggregate(results))</code></pre>
+conn = ConnectionManager("sqlite:///experiments.db")
+await conn.initialize()
+async with ExperimentTracker(conn).run("rag_eval", run_name="v3") as run:
+    await run.log_metrics({
+        "accuracy": scores["correct"].mean(),
+        "source_match": scores["sources_match"].mean()})</code></pre>
     <aside class="notes">
       Time: ~2 min. "Build your evaluation pipeline early, not as an afterthought. 50+ test cases covering normal questions, edge cases, adversarial inputs, and out-of-scope questions. Run this pipeline after every change to your RAG configuration."
     </aside>
@@ -5134,8 +5126,8 @@ tracker.log_experiment("rag_eval_v3", metrics=aggregate(results))</code></pre>
         </div>
         <div class="arrow">&rarr;</div>
         <div>
-          <strong>Delegate with evaluation Signature</strong><br>
-          <small>Typed, consistent judge output</small>
+          <strong>BaseAgent with evaluation Signature</strong><br>
+          <small>Judge output in named fields</small>
         </div>
       </div>
       <div class="theory-to-engine" style="margin-top: 8px;">
@@ -5146,12 +5138,12 @@ tracker.log_experiment("rag_eval_v3", metrics=aggregate(results))</code></pre>
         <div class="arrow">&rarr;</div>
         <div>
           <strong>Agent with adversarial Signature</strong><br>
-          <small>Systematic automated red team</small>
+          <small>Generates attack prompts for your tests</small>
         </div>
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. "Use ExperimentTracker to log every evaluation run. Compare RAG v1 vs v2 vs v3 with tracked metrics. Use Delegate with evaluation Signatures to build consistent LLM-as-judge pipelines."
+      Time: ~2 min. "Use ExperimentTracker to log every evaluation run. Compare RAG v1 vs v2 vs v3 with tracked metrics. Use BaseAgent with an evaluation Signature to get the judge's scores as named fields. Check that each score is a number in range before you average them."
     </aside>
   </section>
 </section>
@@ -5169,20 +5161,20 @@ tracker.log_experiment("rag_eval_v3", metrics=aggregate(results))</code></pre>
       <table>
         <thead><tr><th>Component</th><th>Class</th><th>Purpose</th></tr></thead>
         <tbody>
-          <tr><td>Contract</td><td><code>Signature</code></td><td>Typed input/output specification</td></tr>
+          <tr><td>Contract</td><td><code>Signature</code></td><td>Names the inputs and outputs</td></tr>
           <tr><td>Fields</td><td><code>InputField / OutputField</code></td><td>Annotated schema fields</td></tr>
-          <tr><td>High-level agent</td><td><code>Delegate</code></td><td>Automatic tool routing + CoT</td></tr>
-          <tr><td>Low-level agent</td><td><code>BaseAgent</code></td><td>Custom agent loop</td></tr>
+          <tr><td>Agent with tools</td><td><code>Delegate</code></td><td>Loop with your tools, text answers</td></tr>
+          <tr><td>Agent with fields</td><td><code>BaseAgent</code></td><td>Runs a Signature, returns a dictionary</td></tr>
           <tr><td>CoT agent</td><td><code>ChainOfThoughtAgent</code></td><td>Step-by-step reasoning</td></tr>
-          <tr><td>ReAct agent</td><td><code>ReActAgent</code></td><td>Reasoning + tool use loop</td></tr>
+          <tr><td>ReAct agent</td><td><code>ReActAgent</code></td><td>Reasoning loop with MCP tools</td></tr>
           <tr><td>RAG agent</td><td><code>RAGResearchAgent</code></td><td>Document retrieval + generation</td></tr>
-          <tr><td>Memory agent</td><td><code>MemoryAgent</code></td><td>Conversation history management</td></tr>
-          <tr><td>Cost tracking</td><td><code>LLMCostTracker</code></td><td>Budget enforcement</td></tr>
+          <tr><td>Memory agent</td><td><code>MemoryAgent</code></td><td>Keeps the last turns per session</td></tr>
+          <tr><td>Limits</td><td><code>budget_usd, max_turns</code></td><td>Settings of a Delegate</td></tr>
         </tbody>
       </table>
     </div>
     <aside class="notes">
-      Time: ~2 min. "This is the complete Kaizen toolkit. For 90% of use cases, you'll use Delegate with a Signature. For RAG, use RAGResearchAgent. For custom reasoning, use BaseAgent."
+      Time: ~2 min. "This is the complete Kaizen toolkit. For tasks with tools, use Delegate. For named output fields, use BaseAgent with a Signature. For RAG, use RAGResearchAgent."
     </aside>
   </section>
 
@@ -5192,80 +5184,82 @@ tracker.log_experiment("rag_eval_v3", metrics=aggregate(results))</code></pre>
     <div class="kailash-bridge">
       <h3>Multi-Agent Coordination</h3>
       <table>
-        <thead><tr><th>Pattern</th><th>Class</th><th>Use Case</th></tr></thead>
+        <thead><tr><th>Pattern</th><th>Function</th><th>Use Case</th></tr></thead>
         <tbody>
-          <tr><td>Supervisor-Worker</td><td><code>SupervisorWorkerPattern</code></td><td>Manager delegates to team</td></tr>
-          <tr><td>Sequential</td><td><code>SequentialPattern</code></td><td>Pipeline processing</td></tr>
-          <tr><td>Parallel</td><td><code>ParallelPattern</code></td><td>Independent tasks</td></tr>
-          <tr><td>Handoff</td><td><code>HandoffPattern</code></td><td>Context transfer between agents</td></tr>
+          <tr><td>Supervisor-Worker</td><td><code>create_supervisor_worker_pattern</code></td><td>Manager delegates to team</td></tr>
+          <tr><td>Sequential</td><td><code>create_sequential_pipeline</code></td><td>Pipeline processing</td></tr>
+          <tr><td>Parallel</td><td><code>Pipeline.parallel</code></td><td>Independent tasks</td></tr>
+          <tr><td>Handoff</td><td><code>create_handoff_pattern</code></td><td>Escalation to a higher tier</td></tr>
         </tbody>
       </table>
     </div>
-    <pre><code class="language-python"># Full pipeline: Research -> Analyze -> Report
-pipeline = SequentialPattern(stages=[
-    Delegate(signature=ResearchTask, model="claude-sonnet-4", tools=[search_web]),
-    Delegate(signature=AnalysisTask, model="claude-sonnet-4", tools=[compute_stats]),
-    Delegate(signature=ReportTask, model="claude-haiku-4"),
-])
-result = await pipeline(topic="Singapore housing market trends")</code></pre>
+    <pre><code class="language-python"># The same idea by hand: Research -> Analyze -> Report
+research = Delegate(model=large_model, tools=registry, budget_usd=1.0)
+analyst = Delegate(model=large_model, budget_usd=0.5)
+writer = Delegate(model=small_model, budget_usd=0.5)
+
+facts = research.run_sync("Collect facts on the Singapore housing market")
+analysis = analyst.run_sync(f"Analyze these facts:\n{facts}")
+report = writer.run_sync(f"Write a short report:\n{analysis}")</code></pre>
     <aside class="notes">
-      Time: ~2 min. "SequentialPattern is the simplest coordination — chain agents in order. Each agent's output becomes the next agent's input. The research agent gathers data, the analysis agent processes it, the report agent writes the summary."
+      Time: ~2 min. "A sequential pipeline is the simplest coordination — chain agents in order. The ready-made functions build their own agents: they do not take Delegates. With Delegates you pass the text on yourself, as here. Each agent's output becomes the next agent's input. The research agent gathers data, the analysis agent processes it, the report agent writes the summary."
     </aside>
   </section>
 
   <section>
     <h2>RAGResearchAgent</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <pre><code class="language-python">from kailash_kaizen import RAGResearchAgent, Signature, InputField, OutputField
+    <pre><code class="language-python">from kaizen.retrieval.vector_store import HybridVectorStore
+from kaizen_agents.agents.specialized.rag_research import RAGResearchAgent
 
-class ResearchQuestion(Signature):
-    """Answer questions using document retrieval."""
-    question: str = InputField(desc="Research question to answer")
-    answer: str = OutputField(desc="Cited answer from documents")
-    sources: list[str] = OutputField(desc="Source document references")
-
+store = HybridVectorStore()
 researcher = RAGResearchAgent(
-    signature=ResearchQuestion,
-    model="claude-sonnet-4",
-    vector_store=my_qdrant_collection,
-    retrieval_k=10,           # Retrieve top 10 chunks
-    rerank=True,              # Cross-encoder re-ranking
-    rerank_top_k=5,           # Keep top 5 after re-ranking
+    model=model,
+    vector_store=store,       # Without it: five sample documents
+    top_k_documents=5,        # Retrieve top 5 chunks
+    provider_config={"type": "json_object"},
 )
 
-result = await researcher(question="What is the max LTV for HDB loans?")
-print(result.answer)   # Cited answer
-print(result.sources)  # ["MAS Notice 645, Section 3.2", ...]</code></pre>
+# Add your own chunks: the agent does not split documents
+store.add_documents([
+    {"id": "645-3.2", "title": "MAS Notice 645", "content": chunk_text},
+    # ... one entry per chunk
+])
+
+result = researcher.run(query="What is the max LTV for HDB loans?")
+print(result["answer"])
+print(result["sources"])  # The ids of the retrieved chunks</code></pre>
     <aside class="notes">
-      Time: ~2 min. "RAGResearchAgent is a complete RAG pipeline in one class. It handles embedding, retrieval, re-ranking, prompt augmentation, and generation. The Signature ensures the output always includes sources — no citations, no answer."
+      Time: ~2 min. "RAGResearchAgent handles embedding, retrieval, prompt augmentation, and generation. You chunk the documents yourself, and this version has no re-ranking. The sources list names the chunks that were retrieved. It does not prove that the answer is supported by them, so still check faithfulness."
     </aside>
   </section>
 
   <section>
     <h2>ML Agents Integration</h2>
     <span class="marker marker-foundations">Foundations</span>
-    <pre><code class="language-python">from kailash_ml.agents import DataScientist, ModelSelector
-from kailash_ml import DataExplorer, TrainingPipeline
+    <pre><code class="language-python">from kailash_ml import DataExplorer
+from kailash_ml.agents.data_scientist import DataScientistAgent
+from kailash_ml.agents.model_selector import ModelSelectorAgent
+# In this version the agents need the small adapter from Exercise 5.6
 
-# 1. Explore data
-explorer = DataExplorer()
-profile = await explorer.explore("hdb_resale_prices")
+# 1. Explore data (hdb is a Polars DataFrame) and describe it in text
+profile = await DataExplorer().profile(hdb)
+summary = (f"{profile.n_rows} rows, types {profile.type_summary}, "
+           f"columns {hdb.columns}, target resale_price")
 
-# 2. Get feature suggestions from AI
-scientist = DataScientist(model="claude-sonnet-4")
-suggestions = await scientist(data_profile=profile, task="predict resale_price")
-# Returns: ["Create price_per_sqm feature", "Encode town as target encoding", ...]
+# 2. Get an assessment of the data
+scientist = DataScientistAgent(model=model)
+plan = await scientist.analyze(
+    data_profile=summary, business_context="Estimate HDB resale prices")
 
 # 3. Get model recommendations
-selector = ModelSelector(model="claude-sonnet-4")
-recommendation = await selector(
-    data_profile=profile,
-    task="regression",
-    constraints={"interpretability": "high", "max_training_time": "10min"}
-)
-# Returns: {"model": "xgboost", "reason": "Best balance of accuracy and interpretability..."}</code></pre>
+selector = ModelSelectorAgent(model=model)
+advice = await selector.select(
+    data_characteristics=summary, task_type="regression",
+    constraints="High interpretability, training under 10 minutes")
+# Each result is a dictionary of advice. Nothing is trained or changed.</code></pre>
     <aside class="notes">
-      Time: ~2 min. "This is the end-to-end ML workflow augmented by agents. DataExplorer profiles the data (M1). DataScientist suggests features (LLM-augmented). ModelSelector recommends algorithms (LLM-augmented). TrainingPipeline trains the model (M4). Each step connects to the next."
+      Time: ~2 min. "This is an ML workflow augmented by agents. DataExplorer profiles the data (M1). DataScientistAgent assesses it (one LLM call). ModelSelectorAgent recommends algorithms (one LLM call). You read the advice, decide, and train with TrainingPipeline (M3)."
     </aside>
   </section>
 
@@ -5275,7 +5269,7 @@ recommendation = await selector(
     <div class="flow-arrow">
       <div class="box">DataExplorer<br><small>profile</small></div>
       <span class="arr">&rarr;</span>
-      <div class="box">DataScientist<br><small>suggest</small></div>
+      <div class="box">DataScientistAgent<br><small>advise</small></div>
       <span class="arr">&rarr;</span>
       <div class="box">TrainingPipeline<br><small>train</small></div>
       <span class="arr">&rarr;</span>
@@ -5288,46 +5282,44 @@ recommendation = await selector(
       <span class="arr">&rarr;</span>
       <div class="box">DriftMonitor<br><small>watch</small></div>
       <span class="arr">&rarr;</span>
-      <div class="box">RetrainingDecision<br><small>decide</small></div>
+      <div class="box">RetrainingDecisionAgent<br><small>advise</small></div>
     </div>
     <div class="callout callout-kailash">
-      <strong>End-to-end ML lifecycle:</strong> From raw data to production predictions with monitoring and automated retraining decisions. Every step uses Kailash engines. Every decision point has an ML agent providing analysis.
+      <strong>End-to-end ML lifecycle:</strong> From raw data to production predictions with monitoring and advice on retraining. Your code connects the engines, and you make the decisions. The ML agents only give advice.
     </div>
     <aside class="notes">
-      Time: ~2 min. "This is the complete picture. M1 taught you DataExplorer. M3-M5 taught you TrainingPipeline and ModelRegistry. M9 adds the agent layer on top. M10 will add governance. This is a production ML system."
+      Time: ~2 min. "This is the complete picture. M1 taught you DataExplorer. M3 taught you TrainingPipeline and ModelRegistry. M9 adds the agent layer on top. M10 will add governance. This is a production ML system."
     </aside>
   </section>
 
   <section>
     <h2>ChainOfThoughtAgent: Structured Reasoning</h2>
     <span class="marker marker-theory">Theory</span>
-    <pre><code class="language-python">from kailash_kaizen import ChainOfThoughtAgent, Signature, InputField, OutputField
-
-class DiagnoseModel(Signature):
-    """Diagnose why a model's accuracy dropped."""
-    model_id: str = InputField(desc="ID of the underperforming model")
-    metrics_before: dict = InputField(desc="Metrics from the last good evaluation")
-    metrics_after: dict = InputField(desc="Current metrics showing degradation")
-
-    reasoning: list[str] = OutputField(desc="Step-by-step diagnostic reasoning")
-    root_cause: str = OutputField(desc="Most likely root cause")
-    fix: str = OutputField(desc="Recommended fix")
+    <pre><code class="language-python">from kaizen_agents.agents.specialized.chain_of_thought import ChainOfThoughtAgent
 
 diagnostician = ChainOfThoughtAgent(
-    signature=DiagnoseModel,
-    model="claude-sonnet-4",
+    model=model,
+    provider_config={"type": "json_object"},  # Answer in JSON
 )
 
-result = await diagnostician(
-    model_id="hdb_price_v3",
-    metrics_before={"accuracy": 0.92, "mape": 8.3},
-    metrics_after={"accuracy": 0.78, "mape": 15.1}
-)</code></pre>
+result = diagnostician.run(
+    problem="Why did the HDB price model get worse? Suggest one fix.",
+    context="Last good evaluation: R2 0.92, MAPE 8.3%. "
+            "Current evaluation: R2 0.78, MAPE 15.1%.",
+)
+
+if "error" in result:
+    print(result["error"])
+else:
+    for i in range(1, 6):
+        print(result[f"step{i}"])     # Five reasoning steps
+    print(result["final_answer"])     # Root cause and fix
+    print(result["confidence"])       # The model's own estimate</code></pre>
     <div class="callout callout-kailash">
-      <strong>Why CoT matters here:</strong> The reasoning field forces the model to show its diagnostic steps. You can audit the reasoning to verify the diagnosis is sound before acting on the recommendation.
+      <strong>Why CoT matters here:</strong> The five step fields ask the model to write down its reasoning, so you can check it before you act. The written steps can differ from how the model really reached its answer.
     </div>
     <aside class="notes">
-      Time: ~2 min. "ChainOfThoughtAgent is ideal for diagnostic tasks where you need to see the reasoning. It generates a step-by-step analysis before giving the final answer. The reasoning is part of the output — auditable and verifiable."
+      Time: ~2 min. "ChainOfThoughtAgent is ideal for diagnostic tasks where you need to see the reasoning. Its fields are fixed: a problem and a context go in, five steps, a final answer and a confidence come out. The reasoning is part of the output, so you can read it and check it."
     </aside>
   </section>
 
@@ -5354,30 +5346,27 @@ result = await diagnostician(
   <section>
     <h2>Agent Streaming and Events</h2>
     <span class="marker marker-theory">Theory</span>
-    <pre><code class="language-python">from kailash_kaizen import Delegate
+    <pre><code class="language-python">from kaizen_agents import Delegate
+from kaizen_agents.delegate import (
+    ErrorEvent, TextDelta, ToolCallEnd, ToolCallStart, TurnComplete)
 
-agent = Delegate(
-    signature=ResearchTask,
-    model="claude-sonnet-4",
-    tools=[search_web, analyze_data],
-    stream=True  # Enable streaming
-)
+agent = Delegate(model=model, tools=registry, budget_usd=1.0)
 
-# Process events as they arrive
-async for event in agent.stream(topic="Singapore housing market"):
-    match event.type:
-        case "thinking":
-            print(f"Reasoning: {event.content}")
-        case "tool_call":
-            print(f"Calling: {event.tool_name}({event.args})")
-        case "tool_result":
-            print(f"Result: {event.result[:100]}...")
-        case "token":
-            print(event.content, end="", flush=True)
-        case "complete":
-            print(f"\nTotal cost: ${event.total_cost:.4f}")</code></pre>
+# run() streams: process events as they arrive
+async for event in agent.run("Describe the Singapore housing market"):
+    match event:
+        case TextDelta():
+            print(event.text, end="", flush=True)
+        case ToolCallStart():
+            print(f"\nCalling: {event.name}")
+        case ToolCallEnd():
+            print(f"Result: {(event.error or event.result)[:100]}...")
+        case ErrorEvent():
+            print(f"\nFailed: {event.error}")
+        case TurnComplete():
+            print(f"\nEstimated cost: ${agent.consumed_usd:.4f}")</code></pre>
     <aside class="notes">
-      Time: ~2 min. "Streaming gives users real-time visibility into what the agent is doing. They see reasoning, tool calls, and results as they happen — not a blank screen for 30 seconds followed by a wall of text. This is critical for user trust and production UX."
+      Time: ~2 min. "Streaming gives users real-time visibility into what the agent is doing. They see text, tool calls, and results as they happen — not a blank screen for 30 seconds followed by a wall of text. This is critical for user trust and production UX."
     </aside>
   </section>
 
@@ -5389,12 +5378,12 @@ async for event in agent.stream(topic="Singapore housing market"):
       <table>
         <thead><tr><th>Layer</th><th>Component</th><th>Purpose</th></tr></thead>
         <tbody>
-          <tr><td>Interface</td><td>Nexus (API + CLI + MCP)</td><td>Multi-channel deployment</td></tr>
-          <tr><td>Agent</td><td>Kaizen (Delegate, ReAct, RAG)</td><td>Reasoning, tool use, retrieval</td></tr>
-          <tr><td>ML</td><td>kailash-ml (13 engines)</td><td>Training, serving, monitoring</td></tr>
+          <tr><td>Interface</td><td>Nexus (web API), MCPServer (agents)</td><td>Deployment</td></tr>
+          <tr><td>Agent</td><td>Kaizen (Delegate, BaseAgent, RAG)</td><td>Reasoning, tool use, retrieval</td></tr>
+          <tr><td>ML</td><td>kailash-ml engines</td><td>Training, serving, monitoring</td></tr>
           <tr><td>Data</td><td>DataFlow</td><td>Database operations</td></tr>
           <tr><td>Orchestration</td><td>Core SDK (140+ nodes)</td><td>Workflow execution</td></tr>
-          <tr><td>Governance</td><td>PACT (M10)</td><td>D/T/R access control</td></tr>
+          <tr><td>Governance</td><td>PACT (M10)</td><td>Rules for each role (Department / Team / Role)</td></tr>
         </tbody>
       </table>
     </div>
@@ -5419,28 +5408,28 @@ async for event in agent.stream(topic="Singapore housing market"):
       <div class="col">
         <h3>Exercises</h3>
         <ol>
-          <li>Build a <strong>Delegate agent</strong> with tools (DataExplorer + Polars)</li>
-          <li>Build a <strong>RAG pipeline</strong> over MAS regulations</li>
-          <li>Evaluate RAG with <strong>RAGAS metrics</strong></li>
-          <li>Create an <strong>MCP server</strong> for your ML tools</li>
-          <li>Deploy agent pipeline via <strong>Nexus</strong></li>
-          <li>Build a <strong>multi-agent</strong> research team</li>
+          <li>5.3: Build a <strong>Delegate agent</strong> with tools (DataExplorer + Polars)</li>
+          <li>5.4: Build a <strong>RAG pipeline</strong> over short documents</li>
+          <li>5.4: Score RAG for <strong>faithfulness and relevance</strong></li>
+          <li>5.5: Create an <strong>MCP server</strong> for your data tools</li>
+          <li>5.7: Let several <strong>Delegates</strong> work together</li>
+          <li>5.8: Deploy a model and an agent via <strong>Nexus</strong></li>
         </ol>
       </div>
       <div class="col">
         <h3>Dataset</h3>
         <ul>
-          <li>HDB resale prices (from M1)</li>
-          <li>MAS regulation documents (PDF corpus)</li>
-          <li>Singapore economic data (time series)</li>
+          <li>Singapore credit scoring (from M3)</li>
+          <li>Six short documents on Kailash and Singapore AI rules (in 5.4)</li>
+          <li>E-commerce customers (from M4)</li>
         </ul>
         <div class="callout callout-kailash">
-          Open: <code>modules/ascent09/local/ex_1.py</code>
+          Open: <code>modules/ascent05/local/ex_3.py</code>
         </div>
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. Walk through the exercise progression. "Each exercise builds on the previous one. By exercise 6, you'll have a full multi-agent research system deployed via Nexus with monitoring."
+      Time: ~2 min. Walk through the exercise progression. The exercises for these topics are in Module 5. "Each exercise can be run on its own. By the last one, you'll have a model and an agent behind a protected web API, with a drift check." The Module 9 exercises (modules/ascent09) are about LoRA, DPO, GRPO and safety evaluation.
     </aside>
   </section>
 
@@ -5472,9 +5461,9 @@ async for event in agent.stream(topic="Singapore housing market"):
         <li>Tool descriptions too vague — agent doesn't know which tool to use</li>
         <li>No exit condition — agent doesn't know when it has enough information</li>
         <li>Conflicting tool results — agent keeps checking and re-checking</li>
-        <li>Missing max_iterations limit — no hard stop on the loop</li>
+        <li>Turn limit (max_turns) too high — no early stop on the loop</li>
       </ul>
-      <strong>Fix:</strong> Better tool descriptions, clear completion criteria in the prompt, and always set max_iterations.
+      <strong>Fix:</strong> Better tool descriptions, clear completion criteria in the prompt, and always set max_turns.
     </div>
     <aside class="notes">
       Time: ~3 min discussion. "47 tool calls for a simple question is almost always a tool description problem. The agent is confused about which tool to use, so it tries all of them. Improve descriptions, add examples, reduce the number of available tools."
@@ -5531,7 +5520,7 @@ async for event in agent.stream(topic="Singapore housing market"):
           <li>Agents = LLM + tools + memory</li>
           <li>RAG grounds LLMs in facts</li>
           <li>MCP connects tools universally</li>
-          <li>Nexus deploys to 3 channels</li>
+          <li>Nexus serves functions as a web API</li>
         </ul>
       </div>
       <div class="cell" style="border-left: 4px solid var(--ascent-theory);">
@@ -5567,20 +5556,20 @@ async for event in agent.stream(topic="Singapore housing market"):
       <thead><tr><th>Module</th><th>Engines Added</th></tr></thead>
       <tbody>
         <tr><td>M1</td><td>DataExplorer, PreprocessingPipeline, ModelVisualizer</td></tr>
-        <tr><td>M2</td><td>ExperimentTracker, ModelVisualizer</td></tr>
-        <tr><td>M3</td><td>FeatureStore, FeatureEngineer, ExperimentTracker</td></tr>
-        <tr><td>M4</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry</td></tr>
-        <tr><td>M5</td><td>WorkflowBuilder, DataFlow, EnsembleEngine</td></tr>
-        <tr><td>M6</td><td>AutoMLEngine, DriftMonitor</td></tr>
-        <tr><td>M7-M8</td><td>OnnxBridge, InferenceServer</td></tr>
-        <tr style="background: #F0FDFA;"><td><strong>M9</strong></td><td><strong>Kaizen (Delegate, ReActAgent, RAGResearchAgent), MCP, Nexus</strong></td></tr>
+        <tr><td>M2</td><td>FeatureEngineer, FeatureStore, ExperimentTracker</td></tr>
+        <tr><td>M3</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry, WorkflowBuilder, DataFlow</td></tr>
+        <tr><td>M4</td><td>ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer, Nexus</td></tr>
+        <tr style="background: #F0FDFA;"><td><strong>M5</strong></td><td><strong>Kaizen (Delegate, BaseAgent, RAGResearchAgent), MCPServer</strong></td></tr>
+        <tr><td>M6</td><td>AlignmentPipeline, AdapterRegistry, RLTrainer, GovernanceEngine</td></tr>
+        <tr><td>M7-M8</td><td>OnnxBridge, AutoMLEngine</td></tr>
+        <tr><td>M9</td><td>No new engine: AlignmentPipeline, OnnxBridge and Delegate in depth</td></tr>
       </tbody>
     </table>
     <div class="callout callout-kailash">
-      <strong>The agent layer:</strong> M9 adds the ability to reason, plan, retrieve knowledge, use tools, and deploy to production. The ML engines from M1-M8 become TOOLS that agents can use.
+      <strong>The agent layer:</strong> Kaizen adds the ability to reason, plan, retrieve knowledge and use tools. The ML engines become TOOLS that agents can use, once you wrap them in functions.
     </div>
     <aside class="notes">
-      Time: ~2 min. "Notice how M9 doesn't replace any previous engine — it adds a coordination layer on TOP. Your DataExplorer, TrainingPipeline, and DriftMonitor are now tools that an agent can orchestrate automatically."
+      Time: ~2 min. "Notice how the agents don't replace any previous engine — they add a coordination layer on TOP. Wrap DataExplorer, TrainingPipeline or DriftMonitor in a function, register it, and a Delegate can call it."
     </aside>
   </section>
 
@@ -5591,11 +5580,11 @@ async for event in agent.stream(topic="Singapore housing market"):
       <div class="col">
         <h3>Alignment &amp; Governance</h3>
         <ul>
-          <li>Fine-tuning with LoRA and QLoRA</li>
-          <li>DPO: making models do what humans want</li>
-          <li>GRPO: the DeepSeek approach</li>
-          <li>EU AI Act and Singapore AI Verify</li>
-          <li>PACT governance framework</li>
+          <li>Fine-tuning with LoRA and QLoRA (exercise 9.1)</li>
+          <li>DPO: making models do what humans want (9.2)</li>
+          <li>GRPO: the DeepSeek approach (9.3)</li>
+          <li>EU AI Act and Singapore AI Verify (10.6)</li>
+          <li>PACT governance framework (10.1)</li>
         </ul>
       </div>
       <div class="col">
@@ -5604,7 +5593,7 @@ async for event in agent.stream(topic="Singapore housing market"):
           <li>Reinforcement learning from scratch</li>
           <li>PPO, SAC, DQN</li>
           <li>RLHF as RL application</li>
-          <li>Full Nexus deployment</li>
+          <li>Governed deployment with Nexus</li>
           <li>Operating envelopes for agents</li>
         </ul>
       </div>
@@ -5613,7 +5602,7 @@ async for event in agent.stream(topic="Singapore housing market"):
       "You know how to build powerful agents. Now you need to learn how to control them."
     </p>
     <aside class="notes">
-      Time: ~2 min. "M9 gave you the ability to build agents. M10 teaches you how to make them safe, aligned, and governed. How to fine-tune models for your domain. How to enforce rules that agents can't break. This is the final module — it brings everything together."
+      Time: ~2 min. "M9 gave you the ability to build agents. M10 teaches you how to make them safe, aligned, and governed. How to fine-tune models for your domain. How to check an agent's actions against rules outside the prompt. This is the final module — it brings everything together."
     </aside>
   </section>
 </section>
@@ -5676,11 +5665,11 @@ async for event in agent.stream(topic="Singapore housing market"):
     <p>Without scaling, large dot products saturate the softmax and kill gradients:</p>
     <div class="step-box">
       <strong>Without scaling (d_k = 128):</strong><br>
-      Dot products range: [-100, 100]<br>
-      softmax([100, -100]) = [1.0, 0.0] &larr; saturated, gradients vanish<br><br>
+      Typical dot products: about -11.3 to 11.3<br>
+      softmax([11.3, -11.3]) = [1.0, 0.0] &larr; saturated, gradients vanish<br><br>
       <strong>With scaling (divide by sqrt(128) = 11.3):</strong><br>
-      Scaled range: [-8.8, 8.8]<br>
-      softmax([8.8, -8.8]) = [0.9999, 0.0001] &larr; still peaked but gradient flows
+      Typical scaled values: -1 to 1<br>
+      softmax([1, -1]) = [0.88, 0.12] &larr; still peaked but gradient flows
     </div>
     <div class="callout callout-theory">
       <strong>The math:</strong> If Q and K entries are independent with mean 0 and variance 1, then the dot product QK has variance d_k. Dividing by sqrt(d_k) normalizes the variance back to 1, keeping softmax in its useful range.
@@ -5699,10 +5688,10 @@ async for event in agent.stream(topic="Singapore housing market"):
       <strong>Step 0 (characters):</strong> l, o, w, e, r, s, t<br>
       <strong>Step 1:</strong> Merge (l,o) &rarr; "lo" — most frequent pair<br>
       <strong>Step 2:</strong> Merge (lo,w) &rarr; "low" — "low" appears in all three words<br>
-      <strong>Step 3:</strong> Merge (e,r) &rarr; "er" — appears in "lower"<br>
-      <strong>Step 4:</strong> Merge (e,s) &rarr; "es" — appears in "lowest"<br>
-      <strong>Step 5:</strong> Merge (es,t) &rarr; "est" — appears in "lowest"<br><br>
-      <strong>Final tokens:</strong> "low" | "low" + "er" | "low" + "est"
+      <strong>Step 3:</strong> Merge (low,e) &rarr; "lowe" — twice: in "lower" and "lowest"<br>
+      <strong>Step 4:</strong> Merge (lowe,r) &rarr; "lower" — once, like every pair that is left<br>
+      <strong>Step 5:</strong> Merge (lowe,s) &rarr; "lowes" — once, in "lowest"<br><br>
+      <strong>Final tokens:</strong> "low" | "lower" | "lowes" + "t"
     </div>
     <div class="callout callout-foundations">
       <strong>Why BPE matters:</strong> It creates tokens for common words ("the", "and") and sub-word units for rare words. No word is "unknown" — just broken into pieces. Vocab sizes of 32K-128K cover virtually all text.
@@ -5826,13 +5815,13 @@ async for event in agent.stream(topic="Singapore housing market"):
       <strong>Does the task require searching for information?</strong><br>
       &nbsp;&nbsp;Yes &rarr; Use <strong>RAGResearchAgent</strong><br><br>
       <strong>Does the task require multiple reasoning steps?</strong><br>
-      &nbsp;&nbsp;Yes &rarr; Use <strong>ReActAgent</strong> or <strong>ChainOfThoughtAgent</strong><br><br>
+      &nbsp;&nbsp;Yes &rarr; Use <strong>ChainOfThoughtAgent</strong>, or <strong>Delegate</strong> with tools<br><br>
       <strong>Does the task require multiple agents?</strong><br>
       &nbsp;&nbsp;Yes &rarr; Which pattern?<br>
-      &nbsp;&nbsp;&nbsp;&nbsp;Clear decomposition &rarr; <strong>SupervisorWorkerPattern</strong><br>
-      &nbsp;&nbsp;&nbsp;&nbsp;Sequential pipeline &rarr; <strong>SequentialPattern</strong><br>
-      &nbsp;&nbsp;&nbsp;&nbsp;Independent subtasks &rarr; <strong>ParallelPattern</strong><br>
-      &nbsp;&nbsp;&nbsp;&nbsp;Conversation transfer &rarr; <strong>HandoffPattern</strong>
+      &nbsp;&nbsp;&nbsp;&nbsp;Clear decomposition &rarr; <strong>create_supervisor_worker_pattern</strong><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;Sequential pipeline &rarr; <strong>create_sequential_pipeline</strong><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;Independent subtasks &rarr; <strong>asyncio.gather</strong> over Delegates<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;Escalation to a specialist &rarr; <strong>create_handoff_pattern</strong>
     </div>
     <aside class="notes">
       Time: ~2 min. "This decision tree covers 95% of agent use cases. Start with the simplest option (Delegate) and only escalate to multi-agent when you genuinely need specialization or parallelism."
@@ -5861,9 +5850,9 @@ async for event in agent.stream(topic="Singapore housing market"):
         <tr><td>Define</td><td>Signature, InputField, OutputField</td><td>Clear contract</td></tr>
         <tr><td>Prototype</td><td>Delegate, simple tools</td><td>Working agent</td></tr>
         <tr><td>Evaluate</td><td>ExperimentTracker, test dataset</td><td>Measured quality</td></tr>
-        <tr><td>Harden</td><td>LLMCostTracker, error handling</td><td>Production-ready</td></tr>
-        <tr><td>Deploy</td><td>Nexus (API + CLI + MCP)</td><td>Accessible service</td></tr>
-        <tr><td>Monitor</td><td>Tracing, DriftMonitor, webhooks</td><td>Ongoing quality</td></tr>
+        <tr><td>Harden</td><td>budget_usd, max_turns, error events</td><td>Production-ready</td></tr>
+        <tr><td>Deploy</td><td>Nexus (web API), MCPServer (agents)</td><td>Accessible service</td></tr>
+        <tr><td>Monitor</td><td>Recorded events, DriftMonitor, webhooks</td><td>Ongoing quality</td></tr>
       </tbody>
     </table>
     <aside class="notes">
@@ -5886,7 +5875,7 @@ async for event in agent.stream(topic="Singapore housing market"):
       <strong>Streamable HTTP (2025):</strong> This is the transport that makes MCP viable for production. MCP servers can now run as remote services rather than local processes. This unlocked enterprise deployment where servers run on cloud infrastructure behind load balancers.
     </div>
     <aside class="notes">
-      Time: ~2 min. "stdio is for local development. Streamable HTTP is for production. When you deploy an MCP server with Nexus, it uses Streamable HTTP so any client anywhere can connect."
+      Time: ~2 min. "stdio is for local development. Streamable HTTP is for production. The MCPServer in this version runs over stdio or WebSocket. It does not run over Streamable HTTP, and Nexus does not start an MCP server for you."
     </aside>
   </section>
 
@@ -5896,20 +5885,21 @@ async for event in agent.stream(topic="Singapore housing market"):
     <div class="grid-3">
       <div class="cell">
         <h4>API Channel</h4>
-        <pre><code class="language-bash">curl -X POST localhost:8000/analyze \
+        <pre><code class="language-bash">curl -X POST \
+  localhost:8000/workflows/analyze/execute \
   -H "Authorization: Bearer $TOKEN" \
-  -d '{"town": "Tampines"}'</code></pre>
+  -H "Content-Type: application/json" \
+  -d '{"inputs": {"town": "Tampines"}}'</code></pre>
         <p>For web apps, mobile apps, backend services.</p>
       </div>
       <div class="cell">
         <h4>CLI Channel</h4>
-        <pre><code class="language-bash">hdb-analyzer analyze \
-  --town Tampines \
-  --format json</code></pre>
-        <p>For developers, scripts, CI/CD pipelines.</p>
+        <pre><code class="language-bash">python -m nexus.cli run analyze \
+  --param town=Tampines</code></pre>
+        <p>A client of the API. This version runs the handler but prints no result.</p>
       </div>
       <div class="cell">
-        <h4>MCP Channel</h4>
+        <h4>MCP (separate MCPServer)</h4>
         <pre><code class="language-json">{
   "method": "tools/call",
   "params": {
@@ -5917,11 +5907,11 @@ async for event in agent.stream(topic="Singapore housing market"):
     "arguments": {"town": "Tampines"}
   }
 }</code></pre>
-        <p>For AI agents, Claude Desktop, ChatGPT.</p>
+        <p>For AI agents. In this version Nexus offers no MCP tools.</p>
       </div>
     </div>
     <aside class="notes">
-      Time: ~2 min. "Same workflow, three interfaces. Your web app calls the API. Your DevOps scripts use the CLI. Your AI assistants connect via MCP. One codebase handles all three. That's the Nexus value proposition."
+      Time: ~2 min. "Same function, different callers. Your web app and your scripts call the API. The command line client calls it too, but it sends no token and prints no result in this version. Your AI assistants connect to an MCPServer that you run beside Nexus. The logic stays in one place."
     </aside>
   </section>
 
@@ -5933,7 +5923,7 @@ async for event in agent.stream(topic="Singapore housing market"):
       <strong>What makes it hard:</strong><br>
       &bull; PhD-level questions in physics, chemistry, biology<br>
       &bull; Human experts WITH internet access average ~60%<br>
-      &bull; Non-experts average ~30% (below random chance for MCQ)<br>
+      &bull; Non-experts average ~30% (random guessing among four answers gives 25%)<br>
       &bull; Questions require genuine expert reasoning, not pattern matching
     </div>
     <table class="numeric-table">
@@ -6045,15 +6035,15 @@ async for event in agent.stream(topic="Singapore housing market"):
         <li>ReAct loop — order the steps</li>
         <li>Agent safety — identify prompt injection types</li>
         <li>MCP vs A2A — match protocol to use case</li>
-        <li>Nexus — match channel to deployment need</li>
+        <li>Nexus and MCPServer — match interface to deployment need</li>
       </ul>
     </div>
     <div class="col">
       <h3>Assignment Connection</h3>
       <ul>
-        <li>Build a ReActAgent with DataExplorer + Polars tools to answer data questions</li>
-        <li>Build and evaluate a RAG pipeline using RAGAS metrics</li>
-        <li>Create an MCP server for your ML tools</li>
+        <li>Build a Delegate with DataExplorer + Polars tools to answer data questions</li>
+        <li>Build a RAG pipeline and score its faithfulness and relevance</li>
+        <li>Create an MCP server for your data tools</li>
         <li>Deploy your agent pipeline via Nexus with authentication</li>
       </ul>
       <div class="callout callout-warning">

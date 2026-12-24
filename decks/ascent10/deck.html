@@ -174,11 +174,11 @@
   <table>
     <thead><tr><th>Module</th><th>Core Skill</th><th>Key Engines</th></tr></thead>
     <tbody>
-      <tr><td>M1-M3</td><td>Python, data fluency, statistics, feature engineering</td><td>DataExplorer, FeatureStore, ExperimentTracker</td></tr>
-      <tr><td>M4-M5</td><td>Supervised ML &amp; ML engineering / production</td><td>TrainingPipeline, ModelRegistry, EnsembleEngine</td></tr>
-      <tr><td>M6</td><td>Unsupervised ML &amp; pattern discovery</td><td>AutoMLEngine, DriftMonitor</td></tr>
-      <tr><td>M7-M8</td><td>Deep learning &amp; NLP / Transformers</td><td>OnnxBridge, InferenceServer</td></tr>
-      <tr><td>M9</td><td>LLMs, AI agents &amp; RAG</td><td>Kaizen, Nexus, MCP</td></tr>
+      <tr><td>M1-M3</td><td>Statistics, data fluency, feature engineering, supervised ML</td><td>DataExplorer, FeatureStore, TrainingPipeline, ModelRegistry</td></tr>
+      <tr><td>M4-M5</td><td>Unsupervised ML &amp; NLP; LLMs, AI agents &amp; RAG</td><td>EnsembleEngine, DriftMonitor, Kaizen, MCPServer</td></tr>
+      <tr><td>M6</td><td>Alignment, governance, RL &amp; production</td><td>AlignmentPipeline, RLTrainer, GovernanceEngine</td></tr>
+      <tr><td>M7-M8</td><td>Deep learning &amp; NLP / Transformers</td><td>OnnxBridge, InferenceServer, AutoMLEngine</td></tr>
+      <tr><td>M9</td><td>Fine-tuning, alignment &amp; RL in depth</td><td>AlignmentPipeline, OnnxBridge, Delegate</td></tr>
     </tbody>
   </table>
   <aside class="notes">
@@ -226,7 +226,7 @@
       <tr><td>C</td><td>Reinforcement Learning (MDP to PPO)</td><td>RLTrainer</td></tr>
       <tr><td>D</td><td>Model Merging &amp; Export</td><td>AdapterRegistry</td></tr>
       <tr><td>E</td><td>AI Governance &amp; Regulation</td><td>PACT GovernanceEngine</td></tr>
-      <tr><td>F</td><td>Capstone Integration</td><td>All 8 Kailash Packages</td></tr>
+      <tr><td>F</td><td>Capstone Integration</td><td>The 7 Kailash Frameworks</td></tr>
       <tr><td>G</td><td>Grand Synthesis</td><td>Full Platform</td></tr>
     </tbody>
   </table>
@@ -274,8 +274,8 @@
     <div class="col">
       <h3>February 2025</h3>
       <ul>
-        <li>EU AI Act enters force with phased deadlines</li>
-        <li>First prohibited AI practices become enforceable</li>
+        <li>EU AI Act in force since August 2024, with phased deadlines</li>
+        <li>The ban on prohibited AI practices starts to apply</li>
         <li>Companies scramble to classify their systems by risk tier</li>
         <li>Fines up to 7% of global annual revenue for prohibited practices (3% for other violations)</li>
       </ul>
@@ -331,16 +331,16 @@
       <div class="safe-box">
         <strong>With PACT Governance</strong>
         <ul style="font-size:0.85em;margin-top:8px;">
-          <li>Governance compiled into every workflow</li>
-          <li>D/T/R accountability at every decision</li>
-          <li>Automatic audit trails</li>
-          <li>Continuous compliance by design</li>
+          <li>Agents' actions checked against their role's envelope</li>
+          <li>Every role has an address in the organisation</li>
+          <li>Verdicts recorded in an audit store you switch on</li>
+          <li>Evidence for your compliance work</li>
         </ul>
       </div>
     </div>
   </div>
   <aside class="notes">
-    Time: ~1 min. "This is the competitive advantage of governance-by-design. You do not bolt it on after the fact. You build it into every workflow, every agent, every deployment. That is what PACT provides, and that is what you will learn today."
+    Time: ~1 min. "This is the competitive advantage of governance-by-design. You do not bolt it on after the fact. You build it into every workflow, every agent, every deployment. PACT gives you the checks and the records for this. You decide where to call them, and compliance still needs people."
   </aside>
 </section>
 
@@ -409,7 +409,7 @@
     </div>
   </div>
   <div class="callout callout-kailash">
-    <strong>Kailash Align</strong> defaults to PEFT methods. Full fine-tuning is available but rarely needed.
+    <strong>Kailash Align</strong> always trains a LoRA adapter. It does not do full fine-tuning, which is rarely needed.
   </div>
   <aside class="notes">
     Time: ~2 min. "PEFT is one of the most important innovations in modern ML. It makes fine-tuning accessible to everyone, not just organisations with massive GPU clusters."
@@ -445,10 +445,10 @@
     <div class="annotation">SVD of the weight update shows most singular values are near zero</div>
   </div>
   <div class="callout callout-theory">
-    <strong>Connection to M6 (PCA):</strong> Just as PCA showed that data variance concentrates in a few principal components, SVD of $\Delta W$ shows that fine-tuning updates concentrate in a few directions. LoRA exploits this by directly parameterising the low-rank structure.
+    <strong>Connection to M4 (PCA):</strong> Just as PCA showed that data variance concentrates in a few principal components, SVD of $\Delta W$ shows that fine-tuning updates concentrate in a few directions. LoRA exploits this by directly parameterising the low-rank structure.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Remember PCA from Module 6? You learned that most of the information in high-dimensional data lives in a small subspace. The same principle applies to weight updates during fine-tuning. This is why LoRA works so well."
+    Time: ~2 min. "Remember PCA from Module 4? You learned that most of the information in high-dimensional data lives in a small subspace. The same principle applies to weight updates during fine-tuning. This is why LoRA works so well."
   </aside>
 </section>
 
@@ -481,7 +481,7 @@
   <span class="marker marker-foundations">Foundations</span>
   <div class="step-row"><span class="step-number">1</span><div><strong>Freeze</strong> $W_0$ — pretrained weights are locked</div></div>
   <div class="step-row"><span class="step-number">2</span><div><strong>Initialise</strong> $A \sim \mathcal{N}(0, \sigma^2)$, $B = 0$ (so $\Delta W = 0$ at start)</div></div>
-  <div class="step-row"><span class="step-number">3</span><div><strong>Forward pass:</strong> $h = (W_0 + BA)x = W_0 x + BAx$</div></div>
+  <div class="step-row"><span class="step-number">3</span><div><strong>Forward pass:</strong> $h = W_0 x + \frac{\alpha}{r} BAx$ (scaling: see LoRA Hyperparameters)</div></div>
   <div class="step-row"><span class="step-number">4</span><div><strong>Backward pass:</strong> gradients flow only through $A$ and $B$</div></div>
   <div class="step-row"><span class="step-number">5</span><div><strong>Update:</strong> $A \leftarrow A - \eta \nabla_A \mathcal{L}$, $B \leftarrow B - \eta \nabla_B \mathcal{L}$</div></div>
   <aside class="notes">
@@ -493,7 +493,7 @@
   <h2>LoRA: Merging for Inference</h2>
   <span class="marker marker-foundations">Foundations</span>
   <div class="equation-box">
-    $$W_{\text{final}} = W_0 + BA$$
+    $$W_{\text{final}} = W_0 + \frac{\alpha}{r} BA$$
     <div class="annotation">Merge once, deploy with zero additional inference cost</div>
   </div>
   <div class="columns">
@@ -501,14 +501,14 @@
       <h3>During Training</h3>
       <ul>
         <li>Keep $W_0$, $A$, $B$ separate</li>
-        <li>Compute $W_0 x + BAx$</li>
+        <li>Compute $W_0 x + \frac{\alpha}{r} BAx$</li>
         <li>Swap adapters without reloading base</li>
       </ul>
     </div>
     <div class="col">
       <h3>At Deployment</h3>
       <ul>
-        <li>Merge: $W_{\text{final}} = W_0 + BA$</li>
+        <li>Merge: $W_{\text{final}} = W_0 + \frac{\alpha}{r} BA$</li>
         <li>Discard $A$ and $B$</li>
         <li>Same architecture, same speed</li>
       </ul>
@@ -574,26 +574,25 @@
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Kailash Align</h3>
-    <pre><code class="language-python">from kailash_align import AlignEngine, LoRAConfig
+    <pre><code class="language-python">from kailash_align import (AdapterRegistry, AlignmentConfig,
+                           AlignmentPipeline, LoRAConfig, SFTConfig)
 
-config = LoRAConfig(
-    rank=16,
-    alpha=32,
-    target_modules=["q_proj", "v_proj"],
-    dropout=0.05,
+config = AlignmentConfig(
+    method="sft",
+    base_model_id="meta-llama/Llama-3.1-8B",
+    lora=LoRAConfig(rank=16, alpha=32, dropout=0.05,
+                    target_modules=("q_proj", "v_proj")),
+    sft=SFTConfig(num_train_epochs=3),
+    experiment_dir="./sft_r16",
 )
+pipeline = AlignmentPipeline(config, adapter_registry=AdapterRegistry())
 
-engine = AlignEngine(
-    base_model="meta-llama/Llama-3.1-8B",
-    method="lora",
-    lora_config=config,
-)
-
-engine.train(dataset="my_instructions.jsonl", epochs=3)
-engine.merge_and_save("./finetuned-model")</code></pre>
+# The training call. It stops with the installed versions:
+# kailash-align 0.3.1 does not fit trl 1.0.0.
+# result = await pipeline.train(dataset=ds, adapter_name="my-lora")</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Five lines of configuration, three lines of execution. Kailash Align handles the complexity of adapter injection, gradient computation, and merging. You focus on data quality and hyperparameters."
+    Time: ~2 min. "One configuration object, one pipeline, one training call. LoRA is always on: the method here is sft. Be open about the limit: with the installed versions the training call stops with an error, because trl 1.0.0 no longer accepts some settings. In Exercise 9.1 you write LoRA yourself and set up the pipelines."
   </aside>
 </section>
 
@@ -682,23 +681,22 @@ engine.merge_and_save("./finetuned-model")</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Kailash Align</h3>
-    <pre><code class="language-python">from kailash_align import AlignEngine, LoRAConfig, QuantConfig
+    <pre><code class="language-python">from kailash_align import AlignmentConfig, LoRAConfig, SFTConfig
 
-engine = AlignEngine(
-    base_model="meta-llama/Llama-3.1-70B",
-    method="qlora",
-    lora_config=LoRAConfig(rank=16, alpha=32),
-    quant_config=QuantConfig(
-        bits=4,
-        quant_type="nf4",
-        double_quant=True,
-    ),
+config = AlignmentConfig(
+    method="sft",
+    base_model_id="meta-llama/Llama-3.1-70B",
+    lora=LoRAConfig(rank=16, alpha=32),
+    use_qlora=True,  # 4-bit NF4 with double quantization
+    sft=SFTConfig(num_train_epochs=2),
+    experiment_dir="./qlora_70b",
 )
 
-engine.train(dataset="domain_instructions.jsonl", epochs=2)</code></pre>
+# use_qlora needs: pip install "kailash-align[rlhf]"
+# The pipeline and the training call are the same as for LoRA.</code></pre>
   </div>
   <aside class="notes">
-    Time: ~1 min. "One extra config block. Kailash handles NF4 quantization, paged optimizers, and gradient checkpointing automatically."
+    Time: ~1 min. "One extra setting. use_qlora=True loads the base model in 4 bits with NF4 and double quantization. There are no separate settings for the bits or the type, and it does not switch on a paged optimizer. The training call has the same limit as before."
   </aside>
 </section>
 
@@ -718,7 +716,7 @@ engine.train(dataset="domain_instructions.jsonl", epochs=2)</code></pre>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "LoRA is the most popular PEFT method, but it is not the only one. DoRA often outperforms LoRA by decomposing weight updates into magnitude and direction, similar to weight normalisation. These methods are available in Kailash Align via the method parameter."
+    Time: ~2 min. "LoRA is the most popular PEFT method, but it is not the only one. DoRA often outperforms LoRA by decomposing weight updates into magnitude and direction, similar to weight normalisation. Kailash Align offers LoRA and QLoRA only. For the other methods you would use another library, such as Hugging Face PEFT."
   </aside>
 </section>
 
@@ -807,24 +805,24 @@ engine.train(dataset="domain_instructions.jsonl", epochs=2)</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Kailash Align</h3>
-    <pre><code class="language-python">from kailash_align import AlignEngine, SFTConfig
+    <pre><code class="language-python">from kailash_align import AlignmentConfig, LoRAConfig, SFTConfig
 
-engine = AlignEngine(
-    base_model="meta-llama/Llama-3.1-8B",
+config = AlignmentConfig(
     method="sft",
-    sft_config=SFTConfig(
-        max_seq_length=2048,
-        packing=True,       # pack short examples together
-        num_epochs=3,
+    base_model_id="meta-llama/Llama-3.1-8B",
+    lora=LoRAConfig(rank=16, alpha=32),
+    sft=SFTConfig(
+        num_train_epochs=3,
         learning_rate=2e-5,
+        max_seq_length=2048,
+        gradient_accumulation_steps=4,
     ),
+    experiment_dir="./sft_instructions",
 )
-
-engine.train(dataset="curated_instructions.jsonl")
-engine.evaluate(test_set="held_out.jsonl")</code></pre>
+# Data: a Hugging Face Dataset with a "text" column</code></pre>
   </div>
   <aside class="notes">
-    Time: ~1 min. "Packing is important — it groups shorter examples to fill the full sequence length, reducing wasted computation. Kailash handles the padding, masking, and loss computation automatically."
+    Time: ~1 min. "Packing groups short examples to fill the full sequence length. It saves computation, but SFTConfig in Kailash Align has no setting for it. The text column must already hold the formatted conversation. The training call is the one from the LoRA slide, with the same version limit."
   </aside>
 </section>
 
@@ -876,7 +874,7 @@ Summarise this contract.&lt;|eot_id|&gt;
 &lt;|start_header_id|&gt;assistant&lt;|end_header_id|&gt;
 Key risks include...&lt;|eot_id|&gt;</code></pre>
   <div class="callout callout-warning">
-    <strong>Template mismatch</strong> is the #1 cause of fine-tuning underperformance. Kailash Align auto-detects the correct template from the tokenizer config.
+    <strong>Template mismatch</strong> is a common cause of fine-tuning underperformance. Format your data with the tokenizer's <code>apply_chat_template()</code> before training: Kailash Align does not do it for you.
   </div>
   <aside class="notes">
     Time: ~2 min. "Every model family has its own chat template. If your training data uses a different template, the model receives contradictory formatting signals and performance degrades."
@@ -1166,16 +1164,16 @@ Key risks include...&lt;|eot_id|&gt;</code></pre>
   <table>
     <thead><tr><th>$\beta$ Value</th><th>Behaviour</th><th>Use Case</th></tr></thead>
     <tbody>
-      <tr><td>Small (0.01-0.05)</td><td>Conservative — stay close to reference</td><td>High-stakes (medical, legal)</td></tr>
+      <tr><td>Small (0.01-0.05)</td><td>Aggressive — may move far from the reference</td><td>Creative tasks, strong stylistic shift</td></tr>
       <tr><td>Medium (0.1-0.5)</td><td>Balanced — moderate deviation</td><td>General-purpose alignment</td></tr>
-      <tr><td>Large (1.0+)</td><td>Aggressive — strongly prefer winners</td><td>Creative tasks, strong stylistic shift</td></tr>
+      <tr><td>Large (1.0+)</td><td>Conservative — stay close to the reference</td><td>High-stakes (medical, legal)</td></tr>
     </tbody>
   </table>
   <div class="callout callout-foundations">
     <strong>Default:</strong> $\beta = 0.1$ is a safe starting point for most applications.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Beta is the single most important hyperparameter in DPO. Small beta means the model barely moves from the reference. Large beta means it aggressively chases preferred outputs, risking coherence."
+    Time: ~2 min. "Beta is the single most important hyperparameter in DPO. It is the weight of the KL penalty. Large beta means the model stays close to the reference. Small beta means it may move far away to follow the preferences, risking coherence."
   </aside>
 </section>
 
@@ -1200,26 +1198,25 @@ Key risks include...&lt;|eot_id|&gt;</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Kailash Align</h3>
-    <pre><code class="language-python">from kailash_align import AlignEngine, DPOConfig
+    <pre><code class="language-python">from kailash_align import (AdapterRegistry, AlignmentConfig,
+                           AlignmentPipeline, DPOConfig, LoRAConfig)
 
-engine = AlignEngine(
-    base_model="meta-llama/Llama-3.1-8B-SFT",
+config = AlignmentConfig(
     method="dpo",
-    dpo_config=DPOConfig(
-        beta=0.1,
-        loss_type="sigmoid",  # original DPO
-        max_length=1024,
-    ),
+    base_model_id=sft_model_path,  # your merged SFT model
+    lora=LoRAConfig(rank=16, alpha=32),
+    dpo=DPOConfig(beta=0.1, max_length=1024, num_train_epochs=1),
+    experiment_dir="./dpo_beta_0.1",
 )
+pipeline = AlignmentPipeline(config, adapter_registry=AdapterRegistry())
 
-# Dataset: {"prompt": ..., "chosen": ..., "rejected": ...}
-engine.train(dataset="preference_pairs.jsonl", epochs=1)
-
-# Check implicit reward
-rewards = engine.compute_implicit_rewards(test_prompts)</code></pre>
+# Data columns: prompt, chosen, rejected
+# The training call stops with the installed trl 1.0.0:
+# result = await pipeline.train(
+#     dataset=None, preference_dataset=pairs, adapter_name="my-dpo")</code></pre>
   </div>
   <aside class="notes">
-    Time: ~1 min. "DPO training is simpler than RLHF. Kailash Align handles the reference model freezing and dual forward passes automatically."
+    Time: ~1 min. "DPO training is simpler than RLHF. TRL's DPO trainer, which Kailash Align calls, takes care of the reference model. The call has the same version limit as before. In Exercise 9.2 you compute the DPO loss and the implicit reward yourself: the SDK has no function for the implicit reward."
   </aside>
 </section>
 
@@ -1426,7 +1423,7 @@ rewards = engine.compute_implicit_rewards(test_prompts)</code></pre>
     </tbody>
   </table>
   <div class="callout callout-kailash">
-    <strong>Kailash Align</strong> supports all methods via the <code>method</code> parameter. Start with DPO, move to GRPO for verifiable tasks, KTO for unpaired data.
+    <strong>Kailash Align</strong> has <code>method</code> names for PPO, DPO, GRPO, ORPO and KTO. For CAI you create the pairs, then use DPO. Start with DPO, move to GRPO for verifiable tasks, KTO for unpaired data.
   </div>
   <aside class="notes">
     Time: ~2 min. "This comparison table is your decision guide. DPO is the current default for most use cases."
@@ -1438,23 +1435,25 @@ rewards = engine.compute_implicit_rewards(test_prompts)</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Kailash Align</h3>
-    <pre><code class="language-python">from kailash_align import AlignEngine
+    <pre><code class="language-python">from kailash_align import (AdapterRegistry, AlignmentConfig,
+    AlignmentPipeline, DPOConfig, SFTConfig)
 
-# Step 1: SFT
-sft = AlignEngine(base_model="llama-3.1-8b", method="sft")
-sft.train(dataset="instructions.jsonl")
-sft.save("./sft-model")
+registry = AdapterRegistry()
+config = AlignmentConfig(
+    method="sft_then_dpo",  # Step 1: SFT, step 2: DPO
+    base_model_id="meta-llama/Llama-3.1-8B",
+    sft=SFTConfig(num_train_epochs=3), dpo=DPOConfig(beta=0.1),
+    experiment_dir="./aligned")
+pipeline = AlignmentPipeline(config, adapter_registry=registry)
 
-# Step 2: DPO alignment
-dpo = AlignEngine(base_model="./sft-model", method="dpo")
-dpo.train(dataset="preferences.jsonl")
-dpo.save("./aligned-model")
-
-# Step 3: Evaluate
-dpo.evaluate(benchmarks=["mt-bench", "alpaca-eval"])</code></pre>
+# These calls need a trl version that fits kailash-align:
+# await pipeline.train(dataset=instructions,
+#     preference_dataset=pairs, adapter_name="aligned")
+# Step 3: await AlignmentEvaluator(adapter_registry=registry).evaluate(
+#     "aligned", config=EvalConfig(tasks=("truthfulqa_mc1",)))</code></pre>
   </div>
   <aside class="notes">
-    Time: ~1 min. "Two stages, each a few lines. Kailash handles model loading, adapter management, and benchmark evaluation."
+    Time: ~1 min. "One method name, sft_then_dpo, chains the two stages. The evaluator runs benchmark tasks from the lm-eval library, not MT-Bench or AlpacaEval. With the installed trl 1.0.0 the training call stops, so Exercise 9.8 sets up the stages and marks its results as simulated."
   </aside>
 </section>
 
@@ -1817,7 +1816,7 @@ dpo.evaluate(benchmarks=["mt-bench", "alpaca-eval"])</code></pre>
       <tr><td>Variance</td><td>High (full episode)</td><td>Low (one step)</td></tr>
       <tr><td>Needs episodes to end?</td><td>Yes</td><td>No</td></tr>
       <tr><td>Online learning?</td><td>No</td><td>Yes</td></tr>
-      <tr><td>Works with function approx?</td><td>Yes (unstable)</td><td>Yes (more stable)</td></tr>
+      <tr><td>Works with function approx?</td><td>Yes (stable, noisy)</td><td>Yes (can diverge off-policy)</td></tr>
     </tbody>
   </table>
   <div class="callout callout-foundations">
@@ -2232,27 +2231,25 @@ dpo.evaluate(benchmarks=["mt-bench", "alpaca-eval"])</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Kailash RLTrainer</h3>
-    <pre><code class="language-python">from kailash_ml import RLTrainer
+    <pre><code class="language-python">from kailash_ml.rl.trainer import RLTrainer, RLTrainingConfig
 
-trainer = RLTrainer(
-    algorithm="PPO",          # or "SAC", "DQN"
-    env="CartPole-v1",
-    policy="MlpPolicy",
+config = RLTrainingConfig(
+    algorithm="PPO",          # or "SAC", "DQN", "A2C", "TD3", "DDPG"
+    policy_type="MlpPolicy",
     total_timesteps=100_000,
-    learning_rate=3e-4,
-    n_steps=2048,
-    batch_size=64,
-    n_epochs=10,
-    clip_range=0.2,
-    gae_lambda=0.95,
+    hyperparameters={
+        "learning_rate": 3e-4, "n_steps": 2048, "batch_size": 64,
+        "n_epochs": 10, "clip_range": 0.2, "gae_lambda": 0.95,
+    },
 )
 
-trainer.train()
-trainer.evaluate(n_eval_episodes=100)
-trainer.save("ppo_cartpole")</code></pre>
+result = RLTrainer().train(
+    env_name="CartPole-v1", policy_name="ppo_cartpole", config=config)
+print(result.mean_reward, result.std_reward)
+print(result.artifact_path)  # The policy is saved for you</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Kailash RLTrainer wraps Stable-Baselines3. The same engine handles PPO, SAC, and DQN."
+    Time: ~2 min. "Kailash RLTrainer wraps Stable-Baselines3 and needs the rl extra: pip install kailash-ml[rl]. The same engine handles PPO, SAC, and DQN. The settings of the algorithm go into hyperparameters. The result already holds the evaluation."
   </aside>
 </section>
 
@@ -2298,10 +2295,10 @@ trainer.save("ppo_cartpole")</code></pre>
     </div>
   </div>
   <div class="callout callout-advanced">
-    <strong>Kaizen connection:</strong> Multi-agent RL provides the theoretical foundation for the Kaizen Delegate pattern, where multiple AI agents coordinate on complex tasks with shared objectives.
+    <strong>Kaizen connection:</strong> Several Kaizen Delegates can also work on one goal, but they coordinate through prompts and your code. Nothing is learned from a reward, so this is not RL.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Multi-agent RL is where RL meets the multi-agent systems you built with Kaizen in Module 9. The theory here underpins how agents coordinate, compete, and communicate."
+    Time: ~2 min. "You built multi-agent systems with Kaizen in Module 5. There, you design the coordination. In multi-agent RL, the agents learn it from rewards. Keep the two ideas apart."
   </aside>
 </section>
 
@@ -2556,27 +2553,26 @@ trainer.save("ppo_cartpole")</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Kailash Align</h3>
-    <pre><code class="language-python">from kailash_align import AdapterRegistry
+    <pre><code class="language-python">from kailash_align import (AdapterMerger, AdapterRegistry,
+    AdapterSignature, AlignmentServing, ServingConfig)
 
 registry = AdapterRegistry()
+version = await registry.register_adapter(
+    name="legal-lora", adapter_path="./adapters/legal",
+    signature=AdapterSignature(
+        base_model_id="meta-llama/Llama-3.1-8B", adapter_type="lora",
+        rank=16, alpha=32, target_modules=("q_proj", "v_proj"),
+        training_method="sft"))
+await registry.promote("legal-lora", version.version, "shadow")
 
-# Register adapters
-registry.register("legal-lora", path="./adapters/legal/")
-registry.register("medical-lora", path="./adapters/medical/")
-
-# Merge adapters
-merged = registry.merge(
-    adapters=["legal-lora", "medical-lora"],
-    method="ties",           # or "linear", "slerp", "dare"
-    weights=[0.6, 0.4],
-)
-
-# Quantize and export
-merged.quantize(method="awq", bits=4)
-merged.export("./production-model", format="gguf")</code></pre>
+# Merge this one adapter into its base model, then export it
+await AdapterMerger(adapter_registry=registry).merge("legal-lora")
+serving = AlignmentServing(adapter_registry=registry, config=ServingConfig(
+    target="ollama", quantization="q4_k_m"))
+await serving.export_gguf("legal-lora")</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "AdapterRegistry manages the full lifecycle: register, version, merge, quantize, export."
+    Time: ~2 min. "AdapterRegistry keeps the versions and their stages: staging, shadow, production, archived. It lives in memory in this version. AdapterMerger joins one adapter with its base model. It does not combine several adapters: for linear, SLERP, TIES or DARE you write the merge yourself, as Exercise 6.4 shows. Export is GGUF only, and it needs the serve extra."
   </aside>
 </section>
 
@@ -2589,14 +2585,14 @@ merged.export("./production-model", format="gguf")</code></pre>
       <tr><td>Cloud API serving</td><td>Safetensors + FP16</td><td>vLLM, TGI</td></tr>
       <tr><td>Edge/mobile</td><td>GGUF INT4</td><td>llama.cpp, Ollama</td></tr>
       <tr><td>Production Python</td><td>ONNX</td><td>ONNX Runtime</td></tr>
-      <tr><td>Kailash pipeline</td><td>ModelRegistry</td><td>InferenceServer</td></tr>
+      <tr><td>Kailash, scikit-learn style models</td><td>ModelRegistry</td><td>InferenceServer</td></tr>
     </tbody>
   </table>
   <div class="callout callout-kailash">
-    <strong>Kailash integration:</strong> Align &rarr; AdapterRegistry &rarr; ModelRegistry &rarr; InferenceServer &rarr; Nexus for production serving.
+    <strong>Kailash integration:</strong> For an LLM: AdapterRegistry &rarr; AdapterMerger &rarr; AlignmentServing (Ollama or vLLM). For a tabular model: ModelRegistry &rarr; InferenceServer &rarr; Nexus.
   </div>
   <aside class="notes">
-    Time: ~1 min. "Each step is one Kailash engine. The deployment pipeline is fully integrated."
+    Time: ~1 min. "There are two separate paths. A fine-tuned LLM does not go through ModelRegistry and InferenceServer. Your code connects the steps of each path."
   </aside>
 </section>
 
@@ -2625,24 +2621,26 @@ merged.export("./production-model", format="gguf")</code></pre>
         <li>Framework-agnostic format</li>
         <li>Optimised runtime for inference</li>
         <li>Hardware-specific acceleration</li>
-        <li>Kailash InferenceServer uses ONNX</li>
+        <li>InferenceServer uses ONNX if an export exists</li>
       </ul>
     </div>
     <div class="col">
       <div class="kailash-bridge">
         <h3>Kailash Export</h3>
-        <pre><code class="language-python">from kailash_ml import ModelRegistry
+        <pre><code class="language-python">from pathlib import Path
+from kailash_ml import OnnxBridge
 
-registry = ModelRegistry()
-model = registry.load("churn-v2")
-model.export_onnx("./churn.onnx")
-# Automatically optimised for
-# target hardware</code></pre>
+result = OnnxBridge().export(
+    model=model,  # scikit-learn
+    framework="sklearn",
+    n_features=12,
+    output_path=Path("churn.onnx"))
+print(result.success)</code></pre>
       </div>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "ONNX is the bridge between training frameworks and production runtimes. Kailash ModelRegistry handles the conversion, and InferenceServer serves ONNX models with automatic batching."
+    Time: ~2 min. "ONNX is the bridge between training frameworks and production runtimes. Kailash OnnxBridge converts scikit-learn and LightGBM models. It does not convert PyTorch models or LLMs: for those, use the export tools of PyTorch. InferenceServer uses the ONNX file if it exists, and the original model otherwise. For many rows at once, call predict_batch."
   </aside>
 </section>
 
@@ -2660,7 +2658,7 @@ model.export_onnx("./churn.onnx")
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "The choice between edge and cloud serving depends on your constraints. Privacy-sensitive applications favour edge. High-throughput applications favour cloud. Kailash Nexus can serve both."
+    Time: ~2 min. "The choice between edge and cloud serving depends on your constraints. Privacy-sensitive applications favour edge. High-throughput applications favour cloud. Nexus can offer a model as a web API in the cloud. An edge model runs inside the device's own application."
   </aside>
 </section>
 
@@ -2702,7 +2700,7 @@ model.export_onnx("./churn.onnx")
     <strong>High Risk (Art. 6)</strong> — Hiring, credit scoring, education, critical infrastructure, law enforcement
   </div>
   <div class="governance-tier tier-limited">
-    <strong>Limited Risk (Art. 52)</strong> — Chatbots, deepfakes, emotion recognition (transparency required)
+    <strong>Limited Risk (Art. 50)</strong> — Chatbots, deepfakes, emotion recognition (transparency required)
   </div>
   <div class="governance-tier tier-minimal">
     <strong>Minimal Risk</strong> — Spam filters, games, recommendation systems (no requirements)
@@ -2720,8 +2718,8 @@ model.export_onnx("./churn.onnx")
     <tbody>
       <tr><td>Art. 6</td><td>High-risk classification</td><td>Determine if your system falls under Annex III</td></tr>
       <tr><td>Art. 9</td><td>Risk management system</td><td>Continuous identification and mitigation of risks</td></tr>
-      <tr><td>Art. 13</td><td>Transparency</td><td>Users must know they are interacting with AI</td></tr>
-      <tr><td>Art. 52</td><td>Disclosure obligations</td><td>Label AI-generated content, deepfakes</td></tr>
+      <tr><td>Art. 13</td><td>Information for deployers</td><td>Give clear instructions for use of a high-risk system</td></tr>
+      <tr><td>Art. 50</td><td>Transparency</td><td>Tell people they are talking to AI; label AI-generated content</td></tr>
     </tbody>
   </table>
   <div class="danger-box" style="font-size:0.82em;">
@@ -2805,21 +2803,21 @@ model.export_onnx("./churn.onnx")
   <span class="marker marker-foundations">Foundations</span>
   <h3>D/T/R Accountability Grammar</h3>
   <div class="kailash-bridge">
-    <h3>Every Decision Has Three Addresses</h3>
+    <h3>Every Role Has One Address</h3>
     <table style="font-size:0.82em;">
-      <thead><tr><th>Role</th><th>Meaning</th><th>Example</th></tr></thead>
+      <thead><tr><th>Letter</th><th>Meaning</th><th>Example</th></tr></thead>
       <tbody>
-        <tr><td><strong>D</strong> (Decider)</td><td>Authority to make the decision</td><td>CTO approves deployment</td></tr>
-        <tr><td><strong>T</strong> (Trusted)</td><td>Delegated to execute</td><td>ML Engineer runs deployment</td></tr>
-        <tr><td><strong>R</strong> (Responsible)</td><td>Accountable for outcome</td><td>Product Owner owns impact</td></tr>
+        <tr><td><strong>D</strong> (Department)</td><td>A large unit of the organisation</td><td><code>D1</code>: Engineering</td></tr>
+        <tr><td><strong>T</strong> (Team)</td><td>A group inside a department</td><td><code>D1-R1-T1</code>: ML Team</td></tr>
+        <tr><td><strong>R</strong> (Role)</td><td>A person or an agent; one role heads each D and T</td><td><code>D1-R1-T1-R1</code>: ML Lead</td></tr>
       </tbody>
     </table>
   </div>
   <div class="callout callout-foundations">
-    <strong>No orphan decisions.</strong> Every action must have a D, T, and R address. If any is missing, the action is blocked.
+    <strong>No unit without a head.</strong> In the address, an R follows every D and every T. Reading it from right to left shows who is accountable above a role.
   </div>
   <aside class="notes">
-    Time: ~2 min. "PACT provides the grammar for governance. D/T/R ensures every decision has someone who authorised it, executed it, and is accountable for the outcome."
+    Time: ~2 min. "PACT provides the grammar for governance. D/T/R means Department, Team, Role. An address such as D1-R1-T1-R1-R1 is the ML agent: it reports to the head of ML Team, who reports to the head of Engineering. So for every agent you can name the person above it."
   </aside>
 </section>
 
@@ -2855,55 +2853,54 @@ model.export_onnx("./churn.onnx")
       <text x="270" y="100" class="gv-dtr">T</text>
       <rect x="295" y="85" width="50" height="22" rx="4" fill="#D97706"/>
       <text x="320" y="100" class="gv-dtr">R</text>
-      <text x="270" y="124" class="gv-sub">Decider / Trusted / Responsible</text>
-      <text x="270" y="142" class="gv-sub">clearance &middot; envelope &middot; budget</text>
-      <text x="270" y="158" class="gv-sub">policy lookup</text>
+      <text x="270" y="124" class="gv-sub">Department / Team / Role</text>
+      <text x="270" y="142" class="gv-sub">one role address</text>
+      <text x="270" y="158" class="gv-sub">envelope lookup</text>
       <line x1="360" y1="110" x2="395" y2="110" stroke="#0D9488" stroke-width="2" marker-end="url(#m10-gov-arrow)"/>
       <!-- Decision diamond -->
       <polygon points="400,110 480,60 560,110 480,160" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
       <text x="480" y="105" class="gv-title">Policy Eval</text>
-      <text x="480" y="122" class="gv-sub">envelope &cap; clearance</text>
+      <text x="480" y="122" class="gv-sub">inside the envelope?</text>
       <!-- ALLOW -->
       <line x1="560" y1="95" x2="615" y2="60" stroke="#16A34A" stroke-width="2" marker-end="url(#m10-gov-arrow-green)"/>
       <rect x="620" y="35" width="120" height="50" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
       <text x="680" y="58" class="gv-title" fill="#15803D">ALLOW</text>
-      <text x="680" y="74" class="gv-sub" fill="#15803D">execute action</text>
+      <text x="680" y="74" class="gv-sub" fill="#15803D">auto_approved &middot; flagged</text>
       <!-- DENY -->
       <line x1="560" y1="125" x2="615" y2="160" stroke="#DC2626" stroke-width="2" marker-end="url(#m10-gov-arrow-red)"/>
       <rect x="620" y="135" width="120" height="50" rx="8" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
       <text x="680" y="158" class="gv-title" fill="#991B1B">DENY</text>
-      <text x="680" y="174" class="gv-sub" fill="#991B1B">fail-closed &middot; escalate</text>
+      <text x="680" y="174" class="gv-sub" fill="#991B1B">held &middot; blocked</text>
       <!-- AUDIT (always) -->
       <line x1="740" y1="60" x2="800" y2="100" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="3,3"/>
       <line x1="740" y1="160" x2="800" y2="120" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="3,3"/>
       <rect x="800" y="80" width="160" height="60" rx="8" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
       <text x="880" y="105" class="gv-title">Audit Log</text>
-      <text x="880" y="122" class="gv-sub">D/T/R + decision + hash</text>
-      <text x="880" y="138" class="gv-sub">tamper-evident</text>
-      <text x="540" y="200" class="gv-sub">Every request &mdash; allowed or denied &mdash; lands in the audit trail with full provenance.</text>
+      <text x="880" y="122" class="gv-sub">role + verdict + reason</text>
+      <text x="880" y="138" class="gv-sub">hash chain</text>
+      <text x="540" y="200" class="gv-sub">With the sqlite store switched on, each verdict of verify_action &mdash; allowed or denied &mdash; is recorded with its reason.</text>
     </svg>
   </div>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Kailash PACT</h3>
-    <pre><code class="language-python">from kailash_pact import GovernanceEngine
+    <pre><code class="language-python">from pact import GovernanceEngine, compile_org, load_org_yaml
 
-gov = GovernanceEngine()
+# org.yaml lists the departments, teams and roles
+org = load_org_yaml("org.yaml").org_definition
+engine = GovernanceEngine(
+    org, store_backend="sqlite", store_url="audit.db")
+address = {node.node_id: place
+           for place, node in compile_org(org).nodes.items()}
 
-gov.compile_org({
-    "cto": {"role": "Decider", "clearance": 5},
-    "ml_lead": {"role": "Trusted", "clearance": 4},
-    "ml_engineer": {"role": "Trusted", "clearance": 3},
-    "product_owner": {"role": "Responsible", "clearance": 3},
-})
-
-can = gov.can_access("ml_engineer", "deploy_model")
-reason = gov.explain_access("ml_engineer", "deploy_model")
-print(reason)
-# "ml_engineer (clearance 3) cannot deploy_model
-#  (requires clearance 4). Escalate to ml_lead or cto."</code></pre>
+# After you set the agent's envelope (see PactGovernedAgent)
+verdict = engine.verify_action(address["ml_agent"], "deploy_model")
+print(verdict.level)   # blocked
+print(verdict.reason)
+# Action 'deploy_model' is not in the allowed actions
+# list: ['search', 'summarise']</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "GovernanceEngine compiles your org structure into executable access control. can_access returns a boolean. explain_access returns a human-readable explanation."
+    Time: ~2 min. "The engine loads your organisation from YAML and gives every role an address. verify_action checks an action against the envelope of a role. Its level is auto_approved, flagged, held or blocked. For documents and data, check_access compares clearance and classification. Without the sqlite store the engine keeps no audit records."
   </aside>
 </section>
 
@@ -2919,21 +2916,21 @@ print(reason)
       <h3>Monotonic Tightening</h3>
       <ul>
         <li>Envelopes can only get <strong>tighter</strong></li>
-        <li>An agent cannot grant itself more permissions</li>
-        <li>Delegation always reduces the envelope</li>
+        <li>A task envelope may not be wider than the role envelope</li>
+        <li>Delegation should reduce the envelope</li>
       </ul>
     </div>
     <div class="col">
       <h3>Fail-Closed</h3>
       <ul>
-        <li>If envelope check fails &rarr; <strong>block</strong></li>
-        <li>Never default to permissive</li>
-        <li>Ambiguity resolves to denial</li>
+        <li>Action outside the envelope &rarr; <strong>block</strong></li>
+        <li>Your part: set an envelope for every role first</li>
+        <li>Your part: call the check before every action</li>
       </ul>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "The effective envelope is always the intersection — the most restrictive combination. An agent can never escalate its own permissions."
+    Time: ~2 min. "The effective envelope is the intersection — the most restrictive combination. An envelope has five dimensions: Financial, Operational, Temporal, Data Access and Communication. Fail-closed is a property of the whole system: write an envelope for every role before you start its agent, and let no tool run without the check."
   </aside>
 </section>
 
@@ -2948,46 +2945,46 @@ print(reason)
         </marker>
         <style>.rb-title{font-family:Inter,system-ui,sans-serif;font-size:14px;fill:#FFFFFF;font-weight:700;text-anchor:middle}.rb-sub{font-family:Inter,system-ui,sans-serif;font-size:11px;fill:#FFFFFF;text-anchor:middle}.rb-perm{font-family:Inter,system-ui,sans-serif;font-size:10px;fill:#475569;text-anchor:middle}.rb-cap{font-family:Inter,system-ui,sans-serif;font-size:11px;fill:#475569;text-anchor:middle;font-style:italic}</style>
       </defs>
-      <!-- Tier 1: CTO / Decider (top) -->
+      <!-- Tier 1: CTO (top) -->
       <rect x="380" y="20" width="320" height="50" rx="8" fill="#9333EA" stroke="#6B21A8" stroke-width="2"/>
-      <text x="540" y="42" class="rb-title">CTO &middot; Decider (clearance 5)</text>
-      <text x="540" y="60" class="rb-sub">deploy &middot; delete &middot; rotate keys &middot; full audit access</text>
+      <text x="540" y="42" class="rb-title">CTO (TOP_SECRET)</text>
+      <text x="540" y="60" class="rb-sub">security keys &middot; incident reports &middot; audit records</text>
       <!-- arrows down -->
       <line x1="460" y1="70" x2="280" y2="100" stroke="#64748B" stroke-width="1.5" marker-end="url(#m10-rbac-arrow)"/>
       <line x1="540" y1="70" x2="540" y2="100" stroke="#64748B" stroke-width="1.5" marker-end="url(#m10-rbac-arrow)"/>
       <line x1="620" y1="70" x2="800" y2="100" stroke="#64748B" stroke-width="1.5" marker-end="url(#m10-rbac-arrow)"/>
-      <!-- Tier 2: ML Lead / Trusted -->
+      <!-- Tier 2: ML Lead, Analyst, Product Owner -->
       <rect x="40" y="105" width="270" height="50" rx="8" fill="#0D9488" stroke="#0F766E" stroke-width="2"/>
-      <text x="175" y="127" class="rb-title">ML Lead &middot; Trusted (4)</text>
-      <text x="175" y="145" class="rb-sub">train &middot; tune &middot; promote model</text>
+      <text x="175" y="127" class="rb-title">ML Lead (SECRET)</text>
+      <text x="175" y="145" class="rb-sub">model weights &middot; training data</text>
       <rect x="405" y="105" width="270" height="50" rx="8" fill="#0D9488" stroke="#0F766E" stroke-width="2"/>
-      <text x="540" y="127" class="rb-title">Analyst &middot; Trusted (3)</text>
-      <text x="540" y="145" class="rb-sub">read PII &middot; compute metrics</text>
+      <text x="540" y="127" class="rb-title">Analyst (CONFIDENTIAL)</text>
+      <text x="540" y="145" class="rb-sub">customer data &middot; model metrics</text>
       <rect x="770" y="105" width="270" height="50" rx="8" fill="#0D9488" stroke="#0F766E" stroke-width="2"/>
-      <text x="905" y="127" class="rb-title">PO &middot; Responsible (3)</text>
-      <text x="905" y="145" class="rb-sub">approve releases &middot; sign-off</text>
+      <text x="905" y="127" class="rb-title">Product Owner (CONFIDENTIAL)</text>
+      <text x="905" y="145" class="rb-sub">model cards &middot; release plans</text>
       <!-- arrows down to viewer -->
       <line x1="175" y1="155" x2="280" y2="175" stroke="#64748B" stroke-width="1.5" marker-end="url(#m10-rbac-arrow)"/>
       <line x1="540" y1="155" x2="540" y2="175" stroke="#64748B" stroke-width="1.5" marker-end="url(#m10-rbac-arrow)"/>
       <line x1="905" y1="155" x2="800" y2="175" stroke="#64748B" stroke-width="1.5" marker-end="url(#m10-rbac-arrow)"/>
       <!-- Tier 3: Viewer -->
       <rect x="290" y="180" width="500" height="20" rx="6" fill="#94A3B8" stroke="#475569" stroke-width="1.5"/>
-      <text x="540" y="195" class="rb-sub">Viewer &middot; Public (1) &mdash; read aggregated dashboards only, no PII</text>
-      <text x="540" y="216" class="rb-cap">Permissions monotonically tighten downward. No agent can grant itself more.</text>
+      <text x="540" y="195" class="rb-sub">Viewer (PUBLIC) &mdash; published dashboards only, no PII</text>
+      <text x="540" y="216" class="rb-cap">You grant a clearance to each role. It does not follow from the role's place in the organisation.</text>
     </svg>
   </div>
   <table>
     <thead><tr><th>Level</th><th>Access</th><th>Example</th></tr></thead>
     <tbody>
-      <tr><td>1 — Public</td><td>Published documentation</td><td>Product features, pricing</td></tr>
-      <tr><td>2 — Internal</td><td>Company-wide information</td><td>Org charts, internal policies</td></tr>
-      <tr><td>3 — Confidential</td><td>Team-restricted data</td><td>Customer data, model metrics</td></tr>
-      <tr><td>4 — Secret</td><td>Executive-restricted</td><td>Board decisions, M&amp;A plans</td></tr>
-      <tr><td>5 — Critical</td><td>Named individuals only</td><td>Security keys, incident response</td></tr>
+      <tr><td><code>PUBLIC</code></td><td>Published documentation</td><td>Product features, pricing</td></tr>
+      <tr><td><code>RESTRICTED</code></td><td>Company-wide information</td><td>Org charts, internal policies</td></tr>
+      <tr><td><code>CONFIDENTIAL</code></td><td>Team-restricted data</td><td>Customer data, model metrics</td></tr>
+      <tr><td><code>SECRET</code></td><td>Executive-restricted</td><td>Board decisions, M&amp;A plans</td></tr>
+      <tr><td><code>TOP_SECRET</code></td><td>Named individuals only</td><td>Security keys, incident response</td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "Knowledge clearance prevents data leakage through AI systems. A customer-facing chatbot at Level 1 cannot access Level 3 customer data."
+    Time: ~2 min. "Knowledge clearance limits what an AI system may read. For a chatbot with PUBLIC clearance, check_access refuses CONFIDENTIAL customer data. The trust posture caps the level as well: SUPERVISED at CONFIDENTIAL, DELEGATING at SECRET. Your code must call check_access before it hands over the data."
   </aside>
 </section>
 
@@ -2995,27 +2992,26 @@ print(reason)
   <h2>PactGovernedAgent</h2>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
-    <h3>Theory &rarr; Kailash PACT + Kaizen</h3>
-    <pre><code class="language-python">from kailash_kaizen import BaseAgent
-from kailash_pact import PactGovernedAgent, Budget
+    <h3>Theory &rarr; Kailash PACT</h3>
+    <pre><code class="language-python">from pact import PactGovernedAgent, RoleEnvelope
+from kailash.trust.pact.config import (ConstraintEnvelopeConfig,
+    FinancialConstraintConfig, OperationalConstraintConfig)
 
-agent = PactGovernedAgent(
-    base_agent=BaseAgent(model="gpt-4o"),
-    governance={
-        "clearance": 3,
-        "allowed_tools": ["search", "summarise"],
-        "blocked_tools": ["delete", "deploy"],
-        "budget": Budget(max_cost=5.00, max_tokens=50_000),
-        "d_address": "ml_lead",
-        "t_address": "ml_agent_01",
-        "r_address": "product_owner",
-    },
-)
+engine.set_role_envelope(RoleEnvelope(
+    id="ml-agent", defining_role_address=address["ml_lead"],
+    target_role_address=address["ml_agent"],
+    envelope=ConstraintEnvelopeConfig(
+        id="ml-agent-limits",
+        operational=OperationalConstraintConfig(
+            allowed_actions=["search", "summarise"]),
+        financial=FinancialConstraintConfig(max_spend_usd=5.0))))
 
-result = agent.run("Analyse customer churn patterns")</code></pre>
+agent = PactGovernedAgent(engine=engine, role_address=address["ml_agent"])
+agent.register_tool("search", cost=0.01)
+result = agent.execute_tool("search", _tool_fn=search_customers)</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "PactGovernedAgent wraps any Kaizen agent with governance controls. The agent has a clearance level, budget, allowed tools, and D/T/R addresses."
+    Time: ~2 min. "PactGovernedAgent checks tool calls for one role. It contains no language model. Your agent's tools call execute_tool, and it runs your function only if the envelope allows the action. Otherwise it raises GovernanceBlockedError or GovernanceHeldError. A tool that you did not register is refused. max_spend_usd limits each single action, not the total."
   </aside>
 </section>
 
@@ -3026,26 +3022,26 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
     <div class="col">
       <h3>Budget Cascading</h3>
       <ul>
-        <li>Parent allocates budget to children</li>
-        <li>Each child gets a subset</li>
-        <li>Budget exhaustion stops agent gracefully</li>
-        <li>Total never exceeds parent allocation</li>
+        <li><code>BudgetTracker</code> (kaizen-agents) keeps the totals</li>
+        <li>Parent allocates a part of its budget to each child</li>
+        <li>Your code records every cost</li>
+        <li>A child that used its part is marked as held</li>
       </ul>
     </div>
     <div class="col">
       <h3>Failure Handling</h3>
       <table style="font-size:0.78em;">
         <tbody>
-          <tr><td><strong>Budget exceeded</strong></td><td>Graceful stop + report</td></tr>
-          <tr><td><strong>Tool blocked</strong></td><td>Log attempt + deny</td></tr>
-          <tr><td><strong>Clearance violation</strong></td><td>Escalate to D address</td></tr>
-          <tr><td><strong>Dereliction</strong></td><td>Agent fails assigned task</td></tr>
+          <tr><td><strong>Budget used up</strong></td><td><code>is_held</code> is true: your code stops the agent</td></tr>
+          <tr><td><strong>Tool blocked</strong></td><td><code>GovernanceBlockedError</code></td></tr>
+          <tr><td><strong>Clearance too low</strong></td><td><code>check_access</code> refuses, with a reason</td></tr>
+          <tr><td><strong>Action held</strong></td><td><code>GovernanceHeldError</code>: your code asks a person</td></tr>
         </tbody>
       </table>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Budget cascading ensures cost control in multi-agent systems. If a child exhausts its budget, it stops — it does not consume the parent's remaining budget."
+    Time: ~2 min. "Budget cascading supports cost control in multi-agent systems. The tracker counts; it does not stop anything by itself. Before each step, your code asks whether the child is held, and stops it if so. The PACT engine keeps no running total: its financial limit applies to one action."
   </aside>
 </section>
 
@@ -3073,7 +3069,7 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Bias auditing is not a one-time activity. Your DriftMonitor should include fairness metrics alongside performance metrics."
+    Time: ~2 min. "Bias auditing is not a one-time activity. DriftMonitor has no fairness metrics, so compute them per group yourself, as Exercise 10.8 does, and repeat the audit when the data drifts."
   </aside>
 </section>
 
@@ -3085,10 +3081,10 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
     <div class="annotation">Clip individual gradients to bound $C$, add calibrated Gaussian noise</div>
   </div>
   <div class="callout callout-theory">
-    <strong>Guarantee:</strong> With $(\epsilon, \delta)$-differential privacy, the trained model's outputs are statistically indistinguishable whether or not any single training example was included.
+    <strong>Guarantee:</strong> With $(\epsilon, \delta)$-differential privacy, the trained model's outputs are nearly the same whether or not any single training example was included. $\epsilon$ and $\delta$ say how near.
   </div>
   <aside class="notes">
-    Time: ~2 min. "DP-SGD provides mathematical guarantees that the model cannot memorise individual training examples. Critical when training on personal data."
+    Time: ~2 min. "DP-SGD gives a mathematical limit on how much the model can reveal about any one training example. The limit is only useful if epsilon is small. Critical when training on personal data."
   </aside>
 </section>
 
@@ -3118,7 +3114,7 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
     </div>
   </div>
   <div class="callout callout-kailash">
-    <strong>Kailash ModelRegistry</strong> supports model card metadata. EU AI Act Art. 13 requires this transparency for high-risk systems.
+    <strong>In Kailash</strong> there is no model card field in ModelRegistry: write the card as a document and store it with the model version. EU AI Act Art. 13 requires instructions for use for high-risk systems.
   </div>
   <aside class="notes">
     Time: ~2 min. "Model cards are the minimum transparency standard. They tell users what the model can and cannot do."
@@ -3149,12 +3145,12 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
     <tbody>
       <tr><td>Accountability</td><td>D/T/R addresses assigned</td><td>PACT GovernanceEngine</td></tr>
       <tr><td>Access Control</td><td>Knowledge clearance enforced</td><td>PACT GovernanceEngine</td></tr>
-      <tr><td>Budget</td><td>Cost limits and cascading</td><td>PactGovernedAgent</td></tr>
-      <tr><td>Bias</td><td>Fairness metrics audited</td><td>Kailash-ML evaluators</td></tr>
-      <tr><td>Privacy</td><td>PII handling documented</td><td>DataFlow access controls</td></tr>
-      <tr><td>Transparency</td><td>Model card complete</td><td>ModelRegistry</td></tr>
+      <tr><td>Budget</td><td>Limit per action; running totals</td><td>PACT envelope; BudgetTracker</td></tr>
+      <tr><td>Bias</td><td>Fairness metrics audited</td><td>Your own audit code (10.8)</td></tr>
+      <tr><td>Privacy</td><td>PII handling documented</td><td>Datasheet (10.4)</td></tr>
+      <tr><td>Transparency</td><td>Model card complete</td><td>Model card (10.4)</td></tr>
       <tr><td>Monitoring</td><td>Drift detection active</td><td>DriftMonitor</td></tr>
-      <tr><td>Incident Response</td><td>Escalation path defined</td><td>PACT D/T/R</td></tr>
+      <tr><td>Incident Response</td><td>Escalation path defined</td><td>PACT D/T/R + your process</td></tr>
     </tbody>
   </table>
   <aside class="notes">
@@ -3183,12 +3179,12 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
         <li>Certifiable (auditors can verify)</li>
         <li>Maps to EU AI Act requirements</li>
         <li>Framework-agnostic</li>
-        <li>PACT implements the operational layer</li>
+        <li>PACT checks can supply evidence</li>
       </ul>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "ISO/IEC 42001 is the first international standard for AI management systems. It provides the management framework that PACT operationalises. If your organisation is pursuing ISO certification, PACT's audit trails and governance structures map directly to ISO requirements."
+    Time: ~2 min. "ISO/IEC 42001 is the first international standard for AI management systems. It describes how an organisation manages its AI: policies, roles, reviews and improvement. PACT's envelopes and audit records can be part of the evidence, but a software package does not make an organisation compliant."
   </aside>
 </section>
 
@@ -3206,10 +3202,10 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
     </tbody>
   </table>
   <div class="callout callout-kailash">
-    <strong>PACT + Kailash = Level 5.</strong> Governance compiled into every workflow. Automated enforcement. Continuous audit trails. Proactive risk detection via DriftMonitor.
+    <strong>Tools support a level, they do not give you one.</strong> PACT checks and audit records and DriftMonitor help with Level 4. Policies, people and regular reviews decide the rest.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Most organisations are at Level 1 or 2. PACT leapfrogs you to Level 5 by making governance part of the code, not a separate manual process."
+    Time: ~2 min. "Most organisations are at Level 1 or 2. PACT helps by putting some of the rules into code instead of a separate manual process. The level also depends on policies, training and reviews, which no library can provide."
   </aside>
 </section>
 
@@ -3242,14 +3238,14 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
       <!-- Audit log -->
       <rect x="400" y="60" width="160" height="70" rx="8" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
       <text x="480" y="85" class="mn-title">Audit Log</text>
-      <text x="480" y="103" class="mn-sub">D/T/R + PSI scores</text>
-      <text x="480" y="118" class="mn-sub">tamper-evident</text>
+      <text x="480" y="103" class="mn-sub">your code records</text>
+      <text x="480" y="118" class="mn-sub">score + decision</text>
       <line x1="560" y1="95" x2="595" y2="95" stroke="#D97706" stroke-width="2" marker-end="url(#m10-mon-arrow-amber)"/>
       <!-- Alert -->
       <rect x="600" y="60" width="140" height="70" rx="8" fill="#FED7AA" stroke="#D97706" stroke-width="1.5"/>
       <text x="670" y="85" class="mn-title">Alert + Escalate</text>
-      <text x="670" y="103" class="mn-sub">page R-address</text>
-      <text x="670" y="118" class="mn-sub">D-address decides</text>
+      <text x="670" y="103" class="mn-sub">notify the model owner</text>
+      <text x="670" y="118" class="mn-sub">the owner decides</text>
       <line x1="740" y1="95" x2="775" y2="95" stroke="#D97706" stroke-width="2" marker-end="url(#m10-mon-arrow-amber)"/>
       <!-- Retrain or rollback -->
       <rect x="780" y="60" width="170" height="70" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5"/>
@@ -3258,29 +3254,27 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
       <text x="865" y="118" class="mn-sub">audit the decision</text>
       <!-- Loop back -->
       <path d="M 865 130 Q 865 195 90 195 Q 90 195 90 135" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4,3" fill="none" marker-end="url(#m10-mon-arrow)"/>
-      <text x="500" y="212" class="mn-cap">Closed governed loop &mdash; every drift event has a logged decider, executor, and accountable owner.</text>
+      <text x="500" y="212" class="mn-cap">Closed governed loop &mdash; your code connects the steps; record who decided and who is accountable.</text>
     </svg>
   </div>
   <div class="kailash-bridge">
     <h3>PACT Audit Event</h3>
     <pre><code class="language-json">{
-  "timestamp": "2025-03-15T14:32:01Z",
-  "agent": "ml_agent_01",
-  "action": "model_inference",
-  "d_address": "ml_lead",
-  "t_address": "ml_agent_01",
-  "r_address": "product_owner",
-  "clearance_required": 3,
-  "clearance_held": 3,
-  "budget_used": 0.003,
-  "budget_remaining": 4.997,
-  "result": "allowed",
-  "input_hash": "sha256:abc123...",
-  "output_hash": "sha256:def456..."
+  "id": 2,
+  "action": "verify_action",
+  "details": {
+    "role_address": "D1-R1-T1-R1-R1",
+    "action": "deploy_model",
+    "level": "blocked",
+    "reason": "Action 'deploy_model' is not in the allowed actions list: ['search', 'summarise']"
+  },
+  "content_hash": "52e4b89d6b82...",
+  "chain_hash": "c17b0d16c3d8...",
+  "created_at": "2026-03-15T14:32:01+00:00"
 }</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Every action is logged with full provenance: who authorised it, who executed it, who is accountable, what clearance was required, and what the cost was. This is what compliance auditors need."
+    Time: ~2 min. "This is one record of the sqlite store: which role asked for which action, the verdict, the reason and the time. Each chain hash also covers the record before it, and verify_audit_integrity checks the chain. The engine records verdicts, not the inputs and outputs of your model. If auditors need those, your code must log them."
   </aside>
 </section>
 
@@ -3291,22 +3285,22 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
     <div class="col">
       <h3>Dereliction</h3>
       <ul>
-        <li>Agent fails to act on an assigned task</li>
-        <li>Timeout without result</li>
-        <li>Repeated errors without resolution</li>
-        <li>Triggers escalation to D address</li>
+        <li>A parent hands its envelope to a child almost unchanged</li>
+        <li>So the parent did not decide what the child needs</li>
+        <li><code>DerelictionDetector</code> (kaizen-agents) gives a warning</li>
+        <li>It does not stop the delegation</li>
       </ul>
     </div>
     <div class="col">
       <h3>Escalation Protocol</h3>
-      <div class="step-row"><span class="step-number">1</span><div>Log dereliction event</div></div>
-      <div class="step-row"><span class="step-number">2</span><div>Notify R address (accountable human)</div></div>
-      <div class="step-row"><span class="step-number">3</span><div>Escalate to D address for decision</div></div>
-      <div class="step-row"><span class="step-number">4</span><div>D either reassigns or marks as blocked</div></div>
+      <div class="step-row"><span class="step-number">1</span><div>Your code logs the event</div></div>
+      <div class="step-row"><span class="step-number">2</span><div>Notify the person above the agent in the D/T/R address</div></div>
+      <div class="step-row"><span class="step-number">3</span><div>No answer in time: go one level up</div></div>
+      <div class="step-row"><span class="step-number">4</span><div>That person reassigns the task or closes it</div></div>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Dereliction handling is critical for production agent systems. If an agent fails, the system does not silently continue. It escalates to a human decision-maker who can reassign the task or investigate the failure."
+    Time: ~2 min. "In PACT, dereliction is a failure of the person or agent who delegates, not of the one who does the task. An agent that times out or repeats an error is a different problem, and PACT does not detect it. For both cases you need an escalation path to a human. The D/T/R address tells you whom to ask; sending the message is your code."
   </aside>
 </section>
 
@@ -3317,10 +3311,10 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
     <strong>Key takeaway:</strong> Governance is not a layer you add on top. It is the foundation you build on.
     <ul style="margin-top:8px;font-size:0.85em;">
       <li><strong>PACT</strong> provides the accountability grammar (D/T/R)</li>
-      <li><strong>Operating envelopes</strong> enforce boundaries</li>
-      <li><strong>Knowledge clearance</strong> controls data access</li>
-      <li><strong>Budget cascading</strong> prevents runaway costs</li>
-      <li><strong>Audit trails</strong> enable compliance reporting</li>
+      <li><strong>Operating envelopes</strong> say what a role may do</li>
+      <li><strong>Knowledge clearance</strong> says what a role may read</li>
+      <li><strong>Budget tracking</strong> shows costs before they run away</li>
+      <li><strong>Audit records</strong> support compliance reporting</li>
     </ul>
   </div>
   <aside class="notes">
@@ -3335,7 +3329,7 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
 <section>
   <h2>F. Capstone: Full-Stack AI with Kailash</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <h3>All 8 Packages, One Pipeline</h3>
+  <h3>Seven Frameworks, One System</h3>
   <div class="pipeline-flow">
     <div class="stage active">Core SDK</div>
     <span class="arrow-right">&rarr;</span>
@@ -3352,20 +3346,20 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
     <div class="stage active">Nexus</div>
   </div>
   <aside class="notes">
-    Time: ~1 min. "This is where everything comes together. Every Kailash package in a single pipeline."
+    Time: ~1 min. "This is where everything comes together: seven frameworks, each with one job. Your code connects them."
   </aside>
 </section>
 
 <section>
   <h2>Capstone Pattern</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <div class="step-row"><span class="step-number">1</span><div><strong>Train:</strong> TrainingPipeline or AlignEngine produces a model</div></div>
+  <div class="step-row"><span class="step-number">1</span><div><strong>Train:</strong> TrainingPipeline produces and scores a model</div></div>
   <div class="step-row"><span class="step-number">2</span><div><strong>Register:</strong> ModelRegistry versions and stores the artifact</div></div>
   <div class="step-row"><span class="step-number">3</span><div><strong>Workflow:</strong> Core SDK orchestrates the serving pipeline</div></div>
-  <div class="step-row"><span class="step-number">4</span><div><strong>Agent:</strong> Kaizen wraps the model in an intelligent agent</div></div>
-  <div class="step-row"><span class="step-number">5</span><div><strong>Govern:</strong> PACT adds D/T/R, clearance, and budget controls</div></div>
-  <div class="step-row"><span class="step-number">6</span><div><strong>Deploy:</strong> Nexus exposes as API + CLI + MCP simultaneously</div></div>
-  <div class="step-row"><span class="step-number">7</span><div><strong>Monitor:</strong> DriftMonitor tracks performance and fairness</div></div>
+  <div class="step-row"><span class="step-number">4</span><div><strong>Agent:</strong> A Kaizen agent uses the model through a tool</div></div>
+  <div class="step-row"><span class="step-number">5</span><div><strong>Govern:</strong> PACT checks tool calls against the role's envelope</div></div>
+  <div class="step-row"><span class="step-number">6</span><div><strong>Deploy:</strong> Nexus offers it as a web API</div></div>
+  <div class="step-row"><span class="step-number">7</span><div><strong>Monitor:</strong> DriftMonitor compares new data with training data</div></div>
   <aside class="notes">
     Time: ~2 min. "Seven steps from raw model to production-governed AI. Each step uses a dedicated Kailash engine."
   </aside>
@@ -3375,36 +3369,36 @@ result = agent.run("Analyse customer churn patterns")</code></pre>
   <h2>Capstone Code: The Full Pipeline</h2>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
-    <h3>All Kailash Packages</h3>
-    <pre><code class="language-python">from kailash import Workflow
-from kailash_dataflow import DataModel
-from kailash_ml import TrainingPipeline, ModelRegistry, DriftMonitor
-from kailash_align import AlignEngine
-from kailash_kaizen import BaseAgent
-from kailash_pact import PactGovernedAgent, GovernanceEngine
-from kailash_nexus import Platform
+    <h3>ML + PACT + Nexus</h3>
+    <pre><code class="language-python">from kailash_ml import ModelRegistry, TrainingPipeline
+from nexus import Nexus
+from pact import GovernanceEngine, PactGovernedAgent
 
-# 1. Train
-pipeline = TrainingPipeline(task="classification")
-model = pipeline.fit(train_df)
-
-# 2. Register
-registry = ModelRegistry()
-registry.register("churn-model-v1", model)
+# 1. Train and 2. register: the pipeline does both
+registry = ModelRegistry(conn)
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+result = await pipeline.train(
+    data=train_df, schema=schema, model_spec=model_spec,
+    eval_spec=eval_spec, experiment_name="churn")
 
 # 3. Govern
-gov = GovernanceEngine()
-agent = PactGovernedAgent(
-    base_agent=BaseAgent(model="gpt-4o"),
-    governance={"clearance": 3, "d_address": "cto"},
-)
+engine = GovernanceEngine(
+    org, store_backend="sqlite", store_url="audit.db")
+engine.set_role_envelope(envelope)  # allows "predict"
+agent = PactGovernedAgent(engine=engine, role_address=role)
+agent.register_tool("predict", cost=0.01)
 
 # 4. Deploy
-platform = Platform(name="churn-predictor")
-platform.deploy(agent)</code></pre>
+app = Nexus()
+
+@app.handler("churn", description="Churn score for one customer")
+async def churn(customer_id: str) -> dict:
+    return agent.execute_tool("predict", _tool_fn=lambda: predict(customer_id))
+
+app.start()</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Every import is a different Kailash package. Every line maps to a pipeline step. This is production ML engineering."
+    Time: ~2 min. "Three packages, four steps. The names conn, schema, model_spec, eval_spec, org, envelope, role and predict come from code you already know: Exercise 5.8 for the training part, 6.6 and 10.8 for the governance part. app.start() runs the web API and waits."
   </aside>
 </section>
 
@@ -3414,17 +3408,17 @@ platform.deploy(agent)</code></pre>
   <table style="font-size:0.68em;">
     <thead><tr><th>Package</th><th>Purpose</th><th>Key Engines</th></tr></thead>
     <tbody>
-      <tr><td><code>kailash</code></td><td>Workflow orchestration</td><td>Workflow, Node, Connection, Runtime</td></tr>
-      <tr><td><code>kailash-dataflow</code></td><td>Zero-config database</td><td>DataModel, DataFabric, Store</td></tr>
-      <tr><td><code>kailash-ml</code></td><td>ML lifecycle + RL</td><td>13 engines (Explorer to DriftMonitor) + RLTrainer (PPO, SAC, DQN)</td></tr>
-      <tr><td><code>kailash-align</code></td><td>LLM alignment</td><td>AlignEngine, AdapterRegistry</td></tr>
-      <tr><td><code>kailash-kaizen</code></td><td>AI agents</td><td>BaseAgent, ReActAgent, Delegate</td></tr>
+      <tr><td><code>kailash</code></td><td>Workflow orchestration</td><td>WorkflowBuilder, LocalRuntime, 140+ nodes</td></tr>
+      <tr><td><code>kailash-dataflow</code></td><td>Zero-config database</td><td>DataFlow, <code>@db.model</code>, <code>db.express</code></td></tr>
+      <tr><td><code>kailash-ml</code></td><td>ML lifecycle + RL</td><td>Engines from DataExplorer to DriftMonitor + RLTrainer (PPO, SAC, DQN)</td></tr>
+      <tr><td><code>kailash-align</code></td><td>LLM alignment</td><td>AlignmentPipeline, AdapterRegistry</td></tr>
+      <tr><td><code>kailash-kaizen</code>, <code>kaizen-agents</code></td><td>AI agents</td><td>BaseAgent, ReActAgent, Delegate</td></tr>
       <tr><td><code>kailash-pact</code></td><td>Governance</td><td>GovernanceEngine, PactGovernedAgent</td></tr>
-      <tr><td><code>kailash-nexus</code></td><td>Deployment</td><td>Platform (API + CLI + MCP)</td></tr>
+      <tr><td><code>kailash-nexus</code></td><td>Deployment</td><td>Nexus (web API), NexusAuthPlugin</td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~1 min. "Seven packages. Each solves a distinct part of the ML lifecycle. You have now used every one."
+    Time: ~1 min. "Seven frameworks. Each solves a distinct part of the ML lifecycle. The import names differ from the package names: kailash-pact is imported as pact, kailash-nexus as nexus, kailash-dataflow as dataflow and kailash-kaizen as kaizen."
   </aside>
 </section>
 
@@ -3437,7 +3431,7 @@ platform.deploy(agent)</code></pre>
       <ul style="font-size:0.82em;">
         <li>Model versioned in ModelRegistry</li>
         <li>Inference latency under SLA</li>
-        <li>DriftMonitor alerts configured</li>
+        <li>DriftMonitor checks scheduled, alerts wired up</li>
         <li>Fallback model registered</li>
         <li>Load testing complete</li>
       </ul>
@@ -3466,27 +3460,26 @@ platform.deploy(agent)</code></pre>
     <pre style="background:#F8FAFC;border:2px solid var(--ascent-primary);border-radius:12px;padding:20px;text-align:center;font-family:monospace;">
     User Request
         |
-   [ Nexus Platform ]  --- API / CLI / MCP
+   [ Nexus ]  --- Web API + Tokens + Roles
         |
-   [ PactGovernedAgent ]  --- D/T/R + Budget + Clearance
+   [ Kaizen Agent ]  --- Delegate / BaseAgent / RAG
         |
-   [ Kaizen Agent ]  --- ReAct / Delegate / RAG
+   [ PactGovernedAgent ]  --- Checks each tool call
         |
    [ Core SDK Workflow ]  --- Orchestration
        / \
       /   \
-[ ML Engine ]  [ Align Engine ]  --- Train / Fine-tune
+[ ML Engines ]  [ Align ]  --- Train / Fine-tune
+      |         |
+[ ModelRegistry ]  [ AdapterRegistry ]  --- Versions
       \   /
-       \ /
-   [ ModelRegistry ]  --- Version + Metadata
+   [ DriftMonitor ]  --- Checks You Schedule
         |
-   [ DriftMonitor ]  --- Continuous Monitoring
-        |
-   [ DataFlow ]  --- Data Access + Audit
+   [ DataFlow ]  --- Data Access
     </pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "The complete Kailash architecture. Requests enter through Nexus, pass through PACT governance, are handled by agents, which orchestrate ML and Align engines. Everything is versioned, monitored, and auditable."
+    Time: ~2 min. "The complete Kailash architecture. Requests enter through Nexus and are handled by an agent. Each tool call of the agent passes a PACT check before it reaches a workflow or an engine. Models and adapters have separate registries. The arrows are your code: the frameworks do not call each other by themselves."
   </aside>
 </section>
 
@@ -3494,20 +3487,20 @@ platform.deploy(agent)</code></pre>
   <h2>Capstone Exercise Preview</h2>
   <span class="marker marker-foundations">Foundations</span>
   <div class="callout callout-kailash">
-    <strong>Your capstone project:</strong> Build a governed ML system that:
+    <strong>Exercise 10.8:</strong> Build a governed fraud detection system that:
     <ol style="margin-top:8px;font-size:0.85em;">
-      <li>Loads and profiles data with DataExplorer</li>
-      <li>Engineers features with FeatureEngineer</li>
-      <li>Trains and evaluates with TrainingPipeline</li>
-      <li>Fine-tunes an LLM with AlignEngine (LoRA)</li>
-      <li>Creates an agent with Kaizen (ReActAgent)</li>
-      <li>Governs with PACT (D/T/R + budget + clearance)</li>
-      <li>Deploys with Nexus (API + CLI)</li>
-      <li>Monitors with DriftMonitor</li>
+      <li>Trains one model for three simulated banks with federated learning</li>
+      <li>Adds noise for differential privacy</li>
+      <li>Documents it with a model card and a datasheet</li>
+      <li>Audits it for bias</li>
+      <li>Trains and tests it against adversarial examples</li>
+      <li>Registers it and applies compliance policies</li>
+      <li>Governs with PACT, registers a Nexus handler, checks drift with DriftMonitor</li>
+      <li>Ends with a compliance checklist and a practice attestation</li>
     </ol>
   </div>
   <aside class="notes">
-    Time: ~2 min. "This exercise touches every major concept from Modules 1-10. A complete, governed, production-ready AI system."
+    Time: ~2 min. "This exercise brings the topics of Module 10 together. The attestation is for practice: it records what your run showed, and it is not a real statement of compliance."
   </aside>
 </section>
 
@@ -3540,20 +3533,20 @@ platform.deploy(agent)</code></pre>
   <table style="font-size:0.65em;">
     <thead><tr><th>Module</th><th>Milestone</th><th>Key Skill</th></tr></thead>
     <tbody>
-      <tr><td>M1</td><td>Python &amp; Data Fluency, first data analysis</td><td>polars, DataExplorer, PreprocessingPipeline</td></tr>
-      <tr><td>M2</td><td>Statistical Foundations, probability, hypothesis testing</td><td>ExperimentTracker, ModelVisualizer</td></tr>
-      <tr><td>M3</td><td>Feature Engineering &amp; Experiment Design</td><td>FeatureStore, FeatureEngineer, ExperimentTracker</td></tr>
-      <tr><td>M4</td><td>Supervised ML, complete model zoo, evaluation</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry</td></tr>
-      <tr><td>M5</td><td>LLMs, AI Agents &amp; RAG Systems, orchestration, ensembles</td><td>WorkflowBuilder, DataFlow, EnsembleEngine</td></tr>
-      <tr><td>M6</td><td>Alignment, Governance, RL &amp; Production, clustering</td><td>AutoMLEngine, DriftMonitor</td></tr>
+      <tr><td>M1</td><td>Statistics, Probability &amp; Data Fluency</td><td>polars, DataExplorer, PreprocessingPipeline</td></tr>
+      <tr><td>M2</td><td>Feature Engineering &amp; Experiment Design</td><td>FeatureStore, FeatureEngineer, ExperimentTracker</td></tr>
+      <tr><td>M3</td><td>Supervised ML, theory to production</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry, WorkflowBuilder, DataFlow</td></tr>
+      <tr><td>M4</td><td>Unsupervised ML, Anomaly Detection &amp; NLP</td><td>ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer, Nexus</td></tr>
+      <tr><td>M5</td><td>LLMs, AI Agents &amp; RAG Systems</td><td>Delegate, BaseAgent, Signature, MCPServer</td></tr>
+      <tr><td>M6</td><td>Alignment, Governance, RL &amp; Production</td><td>AlignmentPipeline, RLTrainer, GovernanceEngine</td></tr>
       <tr><td>M7</td><td>Deep Learning, neural networks, CNNs</td><td>OnnxBridge, InferenceServer</td></tr>
-      <tr><td>M8</td><td>NLP &amp; Transformers, attention, BERT, GPT</td><td>ModelVisualizer, AutoMLEngine (text)</td></tr>
-      <tr><td>M9</td><td>Fine-Tuning, Alignment &amp; RL</td><td>Kaizen, Nexus, MCP</td></tr>
-      <tr><td>M10</td><td>AI Governance, Safety &amp; Enterprise</td><td>AlignmentPipeline, RLTrainer, PACT GovernanceEngine</td></tr>
+      <tr><td>M8</td><td>NLP &amp; Transformers, attention, BERT, GPT</td><td>ModelVisualizer, AutoMLEngine</td></tr>
+      <tr><td>M9</td><td>Fine-Tuning, Alignment &amp; RL</td><td>AlignmentPipeline, AdapterRegistry, OnnxBridge</td></tr>
+      <tr><td>M10</td><td>AI Governance, Safety &amp; Enterprise</td><td>GovernanceEngine, PactGovernedAgent, DriftMonitor</td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "Ten modules. From zero Python to building governed, aligned AI systems. Module 1 was loading a CSV. Module 10 is deriving DPO loss functions and deploying PACT-governed agents."
+    Time: ~2 min. "Ten modules. From zero Python to building governed, aligned AI systems. Module 1 was loading a CSV. Module 9 was deriving DPO loss functions. Module 10 is governing agents with PACT."
   </aside>
 </section>
 
@@ -3561,18 +3554,18 @@ platform.deploy(agent)</code></pre>
   <h2>The Feature Engineering Spectrum</h2>
   <span class="marker marker-theory">Theory</span>
   <div class="pipeline-flow">
-    <div class="stage">Manual FE<br/><small>M3</small></div>
+    <div class="stage">Manual FE<br/><small>M2</small></div>
     <span class="arrow-right">&rarr;</span>
-    <div class="stage">USML<br/><small>M6</small></div>
+    <div class="stage">USML<br/><small>M4</small></div>
     <span class="arrow-right">&rarr;</span>
     <div class="stage">Deep Learning<br/><small>M7</small></div>
     <span class="arrow-right">&rarr;</span>
     <div class="stage">Transformers<br/><small>M8</small></div>
     <span class="arrow-right">&rarr;</span>
-    <div class="stage active">LLMs<br/><small>M9-10</small></div>
+    <div class="stage active">LLMs<br/><small>M5, M9</small></div>
   </div>
   <div class="callout callout-theory">
-    <strong>The progression:</strong> From hand-crafted features (M3) to learned representations (M6-M7) to attention-based features (M8) to models that learn their own task (M9-M10). Each stage automates more of the feature engineering.
+    <strong>The progression:</strong> From hand-crafted features (M2) to learned representations (M4, M7) to attention-based features (M8) to adapting pre-trained models (M5, M9). Each stage automates more of the feature engineering.
   </div>
   <aside class="notes">
     Time: ~2 min. "Feature engineering is the thread that runs through the entire programme. Understanding this spectrum is what separates engineers from practitioners."
@@ -3585,11 +3578,11 @@ platform.deploy(agent)</code></pre>
   <table>
     <thead><tr><th>Paradigm</th><th>Signal</th><th>Module</th></tr></thead>
     <tbody>
-      <tr><td>Supervised Learning</td><td>Labelled examples $(x, y)$</td><td>M4-M5</td></tr>
-      <tr><td>Unsupervised Learning</td><td>Structure in data $x$</td><td>M6</td></tr>
-      <tr><td>Self-Supervised Learning</td><td>Predict parts of $x$ from other parts</td><td>M8-M9</td></tr>
-      <tr><td>Reinforcement Learning</td><td>Reward signal $r$ from interaction</td><td>M10</td></tr>
-      <tr><td>Preference Alignment</td><td>Human preferences $(y_w \succ y_l)$</td><td>M10</td></tr>
+      <tr><td>Supervised Learning</td><td>Labelled examples $(x, y)$</td><td>M3</td></tr>
+      <tr><td>Unsupervised Learning</td><td>Structure in data $x$</td><td>M4</td></tr>
+      <tr><td>Self-Supervised Learning</td><td>Predict parts of $x$ from other parts</td><td>M8</td></tr>
+      <tr><td>Reinforcement Learning</td><td>Reward signal $r$ from interaction</td><td>M6</td></tr>
+      <tr><td>Preference Alignment</td><td>Human preferences $(y_w \succ y_l)$</td><td>M6, M9</td></tr>
     </tbody>
   </table>
   <div class="callout callout-foundations">
@@ -3605,12 +3598,12 @@ platform.deploy(agent)</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:0.68em;">
     <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>Core SDK</strong><br/>140+ nodes<br/>Workflow orchestration</div>
-    <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>DataFlow</strong><br/>Zero-config DB<br/>Data Fabric</div>
+    <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>DataFlow</strong><br/>Zero-config DB<br/>Models + express</div>
     <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>ML</strong><br/>13 engines<br/>Full lifecycle</div>
-    <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>Align</strong><br/>12 methods<br/>Fine-tune + align</div>
+    <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>Align</strong><br/>LoRA + 12 methods<br/>Fine-tune + align</div>
     <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>Kaizen</strong><br/>Agent framework<br/>Multi-agent</div>
-    <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>PACT</strong><br/>D/T/R governance<br/>Compliance</div>
-    <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>Nexus</strong><br/>API + CLI + MCP<br/>Multi-channel</div>
+    <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>PACT</strong><br/>D/T/R governance<br/>Envelopes, clearance</div>
+    <div style="background:#F0FDFA;border:2px solid var(--ascent-primary);border-radius:8px;padding:10px 14px;min-width:140px;text-align:center;"><strong>Nexus</strong><br/>Web API<br/>Tokens, roles, limits</div>
   </div>
   <div class="callout callout-kailash" style="margin-top:12px;">
     <strong>You have used every package.</strong> From your first <code>polars</code> operation in M1 to PACT governance in M10.
@@ -3629,20 +3622,20 @@ platform.deploy(agent)</code></pre>
       <tr><td>1</td><td>DataExplorer</td><td>Automated profiling &amp; alerts</td><td>M1</td></tr>
       <tr><td>2</td><td>PreprocessingPipeline</td><td>Auto-detect, impute, encode, scale</td><td>M1</td></tr>
       <tr><td>3</td><td>ModelVisualizer</td><td>Interactive Plotly visualisations</td><td>M1</td></tr>
-      <tr><td>4</td><td>FeatureStore</td><td>Feature versioning &amp; point-in-time</td><td>M3</td></tr>
-      <tr><td>5</td><td>FeatureEngineer</td><td>Transform, select, extract</td><td>M3</td></tr>
-      <tr><td>6</td><td>ExperimentTracker</td><td>A/B tests, causal inference</td><td>M2, M3</td></tr>
-      <tr><td>7</td><td>TrainingPipeline</td><td>Train, evaluate, cross-validate</td><td>M4</td></tr>
-      <tr><td>8</td><td>AutoMLEngine</td><td>Automated model selection</td><td>M6</td></tr>
-      <tr><td>9</td><td>HyperparameterSearch</td><td>Grid, random, Bayesian</td><td>M4</td></tr>
-      <tr><td>10</td><td>EnsembleEngine</td><td>Bagging, boosting, stacking</td><td>M5</td></tr>
-      <tr><td>11</td><td>ModelRegistry</td><td>Version, store, retrieve</td><td>M4</td></tr>
-      <tr><td>12</td><td>InferenceServer</td><td>ONNX serving, batching</td><td>M7</td></tr>
-      <tr><td>13</td><td>DriftMonitor</td><td>PSI, CSI, performance drift</td><td>M6</td></tr>
+      <tr><td>4</td><td>FeatureStore</td><td>Feature versioning &amp; point-in-time</td><td>M2</td></tr>
+      <tr><td>5</td><td>FeatureEngineer</td><td>Generate, evaluate, select features</td><td>M2</td></tr>
+      <tr><td>6</td><td>ExperimentTracker</td><td>Log runs, parameters, metrics</td><td>M2</td></tr>
+      <tr><td>7</td><td>TrainingPipeline</td><td>Train, evaluate, register</td><td>M3</td></tr>
+      <tr><td>8</td><td>AutoMLEngine</td><td>Model selection: classification, regression</td><td>M8</td></tr>
+      <tr><td>9</td><td>HyperparameterSearch</td><td>Grid, random, Bayesian, successive halving</td><td>M3</td></tr>
+      <tr><td>10</td><td>EnsembleEngine</td><td>Blending, stacking, bagging, boosting</td><td>M4</td></tr>
+      <tr><td>11</td><td>ModelRegistry</td><td>Version, store, promote</td><td>M3</td></tr>
+      <tr><td>12</td><td>InferenceServer</td><td>Serve registered models, single and batch</td><td>M4</td></tr>
+      <tr><td>13</td><td>DriftMonitor</td><td>PSI, KS, performance drift</td><td>M4</td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~1 min. "Thirteen engines, each introduced at the right point. You now know when and how to use each one."
+    Time: ~1 min. "Thirteen engines, each introduced at the right point. kailash-ml has a few more, such as ClusteringEngine, AnomalyDetectionEngine and DimReductionEngine from Module 4. You now know when and how to use the main ones."
   </aside>
 </section>
 
@@ -3652,25 +3645,25 @@ platform.deploy(agent)</code></pre>
   <div class="columns">
     <div class="col">
       <div class="cert-card">
-        <h3>Foundation Ascent</h3>
-        <p style="font-size:0.85em;">Modules 1-5</p>
-        <p style="font-size:0.78em;">Data fluency, feature engineering, classical ML, unsupervised learning</p>
+        <h3>Foundation Certificate</h3>
+        <p style="font-size:0.85em;">Modules 1-6</p>
+        <p style="font-size:0.78em;">Data fluency, feature engineering, supervised and unsupervised ML, LLMs and agents, alignment and governance basics</p>
       </div>
     </div>
     <div class="col">
       <div class="cert-card" style="border-color:var(--ascent-depth);">
-        <h3 style="color:var(--ascent-depth);">Summit Ascent</h3>
-        <p style="font-size:0.85em;">Modules 6-10</p>
-        <p style="font-size:0.78em;">Mathematical foundations, deep learning, NLP, LLMs, alignment, RL, governance</p>
+        <h3 style="color:var(--ascent-depth);">Advanced Certificate</h3>
+        <p style="font-size:0.85em;">Modules 7-10</p>
+        <p style="font-size:0.78em;">Deep learning, NLP and transformers, fine-tuning and alignment, governance and safety</p>
       </div>
     </div>
   </div>
   <div class="callout callout-foundations" style="text-align:center;margin-top:16px;">
     <strong>ASCENT — ML Engineering from Foundations to Mastery</strong><br/>
-    Foundation Ascent + Summit Ascent = Complete Certificate
+    Foundation Certificate first, then the Advanced Certificate
   </div>
   <aside class="notes">
-    Time: ~2 min. "Two certifications earned independently. Foundation Ascent covers practical fundamentals. Summit Ascent adds mathematical depth and production governance. Together they form the complete ASCENT certification."
+    Time: ~2 min. "Two certificates. The Foundation Certificate covers Modules 1 to 6: the whole ML lifecycle at introductory depth. The Advanced Certificate covers Modules 7 to 10 and builds on the first one."
   </aside>
 </section>
 
@@ -3712,10 +3705,10 @@ platform.deploy(agent)</code></pre>
     <div class="step-row"><span class="step-number">2</span><div><strong>Experiment:</strong> ExperimentTracker + FeatureStore</div></div>
     <div class="step-row"><span class="step-number">3</span><div><strong>Train:</strong> TrainingPipeline + AutoMLEngine + HyperparameterSearch + EnsembleEngine</div></div>
     <div class="step-row"><span class="step-number">4</span><div><strong>Version:</strong> ModelRegistry + AdapterRegistry</div></div>
-    <div class="step-row"><span class="step-number">5</span><div><strong>Fine-tune:</strong> AlignEngine (LoRA, QLoRA, DPO, GRPO)</div></div>
-    <div class="step-row"><span class="step-number">6</span><div><strong>Agents:</strong> Kaizen (ReActAgent, Delegate, RAG)</div></div>
+    <div class="step-row"><span class="step-number">5</span><div><strong>Fine-tune:</strong> AlignmentPipeline (LoRA, QLoRA, DPO, GRPO)</div></div>
+    <div class="step-row"><span class="step-number">6</span><div><strong>Agents:</strong> Kaizen (Delegate, BaseAgent, RAG)</div></div>
     <div class="step-row"><span class="step-number">7</span><div><strong>Govern:</strong> PACT (D/T/R, clearance, budget, envelopes)</div></div>
-    <div class="step-row"><span class="step-number">8</span><div><strong>Deploy:</strong> Nexus (API + CLI + MCP) + InferenceServer</div></div>
+    <div class="step-row"><span class="step-number">8</span><div><strong>Deploy:</strong> Nexus (web API) + InferenceServer + MCPServer (agents)</div></div>
     <div class="step-row"><span class="step-number">9</span><div><strong>Monitor:</strong> DriftMonitor + ModelVisualizer</div></div>
   </div>
   <aside class="notes">

@@ -218,7 +218,7 @@ print(f"\n=== Nexus ===")
 print("When app.start() runs, the handler can be reached as:")
 print("  - Web API:  POST /workflows/predict_credit_default/execute")
 print("  - CLI:      python -m nexus.cli run predict_credit_default --param age=35 ...")
-print("  - MCP tool: workflow_predict_credit_default (for AI agents)")
+print("  - AI agents: not through Nexus in this version (Module 5 shows MCPServer)")
 print("(We do not start the server here, because it would keep running.)")
 
 # A session keeps track of one user's conversation across these channels

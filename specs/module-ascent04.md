@@ -22,7 +22,7 @@ On completing M4 a student can:
 5. Apply NLP basics (TF-IDF, BM25, Word2Vec, BERTopic) with NPMI coherence evaluation
 6. Watch a model's data with `DriftMonitor` and detect PSI / KS drift in production
 7. Understand DL foundations (backprop, gradient flow, CNN, ResBlock, BatchNorm) and export to ONNX
-8. Ship an `InferenceServer` via `Nexus` multi-channel capstone (API + CLI + MCP)
+8. Ship an `InferenceServer` via a `Nexus` capstone with two channels (web API + command line)
 
 ## Lesson Inventory
 
@@ -35,7 +35,7 @@ On completing M4 a student can:
 | 4.5 | NLP: Text to Topics           | TF-IDF, BM25, Word2Vec, BERTopic, NPMI coherence   | `ModelVisualizer` for topics                                | BERTopic on Singapore news corpus        |
 | 4.6 | Drift Monitoring              | PSI, KS test, performance degradation, monitoring  | `DriftMonitor`, `ConnectionManager`                         | Simulate drift in credit data, detect it |
 | 4.7 | Deep Learning Foundations     | Backprop, gradient flow, CNN, ResBlock, BatchNorm  | `ModelVisualizer.training_history()`; `OnnxBridge` check    | CNN with ONNX export through PyTorch     |
-| 4.8 | Capstone: Inference + Nexus   | Model serving, `InferenceServer`, multi-channel    | `ModelRegistry`, `InferenceServer`, `Nexus`                 | InferenceServer + Nexus: API + CLI + MCP |
+| 4.8 | Capstone: Inference + Nexus   | Model serving, `InferenceServer`, multi-channel    | `ModelRegistry`, `InferenceServer`, `Nexus`                 | InferenceServer + Nexus: web API + CLI   |
 
 ## Datasets
 
@@ -56,7 +56,7 @@ On completing M4 a student can:
 
 - **Feature Engineering Spectrum: Automated stage.** After the manual features of M2-M3, M4 lets the algorithm find structure in the data: clusters, components and topics. `ClusteringEngine` compares clustering settings in one call. `AutoMLEngine` is not used here: it supports only classification and regression.
 - **DriftMonitor is the production mindset flip.** 4.6 is the first lesson where "running in production" becomes a concept students handle — they simulate drift in the data that a model receives, then detect it. This mindset carries forward.
-- **Capstone = API + CLI + MCP from one registration.** 4.8 is the first exposure to Nexus's multi-channel promise. Students register a workflow once and see it become three channels.
+- **Capstone = web API + command line from one registration.** 4.8 is the first use of Nexus. Students register a function once and can call it in two ways. In the installed version (2.0.1) AI agents cannot reach it over MCP, although the log says so; Module 5 teaches `MCPServer` for that.
 
 ## Active Deferrals
 

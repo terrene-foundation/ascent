@@ -179,7 +179,7 @@
   <table>
     <thead><tr><th>M1 Concept</th><th>Engine</th><th>What You Did</th></tr></thead>
     <tbody>
-      <tr><td>Load &amp; filter data</td><td><code>polars</code></td><td>HDB resale transactions, millions of rows</td></tr>
+      <tr><td>Load &amp; filter data</td><td><code>polars</code></td><td>HDB resale transactions, about 150,000 rows</td></tr>
       <tr><td>Automated profiling</td><td><code>DataExplorer</code></td><td>Distributions, outliers, alerts</td></tr>
       <tr><td>Data cleaning</td><td><code>PreprocessingPipeline</code></td><td>Auto-detect, impute, encode, scale</td></tr>
       <tr><td>Visualisation</td><td><code>ModelVisualizer</code></td><td>Interactive Plotly charts</td></tr>
@@ -304,7 +304,7 @@
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. Tell this story slowly. Let the cost sink in. "This is not hypothetical. Feature leakage is the single most expensive mistake in applied ML. By the end of today, you will know exactly how to detect and prevent it." Beginners: "Think of it like taking a test where someone accidentally left the answer key on the desk." Experts: "We will formalize point-in-time correctness and show how FeatureStore makes this structurally impossible."
+    Time: ~3 min. Tell this story slowly. Let the cost sink in. "This is not hypothetical. Feature leakage is the single most expensive mistake in applied ML. By the end of today, you will know exactly how to detect and prevent it." Beginners: "Think of it like taking a test where someone accidentally left the answer key on the desk." Experts: "We will formalize point-in-time correctness and show how FeatureStore helps: it can return each feature as it was known on a given date."
   </aside>
 </section>
 
@@ -354,7 +354,7 @@
     </div>
   </div>
   <div class="callout callout-kailash">
-    <strong>Kailash gives you guardrails:</strong> FeatureStore enforces point-in-time correctness. ExperimentTracker logs every decision. These are structural safety nets, not optional best practices.
+    <strong>Kailash gives you guardrails:</strong> FeatureStore can return features as they were known on a given date. ExperimentTracker saves the parameters and metrics you log. You must still use them correctly: neither can tell that a feature was computed from future data.
   </div>
   <aside class="notes">
     Time: ~2 min. "Andrew Ng has said repeatedly: spend 80% of your time on data and features, 20% on algorithms. Most teams do the opposite." For experts: "Feature stores exist because manual discipline fails at scale. We will see exactly how."
@@ -528,7 +528,7 @@
         <li>sale_month: 3, sale_year: 2024</li>
         <li>is_mature_estate: 1</li>
         <li>num_rooms: 4</li>
-        <li>remaining_lease_years: 62</li>
+        <li>remaining_lease_years: 60</li>
         <li>price_psm_last_3_months: 5,200</li>
       </ul>
     </div>
@@ -603,7 +603,7 @@
     <div class="step-row"><span class="step-number">5</span><span><strong>Store</strong> — register features in FeatureStore for reuse and governance</span></div>
   </div>
   <div class="callout callout-kailash">
-    <strong>Kailash handles steps 2-5:</strong> FeatureEngineer transforms and selects. FeatureStore validates and stores. You focus on step 1 — understanding your domain.
+    <strong>Kailash helps with steps 2-5:</strong> PreprocessingPipeline scales and encodes. FeatureEngineer creates and selects features. FeatureStore checks columns and stores features. Step 1, and the search for leakage, are your work.
   </div>
   <aside class="notes">
     Time: ~2 min. "This is the workflow you will follow in every ML project. Step 1 is the most important — and it is the one no tool can fully automate. Domain knowledge is your superpower."
@@ -619,18 +619,19 @@
 schema = FeatureSchema(
     name="hdb_resale_features_v1",
     features=[
-        FeatureField("floor_area_sqm", dtype="float", min_val=20, max_val=300),
-        FeatureField("num_rooms", dtype="int", allowed_values=[1,2,3,4,5]),
-        FeatureField("town", dtype="category", allowed_values=["Tampines","Bishan",...]),
-        FeatureField("remaining_lease_years", dtype="float", min_val=0, max_val=99),
-    ]
+        FeatureField("floor_area_sqm", dtype="float64", nullable=False),
+        FeatureField("num_rooms", dtype="int64", nullable=False),
+        FeatureField("town", dtype="categorical"),
+        FeatureField("remaining_lease_years", dtype="float64"),
+    ],
+    entity_id_column="flat_id", timestamp_column="transaction_date",
 )
-schema.validate(df)  # raises if data violates contract</code></pre>
+store.compute(df, schema)  # error if a column or a required value is missing</code></pre>
   <div class="callout callout-theory">
-    <strong>Why contracts?</strong> Without them, a column could silently change meaning (e.g., "floor_area" switches from sqm to sqft). The model trains on garbage and nobody notices until production fails.
+    <strong>Why contracts?</strong> Without them, a column could silently change meaning (e.g., "floor_area" switches from sqm to sqft). The model trains on garbage and nobody notices until production fails. In this version, FeatureStore checks for missing columns and missing required values. Check ranges yourself, in Polars.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Feature contracts are like data types in programming. They catch errors early instead of late. This is especially important in teams where multiple people create features." For beginners: "Think of it like a form that rejects invalid entries." For experts: "This is the typed, versioned, auditable feature definition that FeatureStore enforces."
+    Time: ~2 min. "Feature contracts are like data types in programming. They catch errors early instead of late. This is especially important in teams where multiple people create features." For beginners: "Think of it like a form that rejects invalid entries." For experts: "This is the typed, versioned feature definition that FeatureStore records with the data."
   </aside>
 </section>
 
@@ -642,11 +643,11 @@ schema.validate(df)  # raises if data violates contract</code></pre>
     <table>
       <thead><tr><th>Concept</th><th>Kailash Engine</th><th>Key Method</th></tr></thead>
       <tbody>
-        <tr><td>Define feature types &amp; constraints</td><td>FeatureSchema</td><td><code>.validate(df)</code></td></tr>
-        <tr><td>Generate new features</td><td>FeatureEngineer</td><td><code>.generate(df)</code></td></tr>
-        <tr><td>Select best features</td><td>FeatureEngineer</td><td><code>.select(df, target)</code></td></tr>
-        <tr><td>Store &amp; version features</td><td>FeatureStore</td><td><code>.register(df, schema)</code></td></tr>
-        <tr><td>Track experiments</td><td>ExperimentTracker</td><td><code>.log_metric(name, value)</code></td></tr>
+        <tr><td>Define feature types</td><td>FeatureSchema</td><td><code>FeatureField(name, dtype, nullable)</code></td></tr>
+        <tr><td>Generate new features</td><td>FeatureEngineer</td><td><code>.generate(df, schema)</code></td></tr>
+        <tr><td>Select best features</td><td>FeatureEngineer</td><td><code>.select(data, candidates, target)</code></td></tr>
+        <tr><td>Store &amp; version features</td><td>FeatureStore</td><td><code>.register_features(schema)</code>, <code>.store(df, schema)</code></td></tr>
+        <tr><td>Track experiments</td><td>ExperimentTracker</td><td><code>run.log_metrics({name: value})</code></td></tr>
       </tbody>
     </table>
   </div>
@@ -756,7 +757,7 @@ schema.validate(df)  # raises if data violates contract</code></pre>
       </tr>
       <tr>
         <td><strong>MaxAbs</strong></td>
-        <td>$\frac{x}{|x_{\max}|}$</td>
+        <td>$\frac{x}{\max |x|}$</td>
         <td>[-1, 1]</td>
         <td>Sparse data, centred around 0</td>
       </tr>
@@ -954,10 +955,10 @@ schema.validate(df)  # raises if data violates contract</code></pre>
   </div>
   <p style="font-size:0.85em;">When $n_c$ is large, the encoding approaches the category mean. When $n_c$ is small, it approaches the global mean. The parameter $m$ controls how much data you need before trusting the category mean.</p>
   <div class="callout callout-advanced">
-    <strong>James-Stein Shrinkage:</strong> A Bayesian formulation — the optimal shrinkage is $B = \frac{\sigma^2_{\text{within}}}{\sigma^2_{\text{within}} + \sigma^2_{\text{between}}}$. Categories with high within-group variance shrink more toward the global mean. This is the theoretically optimal approach but is rarely implemented in practice.
+    <strong>James-Stein Shrinkage:</strong> A Bayesian formulation — the optimal shrinkage is $B = \frac{\sigma^2_{\text{within}}/n_c}{\sigma^2_{\text{within}}/n_c + \sigma^2_{\text{between}}}$. Categories with few rows or high within-group variance shrink more toward the global mean. This is the theoretically optimal approach but is rarely implemented in practice.
   </div>
   <aside class="notes">
-    Time: ~2 min. "The smoothing parameter m is like a prior sample size. Setting m=30 means you need at least 30 observations in a category before you start trusting its own mean over the global mean." For experts: "James-Stein is the admissible estimator here — it dominates the MLE for 3+ categories (Stein's paradox)."
+    Time: ~2 min. "The smoothing parameter m is like a prior sample size. Setting m=30 means you need at least 30 observations in a category before you start trusting its own mean over the global mean." For experts: "For 3+ categories, James-Stein has a lower total squared error than using each category's own mean (Stein's paradox)."
   </aside>
 </section>
 
@@ -1027,7 +1028,7 @@ schema.validate(df)  # raises if data violates contract</code></pre>
   <span class="marker marker-advanced">Advanced</span>
   <p>For <strong>very high cardinality</strong> (millions of categories — user IDs, product SKUs, IP addresses).</p>
   <div class="equation-box">
-    $$\text{column}_j = \text{hash}(x) \bmod n_{\text{components}},\quad j = 1, \ldots, n_{\text{components}}$$
+    $$\text{column}_j = \mathbb{1}\left[\text{hash}(x) \bmod n_{\text{components}} = j\right],\quad j = 0, \ldots, n_{\text{components}} - 1$$
   </div>
   <div class="columns">
     <div class="col">
@@ -1158,7 +1159,7 @@ schema.validate(df)  # raises if data violates contract</code></pre>
     </tbody>
   </table>
   <div class="callout callout-warning">
-    <strong>Explosion warning:</strong> With 100 features, degree-2 polynomial features create $\binom{100}{2} + 100 = 5,150$ new features. Always use feature selection after generating interactions.
+    <strong>Explosion warning:</strong> With 100 features, degree-2 polynomial features create $\binom{100}{2} + 100 = 5,050$ new features. Always use feature selection after generating interactions.
   </div>
   <aside class="notes">
     Time: ~2 min. "Interaction features are where domain knowledge shines. Price-per-square-metre is more informative than price and area separately. The model can learn this on its own with enough data, but giving it the ratio directly is faster and more robust." For experts: "Tree-based models learn interactions implicitly through sequential splits, but explicit interactions still help linear models enormously."
@@ -1228,26 +1229,25 @@ df = df.with_columns(
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory to Engine: Transformations</h3>
-    <pre><code class="language-python">from kailash_ml import FeatureEngineer
+    <pre><code class="language-python">from kailash_ml import FeatureEngineer, PreprocessingPipeline
 
+# Create features: products, squares, bins (train and schema as before)
 fe = FeatureEngineer()
+candidates = fe.generate(
+    train, schema, strategies=["interactions", "polynomial", "binning"])
+print([c.name for c in candidates.generated_columns])
 
-# Generate features: scaling, encoding, temporal, interactions
-result = fe.generate(
-    df,
-    numeric_scaling="standardize",       # or "minmax", "robust"
-    categorical_encoding="target",        # or "onehot", "frequency", "woe"
-    temporal_features=True,               # auto-detect date columns
-    interaction_features=["floor_area * floor_level"],
-    polynomial_degree=2,
+# Scale and encode: learn from the training rows only
+pipeline = PreprocessingPipeline()
+result = pipeline.setup(
+    train, target="price",
+    normalize_method="zscore",           # or "minmax", "robust", "maxabs"
+    categorical_encoding="target",       # or "onehot", "ordinal"
 )
-
-# Result: transformed DataFrame + feature metadata
-print(result.feature_names)
-print(result.transformations_applied)</code></pre>
+test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "FeatureEngineer handles all the transformations we just discussed in a single call. You specify what you want; it handles the implementation, including proper fit-on-train and transform-on-test." Bridge slide — connect theory to engine.
+    Time: ~2 min. "FeatureEngineer creates new columns. PreprocessingPipeline scales and encodes. Split the data first: setup() learns from every row you give it, so give it the training rows only, then call transform() on the test rows. Frequency, WoE and cyclical encoding are not built in: write them in Polars." Bridge slide — connect theory to engine.
   </aside>
 </section>
 
@@ -1408,7 +1408,7 @@ print(result.transformations_applied)</code></pre>
       <tr>
         <td><strong>RFE (Recursive Feature Elimination)</strong></td>
         <td>Train model, remove least important, repeat</td>
-        <td>$O(p \cdot \log p)$</td>
+        <td>$O(p)$ model fits</td>
         <td>Model has feature importance (trees, linear)</td>
       </tr>
     </tbody>
@@ -1636,22 +1636,22 @@ print(result.transformations_applied)</code></pre>
 
 fe = FeatureEngineer()
 
-# Select features using multiple methods
+# candidates: the result of fe.generate(...)
 selected = fe.select(
-    df,
+    candidates.data,
+    candidates,
     target="price",
-    methods=["variance", "correlation", "mutual_info", "boruta"],
-    correlation_threshold=0.95,
-    variance_threshold=0.01,
-    n_features=20,                # target number of features
+    method="importance",       # or "mutual_info"
+    top_k=20,                  # number of features to keep
 )
 
-print(selected.selected_features)     # list of selected column names
-print(selected.importance_scores)     # dict of feature -> score
-print(selected.eliminated_features)   # list of dropped columns + reason</code></pre>
+print(selected.selected_columns)      # list of kept column names
+print(selected.dropped_columns)       # list of dropped column names
+for r in selected.rankings[:5]:
+    print(r.rank, r.column_name, r.score)</code></pre>
   </div>
   <aside class="notes">
-    Time: ~1 min. "FeatureEngineer runs all selection methods and gives you a unified view: which features survived, which were eliminated, and why." Bridge slide.
+    Time: ~1 min. "One call to select() uses one method and gives you a ranked list: which features were kept and which were dropped. Call it twice to compare two methods. Variance thresholds, VIF and Boruta are not built in: use Polars or scikit-learn for them." Bridge slide.
   </aside>
 </section>
 
@@ -1741,7 +1741,7 @@ print(selected.eliminated_features)   # list of dropped columns + reason</code><
     </div>
     <div class="col">
       <div class="callout callout-warning" style="font-size:0.9em;">
-        <strong>Feature explosion:</strong> 50 features at degree 3 = 23,426 new features. Always follow with feature selection. In practice, degree 2 is almost always sufficient.
+        <strong>Feature explosion:</strong> 50 features at degree 3 = 23,426 columns. Always follow with feature selection. In practice, degree 2 is almost always sufficient.
       </div>
     </div>
   </div>
@@ -1854,7 +1854,7 @@ print(selected.eliminated_features)   # list of dropped columns + reason</code><
     <strong>Point-in-time correctness:</strong> Every feature value must be computed using ONLY information available at or before the prediction timestamp. No exceptions.
   </div>
   <aside class="notes">
-    Time: ~3 min. "This is the most important concept in this entire module. Draw a timeline on the board. Everything to the left of 'prediction made' is fair game. Everything to the right is leakage." For experts: "Point-in-time correctness is structurally enforced by FeatureStore — you literally cannot access future data."
+    Time: ~3 min. "This is the most important concept in this entire module. Draw a timeline on the board. Everything to the left of 'prediction made' is fair game. Everything to the right is leakage." For experts: "FeatureStore returns only rows stamped on or before the as_of date you pass. It cannot see that a stored value was computed from later data. You must check that."
   </aside>
 </section>
 
@@ -1930,10 +1930,10 @@ test = scaler.transform(test)
     <div class="step-row"><span class="step-number">2</span><span><strong>Feature importance analysis</strong> — if one feature dominates, ask "why?" It may be a proxy for the target.</span></div>
     <div class="step-row"><span class="step-number">3</span><span><strong>Temporal validation</strong> — train on past, test on future. If accuracy drops dramatically, you have temporal leakage.</span></div>
     <div class="step-row"><span class="step-number">4</span><span><strong>Feature audit</strong> — for each feature, ask: "Would this be available at prediction time?"</span></div>
-    <div class="step-row"><span class="step-number">5</span><span><strong>Adversarial validation</strong> — train a model to distinguish train from test. If it can (AUC > 0.8), the splits are contaminated.</span></div>
+    <div class="step-row"><span class="step-number">5</span><span><strong>Adversarial validation</strong> — train a model to distinguish train from test. If it can (AUC > 0.8), the two sets differ. Find out why.</span></div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Adversarial validation is a clever technique: you label train data as 0 and test data as 1, then train a classifier. If it can distinguish them, your train and test are drawn from different distributions — which means contamination."
+    Time: ~2 min. "Adversarial validation is a clever technique: you label train data as 0 and test data as 1, then train a classifier. If it can distinguish them, your train and test are drawn from different distributions — often because of drift, or a column such as a date or an ID."
   </aside>
 </section>
 
@@ -2000,13 +2000,13 @@ test = scaler.transform(test)
     <div class="step-row"><span class="step-number">2</span><span><strong>Split BEFORE preprocessing</strong> — temporal split for time-series, random for i.i.d.</span></div>
     <div class="step-row"><span class="step-number">3</span><span><strong>Fit on training data only</strong> — scalers, encoders, imputers, selectors</span></div>
     <div class="step-row"><span class="step-number">4</span><span><strong>Apply to test with fitted parameters</strong> — no recomputing statistics</span></div>
-    <div class="step-row"><span class="step-number">5</span><span><strong>Use FeatureStore</strong> — point-in-time correctness is structural, not manual discipline</span></div>
+    <div class="step-row"><span class="step-number">5</span><span><strong>Use FeatureStore with <code>as_of</code></strong> — read features as they were known at prediction time</span></div>
   </div>
   <div class="callout callout-kailash">
-    <strong>Kailash FeatureStore</strong> enforces point-in-time correctness by design. When you request features for a given timestamp, only data available at that timestamp is used. Leakage is structurally impossible.
+    <strong>Kailash FeatureStore</strong> supports point-in-time retrieval. When you pass <code>as_of</code>, only rows stamped on or before that time are used. It does not know how a value was computed, so check the feature code for leakage yourself.
   </div>
   <aside class="notes">
-    Time: ~2 min. "The key word is STRUCTURAL. Manual discipline fails — someone forgets, someone is tired, someone does not know. FeatureStore makes it impossible to leak, the same way a compiler makes it impossible to assign a string to an integer in a typed language."
+    Time: ~2 min. "Manual discipline fails — someone forgets, someone is tired, someone does not know. FeatureStore makes the date filter one argument, as_of, instead of a join that everyone writes again. Without as_of it returns the latest values, so always pass it for training data."
   </aside>
 </section>
 
@@ -2028,7 +2028,7 @@ test = scaler.transform(test)
       <ul style="font-size:0.85em;">
         <li>Define prediction time: "at enrollment, before treatment"</li>
         <li>Feature audit: only use pre-enrollment data</li>
-        <li>FeatureStore: enforce point-in-time correctness</li>
+        <li>FeatureStore: read features with <code>as_of</code> = enrollment date</li>
         <li>Adversarial validation: detect train/test differences</li>
         <li>Domain expert review: "could we know this before treating?"</li>
       </ul>
@@ -2184,24 +2184,24 @@ test = scaler.transform(test)
     <h3>Theory to Engine: Missing Data</h3>
     <pre><code class="language-python">from kailash_ml import PreprocessingPipeline
 
+# Record which values are missing BEFORE you fill them
+flag = pl.col("income").is_null().alias("income_is_missing")
+train, test = train.with_columns(flag), test.with_columns(flag)
+
+# Learn the medians from the training rows only
 pipeline = PreprocessingPipeline()
-
-# Handles missing data as part of the pipeline
-result = pipeline.fit_transform(
-    df,
-    imputation_strategy="auto",   # auto-selects based on missingness pattern
-    add_missing_indicators=True,   # binary columns for MNAR features
+result = pipeline.setup(
+    train, target="price",
+    imputation_strategy="median",   # or "mean", "mode", "knn", "iterative"
 )
-
-# The pipeline stores all imputation parameters
-# Apply same logic to new data:
-new_result = pipeline.transform(new_df)</code></pre>
+# Apply the same medians to new data
+test_ready = pipeline.transform(test)</code></pre>
   </div>
   <div class="callout callout-kailash" style="margin-top:8px;">
-    <strong>Fit-then-transform:</strong> PreprocessingPipeline stores imputation parameters during <code>.fit_transform()</code> and applies them consistently during <code>.transform()</code>. No train-test contamination.
+    <strong>Fit-then-transform:</strong> PreprocessingPipeline learns the fill values in <code>.setup()</code> and uses the same ones in <code>.transform()</code>. Split first: <code>.setup()</code> learns from every row you give it.
   </div>
   <aside class="notes">
-    Time: ~1 min. "PreprocessingPipeline handles missing data as part of a unified pipeline. The key is fit_transform on training data, then transform on test data with the same stored parameters." Bridge slide.
+    Time: ~1 min. "PreprocessingPipeline fills missing values in the same call that scales and encodes. The key is setup() on training data, then transform() on test data with the same stored values. It does not add missing indicators, so we add that column in Polars first." Bridge slide.
   </aside>
 </section>
 
@@ -2323,7 +2323,7 @@ new_result = pipeline.transform(new_df)</code></pre>
     <div class="col">
       <h3>Key Insight</h3>
       <div class="callout callout-theory">
-        Halving the MDE <strong>quadruples</strong> the required sample size. If you want to detect smaller effects, you need exponentially more data.
+        Halving the MDE <strong>quadruples</strong> the required sample size. If you want to detect smaller effects, you need far more data.
       </div>
     </div>
   </div>
@@ -2342,11 +2342,11 @@ new_result = pipeline.transform(new_df)</code></pre>
   <div class="columns">
     <div class="col">
       <h3>Business Translation</h3>
-      <p style="font-size:0.85em;">"With 10,000 users per group and 80% power, we can detect a <strong>0.5 percentage point</strong> change in conversion rate. If the true effect is smaller, we will miss it."</p>
+      <p style="font-size:0.85em;">"With 10,000 users per group, a 3% conversion rate and 80% power, we can detect a <strong>0.7 percentage point</strong> change. If the true effect is smaller, we will miss it."</p>
     </div>
     <div class="col">
       <h3>Why MDE Matters</h3>
-      <p style="font-size:0.85em;">An underpowered test that shows "no significant difference" does NOT mean there is no effect. It means the effect (if any) is smaller than your MDE. This distinction is critical for decision-making.</p>
+      <p style="font-size:0.85em;">An underpowered test that shows "no significant difference" does NOT mean there is no effect. It means the effect (if any) is probably smaller than your MDE. This distinction is critical for decision-making.</p>
     </div>
   </div>
   <aside class="notes">
@@ -2535,26 +2535,26 @@ new_result = pipeline.transform(new_df)</code></pre>
     <h3>Theory to Engine: ExperimentTracker</h3>
     <pre><code class="language-python">from kailash_ml import ExperimentTracker
 
-tracker = ExperimentTracker()
+tracker = ExperimentTracker(conn)   # conn: an open ConnectionManager
 
-# Create and track an experiment
-with tracker.create_experiment("checkout_flow_v2") as exp:
-    exp.log_param("treatment", "new_checkout")
-    exp.log_param("control", "old_checkout")
-    exp.log_param("sample_size_per_group", 10000)
-    exp.log_param("mde", 0.005)  # 0.5 percentage point
+# Save one run of the experiment "checkout_flow"
+async with tracker.run("checkout_flow", run_name="v2") as run:
+    await run.log_params({
+        "treatment": "new_checkout", "control": "old_checkout",
+        "sample_size_per_group": 10000,
+        "mde": 0.007,               # 0.7 percentage points
+    })
+    # After the experiment has ended
+    await run.log_metrics({
+        "control_conversion": 0.032, "treatment_conversion": 0.038,
+        "p_value": 0.021, "effect_size": 0.006,
+    })
 
-    # After running the experiment
-    exp.log_metric("control_conversion", 0.032)
-    exp.log_metric("treatment_conversion", 0.038)
-    exp.log_metric("p_value", 0.003)
-    exp.log_metric("effect_size", 0.006)
-
-# Compare across experiments
-tracker.compare_runs(["checkout_v1", "checkout_v2", "checkout_v3"])</code></pre>
+# Compare runs by their run IDs
+comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "ExperimentTracker gives you a structured record of every experiment: parameters, metrics, and comparison tools. Every decision is logged, comparable, and reproducible." Bridge slide.
+    Time: ~2 min. "ExperimentTracker gives you a structured record of every experiment: parameters, metrics, and comparison tools. You choose what to log. It does not run the test or calculate the p-value for you." Bridge slide.
   </aside>
 </section>
 
@@ -2836,14 +2836,14 @@ tracker.compare_runs(["checkout_v1", "checkout_v2", "checkout_v3"])</code></pre>
   <div class="equation-box">
     $$\text{Var}(Y_{\text{adj}}) = \text{Var}(Y)(1 - \rho^2)$$
     <div class="annotation">
-      <span class="term-param">$\rho$</span> = correlation between Y and X. If $\rho = 0.7$, variance reduced by $1 - 0.49 = 51\%$
+      <span class="term-param">$\rho$</span> = correlation between Y and X. If $\rho = 0.7$, variance is reduced by $0.7^2 = 49\%$
     </div>
   </div>
   <div class="callout callout-foundations">
     <strong>Plain English:</strong> CUPED uses pre-experiment data (what users did BEFORE the experiment) to reduce noise in the experiment measurement. If a user was already a heavy spender before the test, CUPED adjusts for that, making the treatment effect easier to detect.
   </div>
   <aside class="notes">
-    Time: ~3 min. "CUPED is one of the most impactful innovations in A/B testing. By using pre-experiment behaviour as a covariate, it can cut variance by 50% or more — which means you need half the sample size." Walk through the proof: $\text{Var}(Y - \theta X) = \text{Var}(Y) - 2\theta\text{Cov}(Y,X) + \theta^2\text{Var}(X)$. Setting derivative to zero: $\theta^* = \text{Cov}(Y,X)/\text{Var}(X)$.
+    Time: ~3 min. "CUPED is one of the most impactful innovations in A/B testing. By using pre-experiment behaviour as a covariate, it can cut variance by about half — which means you need about half the sample size." Walk through the proof: $\text{Var}(Y - \theta X) = \text{Var}(Y) - 2\theta\text{Cov}(Y,X) + \theta^2\text{Var}(X)$. Setting derivative to zero: $\theta^* = \text{Cov}(Y,X)/\text{Var}(X)$.
   </aside>
 </section>
 
@@ -2934,7 +2934,7 @@ tracker.compare_runs(["checkout_v1", "checkout_v2", "checkout_v3"])</code></pre>
     <div class="col">
       <h3>Advantages over Frequentist</h3>
       <ul style="font-size:0.85em;">
-        <li>No peeking problem — posterior valid at any point</li>
+        <li>Posterior can be read at any point (but stopping early still raises the false positive rate)</li>
         <li>Direct probability statements ("95% chance B is better")</li>
         <li>Expected loss: "how much do we lose by choosing wrong?"</li>
         <li>Natural incorporation of prior knowledge</li>
@@ -2942,7 +2942,7 @@ tracker.compare_runs(["checkout_v1", "checkout_v2", "checkout_v3"])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Bayesian A/B testing is gaining rapid adoption because it solves the peeking problem. You can check results at any time without inflating false positive rates." For experts: "The expected loss criterion — 'choose B if expected loss from choosing B is below threshold' — is often more actionable than the posterior probability."
+    Time: ~2 min. "Bayesian A/B testing is gaining rapid adoption because its answers are easy to explain. You can read the posterior at any time, but if you stop as soon as it passes 95%, you still get more false positives. If that rate matters, use the sequential tests on the next slide." For experts: "The expected loss criterion — 'choose B if expected loss from choosing B is below threshold' — is often more actionable than the posterior probability."
   </aside>
 </section>
 
@@ -3001,27 +3001,27 @@ tracker.compare_runs(["checkout_v1", "checkout_v2", "checkout_v3"])</code></pre>
     <h3>Theory to Engine: Causal Experiments</h3>
     <pre><code class="language-python">from kailash_ml import ExperimentTracker
 
-tracker = ExperimentTracker()
+tracker = ExperimentTracker(conn)   # conn: an open ConnectionManager
 
-# Log a causal analysis
-with tracker.create_experiment("pricing_did_analysis") as exp:
-    exp.log_param("method", "difference_in_differences")
-    exp.log_param("treatment_group", "singapore")
-    exp.log_param("control_group", "synthetic_control")
-    exp.log_param("pre_period", "2023-01 to 2023-06")
-    exp.log_param("post_period", "2023-07 to 2024-01")
+# Save a causal analysis as one run
+async with tracker.run("pricing_policy", run_name="did") as run:
+    await run.log_params({
+        "method": "difference_in_differences",
+        "treatment_group": "singapore",
+        "control_group": "synthetic_control",
+        "pre_period": "2023-01 to 2023-06",
+        "post_period": "2023-07 to 2024-01",
+    })
+    await run.log_metrics({
+        "att_estimate": 0.034, "att_se": 0.012, "att_pvalue": 0.005,
+        "parallel_trends_pvalue": 0.72,   # no sign of different trends
+    })
 
-    # Log causal estimates
-    exp.log_metric("att_estimate", 0.034)
-    exp.log_metric("att_se", 0.012)
-    exp.log_metric("att_pvalue", 0.004)
-    exp.log_metric("parallel_trends_pvalue", 0.72)  # good
-
-# Compare methods on the same question
-tracker.compare_runs(["pricing_did", "pricing_sc", "pricing_dml"])</code></pre>
+# Compare methods on the same question, by run ID
+await tracker.compare_runs([did_run_id, sc_run_id, dml_run_id])</code></pre>
   </div>
   <aside class="notes">
-    Time: ~1 min. "ExperimentTracker logs causal analyses the same way it logs A/B tests. You can compare different causal methods on the same question and see which assumptions hold." Bridge slide.
+    Time: ~1 min. "ExperimentTracker logs causal analyses the same way it logs A/B tests. You can compare different causal methods on the same question side by side. The tracker only stores what you log. It does not estimate the effect or test the assumptions." Bridge slide.
   </aside>
 </section>
 
@@ -3059,7 +3059,7 @@ tracker.compare_runs(["pricing_did", "pricing_sc", "pricing_dml"])</code></pre>
         <li>Compute once, reuse across teams/models</li>
         <li>Consistent definitions via FeatureSchema</li>
         <li>Same pipeline for training and serving</li>
-        <li>Point-in-time correctness enforced structurally</li>
+        <li>Point-in-time lookups built in</li>
       </ul>
     </div>
   </div>
@@ -3105,7 +3105,7 @@ tracker.compare_runs(["pricing_did", "pricing_sc", "pricing_dml"])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "The dual-store architecture (offline + online) serves two different use cases. Training needs historical data with point-in-time correctness. Serving needs the latest values with low latency."
+    Time: ~2 min. "The dual-store architecture (offline + online) serves two different use cases. Training needs historical data with point-in-time correctness. Serving needs the latest values with low latency." This is the general architecture. The Kailash FeatureStore in this course is simpler: one SQL database, no separate online store, and no lineage, freshness or latency monitoring.
   </aside>
 </section>
 
@@ -3132,10 +3132,10 @@ tracker.compare_runs(["pricing_did", "pricing_sc", "pricing_dml"])</code></pre>
     </ul>
   </div>
   <div class="callout callout-kailash" style="margin-top:8px;">
-    <strong>Kailash FeatureStore</strong> timestamps every feature value. When you call <code>store.get_features(entity_id, timestamp)</code>, only values available at that timestamp are returned.
+    <strong>Kailash FeatureStore</strong> keeps a timestamp with every row. When you call <code>store.get_features(ids, names, schema=schema, as_of=date)</code>, only rows stamped on or before that date are used.
   </div>
   <aside class="notes">
-    Time: ~2 min. "This is the feature store's killer feature — pun intended. Point-in-time correctness is enforced by the system, not by developer discipline." Connect back to Section E on leakage.
+    Time: ~2 min. "This is the feature store's killer feature — pun intended. The store filters by date, so nobody has to write that join by hand. You must still pass as_of: without it, you get the latest values." Connect back to Section E on leakage.
   </aside>
 </section>
 
@@ -3173,30 +3173,30 @@ tracker.compare_runs(["pricing_did", "pricing_sc", "pricing_dml"])</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory to Engine: FeatureStore</h3>
-    <pre><code class="language-python">from kailash_ml import FeatureStore, FeatureSchema, FeatureField
-
-# Define and register a feature set
-schema = FeatureSchema(
+    <pre><code class="language-python">schema = FeatureSchema(
     name="hdb_features_v2",
     features=[
-        FeatureField("remaining_lease_years", dtype="float"),
-        FeatureField("price_psm_rolling_3m", dtype="float"),
+        FeatureField("remaining_lease_years", dtype="float64"),
+        FeatureField("price_psm_rolling_3m", dtype="float64"),
         FeatureField("is_mature_estate", dtype="bool"),
-    ]
+    ],
+    entity_id_column="flat_id", timestamp_column="transaction_date",
 )
 
-store = FeatureStore()
-store.register(df, schema, timestamp_col="transaction_date")
+store = FeatureStore(conn)      # conn: an open ConnectionManager
+await store.initialize()
+await store.register_features(schema)
+await store.store(store.compute(df, schema), schema)
 
-# Retrieve with point-in-time correctness
-features = store.get_features(
-    entity_ids=["flat_001", "flat_002"],
-    timestamp="2024-03-15",    # only data available at this date
-    feature_names=["remaining_lease_years", "price_psm_rolling_3m"],
+features = await store.get_features(
+    ["flat_001", "flat_002"],
+    ["remaining_lease_years", "price_psm_rolling_3m"],
+    schema=schema,
+    as_of=datetime(2024, 3, 15),  # nothing later than this date
 )</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "FeatureStore is the engine that makes everything we discussed structural. Define your schema, register your features, and let the store handle versioning, point-in-time correctness, and governance." Bridge slide.
+    Time: ~2 min. "Define your schema, register it, store the features, and read them back with as_of. For a new version, register a schema with a new name: the old one stays available. Exercise 8 does exactly this." Bridge slide.
   </aside>
 </section>
 
@@ -3221,40 +3221,41 @@ features = store.get_features(
       <h3>.generate() — Feature Creation</h3>
       <pre><code class="language-python">fe = FeatureEngineer()
 
-result = fe.generate(
-    df,
-    numeric_scaling="robust",
-    categorical_encoding="target",
-    temporal_features=True,
-    cyclical_encoding=["hour", "month"],
-    interaction_features=[
-        "area * floor",
-        "rooms / area",
+# products, squares, bins
+candidates = fe.generate(
+    train,
+    schema,
+    strategies=[
+        "interactions",
+        "polynomial",
+        "binning",
     ],
-    missing_indicators=True,
-)</code></pre>
+)
+
+candidates.data
+candidates.generated_columns
+candidates.total_candidates</code></pre>
     </div>
     <div class="col">
       <h3>.select() — Feature Selection</h3>
       <pre><code class="language-python">selected = fe.select(
-    df,
+    candidates.data,
+    candidates,
     target="price",
-    methods=[
-        "variance",
-        "mutual_info",
-        "permutation",
-        "boruta",
-    ],
-    n_features=25,
-    cv_folds=5,
+    method="mutual_info",
+    top_k=25,
 )
 
 # Ranked features with scores
-selected.ranking</code></pre>
+selected.rankings
+
+# Kept and dropped columns
+selected.selected_columns
+selected.dropped_columns</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "FeatureEngineer is your two-in-one tool: generate features from raw data, then select the best ones. Both methods return rich metadata about what was done and why."
+    Time: ~2 min. "FeatureEngineer is your two-in-one tool: generate features from raw data, then select the best ones. The strategy 'temporal' adds weekday, hour and month for datetime columns. For scaling, encoding and imputation, use PreprocessingPipeline."
   </aside>
 </section>
 
@@ -3265,28 +3266,30 @@ selected.ranking</code></pre>
 
 schema = FeatureSchema(
     name="hdb_resale_v3",
-    description="HDB resale transaction features for price prediction",
     features=[
-        FeatureField("floor_area_sqm", dtype="float", min_val=20, max_val=300,
+        FeatureField("floor_area_sqm", dtype="float64", nullable=False,
                      description="Floor area in square metres"),
-        FeatureField("remaining_lease", dtype="float", min_val=0, max_val=99,
+        FeatureField("remaining_lease", dtype="float64", nullable=False,
                      description="Remaining lease in years"),
-        FeatureField("town", dtype="category",
-                     allowed_values=["Tampines", "Bishan", "Woodlands", ...],
+        FeatureField("town", dtype="categorical",
                      description="HDB town"),
-        FeatureField("storey_range", dtype="ordinal",
-                     ordered_values=["01 TO 03", "04 TO 06", "07 TO 09", ...]),
-    ]
+        FeatureField("storey_range", dtype="categorical",
+                     description="For example 01 TO 03"),
+    ],
+    entity_id_column="flat_id",
+    timestamp_column="transaction_date",
 )
 
-# Validate data against schema
-validation_report = schema.validate(df)
-print(validation_report.violations)  # list of constraint violations</code></pre>
+# Missing column, or missing value in a required column: ValueError
+features = store.compute(df, schema)
+
+# The schema does not check ranges: do that in Polars
+bad = df.filter(~pl.col("floor_area_sqm").is_between(20, 300))</code></pre>
   <div class="callout callout-kailash">
-    <strong>Typed contracts:</strong> FeatureSchema catches data quality issues at definition time, not after the model has trained on garbage.
+    <strong>Typed contracts:</strong> FeatureStore stops you before storing data that does not have the columns in the FeatureSchema, not after the model has trained on garbage.
   </div>
   <aside class="notes">
-    Time: ~2 min. "FeatureSchema is the contract between data producers and data consumers. It declares what a feature should look like, and validates that reality matches the contract."
+    Time: ~2 min. "FeatureSchema is the contract between data producers and data consumers. It declares what a feature should look like, and the FeatureStore checks columns and missing values against it. Types and ranges are not checked in this version."
   </aside>
 </section>
 
@@ -3294,51 +3297,50 @@ print(validation_report.violations)  # list of constraint violations</code></pre
   <h2>FeatureStore: Full Lifecycle</h2>
   <span class="marker marker-theory">Theory</span>
   <div style="margin:12px 0;">
-    <div class="step-row"><span class="step-number">1</span><span><strong>Register:</strong> <code>store.register(df, schema)</code> — define features and ingest data</span></div>
-    <div class="step-row"><span class="step-number">2</span><span><strong>Retrieve:</strong> <code>store.get_features(ids, timestamp)</code> — point-in-time correct</span></div>
-    <div class="step-row"><span class="step-number">3</span><span><strong>Version:</strong> <code>store.register(df, schema_v2)</code> — new version, old coexists</span></div>
-    <div class="step-row"><span class="step-number">4</span><span><strong>Monitor:</strong> <code>store.check_drift(feature, window)</code> — detect distribution changes</span></div>
-    <div class="step-row"><span class="step-number">5</span><span><strong>Serve:</strong> <code>store.get_online_features(ids)</code> — low-latency for inference</span></div>
+    <div class="step-row"><span class="step-number">1</span><span><strong>Register:</strong> <code>store.register_features(schema)</code>, then <code>store.store(df, schema)</code></span></div>
+    <div class="step-row"><span class="step-number">2</span><span><strong>Retrieve:</strong> <code>store.get_features(ids, names, schema=schema, as_of=date)</code> — as known on that date</span></div>
+    <div class="step-row"><span class="step-number">3</span><span><strong>Version:</strong> <code>store.register_features(schema_v2)</code> — a new schema name, the old one stays</span></div>
+    <div class="step-row"><span class="step-number">4</span><span><strong>Train:</strong> <code>store.get_training_set(schema, start=..., end=...)</code> — all rows in a period</span></div>
+    <div class="step-row"><span class="step-number">5</span><span><strong>Monitor:</strong> not in FeatureStore — DriftMonitor (Module 4) detects distribution changes</span></div>
   </div>
   <div class="callout callout-kailash">
-    <strong>The FeatureStore enforces:</strong> point-in-time correctness, schema validation, version management, and drift monitoring. These are structural guarantees, not manual discipline.
+    <strong>The FeatureStore gives you:</strong> date-limited retrieval, a check for missing columns and values, and named schemas. Passing <code>as_of</code>, and computing features without future data, is still up to you.
   </div>
   <aside class="notes">
-    Time: ~2 min. "This is the full lifecycle. Register once, retrieve many times, version as definitions evolve, monitor for drift, serve in production."
+    Time: ~2 min. "This is the full lifecycle. Register once, retrieve many times, register a new schema as definitions evolve. There is no separate online store in this version: serving reads the same database."
   </aside>
 </section>
 
 <section>
   <h2>ExperimentTracker: Full API</h2>
   <span class="marker marker-theory">Theory</span>
-  <pre><code class="language-python">from kailash_ml import ExperimentTracker
+  <pre><code class="language-python">from kailash.db.connection import ConnectionManager
+from kailash_ml import ExperimentTracker
 
-tracker = ExperimentTracker()
+conn = ConnectionManager("sqlite:///experiments.db")
+await conn.initialize()
+tracker = ExperimentTracker(conn)
 
-# Create experiment with context manager
-with tracker.create_experiment("feature_engineering_v3") as exp:
-    # Log parameters (what you did)
-    exp.log_param("encoding", "target_smoothed")
-    exp.log_param("selection_method", "boruta")
-    exp.log_param("n_features_selected", 25)
+async with tracker.run("feature_engineering", run_name="v3") as run:
+    # Parameters (what you did)
+    await run.log_params({
+        "encoding": "target_smoothed",
+        "selection_method": "importance",
+        "n_features_selected": 25,
+    })
+    # Metrics (what happened)
+    await run.log_metrics({"rmse": 45200, "r2": 0.89, "mae": 32100})
+    # Artifacts (files that must already exist)
+    await run.log_artifact("feature_importance.html")
 
-    # Log metrics (what happened)
-    exp.log_metric("rmse", 45200)
-    exp.log_metric("r2", 0.89)
-    exp.log_metric("mae", 32100)
+# Compare runs by run ID
+comparison = await tracker.compare_runs([v1_id, v2_id, run.run_id])
+comparison.metrics     # {"rmse": [...], "r2": [...], "mae": [...]}
 
-    # Log artifacts (supporting evidence)
-    exp.log_artifact("feature_importance.html")
-    exp.log_artifact("shap_summary.html")
-
-# Compare across experiments
-comparison = tracker.compare_runs(
-    ["feature_eng_v1", "feature_eng_v2", "feature_eng_v3"]
-)
-print(comparison.best_run)   # best by primary metric
-print(comparison.table)      # side-by-side metrics</code></pre>
+best = await tracker.search_runs(     # best run first
+    "feature_engineering", order_by="metric.rmse ASC", max_results=1)</code></pre>
   <aside class="notes">
-    Time: ~2 min. "ExperimentTracker is your lab notebook for ML. Every experiment is logged, comparable, and reproducible. When someone asks 'why did you choose target encoding over one-hot?', you can show them the experiment comparison."
+    Time: ~2 min. "ExperimentTracker is your lab notebook for ML. Every run you log is saved and comparable. When someone asks 'why did you choose target encoding over one-hot?', you can show them the experiment comparison."
   </aside>
 </section>
 
@@ -3348,19 +3350,19 @@ print(comparison.table)      # side-by-side metrics</code></pre>
   <table>
     <thead><tr><th>Theory Concept</th><th>Engine</th><th>Method</th></tr></thead>
     <tbody>
-      <tr><td>Feature type contracts</td><td>FeatureSchema</td><td><code>.validate(df)</code></td></tr>
-      <tr><td>Numeric scaling</td><td>FeatureEngineer</td><td><code>.generate(numeric_scaling=...)</code></td></tr>
-      <tr><td>Categorical encoding</td><td>FeatureEngineer</td><td><code>.generate(categorical_encoding=...)</code></td></tr>
-      <tr><td>Temporal features</td><td>FeatureEngineer</td><td><code>.generate(temporal_features=True)</code></td></tr>
-      <tr><td>Interaction features</td><td>FeatureEngineer</td><td><code>.generate(interaction_features=[...])</code></td></tr>
-      <tr><td>Variance/correlation filter</td><td>FeatureEngineer</td><td><code>.select(methods=["variance"])</code></td></tr>
-      <tr><td>Boruta / MI selection</td><td>FeatureEngineer</td><td><code>.select(methods=["boruta"])</code></td></tr>
-      <tr><td>Point-in-time retrieval</td><td>FeatureStore</td><td><code>.get_features(ids, timestamp)</code></td></tr>
-      <tr><td>Feature versioning</td><td>FeatureStore</td><td><code>.register(df, schema_v2)</code></td></tr>
-      <tr><td>Feature drift monitoring</td><td>FeatureStore</td><td><code>.check_drift(feature, window)</code></td></tr>
-      <tr><td>Experiment logging</td><td>ExperimentTracker</td><td><code>.log_param(), .log_metric()</code></td></tr>
-      <tr><td>Experiment comparison</td><td>ExperimentTracker</td><td><code>.compare_runs(ids)</code></td></tr>
-      <tr><td>Missing data handling</td><td>PreprocessingPipeline</td><td><code>.fit_transform(imputation=...)</code></td></tr>
+      <tr><td>Feature type contracts</td><td>FeatureStore</td><td><code>.compute(df, schema)</code></td></tr>
+      <tr><td>Numeric scaling</td><td>PreprocessingPipeline</td><td><code>.setup(normalize_method="robust")</code></td></tr>
+      <tr><td>Categorical encoding</td><td>PreprocessingPipeline</td><td><code>.setup(categorical_encoding="target")</code></td></tr>
+      <tr><td>Temporal features</td><td>FeatureEngineer</td><td><code>.generate(strategies=["temporal"])</code></td></tr>
+      <tr><td>Interaction features</td><td>FeatureEngineer</td><td><code>.generate(strategies=["interactions"])</code></td></tr>
+      <tr><td>Importance-based selection</td><td>FeatureEngineer</td><td><code>.select(method="importance")</code></td></tr>
+      <tr><td>MI selection</td><td>FeatureEngineer</td><td><code>.select(method="mutual_info")</code></td></tr>
+      <tr><td>Point-in-time retrieval</td><td>FeatureStore</td><td><code>.get_features(ids, names, as_of=date)</code></td></tr>
+      <tr><td>Feature versioning</td><td>FeatureStore</td><td><code>.register_features(schema_v2)</code></td></tr>
+      <tr><td>Feature drift monitoring</td><td>DriftMonitor (Module 4)</td><td><code>.check_drift(name, data)</code></td></tr>
+      <tr><td>Experiment logging</td><td>ExperimentTracker</td><td><code>run.log_params(), run.log_metrics()</code></td></tr>
+      <tr><td>Experiment comparison</td><td>ExperimentTracker</td><td><code>.compare_runs(run_ids)</code></td></tr>
+      <tr><td>Missing data handling</td><td>PreprocessingPipeline</td><td><code>.setup(imputation_strategy="median")</code></td></tr>
     </tbody>
   </table>
   <aside class="notes">
@@ -3375,23 +3377,21 @@ print(comparison.table)      # side-by-side metrics</code></pre>
 
 viz = ModelVisualizer()
 
-# Visualise feature importance
-viz.feature_importance(model, feature_names, method="permutation")
+# Feature importance of a trained model
+viz.feature_importance(model, feature_names, top_n=20)
 
-# Visualise experiment comparison
-viz.experiment_comparison(
-    tracker,
-    runs=["v1", "v2", "v3"],
-    metrics=["rmse", "r2", "mae"],
-)
+# Compare the metrics of several runs
+viz.metric_comparison({
+    "v1": {"r2": 0.84},
+    "v2": {"r2": 0.87},
+    "v3": {"r2": 0.89},
+})
 
-# Visualise feature distributions before/after engineering
-viz.distribution_comparison(
-    original_df, engineered_df,
-    features=["floor_area", "remaining_lease"],
-)</code></pre>
+# Feature distribution before and after engineering
+viz.histogram(original_df, "floor_area")
+viz.histogram(engineered_df, "floor_area")</code></pre>
   <div class="callout callout-kailash">
-    <strong>ModelVisualizer</strong> generates interactive Plotly charts for feature importance, experiment comparison, and distribution analysis. Same engine from Module 1, new capabilities for Module 2.
+    <strong>ModelVisualizer</strong> generates interactive Plotly charts for feature importance, metric comparison, and distributions. Same engine from Module 1, new capabilities for Module 2.
   </div>
   <aside class="notes">
     Time: ~1 min. "ModelVisualizer grows with you. In M1 it did histograms and scatter plots. Now it does feature importance charts and experiment comparisons."
@@ -3444,26 +3444,26 @@ viz.distribution_comparison(
   <div class="columns">
     <div class="col">
       <h3>Dataset</h3>
-      <p style="font-size:0.85em;">Singapore HDB resale transactions — the same dataset from Module 1, now with feature engineering challenges.</p>
+      <p style="font-size:0.85em;">Singapore HDB resale transactions — the same dataset from Module 1. Other exercises use A/B test and hospital data.</p>
       <pre><code class="language-python">from shared import ASCENTDataLoader
 loader = ASCENTDataLoader()
-df = loader.load("ascent02", "hdbprices.csv")</code></pre>
+df = loader.load("ascent01", "hdb_resale.parquet")</code></pre>
     </div>
     <div class="col">
       <h3>Exercises</h3>
       <ul style="font-size:0.85em;">
-        <li><strong>Ex 1:</strong> Feature transformation (scaling, encoding)</li>
-        <li><strong>Ex 2:</strong> Feature selection (filter + wrapper)</li>
-        <li><strong>Ex 3:</strong> Data leakage detection</li>
-        <li><strong>Ex 4:</strong> A/B test design and analysis</li>
-        <li><strong>Ex 5:</strong> Causal inference (DiD)</li>
-        <li><strong>Ex 6:</strong> Feature Store lifecycle</li>
+        <li><strong>Ex 1-2:</strong> Bayesian thinking, estimation</li>
+        <li><strong>Ex 3:</strong> Hypothesis testing (A/B test)</li>
+        <li><strong>Ex 4-5:</strong> Bootstrap, CUPED</li>
+        <li><strong>Ex 6:</strong> Sequential testing, causal inference (DiD)</li>
+        <li><strong>Ex 7:</strong> Feature engineering (hospital data)</li>
+        <li><strong>Ex 8:</strong> Feature Store and capstone</li>
       </ul>
     </div>
   </div>
   <p style="font-size:0.85em;margin-top:12px;"><code>Open modules/ascent02/local/ex_1.py</code></p>
   <aside class="notes">
-    Time: ~2 min. "Open your exercise files. Each exercise builds on the concepts we covered. Exercise 3 is especially important — you will identify and fix data leakage in a realistic scenario."
+    Time: ~2 min. "Open your exercise files. Each exercise builds on the concepts we covered. Exercises 7 and 8 are especially important — you will build features only from data that existed at the time."
   </aside>
 </section>
 
@@ -3501,7 +3501,7 @@ df = loader.load("ascent02", "hdbprices.csv")</code></pre>
     </ul>
   </div>
   <aside class="notes">
-    Time: ~2 min. "If you followed the mathematical derivations, these are the key results. Each formula we derived has a direct implementation in Kailash."
+    Time: ~2 min. "If you followed the mathematical derivations, these are the key results. You will use several of them in the exercises, written out in Python."
   </aside>
 </section>
 
@@ -3516,7 +3516,7 @@ df = loader.load("ascent02", "hdbprices.csv")</code></pre>
       <li>Always-valid p-values (mSPRT) solve the peeking problem with mixture sequential probability ratio tests.</li>
       <li>Stability selection provides finite-sample false positive control over any base selector.</li>
       <li>Doubly robust estimation is consistent if EITHER the propensity or outcome model is correct.</li>
-      <li>James-Stein shrinkage is the admissible target encoding estimator for 3+ categories (Stein's paradox).</li>
+      <li>James-Stein shrinkage beats separate category means in total squared error for 3+ categories (Stein's paradox).</li>
     </ul>
   </div>
   <aside class="notes">

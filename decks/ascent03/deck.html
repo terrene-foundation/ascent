@@ -99,7 +99,7 @@
   <h1>Module 3</h1>
   <h2 style="border: none;">Supervised ML: Theory to Production</h2>
   <p class="subtitle">ASCENT — ML Engineering from Foundations to Mastery &mdash; Terrene Open Academy</p>
-  <p class="provocation">"They were RIGHT but still lost half a billion dollars."</p>
+  <p class="provocation">"They were RIGHT but still lost $881 million."</p>
   <div class="slide-footer">
     <span>ASCENT Module 3</span>
     <span>Terrene Foundation</span>
@@ -197,9 +197,9 @@
     <h2>Opening Case: Zillow iBuyer</h2>
     <span class="marker marker-foundations">Foundations</span>
     <div class="case-stat">$881 million</div>
-    <div class="case-caption">Inventory write-down, Q3 2021</div>
+    <div class="case-caption">Loss of the home-buying business, 2021</div>
     <p style="margin-top:24px;">Zillow's Zestimate algorithm predicted home prices with impressive accuracy. They trusted it enough to buy 27,000 homes sight-unseen.</p>
-    <p><strong>The model was accurate. The business lost half a billion dollars.</strong></p>
+    <p><strong>The model was accurate. The business still lost $881 million.</strong></p>
     <aside class="notes">Let the number sink in. $881 million. Ask: "How is that possible? If the model was accurate, why did they lose money?" Collect answers — they will be incomplete. That is the point. We will answer this fully by the end of today.</aside>
   </section>
 
@@ -234,7 +234,7 @@
       <strong>Accuracy alone is not enough.</strong> A production ML system needs calibrated uncertainty, drift detection, governance gates, and a model lifecycle &mdash; not just a good loss function.
     </div>
     <p>Today we learn <em>all</em> of these pieces: from the math of why models fail, to the engineering of how they survive production.</p>
-    <p style="color:#64748B; font-size:0.8em;">Source: Zillow Q3 2021 earnings, SEC 10-Q filing. 2,000 employees laid off. iBuyer division shut down entirely.</p>
+    <p style="color:#64748B; font-size:0.8em;">Source: Zillow annual results for 2021. 2,000 employees laid off. iBuyer division shut down entirely.</p>
     <aside class="notes">Transition: "So let us build this properly. We start from first principles — what is prediction?" Move to Section A.</aside>
   </section>
 </section>
@@ -601,7 +601,7 @@
   <div class="callout callout-theory">
     <strong>Zou &amp; Hastie (2005):</strong> ElasticNet has the "grouping effect" &mdash; strongly correlated predictors tend to be in or out together, unlike Lasso which picks one arbitrarily.
   </div>
-  <aside class="notes">Practical advice: when in doubt between Ridge and Lasso, use ElasticNet with alpha=0.5 as a starting point. Let cross-validation find the optimal alpha.</aside>
+  <aside class="notes">Practical advice: when in doubt between Ridge and Lasso, use ElasticNet with alpha=0.5 as a starting point. In scikit-learn, this mix is called l1_ratio, and its alpha is the penalty strength. Let cross-validation find the optimal alpha.</aside>
 </section>
 
 <!-- SLIDE 26 -->
@@ -617,7 +617,7 @@
     <tbody>
       <tr><td>L2 (Ridge)</td><td><span class="katex-inline">w_j \sim \mathcal{N}(0, \tau^2)</span> &mdash; Gaussian</td><td>Shrink, none eliminated</td></tr>
       <tr><td>L1 (Lasso)</td><td><span class="katex-inline">w_j \sim \text{Laplace}(0, b)</span> &mdash; sharp peak at 0</td><td>Shrink, many driven to exactly 0</td></tr>
-      <tr><td>ElasticNet</td><td>Mixture of Gaussian + Laplace</td><td>Grouped sparsity</td></tr>
+      <tr><td>ElasticNet</td><td>Product of Gaussian and Laplace</td><td>Grouped sparsity</td></tr>
     </tbody>
   </table>
   <div class="callout callout-theory">
@@ -638,18 +638,18 @@
       <div><code>TrainingPipeline</code> + <code>HyperparameterSearch</code></div>
     </div>
   </div>
-  <pre><code class="language-python">from kailash_ml import TrainingPipeline, ModelSpec
+  <pre><code class="language-python">from kailash_ml.engines.training_pipeline import (
+    TrainingPipeline, ModelSpec, EvalSpec)
 
-pipeline = TrainingPipeline()
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
 spec = ModelSpec(
-    algorithm="ridge_regression",
-    params={"alpha": 1.0},        # lambda = regularisation strength
-    eval_metric="rmse",
-    cv_folds=5                    # cross-validation controls overfitting
+    model_class="sklearn.linear_model.Ridge",
+    hyperparameters={"alpha": 1.0},  # lambda = regularisation strength
 )
-result = await pipeline.train(df, spec)</code></pre>
-  <p style="font-size:0.82em;">The engine handles train/val/test splits, cross-validation, and metric computation. You declare <em>what</em> you want; Kailash handles <em>how</em>.</p>
-  <aside class="notes">First Kailash bridge. Show how the concepts we just learned (regularisation strength, cross-validation, metrics) map directly to TrainingPipeline parameters. This is not magic — it is the math we just derived, automated.</aside>
+result = await pipeline.train(
+    df, schema, spec, EvalSpec(metrics=["rmse", "r2"]), "hdb_ridge")</code></pre>
+  <p style="font-size:0.82em;">The engine splits the data into training and test rows, trains, computes the metrics and registers the model. You declare <em>what</em> you want; Kailash handles <em>how</em>.</p>
+  <aside class="notes">First Kailash bridge. Show how the concepts we just learned (regularisation strength, metrics) map directly to ModelSpec and EvalSpec. The target is the one column of df that is not in the schema. This is not magic — it is the math we just derived, automated.</aside>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -1037,27 +1037,25 @@ result = await pipeline.train(df, spec)</code></pre>
       <div><code>TrainingPipeline</code> with <code>ModelSpec</code></div>
     </div>
   </div>
-  <pre><code class="language-python">from kailash_ml import TrainingPipeline, ModelSpec, EvalSpec
-
-pipeline = TrainingPipeline()
-
+  <pre><code class="language-python"># pipeline, schema, ModelSpec and EvalSpec as before
 # Ridge regression
-ridge_spec = ModelSpec(algorithm="ridge", params={"alpha": 1.0})
-
+ridge_spec = ModelSpec(
+    model_class="sklearn.linear_model.Ridge",
+    hyperparameters={"alpha": 1.0},
+)
 # Logistic with L1 (feature selection)
 logistic_spec = ModelSpec(
-    algorithm="logistic_regression",
-    params={"penalty": "l1", "C": 0.1, "solver": "saga"}
+    model_class="sklearn.linear_model.LogisticRegression",
+    hyperparameters={"l1_ratio": 1.0, "C": 0.1, "solver": "saga"},
 )
-
 # ElasticNet
 elastic_spec = ModelSpec(
-    algorithm="elastic_net",
-    params={"alpha": 0.5, "l1_ratio": 0.5}
+    model_class="sklearn.linear_model.ElasticNet",
+    hyperparameters={"alpha": 0.5, "l1_ratio": 0.5},
 )
-
-result = await pipeline.train(df, ridge_spec, eval=EvalSpec(metrics=["rmse", "r2"]))</code></pre>
-  <aside class="notes">Show the mapping: every linear model we discussed is a one-line change in ModelSpec. The engine handles everything else — cross-validation, metric computation, coefficient extraction.</aside>
+result = await pipeline.train(
+    df, schema, ridge_spec, EvalSpec(metrics=["rmse", "r2"]), "hdb_linear")</code></pre>
+  <aside class="notes">Show the mapping: to change the linear model, change model_class and hyperparameters in ModelSpec. The names are the scikit-learn class names. The engine splits the data and computes the metrics.</aside>
 </section>
 
 
@@ -1373,7 +1371,7 @@ result = await pipeline.train(df, ridge_spec, eval=EvalSpec(metrics=["rmse", "r2
     <li><strong>Parallel split finding</strong> &mdash; fast even on large datasets</li>
   </ul>
   <div class="callout callout-kailash">
-    Kailash's <code>TrainingPipeline</code> supports XGBoost as <code>ModelSpec(algorithm="xgboost")</code> with full hyperparameter access.
+    Kailash's <code>TrainingPipeline</code> supports XGBoost as <code>ModelSpec(model_class="xgboost.XGBClassifier")</code> with full hyperparameter access.
   </div>
   <aside class="notes">XGBoost was a paradigm shift. Before XGBoost, gradient boosting was slow and finicky. XGBoost made it fast, regularised, and practical. It is still one of the best choices for structured/tabular data.</aside>
 </section>
@@ -1624,20 +1622,21 @@ result = await pipeline.train(df, ridge_spec, eval=EvalSpec(metrics=["rmse", "r2
       <div><code>TrainingPipeline</code> + <code>EnsembleEngine</code></div>
     </div>
   </div>
-  <pre><code class="language-python">from kailash_ml import TrainingPipeline, ModelSpec, EvalSpec
-
-pipeline = TrainingPipeline()
-
+  <pre><code class="language-python"># pipeline, schema, ModelSpec and EvalSpec as before
 specs = [
-    ModelSpec(algorithm="random_forest", params={"n_estimators": 500}),
-    ModelSpec(algorithm="xgboost", params={"learning_rate": 0.1, "max_depth": 6}),
-    ModelSpec(algorithm="lightgbm", params={"num_leaves": 31, "learning_rate": 0.1}),
-    ModelSpec(algorithm="catboost", params={"iterations": 500, "depth": 6}),
+    ModelSpec("sklearn.ensemble.RandomForestClassifier", {"n_estimators": 500}),
+    ModelSpec("xgboost.XGBClassifier", {"learning_rate": 0.1, "max_depth": 6}),
+    ModelSpec("lightgbm.LGBMClassifier", {"num_leaves": 31, "learning_rate": 0.1}),
+    ModelSpec("catboost.CatBoostClassifier", {"iterations": 500, "depth": 6}),
 ]
+evaluate = EvalSpec(metrics=["auc", "f1"])
 
-results = [await pipeline.train(df, spec, eval=EvalSpec(metrics=["auc", "f1"])) for spec in specs]
+results = [
+    await pipeline.train(df, schema, spec, evaluate, "credit_trees")
+    for spec in specs
+]
 best = max(results, key=lambda r: r.metrics["auc"])</code></pre>
-  <aside class="notes">Show how all four algorithms are one-line changes in ModelSpec. The engine handles everything: train/val split, early stopping, metric computation. Students just declare which algorithm and what metrics.</aside>
+  <aside class="notes">Show how all four algorithms are one-line changes in ModelSpec. The engine splits the data, trains and computes the metrics. It does not do early stopping. Students just declare which model class and what metrics.</aside>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -1682,7 +1681,7 @@ best = max(results, key=lambda r: r.metrics["auc"])</code></pre>
   <span class="marker marker-theory">Theory</span>
   <p>In high dimensions, <strong>all points become equidistant</strong>. KNN fails because "nearest" loses meaning.</p>
   <div class="callout callout-theory">
-    <strong>Quantified:</strong> In <span class="katex-inline">d</span> dimensions, to maintain the same local density, you need <span class="katex-inline">n \propto k^d</span> samples. With 100 features and k=5, you need approximately <span class="katex-inline">5^{100}</span> samples &mdash; more than atoms in the universe.
+    <strong>Quantified:</strong> In <span class="katex-inline">d</span> dimensions, to maintain the same local density, you need <span class="katex-inline">n \propto k^d</span> samples. With 100 features and k=5, you need approximately <span class="katex-inline">5^{100}</span> samples &mdash; about 8 &times; 10<sup>69</sup>, far more than any dataset has.
   </div>
   <p><strong>Practical impact:</strong> KNN works well for &lt;20 features. Above that, use dimensionality reduction first (PCA, UMAP) or switch to tree-based models which are curse-resistant.</p>
   <aside class="notes">The curse of dimensionality is the fundamental reason KNN is rarely used in production ML. It is a great teaching tool and useful for low-dimensional problems, but breaks down in high dimensions. Trees handle high dimensions naturally because they split on one feature at a time.</aside>
@@ -1862,7 +1861,7 @@ best = max(results, key=lambda r: r.metrics["auc"])</code></pre>
   </div>
   <p style="font-size:0.85em;"><span class="katex-inline">\mathbf{K}</span> = kernel matrix between training points. <span class="katex-inline">\mathbf{k}_*</span> = kernel between test and training points. The predictive variance <span class="katex-inline">\sigma_*^2</span> is <strong>large where training data is sparse</strong> and small where it is dense.</p>
   <div class="callout callout-advanced">
-    <strong>Connection to neural networks:</strong> An infinitely wide neural network with random weights is equivalent to a GP with a specific kernel (Neal, 1996). This is the Neural Tangent Kernel regime.
+    <strong>Connection to neural networks:</strong> An infinitely wide neural network with random weights is equivalent to a GP with a specific kernel (Neal, 1996). The Neural Tangent Kernel (2018) describes how such wide networks train.
   </div>
   <aside class="notes">The GP posterior gives you both a prediction (mean) and uncertainty (variance). The uncertainty is not a scalar — it varies across the input space. Near training points, uncertainty is low. Far from training data, uncertainty is high. This is exactly what we want.</aside>
 </section>
@@ -1887,7 +1886,7 @@ best = max(results, key=lambda r: r.metrics["auc"])</code></pre>
     </tbody>
   </table>
   <div class="callout callout-kailash">
-    Kailash's <code>HyperparameterSearch</code> supports Bayesian optimisation: <code>SearchConfig(strategy="bayesian")</code>.
+    Kailash's <code>HyperparameterSearch</code> supports Bayesian optimisation: <code>SearchConfig(strategy="bayesian")</code> (it uses Optuna, whose default surrogate is TPE, not a GP).
   </div>
   <aside class="notes">Bayesian optimisation is dramatically more efficient than grid or random search. It typically finds near-optimal hyperparameters in 20-50 evaluations vs thousands for grid search. The GP surrogate learns which regions of hyperparameter space are promising.</aside>
 </section>
@@ -1904,25 +1903,22 @@ best = max(results, key=lambda r: r.metrics["auc"])</code></pre>
       <div><code>TrainingPipeline</code> + <code>HyperparameterSearch</code></div>
     </div>
   </div>
-  <pre><code class="language-python">from kailash_ml import HyperparameterSearch, SearchConfig, SearchSpace
+  <pre><code class="language-python">from kailash_ml import HyperparameterSearch
+from kailash_ml.engines.hyperparameter_search import (
+    ParamDistribution, SearchConfig, SearchSpace)
 
-search = HyperparameterSearch()
-config = SearchConfig(
-    strategy="bayesian",      # GP-based Bayesian optimisation
-    n_trials=50,
-    scoring="f1_weighted",
-    cv_folds=5
-)
-space = SearchSpace(
-    algorithm="svm",
-    params={
-        "C": {"type": "log_uniform", "low": 0.01, "high": 100},
-        "kernel": {"type": "categorical", "choices": ["rbf", "poly"]},
-        "gamma": {"type": "log_uniform", "low": 1e-4, "high": 1.0}
-    }
-)
-result = await search.run(df, space, config)</code></pre>
-  <aside class="notes">Show how Bayesian optimisation maps directly to HyperparameterSearch with strategy="bayesian". The engine handles the GP surrogate, acquisition function, and iteration — you just declare the search space.</aside>
+search = HyperparameterSearch(pipeline)   # a TrainingPipeline
+config = SearchConfig(strategy="bayesian", n_trials=50,
+                      metric_to_optimize="f1", direction="maximize")
+space = SearchSpace([
+    ParamDistribution("C", "log_uniform", low=0.01, high=100),
+    ParamDistribution("kernel", "categorical", choices=["rbf", "poly"]),
+    ParamDistribution("gamma", "log_uniform", low=1e-4, high=1.0),
+])
+svm = ModelSpec(model_class="sklearn.svm.SVC")
+result = await search.search(
+    df, schema, svm, space, config, EvalSpec(metrics=["f1"]), "svm_search")</code></pre>
+  <aside class="notes">Show how Bayesian optimisation maps directly to HyperparameterSearch with strategy="bayesian". The engine uses Optuna, which chooses the next values from the earlier results. Its default method is TPE, not a Gaussian Process, but the idea is the same — you just declare the search space.</aside>
 </section>
 
 
@@ -2182,7 +2178,7 @@ result = await search.run(df, space, config)</code></pre>
     </ul>
     This gives an unbiased estimate of the generalisation error of the model selection process.
   </div>
-  <p style="font-size:0.85em;">Computationally expensive (5 &times; 5 = 25 training runs), but necessary when you want to report honest performance.</p>
+  <p style="font-size:0.85em;">Computationally expensive (5 &times; 5 = 25 training runs for each hyperparameter setting), but necessary when you want to report honest performance.</p>
   <aside class="notes">Nested CV is the gold standard for model evaluation. Without it, your reported performance is optimistically biased because the outer evaluation has seen the data used for hyperparameter selection. In papers, always use nested CV.</aside>
 </section>
 
@@ -2237,21 +2233,21 @@ result = await search.run(df, space, config)</code></pre>
       <div><code>EvalSpec</code> + <code>ModelVisualizer</code></div>
     </div>
   </div>
-  <pre><code class="language-python">from kailash_ml import TrainingPipeline, EvalSpec, ModelVisualizer
-
-eval_spec = EvalSpec(
-    metrics=["accuracy", "f1_weighted", "auc", "mcc", "log_loss"],
-    cv_folds=5,
-    cv_strategy="stratified",     # stratified K-fold
-    calibration=True              # compute calibration metrics too
+  <pre><code class="language-python">eval_spec = EvalSpec(
+    metrics=["accuracy", "f1", "auc"],
+    split_strategy="stratified_kfold",   # keeps class shares
+    n_splits=5,                           # scores the first fold only
 )
-result = await pipeline.train(df, spec, eval=eval_spec)
+result = await pipeline.train(df, schema, spec, eval_spec, "credit_model")
+
+# For a mean over all folds, use scikit-learn
+scores = cross_val_score(model, X_train, y_train, cv=5, scoring="roc_auc")
 
 viz = ModelVisualizer()
-await viz.confusion_matrix(result)
-await viz.roc_curve(result)
-await viz.precision_recall_curve(result)</code></pre>
-  <aside class="notes">EvalSpec declares what to measure. ModelVisualizer creates the plots. Show how every metric and CV variant we discussed is a parameter in EvalSpec.</aside>
+viz.confusion_matrix(y_test, y_pred)
+viz.roc_curve(y_test, y_proba)
+viz.precision_recall_curve(y_test, y_proba)</code></pre>
+  <aside class="notes">EvalSpec declares what to measure. ModelVisualizer creates the plots. In this version, k-fold in EvalSpec scores only the first fold, so use scikit-learn for full cross-validation. MCC, PR-AUC, log loss and Brier score also come from scikit-learn, as in Exercise 3.</aside>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -2479,7 +2475,7 @@ await viz.precision_recall_curve(result)</code></pre>
   <ul style="font-size:0.85em;">
     <li>Learns only 2 parameters (a, b) &mdash; fast and stable</li>
     <li>Assumes the calibration function is sigmoid-shaped</li>
-    <li>Works best when the miscalibration is monotonic</li>
+    <li>Works best when the reliability curve is S-shaped</li>
     <li><strong>Must be fit on a held-out calibration set</strong> (not training data!)</li>
   </ul>
   <aside class="notes">Platt scaling is the most common calibration method. It is simple and effective. The key constraint: you need a separate calibration set — do NOT calibrate on training data, as that would overfit the calibration.</aside>
@@ -2492,11 +2488,11 @@ await viz.precision_recall_curve(result)</code></pre>
   <p>A non-parametric calibration method: fit a <strong>monotonically increasing</strong> step function.</p>
   <ul>
     <li>More flexible than Platt scaling &mdash; does not assume sigmoid shape</li>
-    <li>Can correct non-monotonic miscalibration</li>
+    <li>Can correct any monotonic distortion, not only an S-shape</li>
     <li>Needs more data (risk of overfitting with &lt;1,000 calibration samples)</li>
   </ul>
   <div class="callout callout-theory">
-    <strong>When to use which:</strong> Platt scaling with &lt;1,000 calibration samples or when sigmoid assumption holds. Isotonic regression with &gt;1,000 calibration samples or when miscalibration is non-monotonic.
+    <strong>When to use which:</strong> Platt scaling with &lt;1,000 calibration samples or when sigmoid assumption holds. Isotonic regression with &gt;1,000 calibration samples or when the distortion is not S-shaped.
   </div>
   <aside class="notes">Isotonic regression is more flexible but more data-hungry. In practice, try both and check the reliability diagram. With enough data, isotonic regression usually wins.</aside>
 </section>
@@ -2551,7 +2547,7 @@ await viz.precision_recall_curve(result)</code></pre>
     </div>
   </div>
   <div class="callout callout-theory">
-    <strong>Proof that accuracy is not proper:</strong> For a fair coin (p=0.5), predicting p=0.99 gives the same accuracy as p=0.5 (both predict "heads"). But the Brier score is 0.25 for p=0.5 and 0.2501 for p=0.99. Accuracy cannot distinguish them.
+    <strong>Proof that accuracy is not proper:</strong> For a fair coin (p=0.5), predicting p=0.99 gives the same accuracy as p=0.5 (both predict "heads"). But the Brier score is 0.25 for p=0.5 and 0.49 for p=0.99. Accuracy cannot distinguish them.
   </div>
   <aside class="notes">This is a subtle but important point. If you optimise accuracy, the model has no incentive to output well-calibrated probabilities. If you optimise log loss or Brier score (both proper), the model IS incentivised to be calibrated. This is why cross-entropy loss naturally produces better-calibrated models than hinge loss.</aside>
 </section>
@@ -2579,7 +2575,7 @@ await viz.precision_recall_curve(result)</code></pre>
   <h2>Conformal Prediction &mdash; Recent Advances</h2>
   <span class="marker marker-advanced">Advanced</span>
   <ul>
-    <li><strong>Adaptive Conformal Inference (ACI):</strong> Adjusts coverage online as data distribution changes — no exchangeability needed (2025)</li>
+    <li><strong>Adaptive Conformal Inference (ACI):</strong> Adjusts coverage online as data distribution changes — no exchangeability needed (2021)</li>
     <li><strong>Tail-Aware Conformal Prediction (TACP):</strong> Addresses under-coverage of rare classes in long-tailed distributions (AAAI 2026)</li>
     <li><strong>Density-Sorted Prediction Sets (DSPS):</strong> Non-convex prediction regions for multi-target regression using normalising flows (2025)</li>
     <li><strong>Rank-based conformal:</strong> Coverage for classifiers that rank labels correctly even when poorly calibrated (2026)</li>
@@ -2616,7 +2612,7 @@ await viz.precision_recall_curve(result)</code></pre>
     <div class="theory-to-engine">
       <div>Platt scaling, isotonic regression, ECE, reliability diagram</div>
       <div class="arrow">&rarr;</div>
-      <div><code>EvalSpec(calibration=True)</code> + <code>ModelVisualizer</code></div>
+      <div><code>TrainingPipeline.calibrate()</code> + <code>ModelVisualizer</code></div>
     </div>
   </div>
   <pre><code class="language-python">from kailash_ml import ModelVisualizer
@@ -2624,18 +2620,18 @@ await viz.precision_recall_curve(result)</code></pre>
 viz = ModelVisualizer()
 
 # Reliability diagram
-await viz.calibration_curve(result, n_bins=10, strategy="uniform")
+viz.calibration_curve(y_test, y_proba, n_bins=10)
 
-# After seeing poor calibration:
-calibrated_result = await pipeline.calibrate(
-    result,
-    method="isotonic",           # or "platt" or "temperature"
-    calibration_fraction=0.15    # hold out 15% for calibration
+# After seeing poor calibration: use rows the model has not seen
+calibrated = await pipeline.calibrate(
+    model,
+    X_cal,                   # polars DataFrame
+    y_cal,                   # polars Series
+    method="isotonic",       # or "sigmoid" (Platt scaling)
 )
-
 # Verify improvement
-await viz.calibration_curve(calibrated_result)</code></pre>
-  <aside class="notes">Show the workflow: train, visualise calibration, calibrate, re-visualise. The pipeline handles the calibration set split automatically. Students should always check calibration before deploying a model.</aside>
+viz.calibration_curve(y_test, calibrated.predict_proba(X_test)[:, 1])</code></pre>
+  <aside class="notes">Show the workflow: train, visualise calibration, calibrate, re-visualise. You must hold out the calibration rows yourself: the pipeline does not split them for you. Students should always check calibration before deploying a model.</aside>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -2685,7 +2681,7 @@ await viz.calibration_curve(calibrated_result)</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <p>SHAP answers: <strong>"How much did each feature contribute to this specific prediction?"</strong></p>
   <div class="callout callout-foundations">
-    <strong>Analogy:</strong> Three friends start a business. The business earns $100. How much did each person contribute? If A and B together earn $80 but A alone earns $30, then A's contribution is somewhere between $30 and ($80-$50)=$30. Shapley values compute the fair allocation by averaging over all possible orderings.
+    <strong>Analogy:</strong> Three friends start a business. The business earns $100. How much did each person contribute? If A and B together earn $80, A alone earns $30 and B alone earns $40, then A's contribution is somewhere between $30 and ($80-$40)=$40. Shapley values compute the fair allocation by averaging over all possible orderings.
   </div>
   <p>For ML: the "friends" are features, and the "earnings" are the prediction minus the average prediction.</p>
   <aside class="notes">SHAP is the single most important explainability method. It has a rigorous mathematical foundation (game theory) and produces both local (per-prediction) and global (per-model) explanations. Take time on this section.</aside>
@@ -2874,27 +2870,27 @@ await viz.calibration_curve(calibrated_result)</code></pre>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Engine</h3>
     <div class="theory-to-engine">
-      <div>SHAP, permutation importance, PDP, calibration curves</div>
+      <div>SHAP, feature importance, PDP</div>
       <div class="arrow">&rarr;</div>
-      <div><code>ModelVisualizer</code></div>
+      <div><code>ModelExplainer</code> + <code>ModelVisualizer</code></div>
     </div>
   </div>
-  <pre><code class="language-python">from kailash_ml import ModelVisualizer
+  <pre><code class="language-python">from kailash_ml import ModelExplainer, ModelVisualizer
 
+# SHAP values (Exercise 4 calls the shap library directly)
+explainer = ModelExplainer(model, X_train)   # X: polars DataFrame
+explainer.explain_global(max_display=10)
+explainer.explain_local(X_test, index=42)    # one observation
+explainer.to_plotly("beeswarm")              # summary plot
+explainer.to_plotly("dependence", feature="floor_area_sqm")
+
+# Built-in importance of the model
 viz = ModelVisualizer()
+viz.feature_importance(model, feature_names)
 
-# SHAP values
-await viz.shap_summary(result)          # Beeswarm summary plot
-await viz.shap_force(result, idx=42)    # Force plot for observation 42
-await viz.shap_waterfall(result, idx=42) # Waterfall plot
-await viz.shap_dependence(result, feature="floor_area_sqm")
-
-# Feature importance
-await viz.feature_importance(result, method="permutation")
-
-# Partial dependence
-await viz.partial_dependence(result, features=["floor_area_sqm", "storey_range"])</code></pre>
-  <aside class="notes">ModelVisualizer wraps all the explainability methods. One engine, multiple methods. Students declare what they want to see, and the engine computes the correct SHAP variant, importance method, or dependence plot.</aside>
+# Partial dependence, ICE and ALE plots:
+# not in the Kailash engines of this version</code></pre>
+  <aside class="notes">ModelExplainer computes SHAP values and draws summary, beeswarm and dependence plots. ModelVisualizer shows the importance values stored in the model. PDP, ICE, ALE and permutation importance are not in the Kailash engines of this version: use scikit-learn for PDP, ICE and permutation importance.</aside>
 </section>
 
 
@@ -2941,16 +2937,16 @@ await viz.partial_dependence(result, features=["floor_area_sqm", "storey_range"]
     <thead><tr><th>Component</th><th>What to Version</th><th>How</th></tr></thead>
     <tbody>
       <tr><td>Code</td><td>Training scripts, feature transforms</td><td>Git</td></tr>
-      <tr><td>Data</td><td>Training dataset version, schema</td><td>DataFlow versioning, checksums</td></tr>
+      <tr><td>Data</td><td>Training dataset version, schema</td><td>FeatureStore schema version, checksums</td></tr>
       <tr><td>Environment</td><td>Python version, package versions</td><td><code>pyproject.toml</code> / <code>uv.lock</code></td></tr>
-      <tr><td>Config</td><td>Hyperparameters, random seed</td><td>ModelSpec stored with result</td></tr>
-      <tr><td>Result</td><td>Metrics, model artifacts, SHAP values</td><td>ModelRegistry + DataFlow</td></tr>
+      <tr><td>Config</td><td>Hyperparameters, random seed</td><td><code>ExperimentTracker</code> parameters</td></tr>
+      <tr><td>Result</td><td>Metrics, model artifacts, SHAP values</td><td>ModelRegistry + ExperimentTracker</td></tr>
     </tbody>
   </table>
   <div class="callout callout-kailash">
-    <strong>Kailash handles this:</strong> <code>ExperimentTracker</code> (M2) logs config + metrics. <code>ModelRegistry</code> (M3) versions model artifacts. <code>DataFlow</code> persists everything.
+    <strong>Kailash helps with this:</strong> <code>ExperimentTracker</code> (M2) saves the config + metrics you log. <code>ModelRegistry</code> (M3) versions model artifacts. <code>DataFlow</code> stores your own result tables.
   </div>
-  <aside class="notes">Reproducibility is non-negotiable. If you cannot reproduce a result, you cannot debug it, improve it, or trust it. The Kailash engines make reproducibility automatic — you do not need to remember to log things.</aside>
+  <aside class="notes">Reproducibility is non-negotiable. If you cannot reproduce a result, you cannot debug it, improve it, or trust it. The Kailash engines give each piece a place, but you must still log it: the code version, the data and the seed are not recorded for you.</aside>
 </section>
 
 <!-- SLIDE 141 -->
@@ -3085,9 +3081,9 @@ await viz.partial_dependence(result, features=["floor_area_sqm", "storey_range"]
         <tr><td><code>HyperparameterSearch</code></td><td>Tune hyperparameters</td><td>Grid, random, Bayesian opt</td></tr>
         <tr><td><code>ModelRegistry</code></td><td>Version + lifecycle models</td><td>Model lifecycle, governance</td></tr>
         <tr><td><code>EnsembleEngine</code></td><td>Combine models</td><td>Bagging, stacking, blending</td></tr>
-        <tr><td><code>ModelVisualizer</code></td><td>SHAP, PDP, calibration</td><td>Explainability, calibration</td></tr>
+        <tr><td><code>ModelVisualizer</code></td><td>Importance, ROC, calibration plots</td><td>Evaluation, calibration</td></tr>
         <tr><td><code>WorkflowBuilder</code></td><td>Connect pipeline steps</td><td>Production pipeline</td></tr>
-        <tr><td><code>DataFlow</code></td><td>Persist everything</td><td>Reproducibility</td></tr>
+        <tr><td><code>DataFlow</code></td><td>Store your own tables</td><td>Reproducibility</td></tr>
       </tbody>
     </table>
   </div>
@@ -3098,104 +3094,93 @@ await viz.partial_dependence(result, features=["floor_area_sqm", "storey_range"]
 <section>
   <h2>TrainingPipeline &mdash; Full API</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash_ml import TrainingPipeline, ModelSpec, EvalSpec
+  <pre><code class="language-python">from kailash_ml.engines.training_pipeline import (
+    TrainingPipeline, ModelSpec, EvalSpec)
 
-pipeline = TrainingPipeline()
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
 
 spec = ModelSpec(
-    algorithm="lightgbm",             # any supported algorithm
-    params={                          # algorithm-specific hyperparams
+    model_class="lightgbm.LGBMRegressor",   # full Python class name
+    hyperparameters={                       # passed to that class
         "num_leaves": 31,
         "learning_rate": 0.05,
         "n_estimators": 500,
         "subsample": 0.8,
         "colsample_bytree": 0.8,
     },
-    target="resale_price",            # target column
-    features=["floor_area", "storey", "town", "flat_type"],
-    categorical_features=["town", "flat_type"],
+    framework="lightgbm",
 )
-
 eval_spec = EvalSpec(
-    metrics=["rmse", "mae", "r2", "mape"],
-    cv_folds=5,
-    cv_strategy="kfold",
-    early_stopping_rounds=50,         # stop if no improvement
-    calibration=True,
+    metrics=["rmse", "mae", "r2"],
+    split_strategy="holdout",
+    test_size=0.2,
+    min_threshold={"r2": 0.88},             # register only if reached
 )
-
-result = await pipeline.train(df, spec, eval=eval_spec)</code></pre>
-  <aside class="notes">Walk through each parameter. ModelSpec declares WHAT to train. EvalSpec declares HOW to evaluate. The engine handles everything else: splitting, training, early stopping, metric computation, calibration.</aside>
+# schema names the feature columns; the column left over is the target
+result = await pipeline.train(df, schema, spec, eval_spec, "hdb_price")
+result.metrics, result.registered</code></pre>
+  <aside class="notes">Walk through each parameter. ModelSpec declares WHAT to train. EvalSpec declares HOW to evaluate. The engine handles splitting, training, metric computation and registration. Early stopping is not included, and calibration is a separate call. min_threshold works for metrics where higher is better.</aside>
 </section>
 
 <!-- SLIDE 148 -->
 <section>
   <h2>HyperparameterSearch &mdash; Full API</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash_ml import HyperparameterSearch, SearchConfig, SearchSpace
-from kailash_ml import ParamDistribution
+  <pre><code class="language-python">from kailash_ml import HyperparameterSearch
+from kailash_ml.engines.hyperparameter_search import (
+    ParamDistribution, SearchConfig, SearchSpace)
 
-search = HyperparameterSearch()
+search = HyperparameterSearch(pipeline)
 
-space = SearchSpace(
-    algorithm="xgboost",
-    params={
-        "max_depth": ParamDistribution("int", low=3, high=10),
-        "learning_rate": ParamDistribution("log_uniform", low=0.01, high=0.3),
-        "n_estimators": ParamDistribution("int", low=100, high=1000),
-        "subsample": ParamDistribution("uniform", low=0.6, high=1.0),
-        "colsample_bytree": ParamDistribution("uniform", low=0.5, high=1.0),
-        "gamma": ParamDistribution("uniform", low=0, high=5),
-        "min_child_weight": ParamDistribution("int", low=1, high=10),
-    }
-)
-
+space = SearchSpace([
+    ParamDistribution("max_depth", "int_uniform", low=3, high=10),
+    ParamDistribution("learning_rate", "log_uniform", low=0.01, high=0.3),
+    ParamDistribution("n_estimators", "int_uniform", low=100, high=1000),
+    ParamDistribution("subsample", "uniform", low=0.6, high=1.0),
+    ParamDistribution("gamma", "uniform", low=0, high=5),
+])
 config = SearchConfig(
-    strategy="bayesian",       # "grid", "random", "bayesian", "hyperband"
+    strategy="bayesian",  # "grid", "random", "bayesian", "successive_halving"
     n_trials=100,
-    scoring="rmse",
-    cv_folds=5,
-    early_stopping_rounds=50,
-    n_jobs=-1,                 # parallel
+    metric_to_optimize="rmse",
+    direction="minimize",
 )
-
-best_result = await search.run(df, space, config)
-print(best_result.best_params)
-print(best_result.best_score)</code></pre>
-  <aside class="notes">HyperparameterSearch automates what we discussed in the Bayesian optimisation section. Students declare the search space (with proper distributions), the strategy, and the budget. The engine handles the GP surrogate, acquisition function, and parallelisation.</aside>
+best = await search.search(
+    df, schema, ModelSpec(model_class="xgboost.XGBRegressor"),
+    space, config, EvalSpec(metrics=["rmse"]), "hdb_xgb")
+print(best.best_params)
+print(best.best_metrics)</code></pre>
+  <aside class="notes">HyperparameterSearch automates what we discussed in the Bayesian optimisation section. Students declare the search space (with proper distributions), the strategy, and the budget. The engine asks Optuna for the next values, trains, and records each trial. Trials run one after another, and there is no Hyperband in this version.</aside>
 </section>
 
 <!-- SLIDE 149 -->
 <section>
   <h2>ModelRegistry &mdash; Full API</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash_ml import ModelRegistry, MetricSpec, ModelSignature
+  <pre><code class="language-python">import pickle
+from kailash_ml import ModelRegistry, ModelSignature
+from kailash_ml.types import MetricSpec
 
-registry = ModelRegistry()
+registry = ModelRegistry(conn)      # conn: an open ConnectionManager
 
-# Register a trained model
-model_id = await registry.register(
-    result,
-    name="hdb_price_predictor",
-    version="2.1.0",
-    stage="staging",                  # staging -> shadow -> production -> archived
-    metrics=MetricSpec(
-        primary="rmse",
-        thresholds={"rmse": 25000, "r2": 0.88},  # promotion gates
-    ),
+# Register a trained model: the version number is given for you
+version = await registry.register_model(
+    "hdb_price_predictor",
+    artifact=pickle.dumps(model),
+    metrics=[MetricSpec("rmse", 23400, higher_is_better=False),
+             MetricSpec("r2", 0.91)],
     signature=ModelSignature(
-        inputs={"floor_area": "float", "storey": "int", "town": "str"},
-        outputs={"resale_price": "float"},
+        input_schema=schema,
+        output_columns=["resale_price"], output_dtypes=["float64"],
+        model_type="regressor",
     ),
-    tags={"team": "pricing", "region": "singapore"},
-)
+)   # version.stage == "staging"
 
-# Promote after shadow testing
-await registry.promote(model_id, stage="production")
-
-# List all production models
-models = await registry.list(stage="production")</code></pre>
-  <aside class="notes">ModelRegistry implements the lifecycle we discussed. The MetricSpec sets promotion thresholds — a model cannot be promoted to production unless it meets minimum quality standards. ModelSignature declares the contract: what goes in, what comes out.</aside>
+# The registry does not check metrics: write your own gate
+if metrics["r2"] &gt;= 0.88:
+    await registry.promote_model(
+        "hdb_price_predictor", version.version, "shadow", reason="R2 ok")</code></pre>
+  <aside class="notes">ModelRegistry implements the lifecycle we discussed. MetricSpec records a score; it is not a promotion threshold. The registry checks that a stage change is allowed (staging to shadow, for example), but not the metrics, so your code must hold the gate. ModelSignature declares the contract: what goes in, what comes out.</aside>
 </section>
 
 <!-- SLIDE 150 -->
@@ -3219,20 +3204,19 @@ models = await registry.list(stage="production")</code></pre>
       <pre><code class="language-python">from kailash_ml import EnsembleEngine
 
 ensemble = EnsembleEngine()
+# df: only the feature columns + target
 
-# Stacking: LightGBM + XGBoost + RF
-# with logistic regression as meta-learner
-result = await ensemble.stack(
-    base_models=[lgbm_result, xgb_result, rf_result],
-    meta_learner="logistic_regression",
-    cv_folds=5,
+# Stacking, logistic regression on top
+stacked = ensemble.stack(
+    [lgbm, xgb, rf], df, "default",
+    fold=5,
 )
-
 # Blending: weighted average
-result = await ensemble.blend(
-    models=[lgbm_result, xgb_result],
+blended = ensemble.blend(
+    [lgbm, xgb], df, "default",
     weights=[0.6, 0.4],
-)</code></pre>
+)
+stacked.metrics, blended.metrics</code></pre>
     </div>
   </div>
   <aside class="notes">EnsembleEngine brings together everything we learned. Stacking is the most powerful: train diverse models, then let a meta-learner figure out how to combine them. Use logistic regression as the meta-learner to avoid overfitting the stacking layer.</aside>
@@ -3242,58 +3226,56 @@ result = await ensemble.blend(
 <section>
   <h2>WorkflowBuilder &mdash; Orchestrate the Pipeline</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash import WorkflowBuilder
+  <pre><code class="language-python">from kailash import WorkflowBuilder, LocalRuntime
 
-wf = (
-    WorkflowBuilder("hdb_training_pipeline")
-    .add_node("load_data", LoadDataNode(dataset="hdb_resale"))
-    .add_node("preprocess", PreprocessNode(pipeline=preprocess_config))
-    .add_node("feature_eng", FeatureEngineerNode(store=feature_store))
-    .add_node("train", TrainingNode(spec=model_spec, eval=eval_spec))
-    .add_node("explain", SHAPNode())
-    .add_node("register", RegisterNode(registry=registry, stage="staging"))
-    .add_node("quality_gate", ConditionalNode(
-        condition=lambda r: r.metrics["rmse"] < 25000,
-        on_true="register",
-        on_false="alert"
-    ))
-    .connect("load_data", "preprocess")
-    .connect("preprocess", "feature_eng")
-    .connect("feature_eng", "train")
-    .connect("train", "explain")
-    .connect("train", "quality_gate")
-    .connect("quality_gate", "register")
-    .build()
-)
+wf = WorkflowBuilder("hdb_training_pipeline")
 
-result = await wf.run()</code></pre>
-  <aside class="notes">WorkflowBuilder connects all the engines into a reproducible pipeline. The ConditionalNode is the governance gate — a model is only registered if it meets quality thresholds. This is the production pattern: data -> features -> train -> evaluate -> explain -> gate -> register.</aside>
+# Each PythonCodeNode runs a string of Python and returns "result"
+wf.add_node("PythonCodeNode", "load_data", {"code": LOAD_CODE})
+wf.add_node("PythonCodeNode", "train", {"code": TRAIN_CODE})
+wf.add_node("SwitchNode", "quality_gate", {
+    "condition_field": "rmse", "operator": "&lt;", "value": 25000,
+})
+wf.add_node("PythonCodeNode", "register", {"code": REGISTER_CODE})
+wf.add_node("PythonCodeNode", "alert", {"code": ALERT_CODE})
+
+# from node, its output, to node, its input
+wf.add_connection("load_data", "result", "train", "data")
+wf.add_connection("train", "result", "quality_gate", "input_data")
+wf.add_connection("quality_gate", "true_output", "register", "model")
+wf.add_connection("quality_gate", "false_output", "alert", "model")
+
+results, run_id = LocalRuntime().execute(wf.build())</code></pre>
+  <aside class="notes">WorkflowBuilder connects all the engines into a reproducible pipeline. The SwitchNode is the governance gate — a model is only registered if it meets quality thresholds. This is the production pattern: data -> features -> train -> evaluate -> explain -> gate -> register.</aside>
 </section>
 
 <!-- SLIDE 152 -->
 <section>
   <h2>DataFlow &mdash; The Persistence Layer</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash_dataflow import ConnectionManager
+  <pre><code class="language-python">from dataflow import DataFlow
 
-# Everything persists automatically through DataFlow
-cm = ConnectionManager()
-await cm.initialize()
+path = os.path.abspath("experiments.db")   # SQLite: full path
+db = DataFlow(f"sqlite:///{path}")
 
-# Models, metrics, SHAP values, feature schemas —
-# all stored with full provenance (who, when, what version)
+@db.model                      # one class = one table
+class ModelRun:
+    id: int
+    run_name: str
+    algorithm: str
+    rmse: float
 
-# Query historical experiments
-experiments = await cm.query(
-    "experiments",
-    filters={"algorithm": "lightgbm", "metric.rmse__lt": 25000},
-    order_by="-created_at",
-    limit=10
-)</code></pre>
+await db.initialize()
+await db.express.create("ModelRun", {
+    "run_name": "v1", "algorithm": "lightgbm", "rmse": 23400.0})
+
+# Query stored runs, best first
+runs = await db.express.list(
+    "ModelRun", {"algorithm": "lightgbm"}, order_by=["rmse"], limit=10)</code></pre>
   <div class="callout callout-kailash">
-    DataFlow is the backbone: every engine writes to it. <code>ExperimentTracker</code> logs experiments. <code>ModelRegistry</code> versions models. <code>FeatureStore</code> stores features. All queryable, all versioned, all auditable.
+    DataFlow stores <strong>your own</strong> tables. <code>ExperimentTracker</code>, <code>ModelRegistry</code> and <code>FeatureStore</code> keep their own tables through a <code>ConnectionManager</code>. They do not use DataFlow, but can share one database.
   </div>
-  <aside class="notes">DataFlow is the glue. Without persistence, your experiments are lost when you close the notebook. With DataFlow, everything is stored, versioned, and queryable. This is what makes the ML lifecycle manageable at scale.</aside>
+  <aside class="notes">Without persistence, your experiments are lost when you close the notebook. With DataFlow, the rows you create are stored and queryable. This is what makes the ML lifecycle manageable at scale.</aside>
 </section>
 
 <!-- SLIDE 153 -->
@@ -3303,19 +3285,19 @@ experiments = await cm.query(
   <table style="font-size:0.68em;">
     <thead><tr><th>Theory Concept</th><th>Kailash Engine</th><th>Key Method</th></tr></thead>
     <tbody>
-      <tr><td>Linear/tree/SVM/NB training</td><td><code>TrainingPipeline</code></td><td><code>train(df, spec, eval)</code></td></tr>
-      <tr><td>Cross-validation</td><td><code>EvalSpec</code></td><td><code>cv_folds, cv_strategy</code></td></tr>
-      <tr><td>Grid/random/Bayesian search</td><td><code>HyperparameterSearch</code></td><td><code>run(df, space, config)</code></td></tr>
-      <tr><td>Bagging/stacking/blending</td><td><code>EnsembleEngine</code></td><td><code>stack(), blend(), bag()</code></td></tr>
-      <tr><td>SHAP, PDP, calibration plots</td><td><code>ModelVisualizer</code></td><td><code>shap_summary(), calibration_curve()</code></td></tr>
-      <tr><td>Model lifecycle</td><td><code>ModelRegistry</code></td><td><code>register(), promote(), list()</code></td></tr>
-      <tr><td>Pipeline orchestration</td><td><code>WorkflowBuilder</code></td><td><code>add_node(), connect(), build()</code></td></tr>
-      <tr><td>Persistence + versioning</td><td><code>DataFlow</code></td><td><code>ConnectionManager</code></td></tr>
-      <tr><td>Calibration (Platt, isotonic)</td><td><code>TrainingPipeline</code></td><td><code>calibrate(result, method)</code></td></tr>
-      <tr><td>Feature importance (perm)</td><td><code>ModelVisualizer</code></td><td><code>feature_importance(method)</code></td></tr>
+      <tr><td>Linear/tree/SVM/NB training</td><td><code>TrainingPipeline</code></td><td><code>train(df, schema, spec, eval_spec, name)</code></td></tr>
+      <tr><td>Train/test split</td><td><code>EvalSpec</code></td><td><code>split_strategy, test_size</code></td></tr>
+      <tr><td>Grid/random/Bayesian search</td><td><code>HyperparameterSearch</code></td><td><code>search(df, schema, spec, space, config, ...)</code></td></tr>
+      <tr><td>Bagging/stacking/blending</td><td><code>EnsembleEngine</code></td><td><code>stack(), blend(), bag(), boost()</code></td></tr>
+      <tr><td>SHAP</td><td><code>ModelExplainer</code></td><td><code>explain_global(), explain_local(), to_plotly()</code></td></tr>
+      <tr><td>Model lifecycle</td><td><code>ModelRegistry</code></td><td><code>register_model(), promote_model(), list_models()</code></td></tr>
+      <tr><td>Pipeline orchestration</td><td><code>WorkflowBuilder</code></td><td><code>add_node(), add_connection(), build()</code></td></tr>
+      <tr><td>Persistence</td><td><code>DataFlow</code></td><td><code>@db.model, db.express</code></td></tr>
+      <tr><td>Calibration (Platt, isotonic)</td><td><code>TrainingPipeline</code></td><td><code>calibrate(model, X_cal, y_cal, method=...)</code></td></tr>
+      <tr><td>Importance, calibration plots</td><td><code>ModelVisualizer</code></td><td><code>feature_importance(), calibration_curve()</code></td></tr>
     </tbody>
   </table>
-  <aside class="notes">Reference slide. This is the cheat sheet students should keep. Every theory concept has a direct engine mapping. When they encounter a theory concept in the exercises, they know exactly which engine to use.</aside>
+  <aside class="notes">Reference slide. This is the cheat sheet students should keep. Most theory concepts have a direct engine mapping. When they encounter a theory concept in the exercises, they know exactly which engine to use.</aside>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -3471,16 +3453,16 @@ experiments = await cm.query(
   <table>
     <thead><tr><th>Exercise</th><th>Topic</th><th>Engine</th></tr></thead>
     <tbody>
-      <tr><td>ex_1</td><td>Linear models: Ridge, Lasso, ElasticNet on HDB prices</td><td>TrainingPipeline, ModelSpec</td></tr>
-      <tr><td>ex_2</td><td>Tree models: RF, XGBoost, LightGBM comparison</td><td>TrainingPipeline, EvalSpec</td></tr>
-      <tr><td>ex_3</td><td>Hyperparameter tuning with Bayesian optimisation</td><td>HyperparameterSearch</td></tr>
-      <tr><td>ex_4</td><td>Class imbalance: SMOTE, class weights, threshold moving</td><td>TrainingPipeline, ModelVisualizer</td></tr>
-      <tr><td>ex_5</td><td>SHAP explainability and model cards</td><td>ModelVisualizer</td></tr>
-      <tr><td>ex_6</td><td>Full pipeline: data to registered model</td><td>WorkflowBuilder, ModelRegistry</td></tr>
+      <tr><td>ex_1</td><td>Bias-variance and regularisation, on credit data</td><td>PreprocessingPipeline, ModelVisualizer</td></tr>
+      <tr><td>ex_2</td><td>Gradient boosting: XGBoost, LightGBM, CatBoost</td><td>ModelVisualizer</td></tr>
+      <tr><td>ex_3</td><td>Class imbalance and calibration</td><td>ModelVisualizer</td></tr>
+      <tr><td>ex_4</td><td>SHAP, LIME and fairness</td><td>ModelVisualizer (+ shap)</td></tr>
+      <tr><td>ex_5, ex_6</td><td>Workflow orchestration; saving results</td><td>WorkflowBuilder, DataFlow</td></tr>
+      <tr><td>ex_7, ex_8</td><td>Hyperparameter search; full production pipeline</td><td>HyperparameterSearch, ModelRegistry</td></tr>
     </tbody>
   </table>
   <p style="font-size:0.85em;">Open <code>modules/ascent03/local/ex_1.py</code> to begin.</p>
-  <aside class="notes">Lab setup. Walk through the exercises. Each one maps to a section of today's lecture. The final exercise (ex_6) brings everything together into a complete production pipeline.</aside>
+  <aside class="notes">Lab setup. Walk through the exercises. Each one maps to a section of today's lecture. The final exercise (ex_8) brings everything together into a complete production pipeline.</aside>
 </section>
 
 <!-- SLIDE 161 -->
@@ -3508,14 +3490,14 @@ experiments = await cm.query(
 <section>
   <h2>Revisiting Zillow &mdash; What We Now Know</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <p>At the start of this module, we asked: how can an accurate model lose $500 million?</p>
+  <p>At the start of this module, we asked: how can an accurate model lose $881 million?</p>
   <table>
     <thead><tr><th>Zillow's Gap</th><th>Today's Solution</th><th>Kailash Engine</th></tr></thead>
     <tbody>
-      <tr><td>Uncalibrated confidence</td><td>Platt scaling + conformal intervals</td><td><code>EvalSpec(calibration=True)</code></td></tr>
-      <tr><td>No feature understanding</td><td>SHAP + model cards</td><td><code>ModelVisualizer</code></td></tr>
+      <tr><td>Uncalibrated confidence</td><td>Platt scaling + conformal intervals</td><td><code>TrainingPipeline.calibrate()</code></td></tr>
+      <tr><td>No feature understanding</td><td>SHAP + model cards</td><td><code>ModelExplainer</code></td></tr>
       <tr><td>No drift detection</td><td>Monitoring + alerting (M4)</td><td><code>DriftMonitor</code></td></tr>
-      <tr><td>No governance gate</td><td>Quality gates + model lifecycle</td><td><code>ModelRegistry</code> + <code>ConditionalNode</code></td></tr>
+      <tr><td>No governance gate</td><td>Quality gates + model lifecycle</td><td><code>ModelRegistry</code> + <code>SwitchNode</code></td></tr>
       <tr><td>No reproducibility</td><td>Pipeline orchestration</td><td><code>WorkflowBuilder</code> + <code>DataFlow</code></td></tr>
     </tbody>
   </table>
@@ -3552,7 +3534,7 @@ experiments = await cm.query(
     <span>ASCENT Module 3</span>
     <span>Terrene Foundation</span>
   </div>
-  <aside class="notes">Thank students. Remind them to complete exercises ex_1 through ex_6 before the next session. Office hours available for questions. Next module covers unsupervised learning, NLP, and deep learning.</aside>
+  <aside class="notes">Thank students. Remind them to complete exercises ex_1 through ex_8 before the next session. Office hours available for questions. Next module covers unsupervised learning, NLP, and deep learning.</aside>
 </section>
 
 </div><!-- .slides -->

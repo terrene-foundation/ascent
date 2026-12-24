@@ -57,7 +57,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Walk through the 8 lessons briefly. Highlight that each lesson maps to a Kailash engine.
+- Walk through the 8 lessons briefly. Highlight the Kailash engine where a lesson uses one: ExperimentTracker for the experiments, FeatureStore for the features.
 - "Lessons 2.1-2.6 are statistics and experiments. Lessons 2.7-2.8 are feature engineering and the feature store."
   **Transition**: "Let me tell you the story that motivates everything we do today."
 
@@ -73,7 +73,7 @@ Total time: ~180 minutes (3 hours)
 - "One of the input features was 'discharge medication list' — information that only exists AFTER the outcome has already happened."
 - "The model was predicting the past, not the future."
 - If beginners look confused: "Imagine predicting whether a student will fail the exam, but one of your inputs is 'what grade they received.' That information does not exist at prediction time."
-- If experts look bored: "This is a textbook case of target leakage through temporal violation. We will formalise the point-in-time correctness rule and show how FeatureStore prevents it architecturally."
+- If experts look bored: "This is a textbook case of target leakage through temporal violation. We will formalise the point-in-time correctness rule and show how FeatureStore helps with it."
   **Transition**: "Let us see exactly what went wrong."
 
 ---
@@ -96,8 +96,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Left: what went wrong — no temporal validation, train/test split ignored time, high AUC masked the problem.
-- Right: what we will learn — point-in-time correctness (2.7), FeatureStore enforces it (2.8), experiment design catches it (2.3), causal thinking prevents it (2.6).
-- Kailash bridge: "Point-in-time correctness is built into the FeatureStore engine. You cannot accidentally leak future information."
+- Right: what we will learn — point-in-time correctness (2.7), FeatureStore reads features as of a date (2.8), sound experiment design (2.3), causal thinking (2.6).
+- Kailash bridge: "FeatureStore can return features as they were known on a given date: pass as_of. It cannot tell whether a stored value was computed from future data. That check is yours."
   **Transition**: "Let us build vocabulary before diving into the mathematics."
 
 **[PAUSE FOR QUESTIONS — 2 min]**
@@ -382,7 +382,7 @@ Total time: ~180 minutes (3 hours)
 - Permutation tests: exact p-values when distributional assumptions fail.
 
 **[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "ExperimentTracker automates all of this."
+**Transition**: "ExperimentTracker keeps a record of all of this."
 
 ---
 
@@ -391,8 +391,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the code: create experiment, log parameters (alpha, power, MDE), log metrics (p-value, effect size, CI).
-- "Everything is logged, versioned, comparable. You can reproduce any experiment months later."
+- Walk through the code: open a run with tracker.run(), log parameters (alpha, power, MDE) with log_params, log metrics (p-value, effect size, CI) with log_metrics.
+- "Everything you log is saved and comparable. The tracker does not run the test for you."
 
 **[SWITCH TO LIVE CODING — 3 min]**
 
@@ -466,7 +466,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through all four steps carefully. The key result: Var(Y_adj) = Var(Y)(1 - rho^2).
-- "If rho = 0.7, variance drops by 51%. If rho = 0.9, variance drops by 81%."
+- "If rho = 0.7, variance drops by 49%. If rho = 0.9, variance drops by 81%."
 - "The optimal theta is the OLS regression coefficient of Y on X."
 - If beginners look confused: "The bottom line: the more correlated the pre-experiment behaviour is with the post-experiment metric, the more variance we can remove."
   **Transition**: "What does this mean in practice?"
@@ -479,8 +479,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the table: rho=0.5 gives 1.3x sample multiplier; rho=0.9 gives 5.3x; rho=0.95 gives 10x.
-- Singapore example: "Without CUPED: 50,000 users. With CUPED (rho=0.8): 14,000 users. You run the experiment 3.6x faster."
-  **Transition**: "Here is how ExperimentTracker integrates CUPED."
+- Singapore example: "Without CUPED: 50,000 users. With CUPED (rho=0.8): 18,000 users. You need 2.8x fewer users."
+  **Transition**: "Here is how to log a CUPED analysis with ExperimentTracker."
 
 ---
 
@@ -489,7 +489,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Walk through the code: log covariate, method, rho, variance reduction, adjusted p-value.
+- Walk through the code: log covariate, method, rho, variance reduction, adjusted p-value. You calculate CUPED yourself, as in Exercise 5; the tracker stores the results.
 - "Compare raw A/B test with CUPED-adjusted version using compare_runs."
   **Transition**: "Now let us go beyond correlation to causation."
 
@@ -627,7 +627,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - "Instead of p-values, compute the posterior probability that B beats A."
-- Advantages: intuitive, no fixed sample size, natural early stopping.
+- Advantages: intuitive, no fixed sample size, can be read at any time. Stopping as soon as the probability passes 95% still raises the false positive rate.
 
 **[CAN SKIP IF RUNNING SHORT]**
 
@@ -651,7 +651,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the code: log DiD parameters, ATT estimate, placebo p-value.
-- "Every experiment is logged with full methodology."
+- "Log the full methodology with every analysis."
 
 **[PAUSE FOR QUESTIONS — 3 min]**
 
@@ -722,7 +722,7 @@ Total time: ~180 minutes (3 hours)
 - Walk through the timeline: t-3 to t-1 are safe, t is prediction time, t+1 and t+2 are LEAKED.
 - Common leakage sources: rolling mean includes future data, target encoding uses all data, feature computed after the event, join brings future records.
 - Detection: suspiciously high accuracy, performance drops in production, one feature dominates importance.
-- "FeatureStore enforces point-in-time automatically."
+- "FeatureStore filters by date when you pass as_of. It cannot see how a feature was computed."
 - If beginners look confused: "The rule is simple: at the moment you need the prediction, would this information actually exist? If not, you cannot use it."
   **Transition**: "Target encoding needs special treatment."
 
@@ -752,7 +752,7 @@ Total time: ~180 minutes (3 hours)
 - "Be careful: feature explosion is real. p features with degree d creates many columns."
 
 **[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "FeatureEngineer and FeatureSchema automate all of this."
+**Transition**: "FeatureEngineer creates such columns, and FeatureSchema describes them."
 
 ---
 
@@ -761,9 +761,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the code: declare FeatureSchema with typed, versioned, auditable fields.
+- Walk through the code: declare FeatureSchema with typed fields, an ID column and a timestamp column.
 - "Feature contracts ensure everyone uses the same definition. No ambiguity."
-- engineer.generate() creates all declared features. engineer.select() keeps the important ones.
+- engineer.generate(data, schema, strategies=[...]) creates products, squares, bins and date parts. engineer.select(data, candidates, target, method=...) keeps the best ones by one method per call. Scaling and encoding belong to PreprocessingPipeline.
 
 **[SWITCH TO LIVE CODING — 3 min]**
 
@@ -779,7 +779,7 @@ Total time: ~180 minutes (3 hours)
 
 - "A Feature Store is a centralised warehouse for your features."
 - Walk through the problems without one: training-serving skew, no version tracking, no temporal validation, duplicated features.
-- "FeatureStore enforces contracts, prevents leakage, and ensures training and production use the same features."
+- "FeatureStore checks that the columns in the schema are there, reads features as of a date, and lets training and production read the same features."
   **Transition**: "Here is the feature store lifecycle."
 
 ---
@@ -789,9 +789,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through: Define Schema, Ingest Features, Version Track, Serve Online, Monitor Drift.
+- Walk through: Define Schema, Ingest Features, Version Track, Serve Online, Monitor Drift. This is the general picture. The Kailash FeatureStore covers the first three; DriftMonitor (Module 4) covers drift.
 - Offline store: historical features for training. Point-in-time joins. Time-travel queries.
-- Online store: latest feature values for real-time inference. Low-latency.
+- Online store: latest feature values for real-time inference. Low-latency. The Kailash FeatureStore in this course has no separate online store: it is one SQL database.
   **Transition**: "Point-in-time joins are the key mechanism."
 
 ---
@@ -802,9 +802,9 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the table: event at 2024-03-15. Standard join uses March value (LEAKED). Point-in-time join uses Feb value (correct).
-- "Kailash FeatureStore handles this automatically. You never write point-in-time join logic manually."
+- "Kailash FeatureStore does this when you pass as_of. Without as_of you get the latest values."
 - This is one of the most important slides in the module. Make sure it lands.
-- If beginners look confused: "The store always asks: 'what was the most recent value BEFORE this date?' Never the value computed after."
+- If beginners look confused: "The store always asks: 'what was the most recent value ON OR BEFORE this date?' Never a value stamped later."
   **Transition**: "Data lineage completes the picture."
 
 ---
@@ -833,8 +833,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the internal pipeline: Schema Validation, Type Checking, Temporal Indexing, Version Stamp, Lineage Record.
-- Key methods: register_schema, ingest, get_features, get_lineage, list_versions.
+- Walk through what the store does: check for missing columns and missing required values, save the rows with their timestamps, record the schema name and version. It does not check types or ranges, and it does not record lineage.
+- Key methods: register_features, compute, store, get_features, get_training_set, list_schemas.
 - Theory-to-engine map: point-in-time = get_features(as_of=), feature contracts = FeatureSchema, etc.
   **Transition**: "Let us see the code."
 
@@ -845,12 +845,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~4 min
 **Talking points**:
 
-- Walk through all four steps: define schema, create store, ingest features, retrieve with point-in-time.
-- "as_of='2024-01-01' means no data after this date. The store enforces it."
+- Walk through all four steps: define schema, create store (initialize, register_features), store the features, retrieve with point-in-time.
+- "as_of=datetime(2024, 1, 1) means no rows stamped after this date. The store filters them out."
 
 **[SWITCH TO LIVE CODING — 5 min]**
 
-- Demonstrate: define schema, ingest, retrieve with as_of.
+- Demonstrate: define schema, store, retrieve with as_of.
   **Transition**: "ExperimentTracker ties it all together."
 
 ---
@@ -860,8 +860,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the method table: create_experiment, log_param, log_metric, log_artifact, compare_runs, get_best_run.
-- "Reproducibility guarantee: every experiment logged with parameters, metrics, artifacts, timestamps."
+- Walk through the method table: create_experiment, run, log_params, log_metrics, log_artifact, compare_runs, search_runs. To find the best run, use search_runs with order_by, for example "metric.rmse ASC". All of them are async.
+- "Each run keeps the parameters, metrics and artifacts you log, with timestamps. To reproduce a result you also need the code, the data and the seed."
   **Transition**: "Here is how all the engines connect."
 
 ---
@@ -872,7 +872,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the flow: FeatureSchema (contracts) -> FeatureEngineer (generate + select) -> FeatureStore (store + version) -> ExperimentTracker (log + compare).
-- Governance integration: schemas are auditable, versions are immutable, experiment logs are compliance evidence.
+- For governance: the schema, its version and the run records can support an audit. Registering a changed schema under the same name is refused, so give a new version a new name.
   **Transition**: "Time for the lab."
 
 **[PAUSE FOR QUESTIONS — 3 min]**
@@ -890,7 +890,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through five exercises: feature engineering pipeline, Feature Store with point-in-time, CUPED implementation, DiD analysis, capstone.
+- Walk through the eight exercises: Bayesian thinking, estimation, hypothesis testing, bootstrap, CUPED, sequential testing with DiD, feature engineering, and the Feature Store capstone.
 - "Start with ex_1 and work through. Solutions are available if you get stuck."
 
 **[SWITCH TO EXERCISE DEMO — 5 min]**
@@ -905,8 +905,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- HDB resale: 15M+ rows for feature engineering and leakage detection.
-- A/B test simulation: listing page engagement, pre-experiment covariates for CUPED, cooling measure dates for DiD.
+- HDB resale: about 150,000 rows, used in Exercises 1, 6 and 8. Exercise 7 uses hospital data.
+- A/B test data from an online shop, with a pre-experiment covariate for CUPED, and cooling measure dates for DiD.
 - Show the data loader code.
   **Transition**: "Module 2 provides ~60% scaffolding."
 
@@ -948,7 +948,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~5 min
 **Talking points**:
 
-- FOUNDATIONS: good features beat complex models, never use future information, correlation is not causation, FeatureStore enforces correctness.
+- FOUNDATIONS: good features beat complex models, never use future information, correlation is not causation, FeatureStore reads features as of a date.
 - THEORY: CUPED reduces variance by 1-rho^2, DiD identifies causal effects, MLE/MAP estimation, James-Stein shrinkage.
 - ADVANCED: Double ML, causal forests, Bayesian A/B testing, SUTVA violations.
   **Transition**: "Here is the updated engine map."

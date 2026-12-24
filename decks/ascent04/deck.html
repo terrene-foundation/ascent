@@ -231,7 +231,7 @@
         <ul>
           <li>10 million transactions per day</li>
           <li>Only ~100 are truly suspicious (~0.001%)</li>
-          <li>A model that says "everything is fine" is 99.99% accurate</li>
+          <li>A model that says "everything is fine" is 99.999% accurate</li>
           <li>The 0.1% false positive rate = <strong>10,000 false alerts daily</strong></li>
         </ul>
       </div>
@@ -240,7 +240,7 @@
         <ul>
           <li>Compliance officers overwhelmed by false alerts</li>
           <li>Real suspicious transactions buried in noise</li>
-          <li>Regulatory fines: CHF 2 billion (FINMA 2024)</li>
+          <li>Real money laundering goes unreported to the regulator</li>
           <li>Accuracy was the <strong>wrong metric</strong></li>
         </ul>
       </div>
@@ -279,7 +279,7 @@
     <strong>Analogy:</strong> A tutor shows a student 1,000 solved math problems (X = problem, y = answer). The student learns the pattern. Then we give the student NEW problems and see if they can solve them.
   </div>
   <div class="equation-box">
-    <span class="katex-display">\hat{y} = f(X) + \varepsilon</span>
+    <span class="katex-display">y = f(X) + \varepsilon</span>
     <div class="annotation">f is the true relationship; our model learns an approximation f&#770;; &epsilon; is irreducible noise</div>
   </div>
   <aside class="notes">Time: ~2 min. This is review from M3. Reinforce: "supervised" means we have labelled examples. The goal is generalisation — performing well on data the model has never seen.</aside>
@@ -418,7 +418,7 @@
     <li>The best model depends on: data size, feature types, noise level, interpretability requirements</li>
   </ul>
   <div class="callout callout-kailash">
-    <strong>Kailash bridge:</strong> <code>AutoMLEngine</code> compares multiple models systematically, so you do not have to guess.
+    <strong>Kailash bridge:</strong> <code>AutoMLEngine</code> compares three standard models and tunes the best one, so you do not have to guess.
   </div>
   <aside class="notes">Time: ~2 min. No Free Lunch is why we need this module. We must know all the models to pick the right one. For experts: mention that NFL has interesting caveats — in practice, real-world data has structure that some algorithms exploit better than others.</aside>
 </section>
@@ -757,22 +757,22 @@
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Engine</h3>
-    <pre><code class="language-python">from kailash_ml import TrainingPipeline, ModelSpec
+    <pre><code class="language-python">from kailash_ml.engines.training_pipeline import (
+    TrainingPipeline, ModelSpec, EvalSpec)
 
-# Ridge regression
-spec = ModelSpec(algorithm="ridge", hyperparameters={"alpha": 1.0})
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+ridge = ModelSpec("sklearn.linear_model.Ridge", {"alpha": 1.0})
 
 # Logistic with ElasticNet
-spec = ModelSpec(
-    algorithm="logistic_regression",
-    hyperparameters={"penalty": "elasticnet", "l1_ratio": 0.5, "C": 1.0},
+logistic = ModelSpec(
+    "sklearn.linear_model.LogisticRegression",
+    {"l1_ratio": 0.5, "C": 1.0, "solver": "saga"},
 )
-
-# Every linear model: OLS, Ridge, Lasso, ElasticNet, logistic, Poisson
-pipeline = TrainingPipeline(model_spec=spec)
-result = await pipeline.train(X_train, y_train)</code></pre>
+# Every linear model in scikit-learn: change the class name
+result = await pipeline.train(
+    df, schema, logistic, EvalSpec(metrics=["auc", "f1"]), "credit")</code></pre>
   </div>
-  <aside class="notes">Time: ~2 min. All the math maps to a simple API call. The theory gives you understanding of WHAT to tune.</aside>
+  <aside class="notes">Time: ~2 min. All the math maps to a simple API call. schema names the feature columns; the one column of df that is not in it is the target. The theory gives you understanding of WHAT to tune.</aside>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -997,18 +997,19 @@ result = await pipeline.train(X_train, y_train)</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Engine</h3>
-    <pre><code class="language-python">from kailash_ml import TrainingPipeline, ModelSpec, AutoMLEngine
-
-# LightGBM
-spec = ModelSpec(algorithm="lightgbm", hyperparameters={
-    "num_leaves": 31, "learning_rate": 0.05, "n_estimators": 500,
-})
-
+    <pre><code class="language-python"># pipeline, schema, ModelSpec and EvalSpec as before
+specs = [
+    ModelSpec("lightgbm.LGBMClassifier", {"num_leaves": 31}),
+    ModelSpec("xgboost.XGBClassifier", {"max_depth": 6}),
+    ModelSpec("catboost.CatBoostClassifier", {"depth": 6, "verbose": 0}),
+]
 # Compare all three
-engine = AutoMLEngine(algorithms=["xgboost", "lightgbm", "catboost"])
-comparison = await engine.compare(X_train, y_train)</code></pre>
+for spec in specs:
+    result = await pipeline.train(
+        df, schema, spec, EvalSpec(metrics=["auc"]), "boosting")
+    print(spec.model_class, result.metrics)</code></pre>
   </div>
-  <aside class="notes">Time: ~2 min. Switching between models is a one-line change. AutoMLEngine compares all three systematically.</aside>
+  <aside class="notes">Time: ~2 min. Switching between models is a one-line change. We compare the three in a loop: AutoMLEngine has its own fixed list of models, and these three libraries are not on it.</aside>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -1104,7 +1105,7 @@ comparison = await engine.compare(X_train, y_train)</code></pre>
     <li><strong>Limitation:</strong> O(n&sup3;) &mdash; practical for n &lt; 10,000</li>
   </ul>
   <div class="callout callout-kailash">
-    <strong>Kailash bridge:</strong> <code>HyperparameterSearch(config=SearchConfig(method="bayesian"))</code> uses Bayesian Optimisation under the hood.
+    <strong>Kailash bridge:</strong> <code>SearchConfig(strategy="bayesian")</code> uses Optuna for Bayesian Optimisation (its default surrogate is TPE, not a GP).
   </div>
   <aside class="notes">Time: ~3 min. GPs are the gold standard for uncertainty quantification on small data. For beginners: "GPs tell you not just 'what is my prediction' but 'how confident am I.'" Common kernels: RBF (smooth), Matern v=3/2 (realistic for physical data), periodic (repeating patterns).</aside>
 </section>
@@ -1132,17 +1133,18 @@ comparison = await engine.compare(X_train, y_train)</code></pre>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Engine</h3>
     <pre><code class="language-python">from kailash_ml import AutoMLEngine
+from kailash_ml.engines.automl_engine import AutoMLConfig
 
-# Compare ALL models
-engine = AutoMLEngine(
-    algorithms=["logistic_regression", "ridge", "lasso",
-                 "knn", "svm", "naive_bayes",
-                 "random_forest", "xgboost", "lightgbm", "catboost"],
+engine = AutoMLEngine(pipeline, search)   # search: HyperparameterSearch
+result = await engine.run(
+    df, schema,
+    AutoMLConfig(task_type="classification", metric_to_optimize="auc"),
+    EvalSpec(metrics=["auc", "f1"]), "credit_automl",
 )
-comparison = await engine.compare(X_train, y_train)
-print(comparison.leaderboard)</code></pre>
+for c in result.all_candidates:
+    print(c.rank, c.model_class, c.default_metrics)</code></pre>
   </div>
-  <aside class="notes">Time: ~1 min. Every model maps to one ModelSpec. AutoMLEngine compares them all.</aside>
+  <aside class="notes">Time: ~1 min. Every model maps to one ModelSpec. AutoMLEngine trains three of them (random forest, gradient boosting and logistic regression or ridge), then tunes the best. To compare others, such as KNN or SVM, call pipeline.train() in a loop.</aside>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -1259,20 +1261,20 @@ print(comparison.leaderboard)</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Engine</h3>
-    <pre><code class="language-python">from kailash_ml import ModelVisualizer, EvalSpec
-
-eval_spec = EvalSpec(
-    metrics=["precision", "recall", "f1", "auc",
-             "average_precision", "mcc", "brier_score"],
-    cv_strategy="stratified_kfold", cv_folds=5,
+    <pre><code class="language-python">eval_spec = EvalSpec(
+    metrics=["precision", "recall", "f1", "auc"],
+    split_strategy="stratified_kfold",  # scores the first fold only
 )
 
+# PR-AUC, MCC and Brier score: scikit-learn
+average_precision_score(y_test, y_proba)
+
 viz = ModelVisualizer()
-await viz.precision_recall_curve(result)
-await viz.learning_curve(result)
-await viz.feature_importance(result, method="permutation")</code></pre>
+viz.precision_recall_curve(y_test, y_proba)
+viz.learning_curve(model, X_train, y_train, cv=5)
+viz.feature_importance(model, feature_names)</code></pre>
   </div>
-  <aside class="notes">Time: ~2 min. EvalSpec configures metrics and CV strategy. ModelVisualizer handles all plots.</aside>
+  <aside class="notes">Time: ~2 min. EvalSpec configures metrics and the split. In this version its k-fold strategies score only the first fold: use scikit-learn's cross_val_score for a mean over all folds. ModelVisualizer draws the plots.</aside>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -1459,23 +1461,21 @@ await viz.feature_importance(result, method="permutation")</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Engine</h3>
-    <pre><code class="language-python">from kailash_ml import ModelVisualizer, TrainingPipeline
+    <pre><code class="language-python">from kailash_ml import ModelVisualizer
 
 # Calibration curve (reliability diagram)
 viz = ModelVisualizer()
-await viz.calibration_curve(result, n_bins=10)
+viz.calibration_curve(y_test, y_proba, n_bins=10)
 
-# Train with Platt scaling
-pipeline = TrainingPipeline(
-    model_spec=spec,
-    calibration="platt",  # or "isotonic"
-)
+# Platt scaling, on rows the model has not seen
+calibrated = await pipeline.calibrate(
+    model, X_cal, y_cal, method="sigmoid")   # or "isotonic"
 
-# Calibration metrics
-print(f"ECE: {result.metrics['ece']:.4f}")
-print(f"Brier: {result.metrics['brier_score']:.4f}")</code></pre>
+# Calibration metric: scikit-learn
+p = calibrated.predict_proba(X_test)[:, 1]
+print(f"Brier: {brier_score_loss(y_test, p):.4f}")</code></pre>
   </div>
-  <aside class="notes">Time: ~2 min. Calibration integrates into the pipeline with one parameter.</aside>
+  <aside class="notes">Time: ~2 min. Calibration is one extra call. You hold out the calibration rows yourself. ECE is not a built-in metric in this version.</aside>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -1513,18 +1513,16 @@ print(f"Brier: {result.metrics['brier_score']:.4f}")</code></pre>
     <h3>EnsembleEngine</h3>
     <pre><code class="language-python">from kailash_ml import EnsembleEngine
 
-ensemble = EnsembleEngine()
+ensemble = EnsembleEngine()   # df: only features + target
 
-# Stacking (meta-learner on base predictions)
-result = await ensemble.stack(
-    models=[lgbm_result, xgb_result, cat_result],
-    meta_learner="logistic_regression",
-)
+# Stacking (logistic regression on base predictions)
+stacked = ensemble.stack([lgbm, xgb, cat], df, "default", fold=5)
 
 # Blending (weighted average)
-result = await ensemble.blend(
-    models=[lgbm_result, xgb_result], weights=[0.6, 0.4],
-)</code></pre>
+blended = ensemble.blend(
+    [lgbm, xgb], df, "default", weights=[0.6, 0.4],
+)
+print(stacked.metrics, blended.metrics)</code></pre>
   </div>
   <p style="font-size:0.85em;"><code>blend()</code> = simple weighted average. <code>stack()</code> = meta-learner on predictions (best accuracy). <code>bag()</code> = bootstrap aggregation. <code>boost()</code> = sequential error correction.</p>
   <aside class="notes">Time: ~2 min. Stacking with out-of-fold predictions is the competition gold standard. Blending is simpler and more stable for production.</aside>
@@ -1537,7 +1535,7 @@ result = await ensemble.blend(
 <section>
   <h2>Section I: Kailash Engine Deep Dive</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <p style="font-size:1.2em; color:var(--ascent-depth); font-style:italic;">"Every concept you learned today maps to a single engine call."</p>
+  <p style="font-size:1.2em; color:var(--ascent-depth); font-style:italic;">"Every concept you learned today has a place in this table of engine calls."</p>
   <aside class="notes">Time: ~1 min. This section connects ALL the theory to practice.</aside>
 </section>
 
@@ -1546,22 +1544,23 @@ result = await ensemble.blend(
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>One config describes the entire experiment</h3>
-    <pre><code class="language-python">from kailash_ml import TrainingPipeline, ModelSpec, EvalSpec
+    <pre><code class="language-python">from kailash_ml.engines.training_pipeline import (
+    TrainingPipeline, ModelSpec, EvalSpec)
 
 spec = ModelSpec(
-    algorithm="lightgbm", task="classification",
+    model_class="lightgbm.LGBMClassifier",
     hyperparameters={
         "num_leaves": 31, "learning_rate": 0.05,
         "n_estimators": 500, "class_weight": "balanced",
     },
+    framework="lightgbm",
 )
 eval_spec = EvalSpec(
-    metrics=["f1", "auc", "average_precision", "mcc", "brier_score"],
-    cv_strategy="stratified_kfold", cv_folds=5,
-    calibration="platt",
+    metrics=["f1", "auc"], test_size=0.2,
+    min_threshold={"auc": 0.75},      # register only if reached
 )
-pipeline = TrainingPipeline(model_spec=spec, eval_spec=eval_spec)
-result = await pipeline.train(X_train, y_train)</code></pre>
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+result = await pipeline.train(df, schema, spec, eval_spec, "credit")</code></pre>
   </div>
   <aside class="notes">Time: ~2 min. ModelSpec = WHAT. EvalSpec = HOW to evaluate. TrainingPipeline orchestrates both.</aside>
 </section>
@@ -1571,19 +1570,20 @@ result = await pipeline.train(X_train, y_train)</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Bayesian Optimisation finds the best model</h3>
-    <pre><code class="language-python">from kailash_ml import HyperparameterSearch, SearchSpace, SearchConfig, ParamDistribution
+    <pre><code class="language-python">from kailash_ml import HyperparameterSearch
+from kailash_ml.engines.hyperparameter_search import (
+    ParamDistribution, SearchConfig, SearchSpace)
 
-search_space = SearchSpace(parameters=[
-    ParamDistribution("num_leaves", "int", low=15, high=127),
+space = SearchSpace([
+    ParamDistribution("num_leaves", "int_uniform", low=15, high=127),
     ParamDistribution("learning_rate", "log_uniform", low=0.005, high=0.3),
-    ParamDistribution("n_estimators", "int", low=100, high=2000),
     ParamDistribution("subsample", "uniform", low=0.5, high=1.0),
 ])
-config = SearchConfig(method="bayesian", n_trials=100, metric="average_precision")
-search = HyperparameterSearch(model_spec=spec, search_space=search_space, config=config)
-best = await search.run(X_train, y_train)</code></pre>
+config = SearchConfig(strategy="bayesian", n_trials=100, metric_to_optimize="auc")
+search = HyperparameterSearch(pipeline)
+best = await search.search(df, schema, spec, space, config, eval_spec, "hpo")</code></pre>
   </div>
-  <aside class="notes">Time: ~2 min. The GP surrogate and EI acquisition function (from Bayesian Optimisation theory) run inside method="bayesian".</aside>
+  <aside class="notes">Time: ~2 min. strategy="bayesian" uses Optuna. It applies the idea of Bayesian Optimisation, but with the TPE method in place of a GP surrogate.</aside>
 </section>
 
 <section>
@@ -1601,27 +1601,31 @@ best = await search.run(X_train, y_train)</code></pre>
         <span style="color:var(--ascent-primary);">&rarr;</span>
         <span class="lifecycle-stage stage-archived">Archived</span>
       </div>
-      <pre><code class="language-python" style="font-size:0.82em;">registry = ModelRegistry()
-model_id = await registry.register(result)
-await registry.promote(model_id, "shadow")
-await registry.promote(model_id, "production")</code></pre>
+      <pre><code class="language-python" style="font-size:0.82em;">registry = ModelRegistry(conn)
+v = await registry.register_model(
+    "credit", artifact=pickle.dumps(model))
+await registry.promote_model(
+    "credit", v.version, "shadow")
+await registry.promote_model(
+    "credit", v.version, "production")</code></pre>
     </div>
     <div class="col">
       <h3>AutoMLEngine</h3>
-      <pre><code class="language-python" style="font-size:0.82em;">engine = AutoMLEngine(
-    algorithms=["ridge", "knn", "svm",
-        "rf", "xgb", "lgbm", "catboost"],
-    metric="average_precision",
-    time_budget=600,
+      <pre><code class="language-python" style="font-size:0.82em;">engine = AutoMLEngine(pipeline, search)
+result = await engine.run(
+    df, schema,
+    AutoMLConfig(
+        task_type="classification",
+        metric_to_optimize="auc",
+        search_n_trials=30,
+    ),
+    eval_spec, "credit_automl",
 )
-comparison = await engine.compare(
-    X_train, y_train
-)
-print(comparison.leaderboard)</code></pre>
-      <p style="font-size:0.78em;">Agent-assisted: double opt-in, LLMCostTracker budget.</p>
+print(result.best_model.model_class)</code></pre>
+      <p style="font-size:0.78em;">Classification and regression only. Agent assistance is not built in yet.</p>
     </div>
   </div>
-  <aside class="notes">Time: ~2 min. Shadow mode = A/B test without affecting real decisions. AutoMLEngine compares everything.</aside>
+  <aside class="notes">Time: ~2 min. Shadow mode = A/B test without affecting real decisions. AutoMLEngine compares three standard models and tunes the best. The registry does not check metrics before a promotion: your code must.</aside>
 </section>
 
 <section>
@@ -1630,15 +1634,15 @@ print(comparison.leaderboard)</code></pre>
   <table style="font-size:0.65em;">
     <thead><tr><th>Theory Concept</th><th>Engine</th><th>API Call</th></tr></thead>
     <tbody>
-      <tr><td>OLS, Ridge, Lasso, ElasticNet, Logistic, GLMs</td><td>TrainingPipeline</td><td><code>ModelSpec(algorithm="...")</code></td></tr>
-      <tr><td>RF, XGBoost, LightGBM, CatBoost</td><td>TrainingPipeline</td><td><code>ModelSpec(algorithm="lightgbm")</code></td></tr>
-      <tr><td>KNN, SVM, Naive Bayes</td><td>TrainingPipeline</td><td><code>ModelSpec(algorithm="svm")</code></td></tr>
-      <tr><td>Bayesian Optimisation</td><td>HyperparameterSearch</td><td><code>SearchConfig(method="bayesian")</code></td></tr>
-      <tr><td>Calibration (Platt, isotonic)</td><td>TrainingPipeline</td><td><code>EvalSpec(calibration="platt")</code></td></tr>
-      <tr><td>Stacking, blending, bagging</td><td>EnsembleEngine</td><td><code>engine.stack()</code></td></tr>
+      <tr><td>OLS, Ridge, Lasso, ElasticNet, Logistic, GLMs</td><td>TrainingPipeline</td><td><code>ModelSpec("sklearn.linear_model.Ridge")</code></td></tr>
+      <tr><td>RF, XGBoost, LightGBM, CatBoost</td><td>TrainingPipeline</td><td><code>ModelSpec("lightgbm.LGBMClassifier")</code></td></tr>
+      <tr><td>KNN, SVM, Naive Bayes</td><td>TrainingPipeline</td><td><code>ModelSpec("sklearn.svm.SVC")</code></td></tr>
+      <tr><td>Bayesian Optimisation</td><td>HyperparameterSearch</td><td><code>SearchConfig(strategy="bayesian")</code></td></tr>
+      <tr><td>Calibration (Platt, isotonic)</td><td>TrainingPipeline</td><td><code>pipeline.calibrate(model, X_cal, y_cal)</code></td></tr>
+      <tr><td>Stacking, blending, bagging</td><td>EnsembleEngine</td><td><code>ensemble.stack()</code></td></tr>
       <tr><td>ROC, PR, learning curves</td><td>ModelVisualizer</td><td><code>viz.precision_recall_curve()</code></td></tr>
-      <tr><td>Model comparison</td><td>AutoMLEngine</td><td><code>engine.compare()</code></td></tr>
-      <tr><td>Model lifecycle</td><td>ModelRegistry</td><td><code>registry.promote()</code></td></tr>
+      <tr><td>Model comparison</td><td>AutoMLEngine</td><td><code>engine.run()</code></td></tr>
+      <tr><td>Model lifecycle</td><td>ModelRegistry</td><td><code>registry.promote_model()</code></td></tr>
     </tbody>
   </table>
   <p style="font-size:0.85em;"><strong>Interop:</strong> <code>kailash_ml.interop.to_sklearn_input()</code> / <code>from_sklearn_output()</code> bridges polars to any sklearn-compatible library.</p>
@@ -1657,9 +1661,9 @@ print(comparison.leaderboard)</code></pre>
     <div class="col">
       <h3>Dataset</h3>
       <ul style="font-size:0.85em;">
-        <li>50,000 loan applications</li>
-        <li>Mixed features: numeric, categorical, temporal</li>
-        <li>Target: default (Yes/No), ~20:1 imbalance</li>
+        <li>100,000 loan applications</li>
+        <li>Mixed features: numeric and categorical</li>
+        <li>Target: default (Yes/No), about 13% defaults</li>
       </ul>
     </div>
     <div class="col">
@@ -1675,8 +1679,8 @@ print(comparison.leaderboard)</code></pre>
   </div>
   <pre><code class="language-python">from shared import ASCENTDataLoader
 loader = ASCENTDataLoader()
-df = loader.load("ascent04", "sg_credit.csv")</code></pre>
-  <aside class="notes">Time: ~2 min. The lab ties everything together. Open modules/ascent04/local/ex_1.py.</aside>
+df = loader.load("ascent03", "sg_credit_scoring.parquet")</code></pre>
+  <aside class="notes">Time: ~2 min. The lab ties everything together. The credit exercises are in modules/ascent03/local/. The Module 4 exercises, in modules/ascent04/local/, start with clustering.</aside>
 </section>
 
 <section>

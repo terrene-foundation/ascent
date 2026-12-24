@@ -322,9 +322,12 @@ async def setup_drift_monitoring(app: Nexus) -> DriftMonitor:
 # ══════════════════════════════════════════════════════════════════════
 #
 # @app.endpoint belongs to the web API only. @app.handler(name, description=...), which
-# you met in Exercise 8 of Module 4, also offers a function as an MCP tool, so that AI
-# agents can call it, and on the command line. The token checks of Task 3 protect only
-# the web API, so this handler returns facts about the model and no customer data.
+# you met in Exercise 8 of Module 4, also offers a function on the command line. This
+# handler returns facts about the model and no customer data.
+#
+# When you register it, the log also prints "MCP Tool: workflow_credit_model_info". In
+# this version of Nexus that is not true: AI agents cannot reach it. To offer a tool to
+# agents, use MCPServer, as in Exercise 5.
 #
 # A session is a place for shared notes: one id that every channel can use. Nexus keeps
 # it in memory, so it is lost when the program stops. Nexus does not fill it by itself:
@@ -340,7 +343,7 @@ def add_model_info(app: Nexus) -> None:
     #   2. session_id = app.create_session(channel="api")
     #   3. app.sync_session(session_id, "api") returns the session, a dictionary. Store
     #      MODEL_NAME in its "data" dictionary under the key "model".
-    #   4. Call app.sync_session(session_id, "mcp"): now the MCP channel uses the same session.
+    #   4. Call app.sync_session(session_id, "cli"): now the command line uses the same session.
     #      Print its "channels" and its "data".
     ____
     ____
@@ -431,8 +434,9 @@ print(
   - app.start() listens on every network interface of your computer, so other
     computers on the same network can reach it, not only your own. Use a firewall,
     or start it only on a network you trust.
-  - The token checks protect the web API, not the MCP tool. Plan who may reach the
-    MCP tool before you offer more than general facts there.
+  - Agents cannot call these functions through Nexus in this version. If you offer
+    them a tool with MCPServer, plan who may reach it: the token checks here protect
+    only this web API.
   - A model for real credit decisions also needs a person who decides, a way for
     customers to object, and a record of every decision. Module 6 covers this.
 """

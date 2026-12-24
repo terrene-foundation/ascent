@@ -24,7 +24,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Walk the cumulative arc: M1 Python fluency, M2 statistics, M3 features, M4 supervised ML, M5 engineering, M6 unsupervised, M7 deep learning, M8 NLP, M9 LLMs and agents.
+- Walk the cumulative arc: M1 statistics and data fluency, M2 features, M3 supervised ML, M4 unsupervised ML and NLP basics, M5 LLMs and agents, M6 alignment, governance and RL basics, M7 deep learning, M8 transformers, M9 fine-tuning and alignment.
 - "You have the full stack. What is missing is the safety harness."
 - Do not re-teach any module. This is a milestone marker, not a review session.
 - If beginners look confused: "You have built a race car. This module teaches you the brakes, the seatbelt, and the rules of the road."
@@ -39,10 +39,10 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Quickly identify the M9 additions: Kaizen Delegate, BaseAgent, Signature; Nexus; MCP.
-- "Module 10 adds: AlignmentPipeline, AdapterRegistry, AlignmentConfig, RLTrainer, GovernanceEngine, PactGovernedAgent."
+- Name the frameworks outside kailash-ml that students know: Kaizen (M5), Nexus (M4 and M5), Align (M6 and M9), PACT (M6).
+- "The slides today use AlignmentPipeline, AdapterRegistry, AlignmentConfig, RLTrainer, GovernanceEngine and PactGovernedAgent."
 - The progression is deliberate: you cannot govern what you cannot build; you cannot align what you cannot train.
-- If beginners look confused: "Each module has added new tools to your toolkit. Today adds the final six."
+- If beginners look confused: "Each module has added new tools to your toolkit. Today brings them together."
 
 **Transition**: "Here is the full map for today..."
 
@@ -98,7 +98,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Walk the timeline: 2024 (in force), 2025 (prohibited practices, GPAI), 2026 (full compliance), 2027 (product liability).
+- Walk the timeline: 2024 (in force), 2025 (prohibited practices, GPAI), 2026 (most remaining rules), 2027 (AI inside regulated products).
 - "You are building systems today that will be in production in 2026. Start the architecture now."
 - Highlight: high-risk AI systems (biometric, critical infrastructure, employment, education) have the strictest obligations.
 - If beginners look confused: "Think of this as a building code. You cannot retrofit fire safety into a skyscraper after it is built."
@@ -223,7 +223,7 @@ Total time: ~180 minutes (3 hours)
 
 - Step by step: 1) Load pre-trained model. 2) Inject LoRA layers (B initialised to zero, A initialised with Gaussian). 3) Freeze all original weights. 4) Only A and B are in the optimizer. 5) Train on task data.
 - The zero initialisation of B is critical: at the start of training, BA = 0, so the model's output is identical to the base model. Training starts from the correct checkpoint.
-- The scaling factor α/r controls the effective learning rate of the adapter. Typically set α = r for simplicity.
+- The scaling factor α/r controls the effective learning rate of the adapter. The slides and Exercise 9.1 use α = 2r.
 - If beginners look confused: "We start with the original model perfectly intact. The adapters start at zero so they add nothing initially. Training teaches them to add the right things."
 - If experts look bored: "The α/r scaling is equivalent to setting a per-layer learning rate multiplier. It matters more than people realise — incorrect scaling is a common cause of unstable LoRA training."
 
@@ -253,7 +253,7 @@ Total time: ~180 minutes (3 hours)
 
 - Key parameters: r (rank), α (scaling), dropout (regularisation), target modules (which matrices).
 - Rank r: Start at 8 or 16. Higher r = more capacity but more overfitting risk. For simple style adaptation, r=4 is often enough.
-- Alpha: typically set equal to r. Can treat as a learning rate multiplier.
+- Alpha: often 2 × r, as on the slide and in Exercise 9.1; α = r is also common. Can treat as a learning rate multiplier.
 - Dropout: 0.05–0.1 for regularisation. Essential if fine-tuning data is small.
 - If beginners look confused: "r is the most important knob. Think of it as 'how much new information can the adapter store?' Start small, increase if quality is insufficient."
 - If experts look bored: "The r–α relationship is underappreciated. Many practitioners set α=2r from QLoRA defaults without understanding why — it doubles the effective adapter update magnitude."
@@ -270,7 +270,7 @@ Total time: ~180 minutes (3 hours)
 - Standard targets: q_proj, v_proj (query and value projections in attention). This is the original LoRA paper recommendation.
 - Extended targets: k_proj, o_proj, gate_proj, up_proj, down_proj (MLP layers). Modern practice applies LoRA to all linear layers.
 - "The original paper used only q and v. The QLoRA paper and subsequent work showed that including all attention and MLP projections improves quality with minimal added cost."
-- Using Kailash Align: `target_modules="all-linear"` — sets LoRA on all linear layers automatically.
+- Using Kailash Align: `target_modules=("q_proj", "v_proj")` — a tuple of layer names. Add more names to cover more layers.
 - If beginners look confused: "A transformer has many matrix multiplications. We can add LoRA adapters to any of them. The question is: which ones matter most for your task?"
 - If experts look bored: "There is active research on module selection — gradient-based methods (DARE, AdaLoRA) automatically identify which layers carry the most task signal."
 
@@ -284,12 +284,12 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the code block: `AlignmentConfig`, `AlignmentPipeline`, `AdapterRegistry`.
-- `AlignmentConfig(method="lora", r=16, lora_alpha=32, target_modules="all-linear")` — the configuration object.
-- `AlignmentPipeline(config=config, model=base_model, dataset=train_data)` — handles the training loop.
-- `AdapterRegistry.save(adapter, name="my-lora-v1")` — versioned adapter storage.
-- Emphasise: students never write a training loop. The pipeline encapsulates device placement, gradient checkpointing, mixed precision, and evaluation.
-- If beginners look confused: "Three lines of code to fine-tune a 7B model. The SDK handles everything complicated under the hood."
-- If experts look bored: "The AdapterRegistry is the critical piece for production — it gives you versioning, rollback, A/B testing, and the merge API. This is what separates research code from production systems."
+- `AlignmentConfig(method="sft", base_model_id=..., lora=LoRAConfig(rank=16, alpha=32, target_modules=("q_proj", "v_proj")))` — the configuration object. LoRA is always on; the method is `sft`.
+- `AlignmentPipeline(config, adapter_registry=registry)` — holds the training loop.
+- `await pipeline.train(dataset=ds, adapter_name="my-lora")` — trains, saves the adapter and registers a version. With the installed versions it stops with an error: kailash-align 0.3.1 passes settings that trl 1.0.0 no longer accepts. Say this openly.
+- Emphasise: in Exercise 9.1 students write the LoRA layer themselves and set up the pipelines. No adapter is trained.
+- If beginners look confused: "The configuration says what to train. The pipeline does it, once the two libraries fit together again."
+- If experts look bored: "The AdapterRegistry gives versions and stages: staging, shadow, production, archived. It lives in memory in this version, and a stage can only move forward, so there is no rollback call."
 
 **Transition**: "Now let us push memory efficiency further with QLoRA..."
 
@@ -361,11 +361,11 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Key difference from LoRA config: `load_in_4bit=True`, `bnb_4bit_quant_type="nf4"`, `bnb_4bit_compute_dtype=torch.bfloat16`.
-- The `AlignmentConfig` handles the quantization setup. Students never configure bitsandbytes directly.
-- `use_gradient_checkpointing=True` — trades compute for memory by recomputing activations on the backward pass.
-- The pipeline is identical to LoRA once configured — same fit/save/export API.
-- If beginners look confused: "Add three parameters to the config and you have QLoRA instead of LoRA. The rest of the code is identical."
+- Key difference from LoRA config: `use_qlora=True`. It sets 4-bit NF4, double quantization and bfloat16 computation. There are no separate settings for these.
+- The `AlignmentConfig` handles the quantization setup. Students never configure bitsandbytes directly, but it must be installed: `pip install "kailash-align[rlhf]"`.
+- Gradient checkpointing is a setting of `SFTConfig` (`gradient_checkpointing`) — it trades compute for memory by recomputing activations on the backward pass.
+- The pipeline is identical to LoRA once configured, with the same version limit on the training call.
+- If beginners look confused: "Add one parameter to the config and you have QLoRA instead of LoRA. The rest of the code is identical."
 - If experts look bored: "The compute dtype vs storage dtype distinction in QLoRA is subtle — weights stored as NF4, dequantised to BF16 for computation. The dequantisation happens in a fused CUDA kernel to minimise overhead."
 
 **Transition**: "LoRA and QLoRA are not the only PEFT methods. Let us survey the broader landscape..."
@@ -379,7 +379,7 @@ Total time: ~180 minutes (3 hours)
 
 - LoRA variants: AdaLoRA (dynamic rank allocation), LoRA+, LoRA-FA (frozen A matrix), VeRA (shared matrices across layers).
 - Alternative approaches: prefix tuning (prepend learnable vectors to each layer), prompt tuning (learnable soft tokens in input only), IA3 (scale activations).
-- "The PEFT landscape is evolving rapidly. In Kailash Align, you set `method=` and the framework handles the details."
+- "The PEFT landscape is evolving rapidly. Kailash Align offers LoRA and QLoRA. For the other methods you would use another library, such as Hugging Face PEFT."
 - Practical guidance: LoRA is the default. Try AdaLoRA if you have a strict parameter budget. Try prefix tuning if you want to preserve base model capabilities maximally.
 - If beginners look confused: "There are many variants, but LoRA covers 80% of use cases. Learn LoRA first, explore variants when you hit its limits."
 - If experts look bored: "IA3 scales activations with vectors — it is even more parameter-efficient than LoRA but typically underperforms on language generation tasks. The field has largely converged on LoRA variants."
@@ -459,12 +459,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Walk through the code: `AlignmentConfig(method="sft")`, data format (messages list with role/content), `AlignmentPipeline.fit()`.
-- The data collator in the pipeline handles: chat template application, input masking (only compute loss on assistant tokens), sequence padding.
-- `AdapterRegistry.save()` — always version your SFT checkpoints. Production incidents often require rollback.
-- Evaluation hooks: pass an eval dataset and the pipeline computes validation loss and generation samples at each evaluation step.
-- If beginners look confused: "The pipeline takes your (question, answer) pairs and handles all the complexity. You provide the data; it handles the training."
-- If experts look bored: "Sequence packing — combining multiple training examples into a single sequence up to max_length — is critical for GPU utilisation. Without it, short examples waste 70–80% of sequence capacity."
+- Walk through the code: `AlignmentConfig(method="sft")`, data format (a Hugging Face Dataset with a `text` column), `await pipeline.train(...)`.
+- The text column must already hold the formatted conversation. Apply the chat template yourself. SFTConfig has no setting to compute the loss on assistant tokens only.
+- Training registers each adapter as a new version. Keep the old versions, so that you can go back to one.
+- Evaluation is a separate step: `AlignmentEvaluator` runs lm-eval tasks on a registered adapter. The pipeline takes no eval dataset.
+- If beginners look confused: "You turn your (question, answer) pairs into text, and the pipeline trains on this text." Remind them of the version limit on the training call.
+- If experts look bored: "Sequence packing — combining multiple training examples into a single sequence up to max_length — is critical for GPU utilisation. Without it, short examples waste much of the sequence capacity. TRL offers it, but SFTConfig in Kailash Align does not expose it."
 
 **Transition**: "Before we leave fine-tuning, let us consolidate the whole picture..."
 
@@ -509,7 +509,7 @@ Total time: ~180 minutes (3 hours)
 - Different models use different templates: Llama uses `[INST]...[/INST]`, ChatML uses `<|im_start|>user...`, Gemma uses `<start_of_turn>`.
 - Using the wrong template at inference time (if you trained with one and serve with another) causes silent quality degradation.
 - "The tokenizer knows its template. Always use `tokenizer.apply_chat_template()`. Never format strings manually."
-- Kailash Align applies the correct template automatically based on the model name.
+- Kailash Align does not apply the template for you. Format the text column before training.
 - If beginners look confused: "Every model has a specific way it expects its instructions formatted. Use the right format or the model gets confused."
 - If experts look bored: "Jinja2 templating in HuggingFace tokenizers is the canonical approach. The template is stored in the tokenizer config and is part of the model's interface contract. Mismatched templates at eval time are a common benchmark contamination source."
 
@@ -538,9 +538,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Walk the complete pipeline: data curation → format into chat template → train (QLoRA + LoRA + SFT) → evaluate on task benchmarks → merge adapter → push to AdapterRegistry → deploy.
-- "Each step has a Kailash Align API. You do not need to manage checkpoints, gradient accumulation, or mixed precision manually."
-- The registry step is often skipped in demos but is critical in production. Versioned adapters enable rollback in minutes.
+- Walk the complete pipeline: data curation → format into chat template → train (QLoRA + LoRA + SFT) → register in AdapterRegistry → evaluate on task benchmarks → merge adapter → deploy.
+- "Kailash Align has a class for training, registering, evaluating, merging and serving. Curation and formatting are your work. The training step does not run with the installed trl version."
+- The registry step is often skipped in demos but is critical in production. If you keep the older adapter versions, you can serve one of them again.
 - If beginners look confused: "This is the recipe. Follow these steps in order and you will have a fine-tuned model that works."
 
 **Transition**: "Fine-tuning teaches the model by imitation. But what if we want to teach it preferences? That is Section B..."
@@ -761,12 +761,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Code walkthrough: `AlignmentConfig(method="dpo", beta=0.1)`, preference dataset format (prompt, chosen, rejected), `AlignmentPipeline.fit()`.
-- The pipeline automatically handles: reference model forward passes, log-probability computation, the DPO loss, both models on GPU.
-- "Two models run simultaneously: the training policy (updating) and the reference policy (frozen). The framework manages memory for both."
-- `AdapterRegistry.save()` — version the DPO adapter separately from the SFT adapter. Best practice: SFT first, then DPO on top of SFT.
-- If beginners look confused: "You provide the preference pairs. The SDK computes everything else. The same fit/save API as SFT."
-- If experts look bored: "The reference model management is the implementation challenge. For large models, keeping two model copies in GPU memory requires careful device placement or CPU offloading for the reference. Kailash Align handles this automatically."
+- Code walkthrough: `AlignmentConfig(method="dpo", dpo=DPOConfig(beta=0.1))`, preference dataset columns (prompt, chosen, rejected), `await pipeline.train(dataset=None, preference_dataset=pairs, adapter_name="my-dpo")`.
+- TRL's DPO trainer, which the pipeline calls, handles the reference model, the log-probabilities and the DPO loss.
+- "There are two policies: the one in training (updating) and the reference (frozen)." With the installed trl 1.0.0 the training call stops, so Exercise 9.2 computes the loss on made-up numbers.
+- Give the DPO adapter its own name in the registry. Best practice: SFT first, then DPO on top of SFT.
+- If beginners look confused: "You provide the preference pairs. The trainer computes the loss from them. The same pipeline class as for SFT."
+- If experts look bored: "With LoRA there is no need for a second copy of the model: switch the adapter off, and the base weights are the reference. TRL can do this when the model is a PEFT model."
 
 **Transition**: "DeepSeek R1 introduced a fascinating alternative: GRPO..."
 
@@ -924,12 +924,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- The standard pipeline in Kailash Align: `AlignmentPipeline` with three stages chained.
-- Stage 1: SFT (`method="sft"`, instruction data). Stage 2: reward model if using RLHF (`method="reward_model"`). Stage 3: DPO or PPO (`method="dpo"` or `method="rlhf"`).
-- "The pipeline is composable. Each stage produces an adapter that the next stage uses as its starting point."
-- `AdapterRegistry` tracks the full lineage: base model → SFT adapter → DPO adapter. You can inspect, compare, or roll back to any checkpoint.
+- The method `sft_then_dpo` chains two stages: SFT on instruction data, then DPO on preference pairs.
+- The names for single stages are `sft`, `dpo`, `kto`, `orpo`, `grpo`, `ppo` and others. There is no method that trains a reward model.
+- "The first stage produces an adapter. The second stage merges it into the base model and trains a new adapter on top."
+- `AdapterRegistry` stores each adapter with its base model, its settings and its training method. The training call has the same version limit as before.
 - If beginners look confused: "Think of it as a three-course meal. SFT is the appetiser (teach the format), DPO is the main (teach the values), evaluation is dessert (confirm it worked)."
-- If experts look bored: "The adapter lineage in the registry is the key production artifact. It gives you reproducibility, auditability, and the ability to do A/B experiments between SFT-only and SFT+DPO deployments."
+- If experts look bored: "The registry holds names, versions, stages and settings, in memory. For real lineage, also record the data version and the code version yourself, for example with ExperimentTracker."
 
 **Transition**: "When should you choose DPO over RLHF in practice?"
 
@@ -1185,7 +1185,7 @@ Total time: ~180 minutes (3 hours)
 - TD(λ): interpolates between TD(0) and MC via eligibility traces. λ=0 is pure TD(0), λ=1 is MC.
 - The trade-off depends on problem structure: short episodes favour MC, long episodes favour TD.
 - If beginners look confused: "MC is like polling thousands of people for perfect accuracy — takes long. TD is like asking one expert who might be slightly wrong — but fast."
-- If experts look bored: "The bias-variance decomposition of TD(λ) is exact for linear function approximation. The optimal λ depends on how accurate your current value estimates are — in early training, high λ reduces variance; in late training, low λ reduces bias."
+- If experts look bored: "The bias-variance decomposition of TD(λ) is exact for linear function approximation. The optimal λ depends on how accurate your current value estimates are — in early training, when the estimates are poor, high λ reduces bias; in late training, low λ reduces variance."
 
 **Transition**: "SARSA is the on-policy TD control algorithm..."
 
@@ -1487,13 +1487,13 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- `RLTrainer(algorithm="ppo", env=MyEnv())` — the RLTrainer supports PPO, SAC, DQN, and GRPO.
-- Key config: `n_steps`, `batch_size`, `gamma`, `clip_range` (PPO), `ent_coef` (SAC), `epsilon_schedule` (DQN).
-- `trainer.train(total_timesteps=1_000_000)` — handles the training loop, logging, checkpointing.
-- `trainer.evaluate(n_eval_episodes=100)` — computes mean episode reward and standard deviation.
-- Custom environments: subclass `BaseRLEnvironment` with `step(action)`, `reset()`, `observation_space`, `action_space`.
+- `RLTrainingConfig(algorithm="PPO", total_timesteps=..., hyperparameters={...})` — the RLTrainer supports PPO, SAC, DQN, A2C, TD3 and DDPG. GRPO is for language models and belongs to Kailash Align.
+- Key hyperparameters: `n_steps`, `batch_size`, `gamma`, `clip_range` (PPO), `ent_coef` (PPO, SAC), `exploration_fraction` (DQN). The names are those of Stable-Baselines3.
+- `result = RLTrainer().train(env_name=..., policy_name=..., config=config)` — trains, evaluates and saves the policy.
+- `result.mean_reward` and `result.std_reward` — mean episode reward and standard deviation. Set `n_eval_episodes` in the config.
+- Custom environments: subclass `gymnasium.Env` with `step(action)`, `reset()`, `observation_space`, `action_space`, and register it with `gymnasium.register`. Exercise 6.3 does this.
 - If beginners look confused: "Define your environment: what can the agent do, what does it observe, what reward does it get. The RLTrainer handles the rest."
-- If experts look bored: "The RLTrainer's `VecEnv` parallelisation supports N parallel environments simultaneously, which is essential for PPO's on-policy sample collection efficiency."
+- If experts look bored: "PPO collects data faster with several environments in parallel. RLTrainer in this version uses one environment. For parallel environments, use Stable-Baselines3 directly."
 
 **Transition**: "A guide for choosing the right RL algorithm..."
 
@@ -1572,7 +1572,7 @@ Total time: ~180 minutes (3 hours)
 - Early termination bias: ending episodes early for bad states biases the value function. Use truncation instead of termination.
 - Parallelism: run at least 4–8 parallel environments for PPO. Single environment = slow and noisy training.
 - "Most RL failures are not algorithmic — they are engineering. Bad reward normalisation, insufficient parallelism, and evaluation bias cause the majority of failed RL projects."
-- If beginners look confused: "RL is more sensitive to engineering details than supervised learning. Follow the Kailash RLTrainer defaults; they encode the community best practices."
+- If beginners look confused: "RL is more sensitive to engineering details than supervised learning. Start from the Stable-Baselines3 defaults, which RLTrainer uses for every value you do not set."
 - If experts look bored: "The published document on PPO implementation details is required reading. Many results cannot be reproduced because of undocumented implementation choices in the original papers."
 
 **Transition**: "Model-based RL can dramatically improve sample efficiency..."
@@ -1619,7 +1619,7 @@ Total time: ~180 minutes (3 hours)
 - Section D covers: merging multiple fine-tuned adapters into a single model, quantizing for deployment, exporting to ONNX for hardware-agnostic inference.
 - Why merging matters: you may fine-tune one adapter for style, another for domain knowledge, another for safety. Merging combines them without additional training.
 - "Model merging is like combining the best qualities of multiple team members into one. No additional training required."
-- `AdapterRegistry` is the Kailash API for all merging and export operations.
+- In Kailash, `AdapterRegistry` keeps the versions, `AdapterMerger` joins one adapter with its base model, and `AlignmentServing` exports it. Combining several adapters is a step you write yourself.
 
 **Transition**: "Linear merge and SLERP are the two basic merging operations..."
 
@@ -1702,7 +1702,7 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "Distillation builds a smaller model that knows everything the big model knows. Pruning cuts unnecessary parts from the big model."
 - If experts look bored: "Knowledge distillation losses: KL divergence on logits (soft targets, temperature scaling), hidden state alignment, attention transfer. DistilBERT achieves 97% of BERT's performance at 60% the size using this three-component loss."
 
-**Transition**: "The AdapterRegistry manages all of this in Kailash Align..."
+**Transition**: "Here is what Kailash Align does for you here, and what it does not do..."
 
 ---
 
@@ -1711,13 +1711,13 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- `AdapterRegistry` is the central store for all adapters: save, load, merge, export, version.
-- `registry.merge(adapters=["style-lora", "domain-qlora"], method="ties")` — merge multiple adapters.
-- `registry.export(adapter, format="onnx")` — export to ONNX for hardware-agnostic deployment.
-- `registry.quantize(adapter, method="gptq", bits=4)` — apply post-training quantization.
-- Versioning: every save gets a timestamp and hash. `registry.rollback("style-lora", version="v1.2")` — instant rollback.
-- If beginners look confused: "The AdapterRegistry is your model library. Save every trained adapter, merge them as needed, export for deployment."
-- If experts look bored: "The registry's lineage tracking is the production-critical feature. In a regulated environment, you need to answer: which training data, which base model, and which alignment configuration produced this deployed model. The registry gives you that."
+- `AdapterRegistry` is the list of all adapters: name, version, stage, path and settings. It lives in memory in this version.
+- `await registry.register_adapter(name=..., adapter_path=..., signature=AdapterSignature(...))` — adds a version. `await registry.promote(name, version, stage)` moves it forward: staging, shadow, production, archived.
+- `await AdapterMerger(adapter_registry=registry).merge("legal-lora")` — joins one adapter with its base model.
+- `await serving.export_gguf("legal-lora")` — writes a quantized GGUF file for Ollama. There is no ONNX, GPTQ or AWQ export for adapters.
+- Not in the SDK: merging several adapters (linear, SLERP, TIES, DARE) and a rollback call. Exercise 6.4 shows the merging ideas in plain code.
+- If beginners look confused: "The AdapterRegistry is your model library. It knows which adapters you have and which stage each one is in."
+- If experts look bored: "In a regulated environment, you need to answer: which training data, which base model, and which alignment configuration produced this deployed model. The registry stores the base model and the configuration. Record the data version yourself."
 
 **Transition**: "A summary of all model export options..."
 
@@ -1730,8 +1730,8 @@ Total time: ~180 minutes (3 hours)
 
 - Export formats: ONNX (cross-platform, hardware-optimised), GGUF (llama.cpp, CPU inference), TensorRT (NVIDIA optimised), CoreML (Apple Silicon).
 - Decision: cloud serving → ONNX or TensorRT. Edge/laptop → GGUF. Mobile Apple → CoreML.
-- `AdapterRegistry.export()` handles the conversion. Format-specific optimisations are applied automatically.
-- If beginners look confused: "Different deployment targets need different formats. The registry converts for you — you just specify where you are deploying."
+- Kailash covers two of these: `AlignmentServing` writes GGUF for a language model, and `OnnxBridge` writes ONNX for scikit-learn and LightGBM models. For the others, use the tools of the target platform.
+- If beginners look confused: "Different deployment targets need different formats. First decide where the model will run, then pick the tool that writes this format."
 
 **Transition**: "Model soups extend the merging idea to checkpoints..."
 
@@ -1761,7 +1761,7 @@ Total time: ~180 minutes (3 hours)
 - ONNX (Open Neural Network Exchange): a standardised format that separates model definition from execution runtime.
 - Export once, run anywhere: ONNX Runtime supports CPU, CUDA, ROCm, CoreML, DirectML.
 - Typical speedup vs PyTorch: 1.5–3× on CPU, 2–4× on GPU with ONNX Runtime optimisations.
-- `AdapterRegistry.export(format="onnx", opset_version=17)` — handles the torch.onnx.export and graph simplification.
+- `OnnxBridge().export(model=model, framework="sklearn", n_features=12, output_path=Path("churn.onnx"))` — converts scikit-learn and LightGBM models. Check `result.success`. For PyTorch models, call `torch.onnx.export` yourself.
 - If beginners look confused: "ONNX is like a universal adapter for model deployment. Export once, run on any hardware."
 - If experts look bored: "The ONNX Runtime graph optimisations (constant folding, operator fusion, quantization) are applied at load time based on the execution provider. EP selection (CUDA EP vs TensorRT EP) significantly affects latency."
 
@@ -1774,7 +1774,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Cloud serving: Kailash Nexus + InferenceServer. Horizontal scaling, managed updates, monitoring. Latency: 100–500ms over network.
+- Cloud serving: Nexus + InferenceServer for tabular models, vLLM for language models. Scaling and monitoring are part of your infrastructure. Latency: 100–500ms over network.
 - Edge serving: GGUF with llama.cpp, ONNX Runtime. Runs locally. Latency: 50–200ms. Privacy: data never leaves device.
 - Decision factors: data privacy (regulated industries → edge), cost at scale (high volume → edge), update frequency (frequent updates → cloud), model size (>7B → cloud).
 - "Singapore finance and healthcare regulations often require data residency. Edge deployment is not just a performance choice — it is sometimes a legal requirement."
@@ -1790,7 +1790,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Section header. Set the context: "Sections A–D taught you to build, fine-tune, align, and deploy models. Section E answers: who is accountable, what are the rules, and how does Kailash PACT enforce them?"
+- Section header. Set the context: "Sections A–D taught you to build, fine-tune, align, and deploy models. Section E answers: who is accountable, what are the rules, and which of them can Kailash PACT check?"
 - Three governance layers: external regulation (EU AI Act, Singapore AI Verify), internal governance (PACT), technical controls (bias auditing, differential privacy, red-teaming).
 - "Governance is not a final step — it is a design constraint. You architect for governance from day one."
 
@@ -1821,9 +1821,9 @@ Total time: ~180 minutes (3 hours)
 
 - Article 9: Risk management system — continuous identification, analysis, evaluation of risks throughout the lifecycle.
 - Article 10: Data governance — training, validation, test data quality requirements, monitoring for bias.
-- Article 13: Transparency and information provision — high-risk systems must provide clear information to users about AI involvement.
+- Article 13: Transparency and information for deployers — high-risk systems must come with clear instructions for use. Telling people that they are talking to an AI is Article 50.
 - Article 14: Human oversight — technical design that allows effective human oversight, including ability to override.
-- "Article 14 is the most operationally complex: you need to be able to stop, override, and audit the system in real time. PACT's operating envelopes are the technical implementation of Article 14."
+- "Article 14 is the most operationally complex: you need to be able to stop, override, and audit the system in real time. PACT's operating envelopes can support this, but people must still watch the system and be able to stop it."
 - If beginners look confused: "The Articles define the specific requirements. For technical teams, Article 10 (data quality) and Article 14 (human override) are most important to implement."
 - If experts look bored: "Article 9's 'risk management system' requirement implies a living document and process — not a one-time assessment. ISO/IEC 23894 provides the implementation standard."
 
@@ -1838,10 +1838,10 @@ Total time: ~180 minutes (3 hours)
 
 - GPAI = General-Purpose AI Model (e.g., foundation models). Covered under EU AI Act Chapter V.
 - All GPAI providers: technical documentation, compliance with copyright law, publish summary of training data.
-- GPAI with systemic risk (> 10²³ FLOPs training compute): adversarial testing, incident reporting, cybersecurity measures, energy consumption reporting.
+- GPAI with systemic risk (> 10²⁵ FLOPs training compute): adversarial testing, incident reporting, cybersecurity measures, energy consumption reporting.
 - "If you are fine-tuning a GPAI model and deploying it, you have downstream obligations. If you are the GPAI developer, the obligations are more extensive."
 - If beginners look confused: "Foundation models that power many applications have special rules. If you build on them, you inherit some obligations."
-- If experts look bored: "The 10²³ FLOP threshold is currently frontier-model class. This threshold may be revised downward as compute costs fall. The systemic risk designation triggers model evaluation by the EU AI Office — an external audit, not just self-assessment."
+- If experts look bored: "The 10²⁵ FLOP threshold is currently frontier-model class. This threshold may be revised downward as compute costs fall. The systemic risk designation triggers model evaluation by the EU AI Office — an external audit, not just self-assessment."
 
 **Transition**: "Singapore has its own governance framework..."
 
@@ -1876,7 +1876,7 @@ Total time: ~180 minutes (3 hours)
 - "Multinational teams: you will navigate multiple frameworks simultaneously. The EU AI Act is the strictest — build to EU standards and you satisfy most others."
 - If beginners look confused: "Different countries have different rules. Build to the EU standard (the strictest) and you are compliant everywhere."
 
-**Transition**: "PACT is the governance-by-design framework that implements these requirements technically..."
+**Transition**: "PACT is a governance-by-design framework that can supply some of the technical checks..."
 
 ---
 
@@ -1885,13 +1885,13 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- PACT = Principled Accountability and Control Technology. The Kailash governance framework.
-- D/T/R grammar: Delegate (assign authority), Trust (verify identity and permissions), Report (record actions for audit).
-- "PACT is governance encoded in software. Every agent action is a D/T/R event. Every escalation, every budget consumption, every delegation is recorded and auditable."
-- Three domains: Financial (budget enforcement), Operational (action permissions), Reporting (audit trail).
-- "The EU AI Act's Article 14 (human oversight) and Article 13 (transparency) map directly to PACT's operating envelope controls and audit trail."
-- If beginners look confused: "PACT makes sure every AI action is authorised, tracked, and auditable. Who said it could do that? Did it stay within budget? Is there a log of what it did? These are PACT's three questions."
-- If experts look bored: "PACT's D/T/R grammar is a formal accountability language, not just a logging framework. Delegation creates a verifiable authority chain. Trust verification creates cryptographically-backed identity. Reporting creates an immutable audit chain."
+- PACT is the Kailash governance framework.
+- D/T/R grammar: Department, Team, Role. Every role has an address, and each department and each team has one role as its head.
+- Read one address aloud: "D1-R1-T1-R1-R1: department 1, its head, team 1, the head of the team, and a role that reports to this head — our ML agent."
+- An envelope has five dimensions: Financial, Operational, Temporal, Data Access, Communication.
+- "The EU AI Act's Article 14 (human oversight) and Article 12 (record-keeping) are where envelopes and audit records can help. They do not make you compliant by themselves."
+- If beginners look confused: "PACT helps you answer: Which role is this agent? What may this role do? Who is responsible above it? Is there a record of the check?"
+- If experts look bored: "The grammar is a rule about structure: an R must follow every D and every T. So no unit exists without someone who heads it, and the address itself shows the line of accountability."
 
 **Transition**: "The GovernanceEngine is the technical implementation..."
 
@@ -1902,13 +1902,13 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- `GovernanceEngine(config=GovernanceConfig(...))` — the central controller for all governance operations.
-- `engine.delegate(agent_id, authority=AuthorityScope(...))` — delegate authority to an agent with explicit scope.
-- `engine.verify_trust(agent_id, action, context)` — verify an agent is authorised to take a specific action.
-- `engine.record(event=GovernanceEvent(...))` — append an immutable event to the audit trail.
-- All three operations are logged atomically — no delegation without a record, no action without trust verification.
-- If beginners look confused: "The GovernanceEngine is the 'policy enforcer' for your AI system. Before any agent does anything significant, it checks with the engine."
-- If experts look bored: "The GovernanceEngine's trust verification is synchronous and blocking — the agent cannot proceed without authorisation. Asynchronous post-hoc audit is insufficient for high-risk decisions."
+- `GovernanceEngine(org, store_backend="sqlite", store_url="audit.db")` — the central object for governance checks. Without the sqlite store it keeps no audit records.
+- `engine.set_role_envelope(RoleEnvelope(...))` — says what a role may do. Do this for every role before its agent starts.
+- `engine.verify_action(role_address, action, {"cost": 0.01})` — returns a verdict: auto_approved, flagged, held or blocked, with a reason.
+- `engine.check_access(role_address, knowledge_item, posture)` — says whether a role may read an item.
+- `engine.verify_audit_integrity()` — checks the chain of audit records.
+- If beginners look confused: "The GovernanceEngine answers one question: may this role do this action? Your code must ask it before the agent acts."
+- If experts look bored: "The check is a normal function call, so it happens before the action. The engine cannot see an action that your code does not ask about. PactGovernedAgent puts the check in front of each tool."
 
 **Transition**: "Operating envelopes constrain what agents can do..."
 
@@ -1920,11 +1920,11 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - An operating envelope defines the boundary conditions within which an agent is authorised to operate.
-- Five dimensions (from EATP): Financial (spending limits, budget refresh rate), Operational (allowed actions, prohibited actions), Temporal (time windows, deadlines), Data Access (which data sources, sensitivity levels), Communication (who can the agent contact, channel restrictions).
-- "An envelope-bounded agent cannot exceed its budget, cannot access unauthorised data, cannot act outside its time window. These are hard constraints, not guidelines."
-- Breach response: the agent escalates to the human-on-the-loop and halts. The GovernanceEngine determines escalation path.
-- If beginners look confused: "An operating envelope is like a job description with teeth. The agent can do everything in its job description. Nothing outside it."
-- If experts look bored: "The operating envelope is the technical implementation of Article 14's 'human oversight' requirement — the envelope ensures a human can predict what the agent can and cannot do, and the agent reliably stays within those bounds."
+- Five dimensions: Financial (spending limit per action), Operational (allowed actions, prohibited actions), Temporal (time windows), Data Access (which data sources), Communication (whom the agent may contact).
+- "An envelope is a rule that is checked outside the prompt. It works only for actions that go through the check."
+- Breach response: verify_action returns a blocked or held verdict with a reason. Stopping the agent and asking a person is your code.
+- If beginners look confused: "An operating envelope is like a job description that a program can check."
+- If experts look bored: "Envelopes support Article 14's 'human oversight': a person can read in advance what the agent may do. Oversight still needs someone who watches, understands and can stop the system."
 
 **Transition**: "Knowledge clearance levels control data access..."
 
@@ -1936,14 +1936,15 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Knowledge clearance: a tiered system defining which information an agent can access and use. Analogous to security clearances.
-- Typical tiers: Public (anyone), Internal (authenticated users), Confidential (role-specific), Restricted (limited distribution), Classified (senior management only).
-- Each piece of information has a classification. Each agent has a clearance. The GovernanceEngine enforces the match.
-- "A customer service agent should never access salary data. A reporting agent should never access raw PII. Clearance levels enforce this programmatically."
-- GDPR and PDPA implications: clearance levels are the technical implementation of data minimisation and purpose limitation.
+- PACT's five levels, from low to high: PUBLIC, RESTRICTED, CONFIDENTIAL, SECRET, TOP_SECRET.
+- Each piece of information has a classification. Each role has a clearance. `check_access` compares the two, and it also compares compartments such as customer_data.
+- "A customer service agent should never access salary data. A reporting agent should never access raw PII. Call check_access before you hand over the data."
+- GDPR and PDPA implications: clearance levels can support data minimisation and purpose limitation.
+- The trust posture caps the level: SUPERVISED at CONFIDENTIAL, DELEGATING at SECRET.
 - If beginners look confused: "The clearance system ensures agents only see what they need to see for their task. Like a hospital where nurses can access patient files for their ward, but not across the hospital."
 - If experts look bored: "Knowledge clearance is orthogonal to authentication — an agent can be authenticated but lack clearance for specific data. The combination of identity, authority, and clearance provides defence-in-depth for data access control."
 
-**Transition**: "PactGovernedAgent enforces all of this on individual agents..."
+**Transition**: "PactGovernedAgent puts the envelope check in front of an agent's tools..."
 
 ---
 
@@ -1952,13 +1953,13 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- `PactGovernedAgent` wraps a standard Kaizen `BaseAgent` with full PACT governance enforcement.
-- On every action: trust is verified (authorised?), budget is checked (within limits?), action is recorded (audit trail).
-- `agent.set_envelope(OperatingEnvelope(...))` — bind the envelope before deployment.
-- Automatic escalation: if the agent encounters a situation requiring authority beyond its envelope, it escalates and halts — never acts unilaterally.
-- "A PactGovernedAgent cannot go rogue. Its authority is bounded by code, not by instructions."
-- If beginners look confused: "The governed agent is an ordinary AI agent with a governance harness. It can do its job, nothing more, nothing less. Anything outside its job description triggers an escalation to a human."
-- If experts look bored: "The escalation protocol is the critical design: the agent must have a complete, unambiguous escalation path for every bounded situation. The GovernanceEngine validates completeness at deployment time."
+- `PactGovernedAgent(engine=engine, role_address=address)` checks tool calls for one role. It contains no language model and does not wrap a `BaseAgent`.
+- On every `execute_tool` call: the tool must be registered, and the envelope must allow the action and its cost. Then your function runs.
+- `engine.set_role_envelope(RoleEnvelope(...))` — set the envelope on the engine before you create the agent.
+- A refused call raises `GovernanceBlockedError` or `GovernanceHeldError`. It does not ask a person: your code catches the error and does that.
+- "The limit is in code, not in the prompt. It covers every tool that goes through execute_tool, and only those."
+- If beginners look confused: "Think of a guard at the tool cupboard. The agent asks for a tool, and the guard looks at the list for this role."
+- If experts look bored: "To use it with a Delegate, register tool functions that call execute_tool inside. Then the model can ask for a tool, but the envelope decides."
 
 **Transition**: "Budget cascading handles multi-agent resource control..."
 
@@ -1969,12 +1970,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Budget cascading: parent agents can delegate a portion of their budget to child agents. The sum of child budgets cannot exceed the parent's budget.
-- Failure modes: budget exhaustion (agent halts, escalates to parent), permission violation (agent halts, incident logged), timeout (agent halts, state preserved for recovery).
-- "In a multi-agent system, you need to know that the total spend across all agents is bounded. Budget cascading provides this guarantee mathematically."
-- Recovery: the governance engine maintains enough state to resume an agent after escalation is resolved.
-- If beginners look confused: "If you give ten agents a total budget of $100, no combination of their actions can spend more than $100. The cascading ensures this."
-- If experts look bored: "The budget cascade is a tree with enforced conservation: sum of leaf budgets ≤ root budget. The failure handling needs to be atomic — partial budget consumption without recording violates the invariant."
+- Budget cascading: parent agents can give a portion of their budget to child agents. `BudgetTracker` in kaizen-agents keeps these numbers: `allocate`, `record_consumption`, `reclaim`, `reallocate`, `is_held`.
+- Failure modes: budget used up (`is_held` is true), action not allowed (`GovernanceBlockedError`), action that needs a person (`GovernanceHeldError`). Timeouts are not covered: set them in your own code.
+- "In a multi-agent system, you need to know the total spend across all agents. The tracker counts it. It does not stop an agent by itself."
+- `max_spend_usd` in a PACT envelope limits each single action. The engine keeps no running total.
+- If beginners look confused: "If you give ten agents a total budget of $100, someone must write down every payment. The tracker is the notebook. Your code reads it before the next payment."
+- If experts look bored: "A cost is known only after the model call. So a hard limit needs a reserve: stop a child before its part is used up, not after."
 
 **Transition**: "Responsible AI: addressing bias in your models..."
 
@@ -1989,7 +1990,7 @@ Total time: ~180 minutes (3 hours)
 - EU AI Act Article 10 requires high-risk AI systems to be trained on data representative of the deployment context and monitored for bias.
 - Fairness metrics: demographic parity (equal positive prediction rates), equal opportunity (equal true positive rates for positive class), calibration (equal confidence reliability).
 - "Fairness metrics are mathematically incompatible — you cannot simultaneously achieve demographic parity, equal opportunity, and calibration. Choose based on the harm you want to prevent."
-- Bias auditing in Kailash ML: `DriftMonitor` can monitor for demographic shifts in prediction distributions.
+- Bias auditing with Kailash ML: there is no fairness engine. Compute the metrics per group yourself, as Exercise 10.8 does. `DriftMonitor` can show that the share of a group in the data has changed.
 - If beginners look confused: "Your model learned from historical data. If history is biased, the model learns the bias. You need to check for and correct this before deployment."
 - If experts look bored: "The impossibility theorems (Chouldechova, Kleinberg et al.) prove that demographic parity, equal opportunity, and calibration cannot all hold simultaneously except in degenerate cases. The choice of fairness metric must be driven by the domain ethics, not mathematical convenience."
 
@@ -2022,7 +2023,7 @@ Total time: ~180 minutes (3 hours)
 - Model card: a standardised documentation artifact for ML models. Covers: intended use, training data description, evaluation results, fairness analysis, limitations, ethical considerations.
 - EU AI Act Article 13 requires technical documentation enabling users to interpret and use the AI system correctly.
 - "A model card is the nutritional label for your AI system. It tells users what is in it, what it is good for, and what it is not good for."
-- Kailash Align: `AlignmentPipeline.generate_model_card()` — auto-generates a model card template from training configuration and evaluation results.
+- Kailash has no function that writes a model card. Exercise 10.4 builds model cards and datasheets as structured documents.
 - If beginners look confused: "Before you deploy, document: what the model does, what data it was trained on, how well it performs, and where it might fail. Share this with users."
 - If experts look bored: "For EU AI Act compliance, the technical documentation requirements go further than model cards — they include training data governance documentation and post-market monitoring plans."
 
@@ -2038,8 +2039,8 @@ Total time: ~180 minutes (3 hours)
 - Red teaming: systematic adversarial testing of an AI system to find safety failures before deployment.
 - Types: manual red teaming (human adversaries trying to elicit harmful outputs), automated red teaming (LLM generates attack prompts), domain-specific (jailbreaks, prompt injection, data extraction, model inversion).
 - "You should try to break your own model before deploying it. Everything the red team finds, a malicious user will eventually find too."
-- Kailash Align: the `/redteam` command in the workspace automates a structured red-teaming sweep.
-- Output: a red team report documenting all discovered failure modes. EU AI Act requires evidence of adversarial testing.
+- Exercise 9.7 builds red-teaming tools: a jailbreak classifier, attack prompts and an attack success rate. Kailash has no ready-made red-teaming engine.
+- Output: a red team report documenting all discovered failure modes. The EU AI Act requires adversarial testing for GPAI models with systemic risk.
 - If beginners look confused: "Red teaming is your internal test: 'What is the worst someone could do with this system?' Fix everything they find before releasing."
 - If experts look bored: "Automated red teaming (LLM-as-attacker) achieves much higher attack volume than manual red teaming. The PAIR algorithm is the most accessible: an attacker LLM iteratively refines prompts based on judge feedback."
 
@@ -2054,9 +2055,9 @@ Total time: ~180 minutes (3 hours)
 
 - Walk through the checklist: risk tier assessment, data governance documentation, bias audit, red team report, operating envelopes defined, escalation paths tested, model card published, incident response plan in place.
 - "This checklist is your pre-flight check. Do not skip items. A missed item is a liability."
-- In Kailash: the `/validate` command runs through the technical checklist. Human-facing documentation (model card, risk assessment) requires human review.
+- Exercise 10.6 automates some checks of this kind. Human-facing documentation (model card, risk assessment) requires human review.
 - If beginners look confused: "Think of this as the checklist a pilot uses before takeoff. Each item is there because something went wrong when it was skipped."
-- If experts look bored: "The checklist maps directly to EU AI Act conformity assessment requirements for high-risk systems. If you have the checklist fully completed, you have the evidence base for a notified body assessment."
+- If experts look bored: "The checklist maps directly to EU AI Act conformity assessment requirements for high-risk systems. A completed checklist is a good start for the evidence, but it does not replace the assessment."
 
 **Transition**: "ISO/IEC 42001 provides the international management system standard..."
 
@@ -2085,8 +2086,8 @@ Total time: ~180 minutes (3 hours)
 
 - Five levels: Ad-hoc (no processes), Developing (some policies), Defined (documented processes), Managed (measured and monitored), Optimising (continuous improvement).
 - "Most organisations deploying AI today are at level 1–2. Leading organisations are at level 3–4. Level 5 is rare."
-- PACT by design puts you at level 3–4 from day one — governance is built into the architecture, not documented after the fact.
-- If beginners look confused: "The maturity model is a self-assessment: where is your organisation on the governance spectrum? This module gives you the tools for levels 3–4."
+- Tools do not give you a level. PACT checks and audit records can help with level 4, but policies, people and reviews decide the rest.
+- If beginners look confused: "The maturity model is a self-assessment: where is your organisation on the governance spectrum? This module gives you some tools for the higher levels."
 
 **Transition**: "What should your audit trail capture?"
 
@@ -2098,13 +2099,13 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Minimum required for EU AI Act high-risk systems: every decision made, the inputs used, the outputs produced, the confidence level, the human oversight actions taken.
-- PACT audit trail: agent identity, action type, authority reference, budget consumed, input context hash, output hash, timestamp, escalation events.
+- PACT audit record: role address, action, verdict, reason, time, and two hashes. It exists only if you create the engine with the sqlite store. Model inputs and outputs are not in it: log them yourself if you need them.
 - "The audit trail is not a debugging tool — it is a legal document. Treat it with the same care as financial records."
-- Retention: EU AI Act requires at least 10 years for high-risk AI audit logs.
+- Retention: under the EU AI Act, logs of high-risk systems are kept for at least six months, and the technical documentation for ten years. Other laws may ask for longer.
 - If beginners look confused: "Log everything your AI does, who authorised it, and what data it used. If something goes wrong, you need to reconstruct exactly what happened."
 - If experts look bored: "Audit trail integrity is as important as completeness. Cryptographic chaining (each event includes a hash of the previous event) creates a tamper-evident log. This is the standard for financial audit logs and should be the standard for AI audit logs."
 
-**Transition**: "What happens when an agent derelicts — fails to perform or acts outside its envelope?"
+**Transition**: "What happens when someone delegates without setting limits?"
 
 ---
 
@@ -2113,12 +2114,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Dereliction: the agent fails to complete a task or encounters a situation outside its operating envelope.
-- Escalation protocol: agent halts, records the dereliction event, notifies the escalation contact, preserves state for recovery.
-- "A dereliction is not a failure — it is the governance system working correctly. The agent recognised the limits of its authority and asked for help."
-- Recovery: the human escalation contact reviews, decides (extend authority / redirect / terminate), the agent resumes or closes the task.
-- If beginners look confused: "When the agent does not know what to do, or is not authorised to do what is needed, it stops and asks a human. That is the correct behaviour."
-- If experts look bored: "The dereliction protocol must specify a maximum escalation time. If the human does not respond within the SLA, the default is: preserve state, close the task, report. Never: silently proceed or silently fail."
+- Dereliction in PACT: a parent passes its envelope on to a child almost unchanged, so nobody decided what the child really needs. `DerelictionDetector` in kaizen-agents gives a warning. It does not stop the delegation.
+- Escalation protocol (your code): stop the agent, record the event, notify the person above it in the D/T/R address, keep the state for recovery.
+- "An agent that stops and asks is not a failure. It reached the limit of its role and a person decides."
+- Recovery: the person reviews, decides (extend authority / redirect / terminate), and your code resumes or closes the task.
+- If beginners look confused: "When an agent is not allowed to do what is needed, it should stop, and a human should decide. Someone must build this path."
+- If experts look bored: "The escalation protocol must specify a maximum waiting time. If the human does not respond within the SLA, the default is: preserve state, close the task, report. Never: silently proceed or silently fail."
 
 **Transition**: "The governance summary brings it all together..."
 
@@ -2129,10 +2130,10 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Three layers: regulatory (EU AI Act, Singapore AI Verify — external obligation), organisational (PACT D/T/R — internal enforcement), technical (bias auditing, DP, red teaming — implementation).
-- "The layers are complementary. Regulation sets the bar. PACT enforces it systematically. Technical controls provide the measurements."
-- Kailash Align + PACT + DriftMonitor gives you: aligned models (Align), governed agents (PACT), production monitoring (DriftMonitor). The complete governance stack.
-- "You now have everything you need to build AI systems that are not just powerful, but accountable."
+- Three layers: regulatory (EU AI Act, Singapore AI Verify — external obligation), organisational (PACT D/T/R — internal rules and checks), technical (bias auditing, DP, red teaming — implementation).
+- "The layers are complementary. Regulation sets the bar. PACT checks actions against your rules. Technical controls provide the measurements."
+- Three Kailash tools help here: Align (alignment methods), PACT (checks on tool calls), DriftMonitor (changes in the data). People and processes complete them.
+- "You now have the main ideas and tools to build AI systems that are not just powerful, but accountable."
 - If beginners look confused: "Three questions to ask of every AI system: Is it aligned to human values? Is it governed by clear rules? Can you audit what it did?"
 
 **Transition**: "Let us put it all together in the capstone section..."
@@ -2144,8 +2145,8 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Section header. The capstone integrates: a fine-tuned model (Align), an aligned agent (PACT + Kaizen), a monitored pipeline (DriftMonitor), a governed deployment (Nexus + PACT).
-- "This is not a toy example. The capstone pattern is the architecture you will use in production."
+- Section header. The slides show how the seven frameworks fit together: train (ML or Align), govern (PACT), deploy (Nexus), monitor (DriftMonitor).
+- "This is a pattern to start from. A production system also needs tests, monitoring and people who are responsible."
 - If beginners look confused: "The capstone shows how all the pieces from this module — and the whole course — fit together into one system."
 
 **Transition**: "The pattern at the core..."
@@ -2157,12 +2158,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- The full-stack pattern: fine-tuned model → alignment (DPO or GRPO) → governed agent (PactGovernedAgent) → multi-channel deployment (Nexus) → monitoring (DriftMonitor) → continuous improvement loop.
-- Each component maps to a Kailash framework: Align, PACT, Nexus, kailash-ml.
-- "The pattern is modular. You can swap the alignment method (DPO → GRPO), the deployment channel (API → CLI → MCP), and the monitoring trigger (drift → performance degradation)."
+- The full-stack pattern: trained model (TrainingPipeline) → ModelRegistry → workflow → agent (Kaizen) → checks on its tools (PactGovernedAgent) → web API (Nexus) → monitoring (DriftMonitor) → improvement loop.
+- Each component maps to a Kailash framework: kailash-ml, Core SDK, Kaizen, PACT, Nexus.
+- "The pattern is modular. You can swap the model, the way in (Nexus for programs, MCPServer for agents), and the monitoring trigger (drift → performance degradation)."
 - If beginners look confused: "Think of the pattern as a recipe. Each framework is an ingredient. The capstone is the finished dish."
 
-**Transition**: "The capstone code — the full pipeline in one view..."
+**Transition**: "The capstone code — the main calls in one view..."
 
 ---
 
@@ -2171,12 +2172,12 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Walk through each code block: AlignmentConfig + AlignmentPipeline (Sections A and B), RLTrainer (Section C), AdapterRegistry (Section D), GovernanceEngine + PactGovernedAgent (Section E).
-- "This code block is the entire module in twelve lines. Every concept from Sections A–E has an API call here."
-- Pause at each block and connect it to the module section: "This is your LoRA+DPO pipeline. This is your governance boundary. This is your adapter registry."
+- Walk through each code block: TrainingPipeline with ModelRegistry (train and register), GovernanceEngine with PactGovernedAgent (govern), Nexus (deploy).
+- "Three packages in one file. Names such as schema, envelope and predict come from code you already know: Exercise 5.8 for the training part, 6.6 and 10.8 for the governance part."
+- Pause at each block and connect it to a module: "This is the training call from Module 3. This is the governance check from Module 6. This is the handler from Module 5."
 - PAUSE for questions here. Students often connect the code to the theory and have breakthrough moments.
-- If beginners look confused: "We are not writing this from scratch — the frameworks handle the complexity. Your job is to configure them correctly."
-- If experts look bored: "Notice the composability: AlignmentPipeline output feeds AdapterRegistry, which feeds GovernanceEngine scope. Each component is testable independently. This is the architecture pattern that makes the system maintainable."
+- If beginners look confused: "Each framework does one job. Your job is to configure them correctly and to connect them."
+- If experts look bored: "Notice where the check sits: the handler does not call the model directly, it calls execute_tool. Each component can be tested on its own. That is what makes the system maintainable."
 
 **Transition**: "The complete Kailash platform map..."
 
@@ -2189,7 +2190,7 @@ Total time: ~180 minutes (3 hours)
 
 - Walk the seven frameworks: Core SDK (orchestration), DataFlow (data operations), Nexus (multi-channel deployment), Kaizen (AI agents), PACT (governance), kailash-ml (ML lifecycle), Align (fine-tuning and alignment).
 - "Each framework is independently usable. But together they form a complete platform from raw data to governed, aligned AI in production."
-- Each framework has appeared in the course: Core SDK M1, DataFlow M1, ML M1–M7, Nexus M5, Kaizen M9, PACT M10, Align M10.
+- Each framework has appeared in the course: ML from M1, Core SDK and DataFlow in M3, Nexus in M4 and M5, Kaizen in M5, Align in M6 and M9, PACT in M6 and M10.
 - If beginners look confused: "This is your toolkit. You have been learning each tool one at a time. Now you see the full chest."
 
 **Transition**: "Are you production-ready? The checklist..."
@@ -2203,7 +2204,7 @@ Total time: ~180 minutes (3 hours)
 
 - Technical: tests passing, evaluation benchmarks met, red team completed, operating envelopes defined.
 - Governance: model card published, risk tier assessment complete, audit trail active, escalation paths tested.
-- Operational: monitoring active (DriftMonitor), incident response plan documented, rollback procedure tested (AdapterRegistry).
+- Operational: monitoring active (DriftMonitor), incident response plan documented, rollback procedure tested (the previous model version kept and ready to serve).
 - "Production readiness is not a single check. It is a systematic process. This checklist is your gate."
 - If beginners look confused: "Before you go live, go through every item on this list. If anything is missing, fix it first."
 - If experts look bored: "The rollback procedure test is the most commonly skipped item. Untested rollback = no rollback. The first production incident is not the time to discover your rollback procedure fails."
@@ -2217,9 +2218,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Walk the architecture diagram: data layer (DataFlow) → ML layer (kailash-ml) → alignment layer (Align) → agent layer (Kaizen) → governance layer (PACT) → deployment layer (Nexus) → monitoring (DriftMonitor + ExperimentTracker).
-- "Each layer has a clear responsibility. No layer talks to a non-adjacent layer directly. This separation of concerns is what makes the system maintainable."
-- The governance layer spans all other layers — PACT is not a separate system, it wraps every agent action.
+- Walk the architecture diagram from the top: Nexus (web API) → agent (Kaizen) → check on each tool call (PACT) → workflow (Core SDK) → ML engines or Align → registries → DriftMonitor → DataFlow.
+- "Each layer has a clear responsibility. This separation of concerns is what makes the system maintainable."
+- The arrows are your code. PACT sees only the tool calls that you send through execute_tool.
 - If beginners look confused: "The architecture is the blueprint. Each box is a Kailash framework. The arrows show the data flow."
 
 **Transition**: "The capstone exercise you will tackle..."
@@ -2231,10 +2232,10 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Walk through the exercise components: fine-tune a base model on domain data, align with DPO on preference data, wrap in a PactGovernedAgent with defined envelopes, deploy via Nexus, monitor with DriftMonitor.
-- Dataset: provided via ASCENTDataLoader. Domain: Singapore financial advice (compliant with MAS guidelines).
-- Deliverables: working pipeline, model card, governance documentation, red team report.
-- "This exercise is your portfolio piece. It demonstrates every skill from the course in an integrated, production-grade system."
+- Walk through Exercise 10.8: federated learning over three simulated banks with differential privacy, model card and datasheet, bias audit, adversarial training, governance registry, PACT envelopes with a Nexus handler and a drift check, compliance checklist.
+- Dataset: credit card fraud data, loaded with ASCENTDataLoader.
+- Deliverables: working pipeline, model card, datasheet, practice attestation as JSON.
+- "This exercise is your portfolio piece. The attestation is for practice: it says what your run showed. It is not a real statement of compliance."
 - If beginners look confused: "You have done every component separately in previous exercises. The capstone puts them together. Each piece is familiar — the challenge is the integration."
 
 **Transition**: "How will the capstone be assessed?"
@@ -2274,9 +2275,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Walk the spectrum: manual feature engineering (M3, FeatureEngineer) → automated feature engineering (M6, AutoMLEngine) → representation learning (M7, deep learning) → emergent representations (M8–M9, transformers).
-- "In Module 3 you built features by hand. In Module 7 the model learned its own features. In Module 10 you fine-tuned those learned representations. This is the arc of the field."
-- If beginners look confused: "We started by creating features manually. We ended with models that create their own features automatically. The journey from M3 to M10 is the history of ML in miniature."
+- Walk the spectrum: manual feature engineering (M2, FeatureEngineer) → features from unsupervised learning (M4, clusters and components) → representation learning (M7, deep learning) → emergent representations (M8, transformers) → adapting pre-trained models (M5, M9).
+- "In Module 2 you built features by hand. In Module 7 the model learned its own features. In Module 9 you studied how to fine-tune those learned representations. This is the arc of the field."
+- If beginners look confused: "We started by creating features manually. We ended with models that create their own features automatically. The journey from M2 to M9 is the history of ML in miniature."
 
 **Transition**: "The learning paradigm spectrum..."
 
@@ -2287,9 +2288,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Supervised (M4): labelled data, teacher signal. Unsupervised (M6): no labels, find structure. Reinforcement (M10): reward signal, learn from interaction. Self-supervised (M7–M8): labels from data itself. RLHF (M10): human preference labels.
+- Supervised (M3): labelled data, teacher signal. Unsupervised (M4): no labels, find structure. Reinforcement (M6): reward signal, learn from interaction. Self-supervised (M8): labels from data itself. Preference alignment (M6, M9): human preference labels.
 - "Each paradigm is a different way of answering: 'Where does the learning signal come from?' The field has expanded the answer over and over."
-- If beginners look confused: "You have learned four different ways machines can learn. Each is suited to different problems."
+- If beginners look confused: "You have learned five different ways machines can learn. Each is suited to different problems."
 - If experts look bored: "The convergence of self-supervised pre-training + RL fine-tuning + RLHF alignment is the paradigm of modern frontier AI. Understanding all three is understanding the whole stack."
 
 **Transition**: "The complete Kailash platform..."
@@ -2317,7 +2318,8 @@ Total time: ~180 minutes (3 hours)
 
 - Walk the full list: DataExplorer, PreprocessingPipeline, FeatureStore, FeatureEngineer, TrainingPipeline, AutoMLEngine, HyperparameterSearch, EnsembleEngine, ModelRegistry, InferenceServer, DriftMonitor, ExperimentTracker, ModelVisualizer.
 - "You have used each of these. This is your reference card — take a photo, bookmark it."
-- The engines compose: FeatureEngineer → TrainingPipeline → ModelRegistry → InferenceServer → DriftMonitor is the complete ML lifecycle in five engine calls.
+- The engines work together: FeatureEngineer → TrainingPipeline → ModelRegistry → InferenceServer → DriftMonitor covers the main steps of the ML lifecycle. Your code passes the results from one to the next.
+- kailash-ml has a few more engines, such as ClusteringEngine, AnomalyDetectionEngine and DimReductionEngine from Module 4.
 - If beginners look confused: "These are the thirteen tools of your ML toolkit. You have learned to use them all."
 
 **Transition**: "You have earned the Terrene Open Academy certification..."
@@ -2329,11 +2331,11 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- The Terrene Open Academy ASCENT certification is awarded upon completing the capstone project.
+- There are two certificates. Foundation Certificate: Modules 1–6, with the 6.8 capstone. Advanced Certificate: Modules 7–10, with the 10.8 capstone. Both also need the exercises and the module quizzes.
 - What it certifies: proficiency in the Kailash Python SDK, ML lifecycle from data to deployment, AI alignment and governance, production-grade engineering practices.
 - "This is not a participation certificate. It is awarded for demonstrating that you can build a production-grade, governed, aligned ML system."
 - The certification is linked to your GitHub profile via the Kailash contributor programme.
-- If beginners look confused: "Complete the capstone project, meet the rubric, and you earn the certificate. It is a demonstration of real skill."
+- If beginners look confused: "Complete the exercises, pass the quizzes and meet the capstone rubric, and you earn the certificate. It is a demonstration of real skill."
 
 **Transition**: "What makes this programme different from others..."
 
@@ -2375,7 +2377,7 @@ Total time: ~180 minutes (3 hours)
 
 - Immediate next steps: complete the capstone, push to GitHub, contribute to the Kailash community.
 - Deeper paths: contribute to kailash-ml or kailash-align, build your own domain-specific SDK extension.
-- Professional paths: ML Engineer (Modules 1–5), MLOps Engineer (Modules 5–6), AI Safety Engineer (Module 10), AI Governance Lead (Module 10), LLM Applications Engineer (Modules 8–9).
+- Professional paths: ML Engineer (Modules 1–4), MLOps Engineer (Modules 3–6), AI Safety Engineer (Modules 9–10), AI Governance Lead (Module 10), LLM Applications Engineer (Modules 5, 8 and 9).
 - "ASCENT is the foundation. The Kailash platform is the vehicle. What you build is up to you."
 - Community: Terrene Open Academy community, GitHub Discussions on terrene-foundation/kailash-py.
 - If beginners look confused: "Start with the capstone. Then pick one path and go deep."

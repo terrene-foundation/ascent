@@ -189,7 +189,7 @@ ascent/
 | [kailash](https://github.com/terrene-foundation/kailash-py) | Workflow orchestration, 140+ nodes       | `pip install kailash`          |
 | kailash-ml                                                  | 13 ML engines + RLTrainer, polars-native | `pip install kailash-ml`       |
 | kailash-dataflow                                            | Zero-config database operations          | `pip install kailash-dataflow` |
-| kailash-nexus                                               | API + CLI + MCP deployment               | `pip install kailash-nexus`    |
+| kailash-nexus                                               | Web API + command line deployment        | `pip install kailash-nexus`    |
 | kailash-kaizen                                              | AI agent framework, signatures, A2A      | `pip install kailash-kaizen`   |
 | kailash-pact                                                | D/T/R governance, operating envelopes    | `pip install kailash-pact`     |
 | kailash-align                                               | SFT, DPO, QLoRA, GRPO fine-tuning        | `pip install kailash-align`    |

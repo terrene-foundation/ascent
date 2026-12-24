@@ -179,7 +179,7 @@
         <li>6.15 Kailash Engines</li>
       </ul>
       <div class="engine-card" style="margin-top: 8px;">
-        <strong>New engines:</strong> AutoMLEngine, EnsembleEngine, DriftMonitor
+        <strong>New engines:</strong> ClusteringEngine, DimReductionEngine, AnomalyDetectionEngine, DriftMonitor
       </div>
     </div>
   </div>
@@ -209,13 +209,13 @@
       <text x="625" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#15803D">M5: ML Engineering</text>
       <text x="625" y="62" text-anchor="middle" font-size="10" fill="#334155">WorkflowBuilder</text>
       <text x="625" y="77" text-anchor="middle" font-size="10" fill="#334155">DataFlow, EnsembleEngine</text>
-      <text x="625" y="92" text-anchor="middle" font-size="10" fill="#334155">ModelVisualizer (SHAP/LIME)</text>
+      <text x="625" y="92" text-anchor="middle" font-size="10" fill="#334155">ModelExplainer (SHAP)</text>
       <rect x="730" y="10" width="200" height="110" rx="8" fill="#F0FDFA" stroke="#0D9488" stroke-width="3"/>
       <text x="830" y="35" text-anchor="middle" font-size="11" font-weight="700" fill="#0D9488">M6: Unsupervised (TODAY)</text>
-      <text x="830" y="55" text-anchor="middle" font-size="10" fill="#334155">AutoMLEngine</text>
-      <text x="830" y="70" text-anchor="middle" font-size="10" fill="#334155">EnsembleEngine</text>
-      <text x="830" y="85" text-anchor="middle" font-size="10" fill="#334155">DriftMonitor</text>
-      <text x="830" y="100" text-anchor="middle" font-size="10" fill="#334155">ModelVisualizer</text>
+      <text x="830" y="55" text-anchor="middle" font-size="10" fill="#334155">ClusteringEngine</text>
+      <text x="830" y="70" text-anchor="middle" font-size="10" fill="#334155">DimReductionEngine</text>
+      <text x="830" y="85" text-anchor="middle" font-size="10" fill="#334155">AnomalyDetectionEngine</text>
+      <text x="830" y="100" text-anchor="middle" font-size="10" fill="#334155">DriftMonitor</text>
       <rect x="950" y="40" width="140" height="60" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4"/>
       <text x="1020" y="65" text-anchor="middle" font-size="11" font-weight="600" fill="#94A3B8">M7: Deep Learning</text>
       <text x="1020" y="82" text-anchor="middle" font-size="10" fill="#94A3B8">InferenceServer, OnnxBridge</text>
@@ -228,7 +228,7 @@
     </svg>
   </div>
   <aside class="notes">
-    Point to each box. "We've built up from data to stats to features to supervised models. Today we add three powerful engines that work WITHOUT labels. Next module, deep learning builds on what we learn today." Timing: ~1 min.
+    Point to each box. "We've built up from data to stats to features to supervised models. Today we add four engines that work WITHOUT labels. Next module, deep learning builds on what we learn today." Timing: ~1 min.
   </aside>
 </section>
 
@@ -777,12 +777,12 @@
   <h2>Clustering as Feature Engineering</h2>
   <span class="marker marker-foundations">Foundations</span>
   <p><strong>This is the bridge.</strong> Cluster labels ARE features for supervised models.</p>
-  <pre><code class="language-python">from kailash_ml import AutoMLEngine, AutoMLConfig, TrainingPipeline
+  <pre><code class="language-python">from kailash_ml import ClusteringEngine, TrainingPipeline
+from kailash_ml.engines.training_pipeline import ModelSpec
 
-# Step 1: Cluster customers (unsupervised)
-cluster_config = AutoMLConfig(task="clustering", algorithms=["kmeans"], n_clusters=5)
-engine = AutoMLEngine(cluster_config)
-result = engine.fit(customer_df)
+# Step 1: Cluster on the numeric features (unsupervised)
+result = ClusteringEngine().fit(
+    customer_df.select(feature_cols), algorithm="kmeans", n_clusters=5)
 
 # Step 2: Add cluster_id as a feature (bridge to supervised)
 customer_df = customer_df.with_columns(
@@ -790,13 +790,14 @@ customer_df = customer_df.with_columns(
 )
 
 # Step 3: Predict churn using cluster_id + other features (supervised)
-pipeline = TrainingPipeline(model="xgboost", target="churned")
-pipeline.fit(customer_df)  # cluster_id is now a powerful feature</code></pre>
+spec = ModelSpec(model_class="sklearn.ensemble.GradientBoostingClassifier")
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+trained = await pipeline.train(customer_df, schema, spec, eval_spec, "churn")</code></pre>
   <div class="callout callout-kailash">
     <strong>n features &rarr; 1 new feature.</strong> The cluster label compresses all the information from n original features into a single categorical feature that captures group membership.
   </div>
   <aside class="notes">
-    "This is the core insight: cluster the data, take the cluster ID, and feed it as a feature into your XGBoost model from M5. You just did automated feature engineering." Timing: ~2 min.
+    "This is the core insight: cluster the data, take the cluster ID, and feed it as a feature into a gradient boosting model. You just did automated feature engineering. The schema lists the feature columns, cluster_id included; the column it does not list, churned, is the target." Timing: ~2 min.
   </aside>
 </section>
 
@@ -1296,11 +1297,11 @@ pipeline.fit(customer_df)  # cluster_id is now a powerful feature</code></pre>
     <tr><th>Type</th><th>Shape</th><th>Parameters per Component</th><th>When to Use</th></tr>
     <tr><td>Full</td><td>Arbitrary ellipsoid</td><td>d(d+1)/2</td><td>Default; most flexible</td></tr>
     <tr><td>Diagonal</td><td>Axis-aligned ellipsoid</td><td>d</td><td>Assumed feature independence</td></tr>
-    <tr><td>Spherical</td><td>Sphere (isotropic)</td><td>1</td><td>Equivalent to k-means</td></tr>
+    <tr><td>Spherical</td><td>Sphere (isotropic)</td><td>1</td><td>Closest to k-means</td></tr>
     <tr><td>Tied</td><td>All components share one covariance</td><td>d(d+1)/2 total</td><td>When clusters differ only in location</td></tr>
   </table>
   <div class="callout callout-theory">
-    <strong>GMM with spherical covariance = k-means.</strong> K-means is a GMM where all components have equal, identity covariance. This is the formal connection between the two.
+    <strong>K-means is a limiting case of GMM.</strong> Give all components the same weight and the same spherical covariance &sigma;&sup2;I, then let &sigma;&sup2; &rarr; 0: the soft assignments become hard. This is the formal connection between the two.
   </div>
   <aside class="notes">
     "Covariance type controls how many parameters the model has. More flexible = better fit but more data needed. Spherical covariance reduces GMM to k-means exactly." Timing: ~2 min.
@@ -1485,7 +1486,7 @@ pipeline.fit(customer_df)  # cluster_id is now a powerful feature</code></pre>
   <table>
     <tr><th>Metric</th><th>Measures</th><th>Range</th><th>Adjusted for Chance?</th></tr>
     <tr><td>Adjusted Rand Index (ARI)</td><td>Pairwise agreement</td><td>[-1, 1]</td><td>Yes</td></tr>
-    <tr><td>Normalised Mutual Info (NMI)</td><td>Shared information</td><td>[0, 1]</td><td>Yes</td></tr>
+    <tr><td>Normalised Mutual Info (NMI)</td><td>Shared information</td><td>[0, 1]</td><td>No (AMI is)</td></tr>
     <tr><td>V-measure</td><td>Homogeneity + completeness</td><td>[0, 1]</td><td>No</td></tr>
     <tr><td>Fowlkes-Mallows</td><td>Geometric mean of precision/recall</td><td>[0, 1]</td><td>No</td></tr>
   </table>
@@ -1516,37 +1517,35 @@ pipeline.fit(customer_df)  # cluster_id is now a powerful feature</code></pre>
 </section>
 
 <section>
-  <h2>Kailash Bridge: AutoMLEngine for Clustering</h2>
+  <h2>Kailash Bridge: ClusteringEngine</h2>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory &rarr; Engine</h3>
     <div class="theory-to-engine">
-      <span>K-means, GMM, HDBSCAN, Spectral, Hierarchical</span>
+      <span>K-means, GMM, DBSCAN, Spectral</span>
       <span class="arrow">&rarr;</span>
-      <span><code>AutoMLEngine</code></span>
+      <span><code>ClusteringEngine</code></span>
     </div>
   </div>
-  <pre><code class="language-python">from kailash_ml import AutoMLEngine, AutoMLConfig
+  <pre><code class="language-python">from kailash_ml import ClusteringEngine
 
-config = AutoMLConfig(
-    task="clustering",
-    algorithms=["kmeans", "gmm", "hdbscan", "spectral"],
-    metric="silhouette",
-    n_trials=50
-)
+engine = ClusteringEngine()
 
-engine = AutoMLEngine(config)
-results = engine.fit(df)
-
-# Compare all algorithms programmatically
-best = results.best_model
-print(f"Best: {best.algorithm}, Silhouette: {best.score:.3f}")
+# Compare algorithms at the same K
+results = {
+    name: engine.fit(df_scaled, algorithm=name, n_clusters=4)
+    for name in ["kmeans", "gmm", "spectral"]
+}
+best = max(results.values(), key=lambda r: r.silhouette_score)
+print(f"Best: {best.algorithm}, Silhouette: {best.silhouette_score:.3f}")
 
 # Access cluster assignments
-labels = best.labels           # Hard assignments
-probabilities = best.probas    # Soft assignments (if available)</code></pre>
+labels = best.labels           # Hard assignments, one per row
+
+# Not in this engine: HDBSCAN, hierarchical clustering and soft
+# assignments. Exercise 1 calls scikit-learn for HDBSCAN.</code></pre>
   <aside class="notes">
-    "AutoMLEngine compares clustering algorithms for you. It runs each one, computes validation metrics, and reports the best. No manual tuning needed." Timing: ~2 min.
+    "ClusteringEngine runs k-means, DBSCAN, GMM and spectral clustering through one fit() call and computes the validation metrics. You write the loop and pick the winner. AutoMLEngine is for classification and regression only, so it does not help here. For HDBSCAN and hierarchical clustering we use scikit-learn directly." Timing: ~2 min.
   </aside>
 </section>
 
@@ -1684,10 +1683,11 @@ probabilities = best.probas    # Soft assignments (if available)</code></pre>
   <p style="margin-top: 16px;"><strong>Why?</strong> PCA maximises variance. If "income" ranges 0&ndash;1,000,000 and "age" ranges 0&ndash;100, income will dominate the first PC purely because of scale, not because it's more important.</p>
   <pre><code class="language-python">from kailash_ml import PreprocessingPipeline
 
-# Always standardise before PCA
+# Always standardise before PCA. The target column is left unscaled.
 pipeline = PreprocessingPipeline()
-pipeline.add_step("standardize", method="z_score")
-df_scaled = pipeline.fit_transform(df)</code></pre>
+result = pipeline.setup(
+    df, target="default_risk", normalize=True, normalize_method="zscore")
+df_scaled = result.train_data   # result.test_data uses the same scaling</code></pre>
   <aside class="notes">
     "This is a common mistake. Without standardisation, PCA captures scale differences, not structural differences. Always standardise unless your features are already on the same scale." Timing: ~2 min.
   </aside>
@@ -1727,16 +1727,18 @@ df_scaled = pipeline.fit_transform(df)</code></pre>
     <li><strong>Visualisation:</strong> Project to 2D for scatter plots and cluster inspection.</li>
     <li><strong>Speed:</strong> Fewer features = faster training for downstream models.</li>
   </ul>
-  <pre><code class="language-python"># PCA as preprocessing for TrainingPipeline
-from kailash_ml import TrainingPipeline, ModelSpec
+  <pre><code class="language-python"># Standardise, then keep the top 10 principal components
+from kailash_ml import PreprocessingPipeline, TrainingPipeline
+from kailash_ml.engines.training_pipeline import ModelSpec
 
-spec = ModelSpec(
-    preprocessors=["standardize", "pca:10"],  # Keep top 10 PCs
-    model="xgboost",
-    target="default_risk"
-)
-pipeline = TrainingPipeline(spec)
-pipeline.fit(df)  # Internally: standardize -> PCA(10) -> XGBoost</code></pre>
+prep = PreprocessingPipeline().setup(
+    df, target="default_risk",
+    normalize=True, pca=True, pca_components=10)
+
+# schema lists the 10 PC columns; default_risk is the target
+spec = ModelSpec(model_class="sklearn.ensemble.GradientBoostingClassifier")
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+await pipeline.train(prep.train_data, schema, spec, eval_spec, "default")</code></pre>
   <aside class="notes">
     "PCA as a preprocessing step: standardise, extract top k components, feed into your supervised model. This is the USML-as-feature-engineering pattern in action." Timing: ~2 min.
   </aside>
@@ -1893,7 +1895,7 @@ pipeline.fit(df)  # Internally: standardize -> PCA(10) -> XGBoost</code></pre>
     <div class="annotation">&mu;_h = high-D fuzzy membership, &mu;_l = low-D fuzzy membership</div>
   </div>
   <aside class="notes">
-    "UMAP's theoretical grounding in Riemannian geometry and algebraic topology is what makes it work better than t-SNE for global structure. The cross-entropy objective is symmetric, unlike t-SNE's KL divergence." Timing: ~3 min.
+    "UMAP's theoretical grounding in Riemannian geometry and algebraic topology is what makes it work better than t-SNE for global structure. The cross-entropy objective has a second term that pushes apart points that are not neighbours, which t-SNE's KL divergence does not have." Timing: ~3 min.
   </aside>
 </section>
 
@@ -2089,7 +2091,7 @@ pipeline.fit(df)  # Internally: standardize -> PCA(10) -> XGBoost</code></pre>
     <li><strong>Tokenisation</strong> &mdash; split text into words (or subwords or characters)</li>
     <li><strong>Lowercasing</strong> &mdash; "The" = "the"</li>
     <li><strong>Stop word removal</strong> &mdash; remove "the", "is", "at" (common but uninformative)</li>
-    <li><strong>Stemming</strong> &mdash; "running", "runs", "ran" &rarr; "run" (Porter/Snowball)</li>
+    <li><strong>Stemming</strong> &mdash; "running", "runs" &rarr; "run" (Porter/Snowball)</li>
     <li><strong>Lemmatisation</strong> &mdash; "better" &rarr; "good" (dictionary-based, more accurate)</li>
     <li><strong>N-grams</strong> &mdash; "machine learning" as a single token (bigram)</li>
   </ol>
@@ -2333,7 +2335,7 @@ pipeline.fit(df)  # Internally: standardize -> PCA(10) -> XGBoost</code></pre>
     <div class="step-label">Update W</div>
     <span class="katex-display">$$W \leftarrow W \circ \frac{X H^T}{W H H^T}$$</span>
   </div>
-  <p style="font-size: 0.8em; color: #64748B;">&circ; = element-wise multiplication. Non-negativity preserved by construction.</p>
+  <p style="font-size: 0.8em; color: #64748B;">&#8728; = element-wise multiplication. Non-negativity preserved by construction.</p>
   <aside class="notes">
     "The multiplicative updates are elegant: they guarantee non-negativity because you're multiplying positive numbers. No projection step needed." Timing: ~2 min.
   </aside>
@@ -2438,7 +2440,7 @@ pipeline.fit(df)  # Internally: standardize -> PCA(10) -> XGBoost</code></pre>
   <span class="marker marker-theory">Theory</span>
   <table style="font-size: 0.8em;">
     <tr><th>Metric</th><th>Formula (simplified)</th><th>Interpretation</th></tr>
-    <tr><td>NPMI</td><td><span class="katex">$\frac{\log P(w_i, w_j) / P(w_i)P(w_j)}{-\log P(w_i, w_j)}$</span></td><td>[-1, 1]. Higher = top words co-occur more</td></tr>
+    <tr><td>NPMI</td><td><span class="katex">$\frac{\log [P(w_i, w_j) / (P(w_i)P(w_j))]}{-\log P(w_i, w_j)}$</span></td><td>[-1, 1]. Higher = top words co-occur more</td></tr>
     <tr><td>C_V</td><td>Sliding window + NPMI + cosine</td><td>[0, 1]. Most reliable metric</td></tr>
     <tr><td>UMass</td><td><span class="katex">$\sum \log \frac{D(w_i, w_j) + 1}{D(w_j)}$</span></td><td>Negative. Higher (less negative) = better</td></tr>
     <tr><td>Perplexity</td><td><span class="katex">$\exp\{-\frac{\ell(\theta|w)}{N}\}$</span></td><td>Lower = better held-out likelihood</td></tr>
@@ -2465,6 +2467,7 @@ pipeline.fit(df)  # Internally: standardize -> PCA(10) -> XGBoost</code></pre>
   </ul>
   <pre><code class="language-python"># Topic proportions as features
 from kailash_ml import TrainingPipeline
+from kailash_ml.engines.training_pipeline import ModelSpec
 
 # LDA gives theta_d (topic proportions) for each document
 # These become features for a downstream classifier
@@ -2473,8 +2476,10 @@ df = df.with_columns([
     for i in range(n_topics)
 ])
 
-pipeline = TrainingPipeline(model="xgboost", target="complaint_category")
-pipeline.fit(df)  # Topic proportions help predict categories</code></pre>
+spec = ModelSpec(model_class="sklearn.ensemble.RandomForestClassifier")
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+# schema lists the topic columns; complaint_category is the target
+result = await pipeline.train(df, schema, spec, eval_spec, "complaints")</code></pre>
   <aside class="notes">
     "Topic proportions are the text equivalent of cluster membership. A complaint that's 60% billing and 30% technical gets routed differently than one that's 90% technical. These topic features add powerful signal to your supervised models." Timing: ~2 min.
   </aside>
@@ -2651,14 +2656,15 @@ pipeline.fit(df)  # Topic proportions help predict categories</code></pre>
     <li><strong>Normalise scores:</strong> Each detector has different scales</li>
     <li><strong>Aggregate:</strong> Average, max, or weighted combination</li>
   </ol>
-  <pre><code class="language-python">from kailash_ml import EnsembleEngine
+  <pre><code class="language-python">from kailash_ml import AnomalyDetectionEngine
 
-engine = EnsembleEngine(strategy="blend")
-result = engine.blend(
-    models=[isolation_forest, lof_model, ocsvm_model],
-    weights=[0.4, 0.3, 0.3],
-    data=df
-)</code></pre>
+result = AnomalyDetectionEngine().ensemble_detect(
+    df,
+    algorithms=["isolation_forest", "lof", "one_class_svm"],
+    contamination=0.05,
+    voting="score_average",   # or "majority"
+)
+scores = result.combined_scores   # one per row, 0 to 1</code></pre>
   <div class="callout callout-kailash">
     <strong>Anomaly score as feature engineering:</strong> The anomaly score itself is a powerful feature for downstream models. "How unusual is this transaction?" is a great predictor of fraud.
   </div>
@@ -2904,26 +2910,27 @@ result = engine.blend(
       <span><code>DriftMonitor</code></span>
     </div>
   </div>
-  <pre><code class="language-python">from kailash_ml import DriftMonitor, DriftSpec
+  <pre><code class="language-python">from datetime import timedelta
+from kailash.db.connection import ConnectionManager
+from kailash_ml import DriftMonitor
 
-spec = DriftSpec(
-    features=["spending_score", "frequency", "recency"],
-    methods=["psi", "ks"],
-    psi_threshold=0.2,
-    ks_alpha=0.05
-)
-
-monitor = DriftMonitor(spec)
-monitor.set_reference_data(training_df)
+conn = ConnectionManager("sqlite:///drift.db")
+await conn.initialize()
+monitor = DriftMonitor(conn, psi_threshold=0.2, ks_threshold=0.05)
+await monitor.set_reference_data(
+    "churn_model", training_df,
+    feature_columns=["spending_score", "frequency", "recency"])
 
 # Check production data
-report = monitor.check_drift(production_df)
-print(report.summary())  # Which features drifted and by how much
+report = await monitor.check_drift("churn_model", production_df)
+for f in report.feature_results:   # which features drifted, by how much
+    print(f.feature_name, f.psi, f.ks_pvalue, f.drift_detected)
 
-# Schedule continuous monitoring
-monitor.schedule_monitoring(interval="daily", alert_on="drift")</code></pre>
+# Repeat daily; load_latest is your own async function
+await monitor.schedule_monitoring(
+    "churn_model", interval=timedelta(days=1), data_fn=load_latest)</code></pre>
   <aside class="notes">
-    "DriftMonitor wraps PSI and KS into a production-ready API. Set your reference data once, then check new batches as they arrive. Automated alerting for when features drift beyond your thresholds." Timing: ~2 min.
+    "DriftMonitor computes PSI and KS for every feature you list. Set your reference data once, then check new batches as they arrive. The schedule runs only while your Python program runs. To be alerted, pass a DriftSpec with an on_drift_detected function." Timing: ~2 min.
   </aside>
 </section>
 
@@ -2935,7 +2942,7 @@ monitor.schedule_monitoring(interval="daily", alert_on="drift")</code></pre>
   <h1>6.15 Kailash Engines for Unsupervised ML</h1>
   <p class="subtitle">Theory &rarr; Engine mapping for every concept in this module</p>
   <aside class="notes">
-    "Everything we learned has a Kailash engine. This section maps theory to production code." Timing: ~1 min.
+    "Most of what we learned has a Kailash engine. This section maps theory to production code." Timing: ~1 min.
   </aside>
 </section>
 
@@ -2944,101 +2951,99 @@ monitor.schedule_monitoring(interval="daily", alert_on="drift")</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <table style="font-size: 0.8em;">
     <tr><th>Theory Concept</th><th>Kailash Engine</th><th>Key Methods</th></tr>
-    <tr><td>K-Means, GMM, HDBSCAN, Spectral</td><td>AutoMLEngine (task="clustering")</td><td>fit(), predict(), best_model</td></tr>
-    <tr><td>Algorithm comparison</td><td>AutoMLEngine</td><td>compare(), results.ranking</td></tr>
-    <tr><td>Ensemble anomaly detection</td><td>EnsembleEngine</td><td>blend(), stack()</td></tr>
+    <tr><td>K-Means, GMM, DBSCAN, Spectral</td><td>ClusteringEngine</td><td>fit(), sweep_k()</td></tr>
+    <tr><td>PCA, NMF, t-SNE, UMAP</td><td>DimReductionEngine</td><td>reduce(), variance_analysis()</td></tr>
+    <tr><td>Ensemble anomaly detection</td><td>AnomalyDetectionEngine</td><td>detect(), ensemble_detect()</td></tr>
     <tr><td>PSI, KS drift detection</td><td>DriftMonitor</td><td>set_reference_data(), check_drift()</td></tr>
-    <tr><td>Cluster visualisation, PCA plots</td><td>ModelVisualizer</td><td>plot_clusters(), plot_pca()</td></tr>
-    <tr><td>Preprocessing, standardisation</td><td>PreprocessingPipeline</td><td>standardize(), fit_transform()</td></tr>
+    <tr><td>Cluster visualisation, PCA plots</td><td>ModelVisualizer</td><td>scatter(), training_history()</td></tr>
+    <tr><td>Preprocessing, standardisation</td><td>PreprocessingPipeline</td><td>setup(), transform()</td></tr>
   </table>
   <aside class="notes">
-    "Every concept has a Kailash engine. You don't need to implement k-means from scratch (though you should understand it). The engine handles the production concerns: serialisation, monitoring, versioning." Timing: ~2 min.
+    "These concepts have a Kailash engine. You don't need to implement k-means from scratch (though you should understand it). HDBSCAN, hierarchical clustering, LDA, BERTopic and association rules have no engine in this version, so you use their own libraries or write them yourself." Timing: ~2 min.
   </aside>
 </section>
 
 <section>
-  <h2>AutoMLEngine: Clustering Comparison</h2>
+  <h2>ClusteringEngine: Choosing K</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash_ml import AutoMLEngine, AutoMLConfig
+  <pre><code class="language-python">from kailash_ml import ClusteringEngine
 
-config = AutoMLConfig(
-    task="clustering",
-    algorithms=["kmeans", "gmm", "hdbscan", "spectral", "hierarchical"],
-    metric="silhouette",
-    n_trials=100,
-    k_range=(2, 15)  # Try k from 2 to 15 for parametric methods
+engine = ClusteringEngine()
+
+# Try K from 2 to 14 for one algorithm
+sweep = engine.sweep_k(
+    df_scaled,
+    k_range=range(2, 15),
+    algorithm="kmeans",
+    criterion="silhouette",   # or "calinski_harabasz"
 )
-
-engine = AutoMLEngine(config)
-results = engine.fit(df)
 
 # Results include:
-# - Best algorithm and its hyperparameters
-# - Ranking of all algorithms by silhouette score
-# - Cluster assignments for the best model
-# - Validation metrics (silhouette, calinski_harabasz, davies_bouldin)
+# - optimal_k: the K with the best score
+# - results: one ClusterResult per K, each with labels,
+#   silhouette_score, calinski_harabasz_score and inertia
 
-print(results.summary())
-print(f"Best: {results.best_model.algorithm} with k={results.best_model.n_clusters}")
-print(f"Silhouette: {results.best_model.metrics['silhouette']:.3f}")</code></pre>
+for r in sweep.results:
+    print(r.n_clusters, r.silhouette_score, r.inertia)
+print(f"Best K: {sweep.optimal_k}")</code></pre>
   <aside class="notes">
-    "AutoMLEngine for clustering is like AutoML for supervised learning: try multiple algorithms, compare metrics, report the best. It handles k selection, hyperparameter tuning, and validation automatically." Timing: ~2 min.
+    "sweep_k fits the same algorithm once for each K and reports the K with the best score. To compare algorithms, call it once per algorithm and compare the scores yourself. The Davies-Bouldin score is not included; get it from scikit-learn." Timing: ~2 min.
   </aside>
 </section>
 
 <section>
-  <h2>EnsembleEngine: Combining Anomaly Detectors</h2>
+  <h2>AnomalyDetectionEngine: Combining Detectors</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash_ml import EnsembleEngine
+  <pre><code class="language-python">from kailash_ml import AnomalyDetectionEngine
 
-engine = EnsembleEngine(strategy="blend")
+engine = AnomalyDetectionEngine()
 
-# Blend multiple anomaly detectors
-result = engine.blend(
-    models=[isolation_forest, lof_model, ocsvm_model],
-    weights=[0.4, 0.3, 0.3],
-    data=df
-)
+# One detector
+single = engine.detect(
+    df, algorithm="isolation_forest", contamination=0.05)
+print(single.n_anomalies)
 
-# Stack with a meta-learner (if partial labels available)
-result = engine.stack(
-    base_models=[if_model, lof_model, ocsvm_model],
-    meta_model="logistic_regression",
-    data=df, labels=partial_labels
+# Several detectors, combined by majority vote
+result = engine.ensemble_detect(
+    df,
+    algorithms=["isolation_forest", "lof", "one_class_svm"],
+    contamination=0.05,
+    voting="majority",
 )
 
 # Access combined anomaly scores
-anomaly_scores = result.scores
-anomaly_labels = result.labels</code></pre>
+anomaly_scores = result.combined_scores
+anomaly_labels = result.labels        # -1 = anomaly, 1 = normal</code></pre>
   <aside class="notes">
-    "EnsembleEngine combines anomaly detectors the same way it combines supervised models. Blending averages scores. Stacking uses a meta-learner to learn the optimal combination." Timing: ~2 min.
+    "AnomalyDetectionEngine runs each detector, puts the scores on a 0 to 1 scale and combines them. No labels are needed. EnsembleEngine works differently: its blend() and stack() need a target column and classifiers with predict_proba, so the exercise wraps its detectors in a small class first." Timing: ~2 min.
   </aside>
 </section>
 
 <section>
   <h2>ModelVisualizer: Cluster and Dim Reduction Plots</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash_ml import ModelVisualizer
+  <pre><code class="language-python">from kailash_ml import DimReductionEngine, ModelVisualizer
 
 viz = ModelVisualizer()
+reducer = DimReductionEngine()
 
-# Cluster visualisation (uses UMAP internally for high-dim data)
-viz.plot_clusters(df, labels=cluster_labels, method="umap")
+# Cluster plot: reduce to 2D first, then colour by cluster
+coords = reducer.reduce(df_scaled, algorithm="tsne", perplexity=30)
+points = pl.DataFrame({
+    "x": [p[0] for p in coords.transformed],
+    "y": [p[1] for p in coords.transformed],
+    "cluster": [str(c) for c in cluster_labels],
+})
+fig = viz.scatter(points, x="x", y="y", color="cluster")
+fig.write_html("clusters.html")
 
-# PCA scree plot
-viz.plot_scree(df, n_components=20)
-
-# Silhouette plot (per-cluster breakdown)
-viz.plot_silhouette(df, labels=cluster_labels)
-
-# Dendrogram for hierarchical clustering
-viz.plot_dendrogram(df, linkage="ward", cut_height=5.0)
-
-# t-SNE / UMAP comparison
-viz.plot_embedding(df, method="tsne", perplexity=30)
-viz.plot_embedding(df, method="umap", n_neighbors=15)</code></pre>
+# PCA scree plot, drawn as a line chart
+pca = reducer.variance_analysis(df_scaled)
+fig = viz.training_history(
+    metrics={"Explained variance": pca["explained_variance_ratio"]},
+    x_label="Component", y_label="Variance ratio")</code></pre>
   <aside class="notes">
-    "ModelVisualizer produces publication-quality plots for every USML method. The silhouette plot is especially useful: it shows per-cluster quality, helping you identify problematic clusters." Timing: ~2 min.
+    "ModelVisualizer draws general charts: scatter, line, histogram, box plot. You compute the 2D coordinates first, then plot them. For UMAP, pass algorithm='umap'. It has no silhouette plot or dendrogram: use scikit-learn's silhouette_samples and SciPy's dendrogram for those." Timing: ~2 min.
   </aside>
 </section>
 
@@ -3046,34 +3051,32 @@ viz.plot_embedding(df, method="umap", n_neighbors=15)</code></pre>
   <h2>The Full USML Pipeline in Kailash</h2>
   <span class="marker marker-foundations">Foundations</span>
   <pre><code class="language-python">from kailash_ml import (
-    PreprocessingPipeline, AutoMLEngine, AutoMLConfig,
-    DriftMonitor, DriftSpec, ModelVisualizer, TrainingPipeline
+    PreprocessingPipeline, ClusteringEngine, DriftMonitor, TrainingPipeline
 )
 import polars as pl
 
-# 1. Preprocess
-pipeline = PreprocessingPipeline()
-pipeline.add_step("standardize", method="z_score")
-df_clean = pipeline.fit_transform(raw_df)
+# 1. Preprocess (the target column "churn" is left unscaled)
+prep = PreprocessingPipeline().setup(raw_df, target="churn", normalize=True)
+df_clean = prep.train_data
+features = [c for c in df_clean.columns if c != "churn"]
 
 # 2. Cluster (USML = automated feature engineering)
-config = AutoMLConfig(task="clustering", metric="silhouette")
-engine = AutoMLEngine(config)
-cluster_result = engine.fit(df_clean)
+clusters = ClusteringEngine().fit(
+    df_clean.select(features), algorithm="kmeans", n_clusters=4)
 
 # 3. Add cluster features (THE BRIDGE)
 df_features = df_clean.with_columns(
-    pl.Series("cluster_id", cluster_result.best_model.labels)
+    pl.Series("cluster_id", clusters.labels)
 )
 
 # 4. Use cluster features in supervised model
-sup_pipeline = TrainingPipeline(model="xgboost", target="churn")
-sup_pipeline.fit(df_features)
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+await pipeline.train(df_features, schema, model_spec, eval_spec, "churn")
 
 # 5. Monitor for drift
-monitor = DriftMonitor(DriftSpec(features=df_clean.columns))
-monitor.set_reference_data(df_clean)
-# Later: monitor.check_drift(new_data)</code></pre>
+monitor = DriftMonitor(conn)
+await monitor.set_reference_data("churn", df_clean, features)
+# Later: await monitor.check_drift("churn", new_data)</code></pre>
   <aside class="notes">
     "This is the complete USML pipeline: preprocess, cluster, extract features, use in supervised model, monitor for drift. Five steps, all with Kailash engines. This IS the automated feature engineering workflow." Timing: ~3 min.
   </aside>
@@ -3096,16 +3099,16 @@ monitor.set_reference_data(df_clean)
   <span class="marker marker-foundations">Foundations</span>
   <table>
     <tr><th>Exercise</th><th>Dataset</th><th>Techniques</th><th>Feature Output</th></tr>
-    <tr><td>6.1: Customer Segmentation</td><td>E-commerce transactions</td><td>K-Means, GMM, HDBSCAN</td><td>Cluster ID &rarr; churn model</td></tr>
-    <tr><td>6.2: Topic Discovery</td><td>Support tickets</td><td>LDA, NMF, BERTopic</td><td>Topic proportions &rarr; routing</td></tr>
-    <tr><td>6.3: Anomaly Detection</td><td>Network traffic</td><td>Isolation Forest, LOF</td><td>Anomaly scores &rarr; alerting</td></tr>
-    <tr><td>6.4: Dim Reduction</td><td>Gene expression</td><td>PCA, UMAP, t-SNE</td><td>Embeddings &rarr; visualisation</td></tr>
+    <tr><td>Ex 1: Customer Segmentation</td><td>E-commerce customers</td><td>K-Means, Spectral, GMM, HDBSCAN</td><td>Cluster ID &rarr; churn model</td></tr>
+    <tr><td>Ex 5: Topic Discovery</td><td>Singapore news articles</td><td>TF-IDF, NMF, BERTopic</td><td>Topic proportions &rarr; routing</td></tr>
+    <tr><td>Ex 4: Anomaly Detection</td><td>Credit card fraud</td><td>Isolation Forest, LOF</td><td>Anomaly scores &rarr; alerting</td></tr>
+    <tr><td>Ex 3: Dim Reduction</td><td>E-commerce customers</td><td>PCA, UMAP, t-SNE</td><td>Embeddings &rarr; visualisation</td></tr>
   </table>
   <div class="callout callout-kailash">
-    <strong>Open:</strong> <code>modules/ascent06/local/ex_1.py</code> &mdash; or <code>modules/ascent06/notebooks/ex_1.ipynb</code> for Jupyter.
+    <strong>Open:</strong> <code>modules/ascent04/local/ex_1.py</code> &mdash; or <code>modules/ascent04/notebooks/ex_1.ipynb</code> for Jupyter.
   </div>
   <aside class="notes">
-    "Four exercises covering the four pillars. Each exercise produces features that feed into a downstream supervised model. This is the USML-as-feature-engineering workflow." Timing: ~2 min.
+    "Four exercises covering the four pillars. The exercise files are in the ascent04 folder. Each exercise produces features that can feed into a downstream supervised model. This is the USML-as-feature-engineering workflow." Timing: ~2 min.
   </aside>
 </section>
 
@@ -3268,10 +3271,10 @@ monitor.set_reference_data(df_clean)
       <text x="560" y="72" text-anchor="middle" font-size="9" fill="#334155">TrainingPipeline, ModelRegistry</text>
       <rect x="650" y="20" width="180" height="100" rx="8" fill="#F0FDFA" stroke="#0D9488" stroke-width="3"/>
       <text x="740" y="45" text-anchor="middle" font-size="10" font-weight="700" fill="#0D9488">M6: Unsupervised (DONE)</text>
-      <text x="740" y="62" text-anchor="middle" font-size="9" fill="#334155">AutoMLEngine</text>
-      <text x="740" y="76" text-anchor="middle" font-size="9" fill="#334155">EnsembleEngine</text>
-      <text x="740" y="90" text-anchor="middle" font-size="9" fill="#334155">DriftMonitor</text>
-      <text x="740" y="104" text-anchor="middle" font-size="9" fill="#334155">ModelVisualizer</text>
+      <text x="740" y="62" text-anchor="middle" font-size="9" fill="#334155">ClusteringEngine</text>
+      <text x="740" y="76" text-anchor="middle" font-size="9" fill="#334155">DimReductionEngine</text>
+      <text x="740" y="90" text-anchor="middle" font-size="9" fill="#334155">AnomalyDetectionEngine</text>
+      <text x="740" y="104" text-anchor="middle" font-size="9" fill="#334155">DriftMonitor</text>
       <rect x="845" y="30" width="170" height="70" rx="8" fill="#FAF5FF" stroke="#8B5CF6" stroke-width="2" stroke-dasharray="4"/>
       <text x="930" y="55" text-anchor="middle" font-size="10" font-weight="600" fill="#8B5CF6">M7: Deep Learning (NEXT)</text>
       <text x="930" y="72" text-anchor="middle" font-size="9" fill="#94A3B8">InferenceServer, OnnxBridge</text>
@@ -3283,7 +3286,7 @@ monitor.set_reference_data(df_clean)
     </svg>
   </div>
   <aside class="notes">
-    "The cumulative engine map now includes three new engines from M6. AutoMLEngine for clustering, EnsembleEngine for anomaly detection, DriftMonitor for production monitoring. Next module adds InferenceServer and OnnxBridge for deploying deep learning models." Timing: ~1 min.
+    "The cumulative engine map now includes four new engines from M6. ClusteringEngine for clustering, DimReductionEngine for PCA, t-SNE and UMAP, AnomalyDetectionEngine for anomaly detection, DriftMonitor for production monitoring. Next module adds InferenceServer and OnnxBridge for deploying deep learning models." Timing: ~1 min.
   </aside>
 </section>
 

@@ -70,7 +70,7 @@ Foundation Certificate (M1-M6) reduces hand-holding progressively. Advanced Cert
 | --------- | -------------------------------------- | ------------------------------ |
 | Core SDK  | Workflow orchestration, 140+ nodes     | `pip install kailash`          |
 | DataFlow  | Zero-config database operations        | `pip install kailash-dataflow` |
-| Nexus     | Multi-channel deployment (API+CLI+MCP) | `pip install kailash-nexus`    |
+| Nexus     | Web API + command line deployment      | `pip install kailash-nexus`    |
 | Kaizen    | AI agent framework                     | `pip install kailash-kaizen`   |
 | PACT      | Organizational governance (D/T/R)      | `pip install kailash-pact`     |
 | ML        | ML lifecycle (13 engines, polars)      | `pip install kailash-ml`       |
