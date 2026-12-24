@@ -378,7 +378,12 @@ for k in range(2, 9):
     aic = gmm.aic(X_real_scaled)
     ll = gmm.score(X_real_scaled) * X_real_scaled.shape[0]
 
-    sil = silhouette_score(X_real_scaled, labels) if len(set(labels)) > 1 else -1.0
+    # Score a random 10,000 rows: comparing all 100,000 with each other is very slow
+    sil = (
+        silhouette_score(X_real_scaled, labels, sample_size=10_000, random_state=42)
+        if len(set(labels)) > 1
+        else -1.0
+    )
     bic_scores[k] = {"bic": bic, "aic": aic, "ll": ll, "silhouette": sil, "gmm": gmm}
 
     print(f"{k:>4} {bic:>12.0f} {aic:>12.0f} {ll:>12.0f} {sil:>12.4f}")

@@ -71,13 +71,17 @@ print(f"Samples: {X_scaled.shape[0]:,}, Features: {X_scaled.shape[1]}")
 # ══════════════════════════════════════════════════════════════════════
 
 # Elbow method: test K=2..10
+# The silhouette score compares every row with every other row: 100,000 rows make
+# 10 billion pairs. sample_size=10_000 scores a random 10,000 rows instead.
 inertias = []
 sil_scores = []
 for k in range(2, 11):
     km = KMeans(n_clusters=k, random_state=42, n_init=10)
     labels = km.fit_predict(X_scaled)
     inertias.append(km.inertia_)
-    sil_scores.append(silhouette_score(X_scaled, labels))
+    sil_scores.append(
+        silhouette_score(X_scaled, labels, sample_size=10_000, random_state=42)
+    )
 
 best_k = range(2, 11)[np.argmax(sil_scores)]
 print(f"\n=== K-means ===")
@@ -143,7 +147,9 @@ for name, labels in all_labels.items():
 
     results[name] = {
         "n_clusters": len(set(labels_clean)),
-        "silhouette": silhouette_score(data_clean, labels_clean),
+        "silhouette": silhouette_score(
+            data_clean, labels_clean, sample_size=10_000, random_state=42
+        ),
         "calinski_harabasz": calinski_harabasz_score(data_clean, labels_clean),
         "davies_bouldin": davies_bouldin_score(data_clean, labels_clean),
     }
