@@ -80,7 +80,7 @@ for k in range(2, 11):
     labels = ____
     # TODO: Append the model's inertia_ attribute
     inertias.append(____)
-    # TODO: Append silhouette_score(X_scaled, labels)
+    # TODO: Append silhouette_score(X_scaled, labels, sample_size=10_000, random_state=42)
     sil_scores.append(____)
 
 best_k = range(2, 11)[np.argmax(sil_scores)]
@@ -154,7 +154,7 @@ for name, labels in all_labels.items():
     # TODO: Compute the three clustering quality metrics
     results[name] = {
         "n_clusters": len(set(labels_clean)),
-        "silhouette": ____,  # Hint: silhouette_score(data_clean, labels_clean)
+        "silhouette": ____,  # Hint: silhouette_score(data_clean, labels_clean, sample_size=..., random_state=...), as in Task 1
         "calinski_harabasz": ____,  # Hint: calinski_harabasz_score(data_clean, labels_clean)
         "davies_bouldin": ____,  # Hint: davies_bouldin_score(data_clean, labels_clean)
     }
