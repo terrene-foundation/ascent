@@ -974,7 +974,7 @@ Total time: ~180 minutes (3 hours)
 - The alignment tax: aligning a model (making it safer and more helpful) typically degrades raw capability metrics slightly.
 - Example: RLHF/DPO training reduces mathematical reasoning performance by 2–5% on average. The model becomes more helpful but slightly less capable at hard technical tasks.
 - "This is not hypothetical — it is measurable. Safety fine-tuning reduces MMLU scores slightly. The question is whether the trade-off is acceptable."
-- The alignment tax is reduced by: higher quality preference data, lower β, mixing general data, careful evaluation across both alignment and capability benchmarks.
+- The alignment tax is reduced by: higher quality preference data, higher β (stay closer to the reference), mixing general data, careful evaluation across both alignment and capability benchmarks.
 - If beginners look confused: "Making the model safer slightly reduces its raw ability. You have to decide how much safety is worth how much capability."
 - If experts look bored: "The alignment tax is related to the capacity hypothesis: alignment uses model capacity that would otherwise go to capability. Larger models have more capacity and show smaller alignment taxes — this is part of why alignment research focuses on scale."
 
@@ -1762,6 +1762,7 @@ Total time: ~180 minutes (3 hours)
 - Export once, run anywhere: ONNX Runtime supports CPU, CUDA, ROCm, CoreML, DirectML.
 - Typical speedup vs PyTorch: 1.5–3× on CPU, 2–4× on GPU with ONNX Runtime optimisations.
 - `OnnxBridge().export(model=model, framework="sklearn", n_features=12, output_path=Path("churn.onnx"))` — converts scikit-learn and LightGBM models. Check `result.success`. For PyTorch models, call `torch.onnx.export` yourself.
+- InferenceServer never reads this file. It loads the ONNX copy that ModelRegistry tries to make at registration, and the original model if there is no copy.
 - If beginners look confused: "ONNX is like a universal adapter for model deployment. Export once, run on any hardware."
 - If experts look bored: "The ONNX Runtime graph optimisations (constant folding, operator fusion, quantization) are applied at load time based on the execution provider. EP selection (CUDA EP vs TensorRT EP) significantly affects latency."
 

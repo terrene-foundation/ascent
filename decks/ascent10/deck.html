@@ -283,7 +283,7 @@
     <div class="col">
       <div class="danger-box">
         <strong>The Scramble</strong><br/>
-        Companies with no governance framework face months of remediation. Those with systematic governance are already compliant.
+        Companies with no governance framework face months of remediation. Those with systematic governance have much less left to do.
       </div>
     </div>
   </div>
@@ -2621,7 +2621,7 @@ await serving.export_gguf("legal-lora")</code></pre>
         <li>Framework-agnostic format</li>
         <li>Optimised runtime for inference</li>
         <li>Hardware-specific acceleration</li>
-        <li>InferenceServer uses ONNX if an export exists</li>
+        <li>InferenceServer uses the ONNX copy that ModelRegistry makes, if it could make one</li>
       </ul>
     </div>
     <div class="col">
@@ -2640,7 +2640,7 @@ print(result.success)</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "ONNX is the bridge between training frameworks and production runtimes. Kailash OnnxBridge converts scikit-learn and LightGBM models. It does not convert PyTorch models or LLMs: for those, use the export tools of PyTorch. InferenceServer uses the ONNX file if it exists, and the original model otherwise. For many rows at once, call predict_batch."
+    Time: ~2 min. "ONNX is the bridge between training frameworks and production runtimes. Kailash OnnxBridge converts scikit-learn and LightGBM models. It does not convert PyTorch models or LLMs: for those, use the export tools of PyTorch. The file on this slide is for your own runtime: InferenceServer never reads it. When you register a model, ModelRegistry tries to make its own ONNX copy. InferenceServer loads that copy if it was made, and the original model otherwise. For many rows at once, call predict_batch."
   </aside>
 </section>
 
@@ -3375,26 +3375,20 @@ from nexus import Nexus
 from pact import GovernanceEngine, PactGovernedAgent
 
 # 1. Train and 2. register: the pipeline does both
-registry = ModelRegistry(conn)
-pipeline = TrainingPipeline(feature_store=None, registry=registry)
-result = await pipeline.train(
-    data=train_df, schema=schema, model_spec=model_spec,
-    eval_spec=eval_spec, experiment_name="churn")
+pipeline = TrainingPipeline(feature_store=None, registry=ModelRegistry(conn))
+result = await pipeline.train(data=train_df, schema=schema,
+    model_spec=model_spec, eval_spec=eval_spec, experiment_name="churn")
 
-# 3. Govern
-engine = GovernanceEngine(
-    org, store_backend="sqlite", store_url="audit.db")
-engine.set_role_envelope(envelope)  # allows "predict"
+# 3. Govern: the envelope allows "predict"
+engine = GovernanceEngine(org, store_backend="sqlite", store_url="audit.db")
+engine.set_role_envelope(envelope)
 agent = PactGovernedAgent(engine=engine, role_address=role)
 agent.register_tool("predict", cost=0.01)
 
-# 4. Deploy
-app = Nexus()
-
+app = Nexus()  # 4. Deploy
 @app.handler("churn", description="Churn score for one customer")
 async def churn(customer_id: str) -> dict:
     return agent.execute_tool("predict", _tool_fn=lambda: predict(customer_id))
-
 app.start()</code></pre>
   </div>
   <aside class="notes">

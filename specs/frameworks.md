@@ -7,11 +7,11 @@ ASCENT is powered by the Kailash Python SDK. This spec captures which Kailash pa
 | Package              | Floor (pyproject.toml) | Modules             | Key surface area students use                                                                      |
 | -------------------- | ---------------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
 | `kailash` (Core SDK) | `>=2.8.5`              | M2-M9               | `WorkflowBuilder`, `LocalRuntime`, `PythonCodeNode`, `Node`, `@register_node`, `ConnectionManager` |
-| `kailash-ml`         | `>=0.9.0`              | M1-M10              | 13 engines + 6 ML agents + `RLTrainer` + `OnnxBridge` + `interop`                                  |
-| `kailash-dataflow`   | `>=2.0.7`              | M3                  | `@db.model`, `field()`, `db.express` CRUD                                                          |
+| `kailash-ml`         | `>=0.9.0`              | M1-M10              | Engines + 6 ML agents + `RLTrainer` + `OnnxBridge` + `interop`                                     |
+| `kailash-dataflow`   | `>=2.0.7`              | M3                  | `@db.model`, `db.express` CRUD                                                                     |
 | `kailash-nexus`      | `>=2.0.1`              | M4, M5, M6, M9, M10 | `Nexus`, auth (RBAC/JWT), middleware, plugins                                                      |
-| `kailash-kaizen`     | `>=2.7.3`              | M5, M6, M9, M10     | `Signature`, `InputField`, `OutputField`, `BaseAgent`, `Delegate`, `ReActAgent`, `Pipeline`        |
-| `kaizen-agents`      | `>=0.9.2`              | M5, M6, M9, M10     | 6+ specialised agents, coordination patterns, ML agents                                            |
+| `kailash-kaizen`     | `>=2.7.3`              | M5, M6, M9, M10     | `Signature`, `InputField`, `OutputField`, `BaseAgent`                                            |
+| `kaizen-agents`      | `>=0.9.2`              | M5, M6, M9, M10     | `Delegate`, `ReActAgent`, `Pipeline`, coordination patterns                                        |
 | `kailash-pact`       | `>=0.8.1`              | M6, M10             | `GovernanceEngine`, `PactGovernedAgent`, `Address`, enforcement, costs                             |
 | `kailash-align`      | `>=0.3.1`              | M6, M9, M10         | `AlignmentPipeline`, `AlignmentConfig`, `AdapterRegistry`, merge, `evaluator`                      |
 | `kailash-mcp`        | `>=0.2.3`              | M5, M9              | `MCPServer`, tool registration                                                                     |
@@ -26,7 +26,7 @@ Students use these kailash-ml engines across the programme:
 | ----------------------- | ------------- | ------------------------------------------------------------------------------------------ |
 | `DataExplorer`          | M1            | Automated data profiling, correlation matrices, alert configuration                        |
 | `PreprocessingPipeline` | M1            | Null handling, encoding, scaling, imputation                                               |
-| `ModelVisualizer`       | M1            | Histograms, scatter, bar, heatmap, line, calibration, feature importance, training history |
+| `ModelVisualizer`       | M1            | Histograms, scatter, box plots, calibration, feature importance, training history          |
 | `FeatureEngineer`       | M2            | Domain-rule feature generation + selection                                                 |
 | `FeatureStore`          | M2            | Point-in-time feature retrieval, versioning, feature versions kept with the data           |
 | `ExperimentTracker`     | M2            | Run lifecycle, metric logging, causal inference logging                                    |

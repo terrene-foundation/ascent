@@ -646,7 +646,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
         <tr><td>Define feature types</td><td>FeatureSchema</td><td><code>FeatureField(name, dtype, nullable)</code></td></tr>
         <tr><td>Generate new features</td><td>FeatureEngineer</td><td><code>.generate(df, schema)</code></td></tr>
         <tr><td>Select best features</td><td>FeatureEngineer</td><td><code>.select(data, candidates, target)</code></td></tr>
-        <tr><td>Store &amp; version features</td><td>FeatureStore</td><td><code>.register_features(schema)</code>, <code>.store(df, schema)</code></td></tr>
+        <tr><td>Store &amp; version features</td><td>FeatureStore</td><td><code>.register_features(schema)</code>, <code>.store(store.compute(df, schema), schema)</code></td></tr>
         <tr><td>Track experiments</td><td>ExperimentTracker</td><td><code>run.log_metrics({name: value})</code></td></tr>
       </tbody>
     </table>
@@ -2003,7 +2003,7 @@ test = scaler.transform(test)
     <div class="step-row"><span class="step-number">5</span><span><strong>Use FeatureStore with <code>as_of</code></strong> — read features as they were known at prediction time</span></div>
   </div>
   <div class="callout callout-kailash">
-    <strong>Kailash FeatureStore</strong> supports point-in-time retrieval. When you pass <code>as_of</code>, only rows stamped on or before that time are used. It does not know how a value was computed, so check the feature code for leakage yourself.
+    <strong>Kailash FeatureStore</strong> supports point-in-time retrieval. When you pass <code>as_of</code>, only rows stamped on or before that date are used. It does not know how a value was computed, so check the feature code for leakage yourself.
   </div>
   <aside class="notes">
     Time: ~2 min. "Manual discipline fails — someone forgets, someone is tired, someone does not know. FeatureStore makes the date filter one argument, as_of, instead of a join that everyone writes again. Without as_of it returns the latest values, so always pass it for training data."
@@ -3286,10 +3286,10 @@ features = store.compute(df, schema)
 # The schema does not check ranges: do that in Polars
 bad = df.filter(~pl.col("floor_area_sqm").is_between(20, 300))</code></pre>
   <div class="callout callout-kailash">
-    <strong>Typed contracts:</strong> FeatureStore stops you before storing data that does not have the columns in the FeatureSchema, not after the model has trained on garbage.
+    <strong>Typed contracts:</strong> <code>store.compute()</code> stops you before storing data that does not have the columns in the FeatureSchema, not after the model has trained on garbage.
   </div>
   <aside class="notes">
-    Time: ~2 min. "FeatureSchema is the contract between data producers and data consumers. It declares what a feature should look like, and the FeatureStore checks columns and missing values against it. Types and ranges are not checked in this version."
+    Time: ~2 min. "FeatureSchema is the contract between data producers and data consumers. It declares what a feature should look like, and store.compute() checks columns and missing values against it. store() alone does not check. Types and ranges are not checked in this version."
   </aside>
 </section>
 
@@ -3297,14 +3297,14 @@ bad = df.filter(~pl.col("floor_area_sqm").is_between(20, 300))</code></pre>
   <h2>FeatureStore: Full Lifecycle</h2>
   <span class="marker marker-theory">Theory</span>
   <div style="margin:12px 0;">
-    <div class="step-row"><span class="step-number">1</span><span><strong>Register:</strong> <code>store.register_features(schema)</code>, then <code>store.store(df, schema)</code></span></div>
+    <div class="step-row"><span class="step-number">1</span><span><strong>Register:</strong> <code>store.register_features(schema)</code>, then <code>store.store(store.compute(df, schema), schema)</code></span></div>
     <div class="step-row"><span class="step-number">2</span><span><strong>Retrieve:</strong> <code>store.get_features(ids, names, schema=schema, as_of=date)</code> — as known on that date</span></div>
     <div class="step-row"><span class="step-number">3</span><span><strong>Version:</strong> <code>store.register_features(schema_v2)</code> — a new schema name, the old one stays</span></div>
     <div class="step-row"><span class="step-number">4</span><span><strong>Train:</strong> <code>store.get_training_set(schema, start=..., end=...)</code> — all rows in a period</span></div>
     <div class="step-row"><span class="step-number">5</span><span><strong>Monitor:</strong> not in FeatureStore — DriftMonitor (Module 4) detects distribution changes</span></div>
   </div>
   <div class="callout callout-kailash">
-    <strong>The FeatureStore gives you:</strong> date-limited retrieval, a check for missing columns and values, and named schemas. Passing <code>as_of</code>, and computing features without future data, is still up to you.
+    <strong>The FeatureStore gives you:</strong> date-limited retrieval, a check for missing columns and values in <code>compute()</code>, and named schemas. Passing <code>as_of</code>, and computing features without future data, is still up to you.
   </div>
   <aside class="notes">
     Time: ~2 min. "This is the full lifecycle. Register once, retrieve many times, register a new schema as definitions evolve. There is no separate online store in this version: serving reads the same database."
@@ -3337,8 +3337,9 @@ async with tracker.run("feature_engineering", run_name="v3") as run:
 comparison = await tracker.compare_runs([v1_id, v2_id, run.run_id])
 comparison.metrics     # {"rmse": [...], "r2": [...], "mae": [...]}
 
-best = await tracker.search_runs(     # best run first
-    "feature_engineering", order_by="metric.rmse ASC", max_results=1)</code></pre>
+runs = await tracker.search_runs(
+    "feature_engineering", order_by="metric.rmse ASC")
+best = runs[0]         # best of the newest 100 runs</code></pre>
   <aside class="notes">
     Time: ~2 min. "ExperimentTracker is your lab notebook for ML. Every run you log is saved and comparable. When someone asks 'why did you choose target encoding over one-hot?', you can show them the experiment comparison."
   </aside>

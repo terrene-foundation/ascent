@@ -1098,13 +1098,14 @@ explainer = ModelExplainer(model, X_train)
 explainer.to_plotly("beeswarm")             # summary plot
 explainer.explain_local(X_test, index=0)    # one prediction
 
-# Importance values stored in the model
+# Importance stored in the model. If it has none (KNN),
+# add X= and y= to get permutation importance
 ModelVisualizer().feature_importance(model, feature_names)
 
-# PDP, ICE and permutation importance:
+# PDP, ICE and ALE plots:
 # not in the Kailash engines of this version</code></pre>
   <aside class="notes">
-    Time: ~2 min. ModelExplainer wraps the shap library: global and local values, and summary, beeswarm and dependence plots. For a waterfall or force plot, call shap directly, as in Exercise 4 of Module 3. PDP, ICE, ALE and permutation importance are not in the Kailash engines of this version: scikit-learn has all of them except ALE.
+    Time: ~2 min. ModelExplainer wraps the shap library: global and local values, and summary, beeswarm and dependence plots. For a waterfall or force plot, call shap directly, as in Exercise 4 of Module 3. ModelVisualizer computes permutation importance only for a model without stored importances or coefficients, such as KNN, and needs X and y for it. For any other model, use scikit-learn. PDP, ICE and ALE are not in the Kailash engines of this version: scikit-learn has PDP and ICE.
   </aside>
 </section>
 
@@ -1490,7 +1491,7 @@ await registry.register_model(
   <pre><code class="language-python">from kailash import WorkflowBuilder
 from kailash.nodes.code import PythonCodeNode
 
-wf = WorkflowBuilder("credit_scoring_pipeline")
+wf = WorkflowBuilder()
 
 # Each step is a function of yours: plain data in, plain data out
 for step in [load_data, preprocess, train, evaluate]:
@@ -1500,12 +1501,12 @@ for step in [load_data, preprocess, train, evaluate]:
 wf.add_connection("load_data", "result", "preprocess", "data")
 wf.add_connection("preprocess", "result", "train", "data")
 wf.add_connection("train", "result", "evaluate", "model")
-workflow = wf.build()</code></pre>
+workflow = wf.build(name="credit_scoring_pipeline")</code></pre>
   <div class="callout callout-kailash">
     <strong>Three steps:</strong> add the nodes, connect them, call <code>.build()</code>. Nodes pass plain data such as numbers, lists and dictionaries: pass a file path, not a DataFrame or a trained model.
   </div>
   <aside class="notes">
-    Time: ~3 min. This is the first time students see WorkflowBuilder. Walk through line by line. Each node is a unit of work. Connections define data flow. .build() returns the workflow; the runtime checks it, for example for cycles, before it runs. Module 3, Exercise 5 writes the code of each node as a string instead. Such code can import only a short list of modules and gets at most 512 MB of memory, so real steps use from_function.
+    Time: ~3 min. This is the first time students see WorkflowBuilder. Walk through line by line. Each node is a unit of work. Connections define data flow. .build() returns the workflow; the runtime checks it, for example for cycles, before it runs. Module 3, Exercise 5 writes the code of each node as a string instead. Such code can import only a short list of modules. From its first run it also limits the memory of the whole program to 512 MB on Linux and Colab, which is too little for ML libraries. Exercise 3.5 switches this off with set_security_config(SecurityConfig(memory_limit=0)). Nodes made with from_function do not set this limit.
   </aside>
 </section>
 
@@ -1586,7 +1587,7 @@ wf.add_connection("evaluate", "result.group", "audit", "group")</code></pre>
   <h2>SwitchNode &mdash; Branching Logic</h2>
   <span class="marker marker-theory">Theory</span>
   <pre><code class="language-python"># Branch on the model's AUC. evaluate() returns {"auc": ...}
-wf = WorkflowBuilder("train_and_deploy")
+wf = WorkflowBuilder()
 for step in [train, evaluate, deploy, retrain]:
     wf.add_node_instance(PythonCodeNode.from_function(step), step.__name__)
 wf.add_node("SwitchNode", "check_quality", {
@@ -1597,7 +1598,7 @@ wf.add_connection("train", "result", "evaluate", "model")
 wf.add_connection("evaluate", "result", "check_quality", "input_data")
 wf.add_connection("check_quality", "true_output", "deploy", "report")
 wf.add_connection("check_quality", "false_output", "retrain", "report")
-workflow = wf.build()</code></pre>
+workflow = wf.build(name="train_and_deploy")</code></pre>
   <div class="callout callout-kailash">
     <strong>Pattern:</strong> SwitchNode compares one field with a value and sends the data to <code>true_output</code> or <code>false_output</code>. The other branch does not run. This enables quality gates in your pipeline.
   </div>
@@ -1611,7 +1612,7 @@ workflow = wf.build()</code></pre>
   <h2>Advanced Patterns &mdash; Independent Branches</h2>
   <span class="marker marker-theory">Theory</span>
   <pre><code class="language-python"># Two branches that do not depend on each other
-wf = WorkflowBuilder("feature_engineering")
+wf = WorkflowBuilder()
 for step in [load, numeric_features, text_features, merge]:
     wf.add_node_instance(PythonCodeNode.from_function(step), step.__name__)
 
@@ -1619,7 +1620,7 @@ wf.add_connection("load", "result", "numeric_features", "data")
 wf.add_connection("load", "result", "text_features", "data")      # Fork
 wf.add_connection("numeric_features", "result", "merge", "numeric")
 wf.add_connection("text_features", "result", "merge", "text")     # Join
-workflow = wf.build()</code></pre>
+workflow = wf.build(name="feature_engineering")</code></pre>
   <div class="callout callout-theory">
     <strong>The graph shows what could run in parallel.</strong> "numeric_features" and "text_features" do not depend on each other. <code>LocalRuntime</code> still runs them one after the other. The "merge" node runs when both are finished.
   </div>
@@ -1635,14 +1636,14 @@ workflow = wf.build()</code></pre>
   <pre><code class="language-python">from kailash.nodes.logic import WorkflowNode
 
 # Build a reusable sub-workflow
-pre = WorkflowBuilder("preprocessing")
+pre = WorkflowBuilder()
 for step in [clean, encode]:
     pre.add_node_instance(PythonCodeNode.from_function(step), step.__name__)
 pre.add_connection("clean", "result", "encode", "data")
 
 # Wrap it as one node: name its input and its output
 preprocess = WorkflowNode(
-    workflow=pre.build(),
+    workflow=pre.build(name="preprocessing"),
     input_mapping={"data": {"node": "clean", "parameter": "data"}},
     output_mapping={"features": {"node": "encode", "output": "result"}},
 )
@@ -1757,7 +1758,7 @@ print(results["audit"]["disparate_impact"])</code></pre>
   <pre><code class="language-python">from kailash import WorkflowBuilder, LocalRuntime
 from kailash.nodes.code import PythonCodeNode
 
-wf = WorkflowBuilder("ml_pipeline")
+wf = WorkflowBuilder()
 steps = [load_data, engineer_features, train_model, evaluate_model]
 for step in steps:
     wf.add_node_instance(PythonCodeNode.from_function(step), step.__name__)
@@ -1765,7 +1766,8 @@ for a, b in zip(steps, steps[1:]):
     wf.add_connection(a.__name__, "result", b.__name__, "data")
 
 with LocalRuntime() as runtime:
-    results, run_id = runtime.execute(wf.build())</code></pre>
+    results, run_id = runtime.execute(
+        wf.build(name="ml_pipeline"))</code></pre>
   <aside class="notes">
     Time: ~2 min. This is the complete pattern: define nodes, connect them, build the workflow, execute with runtime. Module 3, Exercise 5 practises this pattern with four small nodes.
   </aside>
@@ -3455,8 +3457,8 @@ search = HyperparameterSearch(pipeline)</code></pre>
       <tr><td><code>.add_connection(src, output, dst, input)</code></td><td>Connect two nodes (data flow)</td></tr>
       <tr><td><code>.add_connection("gate", "true_output", dst, input)</code></td><td>Branch after a SwitchNode</td></tr>
       <tr><td><code>runtime.execute(wf, parameters={id: {...}})</code></td><td>Give input values when you run it</td></tr>
-      <tr><td><code>WorkflowBuilder(name)</code></td><td>Create an empty workflow</td></tr>
-      <tr><td><code>.build()</code></td><td>Return the workflow that the runtime runs</td></tr>
+      <tr><td><code>WorkflowBuilder()</code></td><td>Create an empty workflow</td></tr>
+      <tr><td><code>.build(name=...)</code></td><td>Return the workflow that the runtime runs</td></tr>
     </tbody>
   </table>
   <pre><code class="language-python"># Execution
@@ -3645,7 +3647,7 @@ def combine(p_a, p_b):
     <thead><tr><th>Exercise</th><th>Topic</th><th>Engines</th></tr></thead>
     <tbody>
       <tr><td>M3, ex_4</td><td>SHAP, LIME and fairness for the credit model</td><td>shap, ModelVisualizer</td></tr>
-      <tr><td>M3, ex_5</td><td>Workflow orchestration and custom nodes</td><td>WorkflowBuilder, DataFlow</td></tr>
+      <tr><td>M3, ex_5</td><td>Workflow orchestration and saving results</td><td>WorkflowBuilder, DataFlow</td></tr>
       <tr><td>M3, ex_6</td><td>Saving and comparing results</td><td>DataFlow</td></tr>
       <tr><td>M3, ex_7</td><td>Bayesian hyperparameter tuning, model registry</td><td>HyperparameterSearch, ModelRegistry</td></tr>
       <tr><td>M3, ex_8</td><td>Production pipeline project</td><td>ExperimentTracker, ModelRegistry</td></tr>

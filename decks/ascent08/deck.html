@@ -4138,10 +4138,7 @@ viz = ModelVisualizer()
 # Word embeddings: reduce to 2D (t-SNE), then draw
 reduced = DimReductionEngine().reduce(
     embedding_table, algorithm="tsne", n_components=2, seed=42)
-points = pl.DataFrame({
-    "x": [p[0] for p in reduced.transformed],
-    "y": [p[1] for p in reduced.transformed],
-})
+points = pl.DataFrame(reduced.transformed, schema=["x", "y"], orient="row")
 fig = viz.scatter(points, x="x", y="y", title="Word Embedding Space")
 fig.write_html("embeddings.html")
 

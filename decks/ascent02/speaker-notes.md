@@ -833,7 +833,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through what the store does: check for missing columns and missing required values, save the rows with their timestamps, record the schema name and version. It does not check types or ranges, and it does not record lineage.
+- Walk through what the store does: compute() checks for missing columns and missing required values; store() saves the rows with their timestamps and records the schema name and version. Neither checks types or ranges, and neither records lineage.
 - Key methods: register_features, compute, store, get_features, get_training_set, list_schemas.
 - Theory-to-engine map: point-in-time = get_features(as_of=), feature contracts = FeatureSchema, etc.
   **Transition**: "Let us see the code."
@@ -860,7 +860,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- Walk through the method table: create_experiment, run, log_params, log_metrics, log_artifact, compare_runs, search_runs. To find the best run, use search_runs with order_by, for example "metric.rmse ASC". All of them are async.
+- Walk through the method table: create_experiment, run, log_params, log_metrics, log_artifact, compare_runs, search_runs. To find the best run, use search_runs with order_by, for example "metric.rmse ASC", and take the first result. It sorts the newest 100 runs; max_results changes that number. All of them are async.
 - "Each run keeps the parameters, metrics and artifacts you log, with timestamps. To reproduce a result you also need the code, the data and the seed."
   **Transition**: "Here is how all the engines connect."
 

@@ -11,7 +11,7 @@ Total time: ~180 minutes (3 hours)
 
 - Read the title slowly: "Architecture-Driven Feature Engineering." That phrase is the thesis of the whole module.
 - Deep learning does not replace feature engineering — it moves it inside the model. The architecture IS the feature engineer.
-- This is Module 7. Students have six modules of context. Respect that by connecting back: "In M3 you hand-crafted features. Today the network learns them."
+- This is Module 7. Students have six modules of context. Respect that by connecting back: "In M2 you hand-crafted features. Today the network learns them."
 - If beginners look confused: "Instead of us deciding which features matter, we build a network and let it figure that out."
 - If experts look bored: "The key insight is representational learning — the hierarchy of transformations learned by the network is equivalent to a feature pipeline designed by a domain expert, except it is learned end-to-end."
 
@@ -24,7 +24,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Quick sweep: M1 data fluency, M2 statistics, M3 feature engineering, M4 supervised ML, M5 ML engineering, M6 unsupervised ML.
+- Quick sweep: M1 statistics and data fluency, M2 feature engineering, M3 supervised ML, M4 unsupervised ML, M5 LLMs and agents, M6 alignment and governance.
 - Do not re-teach. This is an anchor, not a lecture.
 - Point out the gap: "You can build a full ML pipeline, but the feature engineering step is still manual. Today we automate it."
 - If beginners look confused: "Think of everything we have done as building the foundations. Today we build the tower."
@@ -39,7 +39,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - New concepts: neurons, layers, backpropagation, CNNs, embeddings, optimizers, regularization.
-- New Kailash engines: OnnxBridge, InferenceServer, ModelVisualizer (plus TrainingPipeline and ModelRegistry from M4 used in new ways).
+- Kailash engines in focus: OnnxBridge, InferenceServer, ModelVisualizer (plus TrainingPipeline and ModelRegistry from M3 used in new ways).
 - This is the longest module — 12 sections. Reassure students: "We move from first principles to production in one session."
 - If beginners look confused: "We start from linear regression — something you already know — and grow it into a full deep learning system step by step."
 
@@ -67,8 +67,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Draw the spectrum on the whiteboard if possible: raw data → manual features → learned features (shallow) → learned features (deep).
-- Traditional ML (M3-M4): we hand-craft features, feed them to a model.
-- Unsupervised ML (M6): the model finds structure, but features are still mostly manual.
+- Traditional ML (M2-M3): we hand-craft features, feed them to a model.
+- Unsupervised ML (M4): the model finds structure, but features are still mostly manual.
 - Deep learning: the layers ARE the feature engineering pipeline — learned jointly with the task.
 - If beginners look confused: "Imagine a recipe. Traditional ML: you choose all the ingredients. Deep learning: the chef figures out the best ingredients for your taste automatically."
 - If experts look bored: "The spectrum maps to the bias-variance trade-off — manual features embed domain bias, learned features reduce it at the cost of needing more data and compute."
@@ -206,7 +206,7 @@ Total time: ~180 minutes (3 hours)
 
 - Section marker. The problem we are solving: linear regression cannot capture interactions between features.
 - Classic example: income and age interact. A 25-year-old earning $50k is unusual. A 50-year-old earning $50k is not. Linear models miss this.
-- "In M3, we hand-crafted interaction terms. Hidden layers do this automatically."
+- "In M2, we hand-crafted interaction terms. Hidden layers do this automatically."
 - If beginners look confused: "Some patterns only appear when you look at two features together, not separately. Hidden layers learn those combinations automatically."
 
 **Transition**: "Here is how hidden layers solve this..."
@@ -1289,7 +1289,7 @@ Total time: ~180 minutes (3 hours)
 - Features: predict() for one record, predict_batch() for a list, recently used models kept in memory (cache_size counts models, not results), and the time each prediction took.
 - What it does not do in this version: group separate requests into batches, store repeated results, or report latency percentiles. You add those yourself if you need them.
 - Scaling: horizontal scaling (multiple InferenceServer replicas), vertical scaling (larger machine).
-- Integration: `register_endpoints(nexus)` exposes the predictions as REST endpoints through Nexus.
+- Integration: write a Nexus `@app.endpoint` function that calls `await server.predict(...)`, as Exercise 5.8 does. `register_endpoints()` does not work with the installed Nexus.
 - If beginners look confused: "InferenceServer is the waiter at a restaurant. You name the dish (the model) and hand over the order (the features). The waiter fetches the model from the registry and brings back the prediction."
 - If experts look bored: "Dynamic batching, which you would build in front of the server, is a queuing theory problem. Under Poisson arrival, the optimal dynamic batching policy depends on the distribution of request latency requirements. The trade-off: larger batch = higher throughput but higher P99 latency. Set batch size to match your SLA."
 
@@ -1334,7 +1334,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Return to the spectrum from Slide 5. Now fill in the DL quadrant.
-- Manual features (M3) → learned shallow features (M4 via ensembles) → learned deep features (M7).
+- Manual features (M2) → learned shallow features (M4: PCA, clustering) → learned deep features (M7).
 - The spectrum is not a ranking. Traditional ML with good features often beats DL on small tabular datasets.
 - "Know where you are on the spectrum for each problem. Choose the right tool."
 - If experts look bored: "The spectrum maps to the bias-variance trade-off and data regime. Manual features = high bias, low variance. Deep models = low bias, high variance. The cross-over point is approximately 10K-100K samples for tabular data."
@@ -1379,7 +1379,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~5 min
 **Talking points**:
 
-- Prompt 1: "When would you choose a traditional ML model (M4) over a deep network (M7)? Give three criteria."
+- Prompt 1: "When would you choose a traditional ML model (M3) over a deep network (M7)? Give three criteria."
 - Prompt 2: "Your training loss is 0.02 but validation loss is 0.85. What are the three most likely causes and what do you check first?"
 - Prompt 3: "You need to deploy a model to a mobile phone with a 50ms latency requirement. Walk through your pipeline from training to deployment."
 - Let pairs discuss for 3 minutes before opening to the full room.

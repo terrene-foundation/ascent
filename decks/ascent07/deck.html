@@ -125,15 +125,15 @@
   <span class="marker marker-foundations">Foundations</span>
   <table>
     <tr><th>Module</th><th>What You Learned</th><th>Kailash Engines</th></tr>
-    <tr><td>M1</td><td>Python &amp; Data Fluency, Polars, EDA</td><td>DataExplorer, PreprocessingPipeline, ModelVisualizer</td></tr>
-    <tr><td>M2</td><td>Statistical Foundations, probability, hypothesis testing</td><td>ExperimentTracker, ModelVisualizer</td></tr>
-    <tr><td>M3</td><td>Feature Engineering &amp; Experiment Design</td><td>FeatureStore, FeatureEngineer, ExperimentTracker</td></tr>
-    <tr><td>M4</td><td>Supervised ML, model zoo, evaluation</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry</td></tr>
-    <tr><td>M5</td><td>LLMs, AI Agents &amp; RAG Systems, orchestration, ensembles</td><td>WorkflowBuilder, DataFlow, EnsembleEngine</td></tr>
-    <tr><td>M6</td><td>Alignment, Governance, RL &amp; Production, clustering, anomaly detection</td><td>AutoMLEngine, DriftMonitor</td></tr>
+    <tr><td>M1</td><td>Statistics, probability, data fluency</td><td>DataExplorer, PreprocessingPipeline, ModelVisualizer</td></tr>
+    <tr><td>M2</td><td>Feature Engineering &amp; Experiment Design</td><td>FeatureEngineer, FeatureStore, ExperimentTracker</td></tr>
+    <tr><td>M3</td><td>Supervised ML, theory to production</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry</td></tr>
+    <tr><td>M4</td><td>Unsupervised ML, anomaly detection, NLP</td><td>ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer</td></tr>
+    <tr><td>M5</td><td>LLMs, AI Agents &amp; RAG Systems</td><td>Delegate, BaseAgent, Signature, MCPServer</td></tr>
+    <tr><td>M6</td><td>Alignment, Governance, RL &amp; Production</td><td>AlignmentPipeline, RLTrainer, GovernanceEngine</td></tr>
   </table>
   <aside class="notes">
-    Time: ~2 min. Quick orientation. Students who missed modules can see the full progression. Emphasise that M6 introduced USML (unsupervised feature learning) and now we go deeper.
+    Time: ~2 min. Quick orientation. Students who missed modules can see the full progression. Emphasise that M4 introduced USML (unsupervised feature learning) and now we go deeper.
   </aside>
 </section>
 
@@ -181,29 +181,29 @@
   <div class="svg-diagram">
     <svg width="1100" height="280" viewBox="0 0 1100 280">
       <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/></marker></defs>
-      <!-- M1-M3 -->
+      <!-- M1-M2 -->
       <rect x="5" y="10" width="140" height="80" rx="6" fill="#F0FDF4" stroke="#22C55E" stroke-width="1.5"/>
-      <text x="75" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M1-M3</text>
+      <text x="75" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M1-M2</text>
       <text x="75" y="45" text-anchor="middle" font-size="9" fill="#334155">DataExplorer</text>
       <text x="75" y="57" text-anchor="middle" font-size="9" fill="#334155">FeatureStore, FeatureEngineer</text>
       <text x="75" y="69" text-anchor="middle" font-size="9" fill="#334155">ExperimentTracker</text>
-      <text x="75" y="81" text-anchor="middle" font-size="9" fill="#334155">+ 3 more</text>
+      <text x="75" y="81" text-anchor="middle" font-size="9" fill="#334155">+ 2 more</text>
       <line x1="145" y1="50" x2="165" y2="50" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arrow)"/>
-      <!-- M4-M5 -->
+      <!-- M3-M4 -->
       <rect x="170" y="10" width="140" height="80" rx="6" fill="#F0FDF4" stroke="#22C55E" stroke-width="1.5"/>
-      <text x="240" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M4-M5</text>
+      <text x="240" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M3-M4</text>
       <text x="240" y="45" text-anchor="middle" font-size="9" fill="#334155">TrainingPipeline</text>
       <text x="240" y="57" text-anchor="middle" font-size="9" fill="#334155">ModelRegistry</text>
-      <text x="240" y="69" text-anchor="middle" font-size="9" fill="#334155">WorkflowBuilder</text>
+      <text x="240" y="69" text-anchor="middle" font-size="9" fill="#334155">ClusteringEngine</text>
       <text x="240" y="81" text-anchor="middle" font-size="9" fill="#334155">EnsembleEngine + more</text>
       <line x1="310" y1="50" x2="330" y2="50" stroke="#94A3B8" stroke-width="1.5" marker-end="url(#arrow)"/>
-      <!-- M6 -->
+      <!-- M5-M6 -->
       <rect x="335" y="10" width="140" height="80" rx="6" fill="#F0FDF4" stroke="#22C55E" stroke-width="1.5"/>
-      <text x="405" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M6</text>
-      <text x="405" y="45" text-anchor="middle" font-size="9" fill="#334155">AutoMLEngine</text>
-      <text x="405" y="57" text-anchor="middle" font-size="9" fill="#334155">DriftMonitor</text>
-      <text x="405" y="69" text-anchor="middle" font-size="9" fill="#334155">(Unsupervised ML)</text>
-      <text x="405" y="81" text-anchor="middle" font-size="9" fill="#334155">&nbsp;</text>
+      <text x="405" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#15803D">M5-M6</text>
+      <text x="405" y="45" text-anchor="middle" font-size="9" fill="#334155">Delegate, BaseAgent</text>
+      <text x="405" y="57" text-anchor="middle" font-size="9" fill="#334155">AlignmentPipeline</text>
+      <text x="405" y="69" text-anchor="middle" font-size="9" fill="#334155">RLTrainer</text>
+      <text x="405" y="81" text-anchor="middle" font-size="9" fill="#334155">GovernanceEngine</text>
       <line x1="475" y1="50" x2="495" y2="50" stroke="#0D9488" stroke-width="2" marker-end="url(#arrow)"/>
       <!-- M7 highlighted -->
       <rect x="500" y="5" width="200" height="100" rx="8" fill="#F0FDFA" stroke="#0D9488" stroke-width="3"/>
@@ -212,12 +212,11 @@
       <text x="600" y="57" text-anchor="middle" font-size="9" fill="#334155">InferenceServer</text>
       <text x="600" y="69" text-anchor="middle" font-size="9" fill="#334155">ModelVisualizer.training_history()</text>
       <text x="600" y="81" text-anchor="middle" font-size="9" fill="#334155">TrainingPipeline (MLPClassifier)</text>
-      <text x="600" y="93" text-anchor="middle" font-size="9" fill="#334155">OnnxBridge, InferenceServer</text>
       <!-- Feature Engineering Spectrum -->
       <rect x="5" y="130" width="695" height="55" rx="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
       <text x="350" y="150" text-anchor="middle" font-size="11" font-weight="700" fill="#3B82F6">The Feature Engineering Spectrum</text>
-      <text x="120" y="170" text-anchor="middle" font-size="9" fill="#334155">M3: Manual (human designs features)</text>
-      <text x="350" y="170" text-anchor="middle" font-size="9" fill="#334155">M6: USML (algorithms discover features)</text>
+      <text x="120" y="170" text-anchor="middle" font-size="9" fill="#334155">M2: Manual (human designs features)</text>
+      <text x="350" y="170" text-anchor="middle" font-size="9" fill="#334155">M4: USML (algorithms discover features)</text>
       <text x="580" y="170" text-anchor="middle" font-size="9" fill="#0D9488" font-weight="700">M7: DL (architecture LEARNS features)</text>
     </svg>
   </div>
@@ -231,11 +230,11 @@
   <span class="marker marker-foundations">Foundations</span>
   <div class="columns">
     <div class="col">
-      <h3>M3: Manual Feature Engineering</h3>
+      <h3>M2: Manual Feature Engineering</h3>
       <p>Human decides: "multiply price by area"</p>
       <p><strong>You</strong> design the features</p>
 
-      <h3 style="margin-top: 16px;">M6: USML (Automated)</h3>
+      <h3 style="margin-top: 16px;">M4: USML (Automated)</h3>
       <p>Algorithm decides: "cluster into 5 groups"</p>
       <p><strong>Algorithm</strong> discovers patterns, but with fixed rules</p>
     </div>
@@ -250,7 +249,7 @@
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. This is the bridge slide from M6 to M7. Make the distinction vivid: PCA finds linear combinations (fixed math). A neural network learns non-linear combinations (optimised by data). The architecture constrains WHAT kind of features can be learned; the gradients determine WHICH specific features emerge.
+    Time: ~3 min. This is the bridge slide from USML (M4) to deep learning (M7). Make the distinction vivid: PCA finds linear combinations (fixed math). A neural network learns non-linear combinations (optimised by data). The architecture constrains WHAT kind of features can be learned; the gradients determine WHICH specific features emerge.
   </aside>
 </section>
 
@@ -610,7 +609,7 @@ for epoch in range(1000):
   </div>
   <p>This is <strong>exactly</strong> a feature transformation: <em>n</em> original features &rarr; <em>k</em> learned features.</p>
   <div class="callout callout-theory">
-    <strong>Compare with M6 USML:</strong><br/>
+    <strong>Compare with M4 USML:</strong><br/>
     PCA: n &rarr; k (linear, fixed transformation)<br/>
     Autoencoder: n &rarr; k (non-linear, <em>learned</em> transformation)<br/>
     Hidden layer: n &rarr; k (non-linear, learned, <em>task-optimised</em>)
@@ -2671,7 +2670,7 @@ results = await server.predict_batch("image-classifier", records)
 info = await server.get_metrics("image-classifier")
 print(info["version"], info["metrics"])</code></pre>
   <div class="callout callout-kailash">
-    <strong>What it does:</strong> Loads registered models, keeps recently used models in memory, predicts one record or a list, and reports the time each prediction took. <code>register_endpoints(nexus)</code> adds web endpoints.
+    <strong>What it does:</strong> Loads registered models, keeps recently used models in memory, predicts one record or a list, and reports the time each prediction took. For web endpoints, call <code>predict()</code> inside a Nexus <code>@app.endpoint</code> function.
   </div>
   <aside class="notes">
     Time: ~3 min. InferenceServer serves models from the ModelRegistry. cache_size counts models, not predictions, so a repeated input is computed again. predict_batch takes a list that you have already collected (one batch of 32 is faster than 32 single predictions); the server does not group separate requests for you. Each result carries its own inference time, so you can compute latency percentiles yourself.
@@ -2768,15 +2767,15 @@ fig.write_html("training_history.html")
   <div class="svg-diagram">
     <svg width="1000" height="180" viewBox="0 0 1000 180">
       <defs><marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/></marker></defs>
-      <!-- M3 -->
+      <!-- M2 -->
       <rect x="10" y="20" width="200" height="80" rx="8" fill="#F0FDF4" stroke="#22C55E" stroke-width="2"/>
-      <text x="110" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#15803D">M3: Manual Features</text>
+      <text x="110" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#15803D">M2: Manual Features</text>
       <text x="110" y="65" text-anchor="middle" font-size="10" fill="#334155">Human designs transformations</text>
       <text x="110" y="80" text-anchor="middle" font-size="10" fill="#334155">Domain expertise required</text>
       <line x1="210" y1="60" x2="240" y2="60" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow2)"/>
-      <!-- M6 -->
+      <!-- M4 -->
       <rect x="245" y="20" width="200" height="80" rx="8" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="2"/>
-      <text x="345" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#6D28D9">M6: USML Features</text>
+      <text x="345" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#6D28D9">M4: USML Features</text>
       <text x="345" y="65" text-anchor="middle" font-size="10" fill="#334155">Algorithms discover patterns</text>
       <text x="345" y="80" text-anchor="middle" font-size="10" fill="#334155">Fixed rules (PCA, clustering)</text>
       <line x1="445" y1="60" x2="475" y2="60" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrow2)"/>
@@ -2832,7 +2831,7 @@ fig.write_html("training_history.html")
     <div class="col">
       <h3>Exercises</h3>
       <ol style="font-size: 0.85em;">
-        <li><strong>Ex 1:</strong> Linear regression as a neural network (verify equivalence with sklearn)</li>
+        <li><strong>Ex 1:</strong> Linear regression as a neural network (compare with the OLS solution)</li>
         <li><strong>Ex 2:</strong> Hidden layers learn XOR (add hidden layer, visualise decision boundary)</li>
         <li><strong>Ex 3&ndash;4:</strong> Activation functions; loss functions and weight initialisation</li>
         <li><strong>Ex 5:</strong> Backpropagation from scratch (implement forward + backward)</li>

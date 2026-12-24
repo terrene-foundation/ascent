@@ -832,8 +832,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Sum of individual budgets at most equals team budget, which is bounded by department budget.
-- Pre-committed allocation. Over-budget triggers hard stop.
-- If beginners look confused: "The team has a total budget. Each agent gets a piece. When the piece runs out, the agent stops."
+- Pre-committed allocation. Design rule: an agent that has used up its budget stops.
+- If beginners look confused: "The team has a total budget. Each agent gets a piece. When the piece runs out, your code stops the agent."
 
 ---
 
@@ -842,9 +842,9 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min (THEORY)
 **Talking points**:
 
-- When A delegates to B: B's effective clearance = min(B's role clearance, A's task clearance).
-- Anti-pattern: Agent A (clearance 2) delegates to Agent B (clearance 4) to access restricted data. PACT prevents this.
-- If beginners look confused: "You cannot get around your security clearance by asking someone with higher clearance to do it for you."
+- Design rule: when A delegates to B, B should work with min(B's clearance, A's clearance).
+- Anti-pattern: Agent A (clearance 2) delegates to Agent B (clearance 4) to access restricted data. Your code applies the rule: call `engine.check_access()` for A as well as for B before B hands over the data.
+- If beginners look confused: "You should not get around your security clearance by asking someone with higher clearance to do it for you."
 - If experts look bored: "The monotonic tightening on delegation is the key security property."
 
 ---
@@ -878,7 +878,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Show the code from Exercise 7: one GovernanceEngine, a clearance and an envelope for each role, then a loop that calls `engine.verify_action()` for every agent.
-- Budget cascading across a team is a design pattern here: the installed version has no class for it. For tests, pact.governance.testing has MockGovernedAgent, which replays a script of tool calls.
+- Budget cascading across a team: `BudgetTracker` in kaizen_agents.governance keeps the allocated and used amounts, with `allocate(agent_id, amount, parent_id)`. It does not stop an agent: your code checks `is_held(agent_id)`. For tests, pact.governance.testing has MockGovernedAgent, which replays a script of tool calls.
   **Transition**: "The capstone puts everything together..."
 
 ---
@@ -999,7 +999,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Five bullets: fine-tuning, alignment, governance, RL, Kailash engines.
-- Reinforce: "Most of these concepts map to a Kailash engine. Merging methods such as TIES and budget cascading do not."
+- Reinforce: "Most of these concepts map to a Kailash engine. Merging methods such as TIES do not."
 
 ---
 

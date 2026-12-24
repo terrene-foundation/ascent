@@ -193,7 +193,7 @@
   <h1>Module 9</h1>
   <h2 style="border: none;">Fine-Tuning, Alignment &amp; RL</h2>
   <p class="subtitle">ASCENT — ML Engineering from Foundations to Mastery</p>
-  <p class="provocation">"Bloomberg's model was 3.5x smaller than GPT-3 — but beat it on finance tasks. Size is not intelligence. Architecture is."</p>
+  <p class="provocation">"Bloomberg's model was 3.5x smaller than BLOOM — but beat it on most finance tasks. Size is not everything. The right data matters."</p>
   <div class="slide-footer">
     <span>ASCENT Module 9</span>
     <span>Terrene Foundation</span>
@@ -316,8 +316,8 @@
       <div class="col-wide">
         <ul>
           <li><strong>2023:</strong> Bloomberg trains a 50B-parameter LLM on financial data</li>
-          <li>GPT-3 had 175B parameters — 3.5x larger</li>
-          <li>BloombergGPT <strong>beat GPT-3 on every finance benchmark</strong></li>
+          <li>BLOOM, an open general model, had 176B parameters — 3.5x larger</li>
+          <li>BloombergGPT <strong>beat larger open models on most finance benchmarks</strong></li>
           <li>Sentiment analysis, NER, question answering — all financial tasks</li>
         </ul>
         <div class="callout callout-warning">
@@ -5046,33 +5046,24 @@ Reference: {ground_truth}
     <span class="marker marker-theory">Theory</span>
     <pre><code class="language-python"># Evaluation pipeline for your RAG agent
 import polars as pl
-from kailash.db.connection import ConnectionManager
 from kailash_ml import ExperimentTracker
 
-# Define test cases
 test_cases = [
     {"question": "Max LTV for HDB?", "expected": "80%", "source": "MAS 645"},
-    {"question": "CPF usage limit for property?", "expected": "...", "source": "..."},
     # ... 50+ test cases covering edge cases
 ]
 
-# Run evaluation
 results = []
 for case in test_cases:
     result = rag_agent.run(query=case["question"])  # a dictionary
     results.append({
-        "correct": case["expected"] in result["answer"],
-        "sources_match": case["source"] in str(result["sources"]),
-    })
-scores = pl.DataFrame(results)
+        "accuracy": case["expected"] in result["answer"],
+        "source_match": case["source"] in str(result["sources"])})
+scores = pl.DataFrame(results).mean().to_dicts()[0]
 
-# Log to ExperimentTracker
-conn = ConnectionManager("sqlite:///experiments.db")
-await conn.initialize()
+# conn: an open ConnectionManager, as in Module 2
 async with ExperimentTracker(conn).run("rag_eval", run_name="v3") as run:
-    await run.log_metrics({
-        "accuracy": scores["correct"].mean(),
-        "source_match": scores["sources_match"].mean()})</code></pre>
+    await run.log_metrics(scores)</code></pre>
     <aside class="notes">
       Time: ~2 min. "Build your evaluation pipeline early, not as an afterthought. 50+ test cases covering normal questions, edge cases, adversarial inputs, and out-of-scope questions. Run this pipeline after every change to your RAG configuration."
     </aside>
@@ -5880,7 +5871,7 @@ async for event in agent.run("Describe the Singapore housing market"):
   </section>
 
   <section>
-    <h2>Nexus: Three Channels from One Codebase</h2>
+    <h2>Nexus: One Function, Three Kinds of Caller</h2>
     <span class="marker marker-foundations">Foundations</span>
     <div class="grid-3">
       <div class="cell">

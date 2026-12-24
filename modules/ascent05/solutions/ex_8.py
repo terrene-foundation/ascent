@@ -14,7 +14,7 @@
 #   3. Add tokens (JWT), roles (RBAC), a rate limit and an audit log
 #   4. Add an endpoint where an agent explains the score
 #   5. Add an endpoint that checks for drift with DriftMonitor
-#   6. Offer the model's facts to AI agents too, and open a session
+#   6. Register the model's facts as a Nexus handler, and open a session
 #   7. Test the API: who gets in, and what comes back
 # ════════════════════════════════════════════════════════════════════════
 """
@@ -356,11 +356,12 @@ async def setup_drift_monitoring(app: Nexus) -> DriftMonitor:
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 6: One more channel, and a session
+# TASK 6: A Nexus handler, and a session
 # ══════════════════════════════════════════════════════════════════════
 #
 # @app.endpoint belongs to the web API only. @app.handler(name, description=...), which
-# you met in Exercise 8 of Module 4, also offers a function on the command line. This
+# you met in Exercise 8 of Module 4, also offers a function on the command line, but
+# only in an app without token checks: the nexus.cli program cannot send a token. This
 # handler returns facts about the model and no customer data.
 #
 # When you register it, the log also prints "MCP Tool: workflow_credit_model_info". In
@@ -373,7 +374,7 @@ async def setup_drift_monitoring(app: Nexus) -> DriftMonitor:
 
 
 def add_model_info(app: Nexus) -> None:
-    """Offer credit_model_info on every channel, and share a session between two of them."""
+    """Register credit_model_info as a handler, and keep notes in a session."""
 
     @app.handler("credit_model_info", description="Which credit model is in use")
     async def credit_model_info() -> dict:
@@ -383,12 +384,12 @@ def add_model_info(app: Nexus) -> None:
     session_id = app.create_session(channel="api")
     app.sync_session(session_id, "api")["data"]["model"] = MODEL_NAME
 
-    # The command line joins the same session and can read the note
+    # Add the name "cli" to the session. Your code does this: nexus.cli does not read it
     session = app.sync_session(session_id, "cli")
 
-    print(f"\n=== One More Channel ===")
+    print(f"\n=== A Handler and a Session ===")
     print(f"  Web API:      POST /workflows/credit_model_info/execute")
-    print(f"  Command line: python -m nexus.cli run credit_model_info")
+    print(f"  Command line: refused here (401), because nexus.cli cannot send a token")
     print(f"Session shared by {session['channels']}: {session['data']}")
 
 

@@ -22,7 +22,7 @@ On completing M5 a student can:
 5. Register tools with an MCP server and connect them to an agent
 6. Ask the 6 ML agents (DataScientist, FeatureEngineer, ModelSelector, ExperimentInterpreter, DriftAnalyst, RetrainingDecision) for advice at each stage of an ML project
 7. Run multi-agent orchestration built from `Delegate` agents: supervisor-worker, sequential, parallel and handoff
-8. Deploy an agent as a protected web API via `Nexus` (JWT, RBAC, rate limit, audit), offer a function on the command line too, and share a session between the two channels
+8. Deploy an agent as a protected web API via `Nexus` (JWT, RBAC, rate limit, audit), register a function as a handler, and keep notes in a session that several channels can share
 
 ## Lesson Inventory
 

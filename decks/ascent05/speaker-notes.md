@@ -415,7 +415,7 @@ Total time: ~180 minutes (3 hours)
 - Show the code: as in Exercise 3, a Delegate with `tools=` (a ToolRegistry), `max_turns=15` and `budget_usd=2.0`. The Delegate runs the ReAct loop.
 - Cost budget callout: "counted by Kailash, not by the model." The count is an estimate, made from the tokens used.
 - SWITCH TO LIVE CODING: show the Delegate from Exercise 3 with its real tools.
-- If beginners look confused: "max_turns stops a run that goes on too long. budget_usd is checked between runs: once it is spent, the next run is refused. One run can go a little over it."
+- If beginners look confused: "max_turns stops a run that goes on too long. budget_usd is checked between runs: once it is spent, the next run is refused. One run can go well over it; max_turns is the limit inside a run."
 
 ### Slide 36: Agent Safety -- Prompt Injection
 

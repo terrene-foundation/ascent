@@ -9,7 +9,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Read the provocation aloud: "Bloomberg's model was 3.5x smaller than GPT-3 — but beat it on finance tasks. Size is not intelligence. Architecture is."
+- Read the provocation aloud: "Bloomberg's model was 3.5x smaller than BLOOM — but beat it on most finance tasks. Size is not everything. The right data matters."
 - Let it land. Ask the room: "How can a smaller model beat a larger one?" Take 2-3 answers before proceeding.
 - If beginners look confused: "Today we build systems where the AI can reason, search for information, and take actions — not just predict numbers."
 - If experts look bored: "We'll derive why decoder-only transformers scale the way they do, and why the agent architecture beats monolithic models on domain tasks."
@@ -79,7 +79,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Tell the story: "Bloomberg — one of the most data-rich companies on Earth — decided to train their own model. They didn't try to build the biggest model. They built a focused one."
-- Ask: "Why would a 50B model beat a 175B model?" Expected answer: domain-specific training data. Then add: "BloombergGPT had no tools and no live data. Agents add those."
+- Ask: "Why would a 50B model beat BLOOM, with 176B, on most finance tasks?" Expected answer: domain-specific training data. Then add: "BloombergGPT had no tools and no live data. Agents add those."
 - If beginners look confused: "More data about your specific domain beats more data about everything. Specialisation wins."
 - If experts look bored: "This is the empirical foundation for the efficiency thesis — compute-optimal training on domain-specific data, then tool-augmented inference."
 
@@ -2502,7 +2502,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 195: Nexus: Three Channels from One Codebase
+## Slide 195: Nexus: One Function, Three Kinds of Caller
 
 **Time**: ~1 min
 **Talking points**:

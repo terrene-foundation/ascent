@@ -2884,13 +2884,14 @@ explainer.explain_local(X_test, index=42)    # one observation
 explainer.to_plotly("beeswarm")              # summary plot
 explainer.to_plotly("dependence", feature="floor_area_sqm")
 
-# Built-in importance of the model
+# Importance stored in the model. If it has none (KNN),
+# add X= and y= to get permutation importance
 viz = ModelVisualizer()
 viz.feature_importance(model, feature_names)
 
 # Partial dependence, ICE and ALE plots:
 # not in the Kailash engines of this version</code></pre>
-  <aside class="notes">ModelExplainer computes SHAP values and draws summary, beeswarm and dependence plots. ModelVisualizer shows the importance values stored in the model. PDP, ICE, ALE and permutation importance are not in the Kailash engines of this version: use scikit-learn for PDP, ICE and permutation importance.</aside>
+  <aside class="notes">ModelExplainer computes SHAP values and draws summary, beeswarm and dependence plots. ModelVisualizer shows the importance values or coefficients stored in the model. For a model that has neither, such as KNN, give it X and y and it computes permutation importance. For permutation importance of any other model, use scikit-learn. PDP, ICE and ALE are not in the Kailash engines of this version: scikit-learn has PDP and ICE.</aside>
 </section>
 
 
@@ -3228,7 +3229,7 @@ stacked.metrics, blended.metrics</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <pre><code class="language-python">from kailash import WorkflowBuilder, LocalRuntime
 
-wf = WorkflowBuilder("hdb_training_pipeline")
+wf = WorkflowBuilder()
 
 # Each PythonCodeNode runs a string of Python and returns "result"
 wf.add_node("PythonCodeNode", "load_data", {"code": LOAD_CODE})
@@ -3245,8 +3246,9 @@ wf.add_connection("train", "result", "quality_gate", "input_data")
 wf.add_connection("quality_gate", "true_output", "register", "model")
 wf.add_connection("quality_gate", "false_output", "alert", "model")
 
-results, run_id = LocalRuntime().execute(wf.build())</code></pre>
-  <aside class="notes">WorkflowBuilder connects all the engines into a reproducible pipeline. The SwitchNode is the governance gate — a model is only registered if it meets quality thresholds. This is the production pattern: data -> features -> train -> evaluate -> explain -> gate -> register.</aside>
+results, run_id = LocalRuntime().execute(
+    wf.build(name="hdb_training_pipeline"))</code></pre>
+  <aside class="notes">WorkflowBuilder connects all the engines into a reproducible pipeline. The SwitchNode is the governance gate — a model is only registered if it meets quality thresholds. This is the production pattern: data -> features -> train -> evaluate -> explain -> gate -> register. Memory: from its first run, a PythonCodeNode whose code is a string limits the whole program to 512 MB on Linux and Colab. That is too little for ML libraries. Exercise 5 switches the limit off with set_security_config(SecurityConfig(memory_limit=0)).</aside>
 </section>
 
 <!-- SLIDE 152 -->
