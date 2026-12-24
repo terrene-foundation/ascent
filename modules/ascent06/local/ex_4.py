@@ -4,13 +4,14 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT06 — Exercise 4: LoRA Adapter Merging and Evaluation
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Register SFT and DPO adapters, merge a LoRA adapter into its
-#   base model using AdapterMerger, and evaluate merged vs adapter-loaded
+# OBJECTIVE: Register SFT and DPO adapters, learn to merge an adapter into its
+#   base model using AdapterMerger, and compare merged vs adapter-loaded
 #   inference. Understand the adapter lifecycle: train → register → merge.
+#   A real merge needs trained weights, so here we study the steps only.
 #
 # TASKS:
 #   1. Register SFT and DPO adapters in AdapterRegistry
-#   2. Demonstrate AdapterMerger (LoRA merge into base model)
+#   2. Learn what AdapterMerger does (LoRA merge into base model)
 #   3. Understand merging strategies (TIES, DARE) conceptually
 #   4. Compare adapter-loaded vs merged inference trade-offs
 #   5. Manage adapter lifecycle: staging → production → merged
@@ -47,19 +48,20 @@ eval_prompts = [
         "prompt": "What is the HDB resale flat application procedure in Singapore?",
         "category": "housing",
         "reference": (
-            "The HDB resale process involves: (1) register intent to buy/sell on HDB portal, "
-            "(2) grant of option (14 days), (3) exercise option (21 days), (4) submit resale "
-            "application (both parties), (5) HDB approval (8 weeks), (6) completion appointment. "
-            "Buyers must secure an HLE or bank loan before exercising the option."
+            "The HDB resale process involves: (1) buyer gets an HDB Flat Eligibility (HFE) "
+            "letter, seller registers an intent to sell, (2) seller grants an Option to "
+            "Purchase, (3) buyer has 21 days to exercise it, (4) both submit the resale "
+            "application, (5) HDB processes it in about 8 weeks, (6) completion appointment."
         ),
     },
     {
         "prompt": "Explain CPF contribution rates for Singapore employees aged 35-45.",
         "category": "cpf",
         "reference": (
-            "For employees aged 35-45, CPF contributions are: employer 16%, employee 20%, "
-            "total 36%. Allocation: OA 23%, SA 6%, MA 8% (approximate). Contributions apply "
-            "to ordinary wages up to $6,000/month and additional wages up to the annual limit."
+            "For employees above 35 to 45, CPF contributions are: employer 17%, employee "
+            "20%, total 37%. Allocation: OA 21%, SA 7%, MA 9% (approximate). Contributions "
+            "apply to ordinary wages up to a monthly ceiling ($8,000 from January 2026) and "
+            "additional wages up to an annual limit."
         ),
     },
     {
@@ -114,8 +116,9 @@ async def register_adapters():
     #    adapter_path="./sft_output/sg_domain_sft_v1", signature=sft_sig,
     #    training_metrics={"train_loss":0.42,"eval_loss":0.51}, tags=[...]).
     # 3. Register a DPO adapter with training_method="dpo",
-    #    metrics {"train_loss":0.35,"eval_loss":0.43}.
-    # 4. List all adapters and print name, version, method, stage, merge_status.
+    #    metrics {"train_loss":0.35,"eval_loss":0.43}. We did not train, so all
+    #    these losses are made-up examples.
+    # 4. List all adapters and print name, version, stage, merge_status.
     # 5. Return (registry, sft_adapter, dpo_adapter).
     ____
     ____
@@ -135,7 +138,7 @@ registry, sft_adapter, dpo_adapter = asyncio.run(register_adapters())
 # ══════════════════════════════════════════════════════════════════════
 #
 # AdapterMerger merges LoRA adapter weights INTO the base model:
-#   W_merged = W_base + B × A   (where B, A are LoRA matrices)
+#   W_merged = W_base + (alpha / rank) × B × A   (B, A are the LoRA matrices)
 #
 # After merging:
 #   - No adapter loading overhead at inference time
@@ -147,10 +150,10 @@ registry, sft_adapter, dpo_adapter = asyncio.run(register_adapters())
 
 
 def demonstrate_merger():
-    """Show the AdapterMerger API without requiring GPU."""
+    """Show the AdapterMerger calls. We have no trained adapter to merge."""
     # TODO: Implement demonstrate_merger.
-    # Create AdapterMerger(adapter_registry=registry).
-    # Print the merge equation (W_merged = W_base + B x A), the SDK API
+    # merger = AdapterMerger(adapter_registry=registry).
+    # Print the merge equation (W_merged = W_base + (alpha / rank) x B x A), the SDK API
     # (merger.merge("sg_domain_sft_v1")), the convenience function pattern,
     # and the merge lifecycle states: separate → merged → exported.
     ____
@@ -170,10 +173,10 @@ merger = demonstrate_merger()
 #
 # Multi-adapter merging strategies (not in SDK — research frontier):
 #
-# TIES (Task-Interference Elimination Strategy):
+# TIES (TrIm, Elect Sign and Merge):
 #   1. Trim: zero out low-magnitude delta weights per adapter
-#   2. Elect sign: resolve sign conflicts via majority vote
-#   3. Disjoint merge: only merge where adapters agree on sign
+#   2. Elect sign: for each weight, keep the sign with the larger total size
+#   3. Merge: average only the values that have the kept sign
 #   Key parameter: density (fraction kept after trimming)
 #
 # DARE (Drop And REscale):
@@ -210,8 +213,10 @@ ____
 async def demonstrate_lifecycle():
     """Show the full adapter lifecycle: staging → production → merged."""
     # TODO: Implement demonstrate_lifecycle.
-    # 1. Promote the SFT adapter to "production" via registry.promote().
-    # 2. Retrieve the updated adapter and print its stage and merge_status.
+    # 1. await registry.promote("sg_domain_sft_v1",
+    #    version=str(sft_adapter.version), stage="production").
+    # 2. promoted = await registry.get_adapter("sg_domain_sft_v1"). Print its stage
+    #    and merge_status.
     # 3. Print the 6-step full lifecycle: Train → Register → Stage → Merge → Export → Deploy.
     # 4. List all adapters and print their stage and merge_status.
     ____
@@ -228,7 +233,7 @@ asyncio.run(demonstrate_lifecycle())
 # 1. AdapterMerger merge equation and benefits.
 # 2. Adapter lifecycle states in AdapterRegistry.
 # 3. Multi-adapter merging (TIES/DARE) is research, not yet in SDK.
-# 4. AdapterRegistry as auditable source of truth.
+# 4. AdapterRegistry as the one place that records every adapter.
 ____
 
 print("\n✓ Exercise 4 complete — LoRA adapter merging with AdapterMerger")

@@ -40,10 +40,16 @@ from kailash.trust.pact.config import (
     DataAccessConstraintConfig,
     CommunicationConstraintConfig,
 )
+from kailash.trust.pact.stores import SqliteAuditLog
 
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
+
+
+def count_audit_entries(db_path: Path) -> int:
+    """Number of records in an audit file. 0 means that nothing was recorded."""
+    return len(SqliteAuditLog(str(db_path)).get_all_entries())
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -64,17 +70,16 @@ departments:
 teams:
   - id: inspection_team
     name: "On-Site Inspection"
-  - id: review_team
-    name: "Model Review"
 
 roles:
   - id: chief_ai_officer
     name: "Chief AI Officer"
-    is_primary_for_unit: ai_supervision
+    heads: ai_supervision
 
   - id: lead_inspector
     name: "Lead Inspector"
     reports_to: chief_ai_officer
+    heads: inspection_team
     agent: false
 
   - id: ai_inspector
@@ -84,7 +89,7 @@ roles:
 
   - id: model_reviewer
     name: "Model Risk Reviewer"
-    is_primary_for_unit: model_risk
+    heads: model_risk
     agent: false
 
 clearances:
@@ -116,21 +121,21 @@ departments:
 teams:
   - id: ml_ops
     name: "ML Operations"
-  - id: compliance_ai
-    name: "AI Compliance"
 
 roles:
   - id: bank_ceo
     name: "Chief Executive Officer"
-    is_primary_for_unit: ai_centre
+    heads: ai_centre
 
   - id: compliance_officer
     name: "Chief Compliance Officer"
     reports_to: bank_ceo
+    heads: compliance
 
   - id: ml_lead
     name: "ML Engineering Lead"
     reports_to: bank_ceo
+    heads: ml_ops
     agent: false
 
   - id: credit_agent
@@ -196,9 +201,19 @@ print(f"Nodes: {len(bank_compiled.nodes)}")
 for role_id, addr in bank_roles.items():
     print(f"  {role_id:<25} -> {addr}")
 
-# Create governance engines
-mas_engine = GovernanceEngine(mas_loaded.org_definition)
-bank_engine = GovernanceEngine(bank_loaded.org_definition)
+# By default an engine keeps no audit records, and its integrity check passes
+# because there is nothing to check. The sqlite store records them in a file.
+audit_dir = Path(tempfile.mkdtemp())
+mas_engine = GovernanceEngine(
+    mas_loaded.org_definition,
+    store_backend="sqlite",
+    store_url=str(audit_dir / "mas.db"),
+)
+bank_engine = GovernanceEngine(
+    bank_loaded.org_definition,
+    store_backend="sqlite",
+    store_url=str(audit_dir / "bank.db"),
+)
 
 # Grant clearances for both orgs
 level_map = {
@@ -272,10 +287,12 @@ def check_cross_org_access(
     requester_addr: str,
     target_item: KnowledgeItem,
     bridge: dict,
+    posture: TrustPosture = TrustPosture.SUPERVISED,
 ) -> dict:
     """Check if a cross-org access request is permitted under KSP bridge rules."""
     # Step 1: Requester must have sufficient clearance in their own org
-    requester_ctx = requester_org_engine.get_context(requester_addr)
+    # (the trust posture caps it: SUPERVISED at CONFIDENTIAL, DELEGATING at SECRET)
+    requester_ctx = requester_org_engine.get_context(requester_addr, posture)
     requester_clearance = requester_ctx.effective_clearance_level
 
     # Step 2: Check compartment against bridge permissions
@@ -298,7 +315,9 @@ def check_cross_org_access(
         }
 
     # Step 3: Requester clearance must meet item classification
-    if requester_clearance.value < target_item.classification.value:
+    # Compare the levels themselves. Their .value is text, and text compares in
+    # alphabetical order, which puts "confidential" below "public".
+    if requester_clearance < target_item.classification:
         return {
             "allowed": False,
             "reason": (
@@ -359,14 +378,15 @@ for item in bank_items:
     print(f"  {item.item_id:<30} [{item.classification.name}]")
     print(f"    -> {status}: {result['reason']}")
 
-# Also test lead inspector (higher clearance)
-print(f"\nLead Inspector (SECRET clearance) requesting same resources:")
+# A human inspector works at the DELEGATING posture, which allows SECRET.
+print(f"\nLead Inspector (SECRET clearance, DELEGATING) requesting same resources:")
 for item in bank_items:
     result = check_cross_org_access(
         requester_org_engine=mas_engine,
         requester_addr=mas_roles["lead_inspector"],
         target_item=item,
         bridge=ksp_bridge,
+        posture=TrustPosture.DELEGATING,
     )
     status = "ALLOW" if result["allowed"] else "DENY"
     print(f"  {item.item_id:<30} -> {status}")
@@ -434,9 +454,10 @@ for role_id in chain_roles:
 print(f"\nDelegation audit trail:")
 print(f"  CEO granted envelope to compliance_officer")
 print(f"  compliance_officer granted envelope to compliance_agent")
-print(f"  Each step is logged in GovernanceEngine audit store")
-integrity = bank_engine.verify_audit_integrity()
-print(f"  Audit integrity: {'VALID' if integrity else 'BROKEN'}")
+print(f"  Setting each envelope adds an entry to the engine's audit trail")
+audit_ok, audit_problem = bank_engine.verify_audit_integrity()
+print(f"  Audit integrity: {'VALID' if audit_ok else audit_problem}")
+print(f"  Audit entries: {count_audit_entries(audit_dir / 'bank.db')}")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -514,9 +535,12 @@ except (AttributeError, TypeError) as e:
     print(f"  Agents cannot escalate their own privileges")
 
 # Final audit integrity
-integrity = bank_engine.verify_audit_integrity()
-print(f"\nFinal audit integrity: {'VALID' if integrity else 'BROKEN'}")
-print(f"All breach attempts logged in audit trail")
+audit_ok, audit_problem = bank_engine.verify_audit_integrity()
+print(f"\nFinal audit integrity: {'VALID' if audit_ok else audit_problem}")
+print(f"Audit entries: {count_audit_entries(audit_dir / 'bank.db')}")
+print(f"The bank's engine recorded its own checks: the action checks and the access")
+print(f"that it refused in this task. The refusals in Task 3 are missing: they came")
+print(f"from our own function check_cross_org_access, which writes nothing down.")
 
 # Clean up
 mas_file.unlink()

@@ -14,7 +14,7 @@
 #   3. Inspect the TrainingResult and the registered model version
 #   4. Export the trained model via OnnxBridge
 #   5. Serve predictions through InferenceServer (registry-backed)
-#   6. Compare raw model vs InferenceServer inference paths
+#   6. Summary: which engine did what
 # ════════════════════════════════════════════════════════════════════════
 """
 
@@ -57,6 +57,10 @@ data = data.with_columns(
     [(pl.col(c) / 255.0).alias(c) for c in pixel_cols],
 ).with_row_index(name="image_id")
 
+# Keep the last 3 images away from training. Task 5 uses them as new, unseen images.
+sample_rows = data.slice(n_samples - 3, 3)
+data = data.slice(0, n_samples - 3)
+
 schema = FeatureSchema(
     name="fashion_mnist_features",
     features=[FeatureField(name=c, dtype="float64") for c in pixel_cols],
@@ -76,9 +80,8 @@ print(f"Schema: {schema.name} v{schema.version} (entity={schema.entity_id_column
 # ══════════════════════════════════════════════════════════════════════
 
 # sklearn.neural_network.MLPClassifier is a real feed-forward neural network
-# with backpropagation training. This is the same architecture class students
-# built from scratch in ex_1..ex_5 — now driven by the engine layer instead
-# of a hand-rolled training loop.
+# trained with backpropagation, like the ones you built by hand in ex_3 to ex_6.
+# Here the engine layer runs the training.
 
 model_spec = ModelSpec(
     model_class="sklearn.neural_network.MLPClassifier",
@@ -105,8 +108,10 @@ eval_spec = EvalSpec(
 
 async def train_via_pipeline():
     db_path = os.path.join(tempfile.gettempdir(), "ascent07_capstone.db")
-    if os.path.exists(db_path):
-        os.remove(db_path)
+    # Start clean: SQLite keeps extra files beside the database
+    for suffix in ("", "-shm", "-wal", "-journal"):
+        if os.path.exists(db_path + suffix):
+            os.remove(db_path + suffix)
     conn = ConnectionManager(f"sqlite:///{db_path}")
     await conn.initialize()
     try:
@@ -151,7 +156,7 @@ async def inspect_registry():
     versions = await registry.get_model_versions("fashion_mnist_mlp_capstone")
     if not versions:
         raise RuntimeError("TrainingPipeline did not register a version")
-    latest = versions[-1]
+    latest = versions[0]  # the list starts with the newest version
 
     # Promote to production as a governance gate
     await registry.promote_model(
@@ -206,15 +211,10 @@ async def export_via_onnx():
         else:
             print(f"Export status: {export_result.onnx_status}")
             print(f"Reason: {export_result.error_message}")
-            print(
-                "For production DL models use kailash-ml[dl] + framework='lightning'."
-            )
         return export_result
     except Exception as exc:
         print(f"\n=== OnnxBridge ===")
         print(f"Export skipped: {type(exc).__name__}: {exc}")
-        print("For production deep learning models, a full export path is available")
-        print("via kailash-ml[dl] with a torch or lightning framework spec.")
         return None
 
 
@@ -246,8 +246,6 @@ async def serve_predictions():
         "Ankle boot",
     ]
 
-    # Grab three held-out-ish samples from the tail of the dataset.
-    sample_rows = data.slice(n_samples - 3, 3)
     print(f"\n=== InferenceServer ===")
     print(f"Endpoint: registry-backed, cache_size=4")
 
@@ -286,23 +284,23 @@ avg_inference_latency = asyncio.run(serve_predictions())
 # TASK 6: Capstone summary — what engines did we actually touch?
 # ══════════════════════════════════════════════════════════════════════
 
-viz = ModelVisualizer()  # explicit engine reference for the deck's promise
+fig = ModelVisualizer().metric_comparison({"MLP": training_result.metrics})
+fig.write_html("ex8_capstone_metrics.html")
 
 print(f"\n=== Capstone Engine Trace ===")
 print(f"  1. FeatureSchema         → {len(schema.features)} pixel features")
 print(f"  2. TrainingPipeline      → pipeline.train() ({training_time:.1f}s)")
 print(f"  3. ModelRegistry         → versioned + promoted to production")
 print(
-    f"  4. OnnxBridge            → {'exported' if onnx_result else 'export API demoed'}"
+    f"  4. OnnxBridge            → {'exported' if onnx_result and onnx_result.success else 'not exported'}"
 )
 print(f"  5. InferenceServer       → {avg_inference_latency:.1f}ms avg latency")
-print(f"  6. ModelVisualizer       → engine available for training curves")
+print(f"  6. ModelVisualizer       → ex8_capstone_metrics.html")
 
 print(f"\n=== Kailash Engine-First Deep Learning ===")
-print("  Every stage runs through a Kailash engine instead of raw sklearn / torch /")
-print("  hand-rolled NumPy. The same pipeline scales from sklearn MLP today to torch")
-print("  Lightning tomorrow by changing ModelSpec.framework='lightning' — no other")
-print("  code changes. That is the engine-first deep learning lifecycle.")
+print("  Each stage ran through a Kailash engine: training, versioning, export and")
+print("  serving. A PyTorch model would use the same stages, but you must first write")
+print("  its Lightning model class, and export it with PyTorch's own ONNX tools.")
 
 
 async def cleanup():

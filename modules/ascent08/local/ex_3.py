@@ -5,14 +5,15 @@
 # ASCENT08 — Exercise 3: Word Embeddings
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Train Word2Vec skip-gram from scratch, explore word analogies,
-#   and visualize embedding space with ModelVisualizer (t-SNE).
+#   and draw the embedding space with DimReductionEngine (t-SNE) and
+#   ModelVisualizer.
 #
 # TASKS:
 #   1. Build skip-gram training pairs from corpus
 #   2. Implement Word2Vec training loop
 #   3. Test word similarity and analogies
-#   4. Visualize embeddings with ModelVisualizer (t-SNE)
-#   5. Compare with pre-trained GloVe vectors
+#   4. Draw the embeddings in 2D (t-SNE + ModelVisualizer)
+#   5. Compare our training size with published GloVe figures
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -26,11 +27,13 @@ from collections import Counter
 import polars as pl
 
 from kailash_ml import DataExplorer, ModelVisualizer
+from kailash_ml.engines.dim_reduction import DimReductionEngine
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
+random.seed(42)  # the same start for every run, so results can be compared
 
 
 # ── Data Loading ──────────────────────────────────────────────────────
@@ -80,6 +83,7 @@ def build_skipgram_pairs(
     return pairs
 
 
+# Build pairs from the first 50 articles only, to keep the exercise short
 sample_tokens = [tok for doc in tokenized_corpus[:50] for tok in doc]
 pairs = build_skipgram_pairs(sample_tokens, word_to_idx, window=2)
 print(f"\nSkip-gram pairs: {len(pairs):,}")
@@ -118,9 +122,14 @@ def train_skipgram(
     epochs: int = 3,
     lr: float = 0.01,
     n_negative: int = 5,
+    max_pairs: int = 20_000,
 ) -> list[float]:
-    """Train skip-gram with negative sampling."""
-    # TODO: build unigram^0.75 distribution for negative sampling (neg_probs)
+    """Train skip-gram with negative sampling on max_pairs random pairs per epoch."""
+    # Negative samples are words drawn at random. Common words are drawn more
+    # often, but less than their count suggests: weight = count ** 0.75.
+    # TODO: loop over pairs and count each center word in token_freq;
+    #       freq_sum = sum of f ** 0.75 over token_freq;
+    #       neg_probs = list of f ** 0.75 / freq_sum, one per word
     token_freq = [0] * vocab_size
     ____
     ____
@@ -130,33 +139,44 @@ def train_skipgram(
     for epoch in range(epochs):
         epoch_loss = 0.0
         random.shuffle(pairs)
-        for center, context in pairs[:5000]:
-            # TODO: positive pair — compute score, prob=sigmoid, loss, grad=(prob-1)*lr
-            # TODO: update W_center[center] and W_context[context] using cached center_orig
-            ____
-            ____
-            ____
-            ____
+        for center, context in pairs[:max_pairs]:  # Limit for speed
+            # The real pair should get a probability near 1.
+            # TODO: score = dot_product(W_center[center], W_context[context]);
+            #       prob = sigmoid(score); loss = -math.log(prob + 1e-10);
+            #       grad = (prob - 1) * lr
+            # TODO: center_orig = a copy of W_center[center]; then for each
+            #       dimension d subtract grad * W_context[context][d] from
+            #       W_center[center][d], and grad * center_orig[d] from
+            #       W_context[context][d]
+            score = ____
+            prob = ____
+            loss = ____
+            grad = ____
+            center_orig = ____
             ____
 
-            # TODO: for each of n_negative samples drawn from neg_probs:
+            # Random words should get a probability near 0.
+            # TODO: repeat n_negative times:
+            #   neg = random.choices(range(vocab_size), weights=neg_probs, k=1)[0]
             #   skip if neg == context
-            #   compute score, prob; loss += -log(1-prob+1e-10); grad = prob*lr
-            #   update W_center[center] and W_context[neg]
+            #   compute score and prob for W_context[neg]
+            #   loss += -math.log(1 - prob + 1e-10); grad = prob * lr
+            #   update W_center[center] and W_context[neg] as above
+            #   (copy W_center[center] again first)
             ____
             ____
             ____
             ____
 
             epoch_loss += loss
-        avg_loss = epoch_loss / min(len(pairs), 5000)
+        avg_loss = epoch_loss / min(len(pairs), max_pairs)
         losses.append(avg_loss)
         print(f"  Epoch {epoch+1}/{epochs}: loss={avg_loss:.4f}")
     return losses
 
 
 print(f"\nTraining skip-gram dim={embedding_dim}...")
-losses = train_skipgram(pairs, W_center, W_context, epochs=3, lr=0.01)
+losses = train_skipgram(pairs, W_center, W_context, epochs=5, lr=0.05)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -166,7 +186,8 @@ losses = train_skipgram(pairs, W_center, W_context, epochs=3, lr=0.01)
 
 def cosine_sim(a: list[float], b: list[float]) -> float:
     """Cosine similarity between two vectors."""
-    # TODO: dot / (||a||*||b||); return 0.0 if either norm is zero
+    # TODO: na and nb are the lengths of a and b: the square root of the sum of
+    #       squares. Return dot_product(a, b) / (na * nb), or 0.0 if either is zero
     ____
     ____
     ____
@@ -188,46 +209,85 @@ def analogy(a: str, b: str, c: str, top_k: int = 3) -> list[tuple[str, float]]:
     """Solve a:b :: c:? via vector arithmetic (b - a + c)."""
     if any(w not in word_to_idx for w in [a, b, c]):
         return []
-    # TODO: vec = emb(b) - emb(a) + emb(c);
-    #       rank all vocab words not in {a,b,c} by cosine_sim(vec, W_center[i]);
-    #       return top_k
+    # TODO: vec = emb(b) - emb(a) + emb(c), one dimension at a time, where
+    #       emb(w) is W_center[word_to_idx[w]];
+    #       make (word, cosine_sim(vec, W_center[i])) for all vocab words
+    #       except a, b and c; sort by similarity, highest first; return top_k
     ____
     ____
     ____
 
 
-for word in ["singapore", "economy", "government", "policy"]:
+for word in ["rose", "singapore", "economy", "policy"]:
     sim = most_similar(word, top_k=5)
     if sim:
         print(f"\nSimilar to '{word}': {sim}")
 
+# Look at "rose" first. Its neighbours should be other words for change, such as
+# "fell" and "recovered". Skip-gram puts words close together when they appear in
+# the same places, so opposites end up near each other. Our text is small, so
+# the neighbours of the other words are much less clear.
+
+# Famous examples such as man:woman :: king:queen need a large and varied text.
+# Those words are not in our news articles at all, so the second line shows
+# what happens when a word is missing.
 print(f"\n--- Word Analogies ---")
-for a, b, c in [("man", "woman", "king"), ("singapore", "asia", "london")]:
+for a, b, c in [("rose", "fell", "expanded"), ("man", "woman", "king")]:
     result = analogy(a, b, c)
     if result:
         print(f"  {a}:{b} :: {c}:? -> {result}")
+    else:
+        print(f"  {a}:{b} :: {c}:? -> a word is missing from the vocabulary")
+print("A good answer to the first one is 'contracted'.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Visualize embeddings with ModelVisualizer (t-SNE)
+# TASK 4: Draw the embeddings in 2D (t-SNE + ModelVisualizer)
 # ══════════════════════════════════════════════════════════════════════
 
 top_words = vocab[:100]
 top_embeddings = [W_center[word_to_idx[w]] for w in top_words]
 
+# Each word has 50 numbers, too many to draw. t-SNE gives each word a point in
+# 2D and tries to keep close neighbours close. Distances between far-apart
+# groups in a t-SNE picture mean very little.
+embedding_table = pl.DataFrame(
+    {f"dim_{d}": [vec[d] for vec in top_embeddings] for d in range(embedding_dim)}
+)
+# TODO: call DimReductionEngine().reduce() on embedding_table with
+#       algorithm="tsne", n_components=2 and seed=42
+reduced = ____
+points = pl.DataFrame(
+    {
+        "x": [p[0] for p in reduced.transformed],
+        "y": [p[1] for p in reduced.transformed],
+    }
+)
+
 # TODO: instantiate ModelVisualizer
 viz = ____
-print(f"\n=== t-SNE embedding plot: {len(top_words)} words ===")
+# TODO: call viz.scatter() on points with x="x", y="y" and
+#       title="The 100 most common words"
+fig = ____
+fig.update_traces(text=top_words, mode="markers+text", textposition="top center")
+fig.write_html("ex3_word_embeddings.html")
+print(f"\n=== t-SNE plot: {len(top_words)} words ===")
+print("Open ex3_word_embeddings.html in a browser to see it")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Compare with pre-trained GloVe vectors
+# TASK 5: Compare our training size with published GloVe figures
 # ══════════════════════════════════════════════════════════════════════
 
+# We do not load GloVe here (it is a large download). These are its published sizes.
+pairs_per_epoch = min(len(pairs), 20_000)
 print(f"\n--- Trained vs Pre-trained ---")
 print(f"Ours: {vocab_size} words, {embedding_dim}D, {len(pairs):,} pairs")
+print(
+    f"  ({pairs_per_epoch:,} of them, drawn at random, in each of {len(losses)} epochs)"
+)
 print(f"GloVe-6B: 400K words, 50-300D, 6B tokens")
-print(f"Pre-trained: better general semantics")
-print(f"Custom-trained: captures domain-specific terms (e.g. Singapore policy)")
+print(f"Pre-trained: a good start for general text, or when you have little text")
+print(f"Custom-trained: useful for special terms, if you have enough text")
 
 print("\n✓ Exercise 3 complete — Word2Vec skip-gram, analogies, t-SNE visualization")

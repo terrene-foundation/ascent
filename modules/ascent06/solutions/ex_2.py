@@ -4,15 +4,17 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT06 — Exercise 2: DPO / QLoRA Alignment
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Compare DPO (preference optimization) vs QLoRA (quantized
-#   fine-tuning). Evaluate with LLM-as-judge and human rubric.
+# OBJECTIVE: Set up DPO (preference optimization) and QLoRA (quantized
+#   fine-tuning), and compare what each needs. The
+#   installed kailash-align (0.3.1) cannot train with the installed trl (1.0.0),
+#   so this exercise prepares both methods but does not train.
 #
 # TASKS:
 #   1. Load preference pairs dataset
-#   2. Configure and run DPO alignment
-#   3. Configure and run QLoRA fine-tuning
-#   4. Evaluate both with LLM-as-judge
-#   5. Compare methods: quality, cost, speed
+#   2. Configure DPO alignment
+#   3. Configure QLoRA fine-tuning
+#   4. Register two example adapters; learn the LLM-as-judge pattern
+#   5. Compare the methods: data, memory, when to use each
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -89,7 +91,7 @@ def demonstrate_dpo():
     print(f"Method: {dpo_config.method}")
     print(f"β = {dpo_config.dpo.beta} (higher β = stay closer to reference)")
     print()
-    print(f"Production usage (requires GPU + preference data):")
+    print(f"The training call (it does not run with the installed versions):")
     print(f"  result = await pipeline.train(")
     print(f"      dataset=sft_dataset,")
     print(f'      adapter_name="sg_domain_dpo_v1",')
@@ -113,7 +115,7 @@ dpo_pipeline, dpo_registry = demonstrate_dpo()
 
 # QLoRA config: same as SFT but with use_qlora=True
 # Requires bitsandbytes (GPU-only library), so we show the config pattern
-# without instantiating it. On a GPU machine:
+# without instantiating it:
 #   qlora_config = AlignmentConfig(
 #       method="sft",
 #       base_model_id=base_model,
@@ -163,10 +165,10 @@ def demonstrate_qlora():
     print(f"Method: {qlora_config.method}")
     print(f"QLoRA flag: use_qlora=True (requires bitsandbytes + GPU)")
     print(f"Quantization: NF4 via bitsandbytes")
-    print(f"Memory savings: ~75% vs full precision")
+    print(f"Memory for the base weights: about 75% less than 16-bit (4 bits, not 16)")
     print(f"Converted {sft_from_prefs.height} preference pairs to instruction format")
     print()
-    print(f"Production usage (requires GPU + bitsandbytes):")
+    print(f"The training call (it does not run with the installed versions):")
     print(f'  qlora_config = AlignmentConfig(method="sft", use_qlora=True, ...)')
     print(f"  pipeline = AlignmentPipeline(qlora_config, adapter_registry=registry)")
     print(
@@ -180,12 +182,13 @@ qlora_registry = demonstrate_qlora()
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Register adapters and demonstrate evaluation pattern
+# TASK 4: Register example adapters and show the evaluation pattern
 # ══════════════════════════════════════════════════════════════════════
 
 
 async def register_both_adapters():
     """Register DPO and QLoRA adapters for comparison."""
+    # We did not train, so the losses below are made-up examples
     # Register DPO adapter
     dpo_sig = AdapterSignature(
         base_model_id=base_model,
@@ -221,9 +224,10 @@ async def register_both_adapters():
     )
 
     print(f"\n=== Registered Adapters ===")
-    for a in [dpo_adapter, qlora_adapter]:
+    # The registry does not store the training method, so read it from the signature
+    for a, sig in [(dpo_adapter, dpo_sig), (qlora_adapter, qlora_sig)]:
         print(
-            f"  {a.adapter_name} v{a.version}: method={a.lora_config.get('training_method', '?')}, "
+            f"  {a.adapter_name} v{a.version}: method={sig.training_method}, "
             f"stage={a.stage}"
         )
 
@@ -256,16 +260,14 @@ print(f"{'Aspect':<25} {'DPO':>15} {'QLoRA':>15}")
 print("─" * 58)
 print(f"{'Data requirement':<25} {'preference pairs':>15} {'instruction pairs':>15}")
 print(f"{'Reward model needed':<25} {'No (eliminated)':>15} {'No':>15}")
-print(f"{'Memory efficiency':<25} {'LoRA + fp16':>15} {'LoRA + NF4':>15}")
-print(f"{'Alignment quality':<25} {'Higher':>15} {'Good':>15}")
-print(
-    f"{'Training loss':<25} "
-    f"{dpo_adapter.training_metrics.get('train_loss', 0):>15.4f} "
-    f"{qlora_adapter.training_metrics.get('train_loss', 0):>15.4f}"
-)
+print(f"{'Base weights stored in':<25} {'16 bits':>15} {'4 bits (NF4)':>15}")
+print(f"{'What it teaches':<25} {'which is better':>15} {'how to answer':>15}")
+print(f"\nDo not rank the two by their losses. DPO loss scores a choice between two")
+print(f"answers, and SFT loss scores each next word, so the numbers do not compare.")
+print(f"To find the better model, judge the answers of both on the same questions.")
 print(f"\nWhen to choose:")
 print(f"  DPO: when you have preference data and want alignment")
 print(f"  QLoRA: when you have instruction data and limited GPU memory")
 print(f"  Both: can be combined (QLoRA for SFT, then DPO for alignment)")
 
-print("\n✓ Exercise 2 complete — DPO vs QLoRA with LLM-as-judge evaluation")
+print("\n✓ Exercise 2 complete — DPO and QLoRA setup, and how to judge them")

@@ -14,7 +14,7 @@
 #   3. Inspect the TrainingResult and the registered model version
 #   4. Export the trained model via OnnxBridge
 #   5. Serve predictions through InferenceServer (registry-backed)
-#   6. Compare raw model vs InferenceServer inference paths
+#   6. Summary: which engine did what
 # ════════════════════════════════════════════════════════════════════════
 """
 
@@ -57,6 +57,10 @@ data = data.with_columns(
     [(pl.col(c) / 255.0).alias(c) for c in pixel_cols],
 ).with_row_index(name="image_id")
 
+# Keep the last 3 images away from training. Task 5 uses them as new, unseen images.
+sample_rows = data.slice(n_samples - 3, 3)
+data = data.slice(0, n_samples - 3)
+
 # TODO: Build a FeatureSchema named "fashion_mnist_features" over every pixel
 #       column as dtype="float64", with entity_id_column="image_id".
 schema = ____
@@ -71,8 +75,8 @@ print(f"Schema: {schema.name} v{schema.version} (entity={schema.entity_id_column
 # TASK 2: Train an MLP classifier via TrainingPipeline
 # ══════════════════════════════════════════════════════════════════════
 
-# The same MLP architecture students built from scratch in ex_1..ex_5, now
-# driven by the engine layer instead of a hand-rolled training loop.
+# This is the kind of network you built by hand in ex_3 to ex_6. Here the engine
+# layer runs the training.
 
 # TODO: Define a ModelSpec for "sklearn.neural_network.MLPClassifier" with a
 #       single 64-unit hidden layer, activation="relu", solver="adam",
@@ -87,8 +91,10 @@ eval_spec = ____
 
 async def train_via_pipeline():
     db_path = os.path.join(tempfile.gettempdir(), "ascent07_capstone.db")
-    if os.path.exists(db_path):
-        os.remove(db_path)
+    # Start clean: SQLite keeps extra files beside the database
+    for suffix in ("", "-shm", "-wal", "-journal"):
+        if os.path.exists(db_path + suffix):
+            os.remove(db_path + suffix)
     conn = ConnectionManager(f"sqlite:///{db_path}")
     await conn.initialize()
     try:
@@ -98,7 +104,7 @@ async def train_via_pipeline():
         pipeline = ____
 
         start = time.perf_counter()
-        # TODO: Call pipeline.train(data=..., schema=..., model_spec=...,
+        # TODO: Call await pipeline.train(data=..., schema=..., model_spec=...,
         #       eval_spec=..., experiment_name="fashion_mnist_mlp_capstone").
         result = ____
         elapsed = time.perf_counter() - start
@@ -124,14 +130,15 @@ print(f"Metrics:    {training_result.metrics}")
 
 
 async def inspect_registry():
-    # TODO: Fetch the list of registered versions via registry.get_model_versions
-    #       ("fashion_mnist_mlp_capstone") and take the last one as `latest`.
+    # TODO: Fetch the list of registered versions via await registry.get_model_versions
+    #       ("fashion_mnist_mlp_capstone"). The newest comes first: take versions[0]
+    #       as `latest`.
     versions = ____
     if not versions:
         raise RuntimeError("TrainingPipeline did not register a version")
     latest = ____
 
-    # TODO: Promote the latest version to production via registry.promote_model
+    # TODO: Promote the latest version to production via await registry.promote_model
     #       (name=..., version=..., target_stage="production").
     ____
 
@@ -157,9 +164,9 @@ async def export_via_onnx():
     bridge = OnnxBridge()
     onnx_path = Path(tempfile.gettempdir()) / "fashion_mnist_mlp.onnx"
 
-    # TODO: Load the registered artifact bytes via registry.load_artifact
+    # TODO: Load the registered artifact bytes via await registry.load_artifact
     #       (name="fashion_mnist_mlp_capstone", version=latest_version.version)
-    #       and unpickle into a scikit-learn model instance.
+    #       and turn them back into a model with pickle.loads.
     artifact_bytes = ____
     model_obj = ____
 
@@ -211,7 +218,6 @@ async def serve_predictions():
         "Ankle boot",
     ]
 
-    sample_rows = data.slice(n_samples - 3, 3)
     print(f"\n=== InferenceServer ===")
     print(f"Endpoint: registry-backed, cache_size=4")
 
@@ -221,7 +227,7 @@ async def serve_predictions():
         true_label = int(sample_rows["label"][i])
 
         t0 = time.perf_counter()
-        # TODO: Call server.predict(model_name="fashion_mnist_mlp_capstone",
+        # TODO: Call await server.predict(model_name="fashion_mnist_mlp_capstone",
         #       features=features).
         result = ____
         latencies.append((time.perf_counter() - t0) * 1000)
@@ -249,23 +255,23 @@ avg_inference_latency = asyncio.run(serve_predictions())
 # TASK 6: Capstone summary — which engines did we actually touch?
 # ══════════════════════════════════════════════════════════════════════
 
-viz = ModelVisualizer()  # explicit engine reference for the deck's promise
+fig = ModelVisualizer().metric_comparison({"MLP": training_result.metrics})
+fig.write_html("ex8_capstone_metrics.html")
 
 print(f"\n=== Capstone Engine Trace ===")
 print(f"  1. FeatureSchema         → {len(schema.features)} pixel features")
 print(f"  2. TrainingPipeline      → pipeline.train() ({training_time:.1f}s)")
 print(f"  3. ModelRegistry         → versioned + promoted to production")
 print(
-    f"  4. OnnxBridge            → {'exported' if onnx_result else 'export API demoed'}"
+    f"  4. OnnxBridge            → {'exported' if onnx_result and onnx_result.success else 'not exported'}"
 )
 print(f"  5. InferenceServer       → {avg_inference_latency:.1f}ms avg latency")
-print(f"  6. ModelVisualizer       → engine available for training curves")
+print(f"  6. ModelVisualizer       → ex8_capstone_metrics.html")
 
 print(f"\n=== Kailash Engine-First Deep Learning ===")
-print("  Every stage runs through a Kailash engine instead of raw sklearn / torch /")
-print("  hand-rolled NumPy. The same pipeline scales from sklearn MLP today to torch")
-print("  Lightning tomorrow by changing ModelSpec.framework='lightning' — no other")
-print("  code changes. That is the engine-first deep learning lifecycle.")
+print("  Each stage ran through a Kailash engine: training, versioning, export and")
+print("  serving. A PyTorch model would use the same stages, but you must first write")
+print("  its Lightning model class, and export it with PyTorch's own ONNX tools.")
 
 
 async def cleanup():

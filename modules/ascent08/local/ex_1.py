@@ -80,8 +80,11 @@ print("\n--- Word tokenization complete ---")
 
 def get_pair_freqs(vocab: dict[str, int]) -> Counter:
     """Count adjacent symbol pairs across the vocabulary."""
-    # TODO: iterate (word, freq); split word into symbols;
-    #       accumulate pairs[(sym[j], sym[j+1])] += freq
+    # Each key of vocab is a word written as symbols with spaces between them,
+    # such as "t h e </w>". Its value is how often the word occurs.
+    # TODO: loop over vocab.items(); split the word into symbols with .split();
+    #       for each neighbouring pair, add freq:
+    #       pairs[(symbols[j], symbols[j + 1])] += freq
     pairs = Counter()
     ____
     ____
@@ -91,17 +94,24 @@ def get_pair_freqs(vocab: dict[str, int]) -> Counter:
 
 def merge_pair(pair: tuple[str, str], vocab: dict[str, int]) -> dict[str, int]:
     """Merge the most frequent pair everywhere in the vocabulary."""
-    # TODO: bigram=" ".join(pair); replacement="".join(pair);
-    #       build new_vocab replacing bigram→replacement in every word
-    ____
-    ____
+    # TODO: set replacement = "".join(pair). Build a dict called new_vocab in
+    #       which every word has the pair joined and keeps its freq.
+    # Do not use word.replace(): with the pair ("h", "e") it would also change
+    # "th e", where "h" is only the end of the symbol "th". This pattern matches
+    # whole symbols only:
+    #   pattern = re.compile(r"(?<!\S)" + re.escape(" ".join(pair)) + r"(?!\S)")
+    #   new_word = pattern.sub(replacement, word)
+    new_vocab = {}
+    replacement = ____
+    pattern = ____
     ____
     return new_vocab
 
 
 corpus_words: Counter = Counter()
-# TODO: populate corpus_words: for each word in sample_texts, add
-#       " ".join(list(w)) + " </w>"  (character-split with end-of-word marker)
+# TODO: loop over sample_texts and over word_tokenize(text); for each word w,
+#       add 1 to corpus_words[" ".join(list(w)) + " </w>"]
+#       (letters with spaces between them, then an end-of-word marker)
 ____
 ____
 
@@ -112,11 +122,12 @@ for step in range(num_merges):
     pairs = get_pair_freqs(bpe_vocab)
     if not pairs:
         break
-    # TODO: best_pair = most common pair
+    # TODO: best_pair = the first entry of pairs.most_common(1).
+    #       It is a tuple: (the pair, how often it occurs).
     best_pair = ____
-    # TODO: merge it into bpe_vocab
+    # TODO: call merge_pair with the pair itself, best_pair[0], and bpe_vocab
     bpe_vocab = ____
-    # TODO: log the merge
+    # TODO: append best_pair to merges_log
     ____
     print(f"  Merge {step+1}: {best_pair[0]} (freq={best_pair[1]})")
 
@@ -130,7 +141,8 @@ print(f"\nAfter {len(merges_log)} merges: {len(bpe_vocab)} word forms")
 
 def simple_stem(word: str) -> str:
     """Porter-like suffix stripping (simplified)."""
-    # TODO: define suffixes list — ing, tion, ment, ness, able, ible, ed, ly, er, es, s
+    # TODO: define the suffixes list, in this order (the first match wins):
+    #       ing, tion, ment, ness, able, ible, ed, ly, er, es, s
     suffixes = ____
     # TODO: for each suffix, if word.endswith(suffix) and len(word)-len(suffix) >= 3,
     #       return word with suffix stripped
@@ -138,6 +150,25 @@ def simple_stem(word: str) -> str:
     ____
     ____
     return word
+
+
+# A stemmer cuts endings by rule. A lemmatizer looks each word up in a
+# dictionary. Real ones hold many thousands of entries; this one holds only
+# our test words, so that you can see the difference.
+LEMMAS = {
+    "running": "run",
+    "universities": "university",
+    "better": "good",
+    "happiness": "happiness",
+    "studies": "study",
+    "economically": "economically",
+}
+
+
+def lemmatize(word: str) -> str:
+    """Return the dictionary form of a word, or the word itself if unknown."""
+    # TODO: look the word up in LEMMAS; use .get() with word as the default
+    return ____
 
 
 test_words = [
@@ -148,10 +179,13 @@ test_words = [
     "studies",
     "economically",
 ]
-print(f"\n{'Word':<18} {'Stemmed':<15}")
+print(f"\n{'Word':<18} {'Stemmed':<15} {'Lemma'}")
+print("-" * 50)
 for word in test_words:
-    print(f"{word:<18} {simple_stem(word):<15}")
-print("\nStemming: fast, rule-based | Lemmatization: dictionary-based, valid words")
+    print(f"{word:<18} {simple_stem(word):<15} {lemmatize(word)}")
+
+print("\nStemming: fast, uses rules, and may produce non-words such as 'studi'")
+print("Lemmatization: uses a dictionary, so its results are real words")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -165,12 +199,15 @@ def extract_ngrams(tokens: list[str], n: int) -> list[tuple[str, ...]]:
     return ____
 
 
-# TODO: build all_tokens by extending with word_tokenize(text) for each article
+# TODO: loop over the text column of the whole df
+#       (df.select("text").to_series().to_list()) and extend all_tokens with
+#       word_tokenize(text) for each article
 all_tokens: list[str] = []
 ____
 
 for n in [1, 2, 3]:
-    # TODO: extract n-grams, get top 10 via Counter.most_common
+    # TODO: ngrams = extract_ngrams over all_tokens with this n;
+    #       freq = Counter(ngrams).most_common(10)
     ngrams = ____
     freq = ____
     label = {1: "Unigrams", 2: "Bigrams", 3: "Trigrams"}[n]
@@ -190,13 +227,20 @@ def preprocess_corpus(
     max_vocab: int = 5000,
 ) -> pl.DataFrame:
     """End-to-end: normalize → tokenize → token_count → vocabulary."""
-    # TODO: Step 1 — add "normalized" column via normalize_text
-    # TODO: Step 2 — add "tokens_str" column = " ".join(word_tokenize(t))
-    # TODO: Step 3 — add "token_count" via split() + list.len()
-    # TODO: Step 4 — build vocab Counter.most_common(max_vocab) from all tokens
+    # TODO: Step 1: normalized = df plus a "normalized" column. Use
+    #       df.with_columns(pl.col(text_col).map_elements(normalize_text,
+    #       return_dtype=pl.Utf8).alias("normalized"))
     ____
+    # TODO: Step 2: tokenized = normalized plus a "tokens_str" column. Use
+    #       map_elements on "normalized" with a function that returns
+    #       " ".join(word_tokenize(t))
     ____
+    # TODO: Step 3: tokenized plus a "token_count" column:
+    #       pl.col("tokens_str").str.split(" ").list.len()
     result = ____
+    # TODO: Step 4: loop over the "tokens_str" column of result and extend
+    #       all_words with the words of each row; then
+    #       vocab = Counter(all_words).most_common(max_vocab)
     all_words: list[str] = []
     ____
     vocab = ____
@@ -213,5 +257,5 @@ explorer_post = DataExplorer()
 post_summary = asyncio.run(explorer_post.profile(processed.select("token_count")))
 print(f"\nToken count distribution:\n{post_summary}")
 print(
-    "\n✓ Exercise 1 complete — NLP preprocessing: tokenization, BPE, stemming, n-grams"
+    "\n✓ Exercise 1 complete — NLP preprocessing: tokenization, BPE, stemming, lemmatization, n-grams"
 )

@@ -1,4 +1,4 @@
-# ASCENT10 — AI Governance, Safety & Enterprise (Alignment, RL & Governance)
+# ASCENT10 — AI Governance, Safety & Enterprise
 
 _Once you build a powerful system, how do you keep it safe, useful, and accountable?_
 
@@ -7,7 +7,7 @@ _Once you build a powerful system, how do you keep it safe, useful, and accounta
 | Certificate   | Advanced (final module)                                             |
 | Position      | 10 / 10                                                             |
 | Scaffolding   | ~20% (imports and comments only, students build from API reference) |
-| Prerequisites | Foundation Certificate, ASCENT07, ASCENT08, ASCENT09                |
+| Prerequisites | Foundation Certificate (above all M6), ASCENT09                     |
 | Time          | ~32 contact hours (8 exercises × 4h)                                |
 | Quiz          | `modules/assessment/quizzes/quiz_ascent10.py`                       |
 
@@ -15,68 +15,67 @@ _Once you build a powerful system, how do you keep it safe, useful, and accounta
 
 On completing M10 a student can:
 
-1. Run LoRA / QLoRA / DoRA SFT with explicit parameter-savings calculation and adapter lifecycle
-2. Derive and apply DPO (Bradley-Terry) and understand GRPO, ORPO, SimPO, KTO variants with beta tuning
-3. Implement MDPs, Bellman equations, value iteration, Q-learning, and DQN from scratch
-4. Train PPO with clipped objective, GAE, reward shaping, and policy gradient on real environments
-5. Merge adapters with linear / SLERP / TIES / DARE strategies and export to ONNX
-6. Compile and govern an organisation with `GovernanceEngine` + `compile_org()` + `Address` against EU AI Act and Singapore AI Verify
-7. Build a governed agent with budget cascade, tool restrictions, monotonic tightening, and audit chain using `PactGovernedAgent`
-8. Ship a fully governed ML system (Advanced Certificate capstone): alignment + PACT + Nexus deployment
+1. Model governance across two organisations with separate PACT engines, a sharing policy and a chain of delegation
+2. Implement FedAvg with clipping and noise, and account for the privacy budget
+3. Apply k-anonymity, test a model with a membership attack, and judge synthetic data
+4. Write model cards, datasheets, bias audits and system cards that claim only what is true
+5. Attack a model with FGSM and PGD, defend it with adversarial training, and compute a certified radius
+6. Turn regulations into rules, run a compliance audit, and repeat it when the data drifts
+7. Run a model registry with blocking and warning policies, automatic retirement and separated organisations
+8. Deliver a governed system with a practice attestation that lists its remaining gaps
 
 ## Lesson Inventory
 
-| #    | Lesson                  | Theory                                                               | Kailash SDK                                                           | Exercise                                         |
-| ---- | ----------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------ |
-| 10.1 | LoRA Fine-Tuning        | LoRA / QLoRA / DoRA, SFT, parameter savings, adapter lifecycle       | `AlignmentPipeline`, `AlignmentConfig`, `AdapterRegistry`             | LoRA SFT with parameter savings calculation      |
-| 10.2 | Preference Alignment    | DPO derivation, Bradley-Terry, GRPO, ORPO, SimPO, KTO                | `AlignmentPipeline` (method="dpo")                                    | DPO with beta tuning and safety evaluation       |
-| 10.3 | RL Fundamentals         | MDPs, Bellman equations, value iteration, Q-learning, DQN            | `RLTrainer`                                                           | MDP + Q-learning + DQN implementation            |
-| 10.4 | PPO Training            | Clipped objective, GAE, reward shaping, policy gradient              | `RLTrainer` (PPO)                                                     | PPO on inventory management environment          |
-| 10.5 | Model Merging & Export  | Linear merge, SLERP, TIES, DARE, quantisation                        | `AdapterRegistry`, `OnnxBridge`                                       | Merge adapters and export to ONNX                |
-| 10.6 | AI Governance with PACT | EU AI Act, Singapore AI Verify, D/T/R grammar, operating envelopes   | `GovernanceEngine`, `compile_org()`, `Address`                        | YAML org → compile → verify → explain            |
-| 10.7 | Governed Agents         | Budget cascade, tool restrictions, monotonic tightening, audit chain | `PactGovernedAgent`, `GovernanceContext`                              | Governed agent with budget and tool limits       |
-| 10.8 | Advanced Capstone       | Full integration: alignment + PACT + Nexus deployment                | `AlignmentPipeline`, `GovernanceEngine`, `PactGovernedAgent`, `Nexus` | Governed ML system with multi-channel deployment |
+| #    | Lesson                               | Theory                                                        | Kailash SDK                                                            | Exercise                                        |
+| ---- | ------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------- |
+| 10.1 | Multi-Organisation Governance        | Sharing policies, clearance and posture, monotonic tightening | `GovernanceEngine`, `PactGovernedAgent`, `compile_org()`               | Regulator and bank with two engines             |
+| 10.2 | Federated Learning with Privacy      | FedAvg, clipping, Gaussian noise, privacy budget              | `GovernanceEngine`, `InferenceServer`, `DriftMonitor`                  | FedAvg with differential privacy                |
+| 10.3 | Privacy-Preserving ML                | k-anonymity, membership inference, synthetic data             | `GovernanceEngine`, `PactGovernedAgent`                                | Privacy tests on patient records                |
+| 10.4 | Model Cards and Compliance Artefacts | Model cards, datasheets, demographic parity, equalised odds   | `Signature` (as a schema), `DriftMonitor`                              | Documents and a bias audit for a fraud model    |
+| 10.5 | Adversarial Robustness               | FGSM, PGD, poisoning, randomised smoothing                    | None (scikit-learn and NumPy)                                          | Attacks and defences from scratch               |
+| 10.6 | Compliance Automation with PACT      | Rules for EU AI Act, MAS TRM, AI Verify and PDPA              | `Signature` (as a schema), `DriftMonitor`, `GovernanceEngine`, `Nexus` | Rule-based audit, triggered by drift            |
+| 10.7 | Enterprise ML Governance             | Policies, retirement, separated organisations, incidents      | `DataFlow`, `DriftMonitor`, `GovernanceEngine`                         | Governance registry and bias incident           |
+| 10.8 | Advanced Capstone                    | All parts of M10 in one governed system                       | `ModelRegistry`, `InferenceServer`, `GovernanceEngine`, `Nexus`        | Regulated AI system with a practice attestation |
 
 ## Datasets
 
-- Singapore domain Q&A (SFT, 1000 pairs)
-- Preference pairs (DPO, 500)
-- Inventory demand (for RL exercises)
-- Company reports (for governance exercises)
+- `ascent04/credit_card_fraud` (10.2, 10.4, 10.5, 10.7, 10.8)
+- `ascent02/icu_patients` (10.3)
+- `ascent10/sg_company_reports` (10.4)
+- 10.1 and 10.6 define their organisations and rules in the exercise and load no file
 
 ## Kailash Surface Area
 
-M10 exercises the full governance and alignment stack.
-
-| Package          | Floor     | Used for                                                                |
-| ---------------- | --------- | ----------------------------------------------------------------------- |
-| `kailash`        | `>=2.8.5` | Workflow orchestration for the capstone                                 |
-| `kailash-ml`     | `>=0.9.0` | `RLTrainer`, `OnnxBridge`, `DriftMonitor` (for the capstone)            |
-| `kailash-align`  | `>=0.3.1` | `AlignmentPipeline`, `AdapterRegistry`, adapter merge, `OnnxBridge`     |
-| `kailash-pact`   | `>=0.8.1` | `GovernanceEngine`, `PactGovernedAgent`, `Address`, operating envelopes |
-| `kailash-nexus`  | `>=2.0.1` | Multi-channel deployment (10.8 capstone)                                |
-| `kailash-kaizen` | `>=2.7.3` | Agents wrapped by the governance layer                                  |
+| Package            | Floor     | Used for                                                                        |
+| ------------------ | --------- | ------------------------------------------------------------------------------- |
+| `kailash-pact`     | `>=0.8.1` | `GovernanceEngine`, `PactGovernedAgent`, `compile_org()`, envelopes, clearances |
+| `kailash-ml`       | `>=0.9.0` | `DriftMonitor`, `ModelRegistry`, `InferenceServer`                              |
+| `kailash-kaizen`   | `>=2.7.3` | `Signature` as the schema of a document or check; no agent runs                 |
+| `kailash-dataflow` | `>=2.0.6` | `@db.model`, `db.express` (10.7)                                                |
+| `kailash-nexus`    | `>=2.0.1` | `register_handler` (10.6, 10.8); the server is not started                      |
 
 ## PACT Grammar (Reinforced)
 
-Same as M6 — see `specs/module-ascent06.md` § PACT Grammar. M10 teaches the D/T/R grammar at the _design level_, not just the API level: students must compile an organisation from a YAML spec and defend the accountability split.
+Same as M6 — see `specs/module-ascent06.md` § PACT Grammar. M10 teaches the grammar of Department, Team and Role at the _design level_, not just the API level: students must compile an organisation from a YAML spec and defend who answers for whom.
 
 ## M10 vs M6 — The Deepening
 
-M6 taught "can wrap an agent in PACT." M10 teaches "can design the governance envelope for a production system."
+M6 taught "can wrap an agent in PACT." M10 teaches "can design the governance of a production system."
 
-- **M6** — SFT / DPO / merge + wrap an agent; Foundation Cert capstone integrates every package
-- **M10** — MDP foundations, PPO from first principles, DARE merging, operating-envelope design, full EU AI Act + Singapore AI Verify compliance
+- **M6** — one organisation, envelopes and clearances, a governed agent, an audit trail
+- **M10** — several organisations, privacy, robustness, compliance rules, policies for many models, and an attestation
 
 ## Pedagogy Notes
 
-- **Feature Engineering Spectrum: Aligned stage.** M10 closes the feature-engineering narrative: features are shaped by human preferences (DPO) and governance (operating envelopes). The model's behaviour is, at this stage, a function of aligned and governed inputs.
-- **Advanced Cert finale**: 10.8 is the capstone for the Advanced Certificate and the full programme. It MUST produce a deployable governed ML system.
-- **Governance = verifiable claims, not vibes**: students must produce audit chains, not just narrative descriptions. Auditors can re-run the agent and verify the audit trail.
+- **Feature Engineering Spectrum: Aligned stage.** M10 closes the feature-engineering narrative: what a model may see and do is shaped by governance (clearances, envelopes, data minimisation).
+- **Advanced Cert finale**: 10.8 is the capstone for the Advanced Certificate and the full programme. It brings federated learning, documents, robustness, policies and governed serving into one system.
+- **Governance = verifiable claims, not vibes**: a claim counts only with evidence, such as a check that ran or a number that was measured. The 10.8 attestation is a practice document. Its verdict is NON_COMPLIANT and it names the open gaps (human oversight, availability).
+- **Audit trail**: engines keep one only when they are created with the sqlite store. The exercises print the number of entries beside the integrity check.
+- **Differential privacy is tested, not deployed**: in 10.8 the noise costs accuracy and the budget for all test rows is in the thousands, so the deployed model is trained on pooled data and the attestation says so.
 
 ## Active Deferrals
 
-See `deferrals.md` § D1 — M10 exercises currently use raw `sklearn` for a substrate classifier in several lessons (10.2, 10.3, 10.4, 10.5, 10.7, 10.8). The sklearn substrate is a simple fixed backbone that lets students focus on governance and alignment without the confounding variable of choosing a model. Retrofit candidates: replace with `TrainingPipeline` + `ModelRegistry` lookup when kailash-ml ships the equivalent classification engines.
+See `deferrals.md` § D1 — M10 exercises use raw `sklearn` for a substrate classifier in 10.2, 10.3, 10.4, 10.5, 10.7 and 10.8. The sklearn substrate is a simple fixed backbone that lets students focus on governance without the confounding variable of choosing a model. Retrofit candidates: replace with `TrainingPipeline` + `ModelRegistry` lookup when kailash-ml ships the equivalent classification engines.
 
 Scope guard: new exercises in M10 MUST NOT add new sklearn usage. The deferral covers the existing substrate only.
 
@@ -86,4 +85,4 @@ Completing M10.8 (with all four capstone rubric dimensions met and a full PACT g
 
 ## Source of Truth
 
-See `workspaces/curriculum/briefs/expanded-curriculum-v5.md` § Module 10.
+The exercises in `modules/ascent10/` and its `README.md`. `workspaces/curriculum/briefs/expanded-curriculum-v5.md` § Module 10 describes an earlier plan (LoRA, DPO, RL, merging). Those topics are taught in M6 and M9.

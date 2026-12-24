@@ -5,15 +5,15 @@
 # ASCENT08 — Exercise 5: Attention Mechanisms
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Implement scaled dot-product attention and multi-head
-#   attention from scratch, then visualize attention patterns with
-#   ModelVisualizer.
+#   attention from scratch, then draw the attention weights with
+#   ModelVisualizer. All weights are random: nothing is trained here.
 #
 # TASKS:
 #   1. Implement scaled dot-product attention
 #   2. Build multi-head attention module
-#   3. Visualize attention weights on sample sequences
-#   4. Demonstrate how attention solves the context bottleneck
-#   5. Compare attention vs LSTM on long sequences
+#   3. Draw the attention weights of each head
+#   4. See how attention avoids the context bottleneck
+#   5. Compare path length and memory of attention and LSTM
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -143,6 +143,8 @@ for j, w in enumerate(attn_weights[0]):
     token = sample_tokens[j] if j < len(sample_tokens) else "?"
     bar = "#" * int(w * 40)
     print(f"  {token:<15} {w:.3f} {bar}")
+print("The embeddings are small random numbers, so the weights are nearly equal.")
+print("Training is what would make some words matter more than others.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -239,22 +241,28 @@ for h in range(n_heads):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Visualize attention weights
+# TASK 3: Draw the attention weights of each head
 # ══════════════════════════════════════════════════════════════════════
+
+# One line per head: how much the first word attends to each position
+first_word_attention = {f"Head {h}": head_weights[h][0] for h in range(n_heads)}
 
 viz = ModelVisualizer()
-# Note: plot_embeddings is not available in this SDK version.
-
-print(f"\n=== Attention visualization generated ===")
-print(f"Each head learns different linguistic relationships:")
-print(f"  Head 0: may capture syntactic dependencies")
-print(f"  Head 1: may capture semantic similarity")
-print(f"  Head 2: may capture positional patterns")
-print(f"  Head 3: may capture entity co-reference")
+fig = viz.training_history(
+    metrics=first_word_attention,
+    x_label="Word position",
+    y_label="Attention weight",
+)
+fig.update_layout(title=f"Attention from the first word: {sample_tokens[0]}")
+fig.write_html("ex5_attention_heads.html")
+print("\nChart saved: ex5_attention_heads.html (open it in a browser)")
+print("Each line is one head. The heads differ because each has its own random")
+print("weights. In a trained model, different heads can learn different patterns,")
+print("but nobody assigns them a role, and the role of a head is often unclear.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Attention solves the context bottleneck
+# TASK 4: How attention avoids the context bottleneck
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n--- Context Bottleneck Problem ---")
@@ -275,11 +283,11 @@ if len(sample_tokens) >= 5:
     print(
         f"  Attention from '{sample_tokens[-1]}' to '{sample_tokens[0]}': {last_to_first:.4f}"
     )
-    print(f"  → Direct connection regardless of distance!")
+    print(f"  → One step connects them, however far apart they are.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Compare attention vs LSTM on long sequences
+# TASK 5: Path length and memory on long sequences
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n--- Attention vs LSTM: Long Sequence Scaling ---")
@@ -293,10 +301,9 @@ for seq_len in [10, 50, 100, 500, 1000]:
     attn_memory = seq_len * seq_len  # O(n^2) attention matrix
     print(f"  {seq_len:<12} {lstm_path:<15} {attn_path:<15} {attn_memory:,}")
 
-print(f"\nLSTM: O(n) path length, O(n) memory — gradients vanish over long paths")
-print(f"Attention: O(1) path length, O(n^2) memory — constant gradient path")
+print(f"\nThese are counts from the formulas, not timings.")
+print(f"LSTM: O(n) path length, O(n) memory; gradients can fade over long paths")
+print(f"Attention: O(1) path length, O(n^2) memory for the weights")
 print(f"Transformers combine attention's O(1) paths with parallelism (no recurrence)")
 
-print(
-    "\n✓ Exercise 5 complete — scaled dot-product + multi-head attention, visualization"
-)
+print("\n✓ Exercise 5 complete — scaled dot-product + multi-head attention, one chart")

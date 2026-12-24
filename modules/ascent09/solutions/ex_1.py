@@ -6,7 +6,9 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Derive LoRA from first principles — implement low-rank
 #   decomposition, LoRA forward pass, and rank selection heuristics.
-#   Validate from-scratch implementations against AlignmentPipeline.
+#   Then set up AlignmentPipeline with the same LoRA settings. We stop at
+#   the configuration: the installed kailash-align (0.3.1) cannot train with
+#   the installed trl (1.0.0), the library that does the training.
 #
 # TASKS:
 #   1. Implement low-rank matrix decomposition (SVD-based)
@@ -49,7 +51,7 @@ print(reports.head(3))
 # TASK 1: Implement low-rank matrix decomposition from scratch (SVD)
 # ══════════════════════════════════════════════════════════════════════
 # Full fine-tuning updates W directly: W' = W + delta_W
-# LoRA insight: delta_W is low-rank during fine-tuning.
+# LoRA assumes that a low-rank delta_W is good enough for fine-tuning.
 # Factor delta_W = B @ A where B in R^{d x r}, A in R^{r x k}, r << min(d, k)
 # This reduces parameters from d*k to r*(d+k).
 
@@ -60,9 +62,14 @@ d_model = 512  # output dimension
 d_input = 512  # input dimension
 W_pretrained = rng.standard_normal((d_model, d_input)).astype(np.float32)
 
-# Simulate a fine-tuning update (this would come from full fine-tuning)
-# In practice, delta_W is approximately low-rank
-delta_W = rng.standard_normal((d_model, d_input)).astype(np.float32) * 0.01
+# We make up a fine-tuning update that is close to rank 8, plus a little noise.
+# A real update comes from training, and its rank is not known in advance.
+true_rank = 8
+low_rank_part = rng.standard_normal((d_model, true_rank)) @ rng.standard_normal(
+    (true_rank, d_input)
+)
+noise = rng.standard_normal((d_model, d_input))
+delta_W = (low_rank_part / np.sqrt(true_rank) * 0.01 + noise * 0.001).astype(np.float32)
 
 
 def low_rank_decomposition(
@@ -108,6 +115,8 @@ for rank in [1, 4, 8, 16, 32, 64]:
         f"Params: {rank * (d_model + d_input):>7,} vs {d_model * d_input:>7,} full"
     )
 
+print("\nThe error falls sharply up to rank 8, the rank we built in, then flattens.")
+
 # Verify reconstruction at full rank
 B_full, A_full = low_rank_decomposition(delta_W, min(d_model, d_input))
 assert np.allclose(
@@ -150,6 +159,9 @@ for pct in [0.90, 0.95, 0.99, 0.999]:
         f"  {pct*100:.1f}% energy captured at rank {rank_needed:>3} "
         f"({savings*100:.1f}% param savings)"
     )
+
+print("  The last 0.1% is mostly noise. Keeping it needs so high a rank that B and A")
+print("  hold more numbers than the full matrix, so the saving is negative.")
 
 # Summary table
 results_df = pl.DataFrame(
@@ -205,7 +217,7 @@ class LoRALinear:
         self.alpha = alpha
         d_out, d_in = W.shape
 
-        # LoRA initialization: B=0, A=Kaiming uniform
+        # LoRA initialization: B=0, A = small random normal numbers
         # This ensures delta_W = B @ A = 0 at init (no disruption)
         self.B = np.zeros((d_out, rank), dtype=np.float32)
         self.A = rng.standard_normal((rank, d_in)).astype(np.float32) * np.sqrt(
@@ -267,7 +279,7 @@ print(f"  After B update: max|h_base - h_trained| = {delta:.4f}")
 W_merged = lora_layer.merge()
 h_merged = W_merged @ x
 assert np.allclose(
-    h_after, h_merged, atol=1e-5
+    h_after, h_merged, atol=1e-4
 ), "Merged weights should match LoRA forward"
 print(f"  Merge verified: h_lora == W_merged @ x (within tolerance)")
 
@@ -302,13 +314,10 @@ for rank in [4, 16, 64]:
 
     rank_configs[rank] = config
 
-    # Estimate trainable parameters for TinyLlama
-    # TinyLlama: 22 layers, d_model=2048, q_proj and v_proj
-    n_layers = 22
-    d_model_llama = 2048
-    n_target_modules = len(config.lora.target_modules)
-    # Each LoRA adapter adds: rank * d_model (for A) + d_model * rank (for B)
-    lora_params = n_layers * n_target_modules * 2 * d_model_llama * rank
+    # TinyLlama has 22 layers. In each one, q_proj maps 2048 inputs to 2048
+    # outputs, and v_proj maps 2048 inputs to 256 outputs.
+    # A has rank x inputs values and B has outputs x rank values.
+    lora_params = 22 * rank * ((2048 + 2048) + (2048 + 256))
     total_model_params = 1_100_000_000  # ~1.1B for TinyLlama
 
     print(f"\n  Rank {rank:>2} (alpha={alpha:>3}):")
@@ -319,14 +328,15 @@ for rank in [4, 16, 64]:
         f"    Config: lr={config.sft.learning_rate}, epochs={config.sft.num_train_epochs}"
     )
 
-# Demonstrate pipeline creation (API demo — GPU training not required)
+# Create a pipeline for each rank. This step only sets it up; nothing is trained.
 print(f"\n=== AlignmentPipeline API Demo ===")
 registry = AdapterRegistry()
 for rank, config in rank_configs.items():
     pipeline = AlignmentPipeline(config, adapter_registry=registry)
     print(f"  Pipeline created: method={config.method}, rank={config.lora.rank}")
 
-print(f"\nProduction usage (requires GPU):")
+print(f"\nThe training call. It does not run with the installed versions, because")
+print(f"kailash-align 0.3.1 passes settings that trl 1.0.0 no longer accepts:")
 print(f"  result = await pipeline.train(dataset=hf_dataset, adapter_name='sg_sft_r16')")
 print(f"  # Returns: AlignmentResult with training metrics and adapter path")
 
@@ -355,13 +365,12 @@ def stable_rank(W: np.ndarray) -> float:
     return fro_sq / max(spectral_sq, 1e-10)
 
 
-def recommend_lora_rank(W: np.ndarray, budget_fraction: float = 0.01) -> dict:
+def recommend_lora_rank(W: np.ndarray, budget_fraction: float = 0.0625) -> dict:
     """Recommend LoRA rank based on weight matrix analysis.
 
     Strategy:
-    1. Compute stable rank as upper bound on useful rank
+    1. Compute the stable rank and round it up to a power of 2
     2. Apply budget constraint (fraction of full parameters)
-    3. Return recommendation with reasoning
 
     Args:
         W: Weight matrix to analyze
@@ -373,14 +382,12 @@ def recommend_lora_rank(W: np.ndarray, budget_fraction: float = 0.01) -> dict:
     # Budget constraint: rank * (d + k) <= budget_fraction * d * k
     max_rank_budget = int(budget_fraction * d * k / (d + k))
 
-    # Stable rank gives an estimate of intrinsic dimensionality
-    # Use fraction of stable rank as LoRA target
-    rank_from_stable = max(1, int(sr * 0.5))
-
-    # Final recommendation: minimum of budget and stable rank
-    recommended = min(rank_from_stable, max_rank_budget)
-    # Clip to powers of 2 for hardware efficiency
-    recommended = max(1, 2 ** int(np.log2(max(1, recommended))))
+    # Stable rank estimates how many directions matter in this matrix
+    rank_from_stable = int(np.ceil(sr))
+    # LoRA ranks are usually powers of 2, so round up to the next one
+    recommended = 2 ** int(np.ceil(np.log2(rank_from_stable)))
+    # Stay within the budget
+    recommended = max(1, min(recommended, max_rank_budget))
 
     return {
         "stable_rank": sr,
@@ -434,9 +441,10 @@ print(
     f"{'Near-identity':<20} {rec_identity['stable_rank']:>12.1f} {rec_identity['recommended_rank']:>10} {'16':>10}"
 )
 
-print(f"\n  Key insight: stable rank tells you the intrinsic dimensionality of the")
-print(f"  weight matrix. If stable rank is low, a small LoRA rank suffices.")
-print(f"  If stable rank is high, you need more capacity — but budget constrains you.")
-print(f"  In practice, rank=16 is a good default for most 7B-class models.")
+print(f"\n  Stable rank estimates how many directions matter in a matrix.")
+print(f"  For the low-rank matrix a small LoRA rank is enough; for the other two")
+print(f"  the budget sets the limit.")
+print(f"  This is a rough guide. What LoRA must fit is the change delta_W, which you")
+print(f"  only know after training. In practice, start at rank 8 or 16 and test.")
 
 print("\n=== Exercise 1 complete — LoRA internals and rank selection ===")

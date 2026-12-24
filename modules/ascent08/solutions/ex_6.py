@@ -6,14 +6,15 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Build a mini transformer encoder from components — positional
 #   encoding, multi-head attention, feed-forward network, layer
-#   normalization, and residual connections.
+#   normalization, and residual connections. The weights stay random:
+#   nothing is trained here.
 #
 # TASKS:
 #   1. Implement sinusoidal positional encoding
 #   2. Build transformer encoder layer (attention + FFN + LayerNorm + residual)
 #   3. Stack layers into full encoder
-#   4. Train on text classification task
-#   5. Visualize attention patterns per layer with ModelVisualizer
+#   4. Turn the encoder output into one vector per document
+#   5. Draw the attention weights of each layer with ModelVisualizer
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -102,8 +103,8 @@ for pos in [0, 1, 10, 49]:
 
 print(f"\nProperties:")
 print(f"  - Unique encoding per position (no learned parameters)")
-print(f"  - Captures relative position via dot product")
-print(f"  - Generalizes to longer sequences than seen during training")
+print(f"  - Nearby positions have similar encodings")
+print(f"  - Can be computed for any position, however long the text is")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -329,31 +330,50 @@ print(f"Attention maps collected: {len(all_attn)} layers x {n_heads} heads")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Train on text classification task
+# TASK 4: One vector per document
 # ══════════════════════════════════════════════════════════════════════
 
-# Note: TrainingPipeline(feature_store, registry) manages the full ML lifecycle.
-# The transformer encoder above produces contextual embeddings that can serve as
-# features for any downstream classifier.
-print(f"\n=== Transformer Encoder for Classification ===")
-print(f"The [CLS] token embedding from the encoder can be used as a document vector.")
-print(f"In production: pass to TrainingPipeline(feature_store, registry) for training.")
-print(f"Documents processed: {len(corpus)}")
+# The encoder returns one vector per word. A classifier needs one vector per
+# document. A simple way is to average the word vectors. BERT instead adds a
+# special [CLS] token at the start and uses that token's vector.
+doc_vector = [
+    sum(row[d] for row in enc_output) / len(enc_output) for d in range(d_model)
+]
+
+print(f"\n=== Document Vector ===")
+print(f"Averaged {len(enc_output)} word vectors into one of size {len(doc_vector)}")
+print(f"First 3 values: {[f'{v:.3f}' for v in doc_vector[:3]]}")
+print(f"This is the first {len(enc_output)} words of one article. The weights are")
+print(f"random, so the vector says nothing useful yet. To classify text, the encoder")
+print(f"and a classifier would be trained together.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Visualize attention patterns per layer
+# TASK 5: Draw the attention weights of each layer
 # ══════════════════════════════════════════════════════════════════════
+
+# One line per layer: how much the first word attends to each position,
+# averaged over the heads
+layer_attention = {
+    f"Layer {i}": [
+        sum(all_attn[i][h][0][j] for h in range(n_heads)) / n_heads
+        for j in range(len(sample_tokens))
+    ]
+    for i in range(n_layers)
+}
 
 viz = ModelVisualizer()
+fig = viz.training_history(
+    metrics=layer_attention,
+    x_label="Word position",
+    y_label="Attention weight",
+)
+fig.update_layout(title=f"Attention from the first word: {sample_tokens[0]}")
+fig.write_html("ex6_attention_layers.html")
 
-# Note: plot_embeddings is not available in this SDK version.
-# In production, visualize attention matrices as heatmaps.
-
-print(f"\n=== Attention Pattern Analysis ===")
-print(f"Layer 0: tends to capture local/syntactic patterns")
-print(f"Layer 1: tends to capture broader semantic relationships")
-print(f"Layer 2: tends to capture task-specific patterns")
-print(f"\nThis hierarchy is why deeper transformers capture more complex patterns.")
+print("\nChart saved: ex6_attention_layers.html (open it in a browser)")
+print("The layers differ only because their random weights differ.")
+print("In trained models, studies often find word-level patterns in early layers")
+print("and broader meaning in later ones. Our untrained encoder cannot show that.")
 
 print("\n✓ Exercise 6 complete — mini transformer encoder from scratch")

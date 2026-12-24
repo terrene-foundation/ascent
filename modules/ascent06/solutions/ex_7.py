@@ -22,11 +22,12 @@ from __future__ import annotations
 import os
 import tempfile
 import uuid
+from collections import Counter
 from pathlib import Path
 
 import polars as pl
 
-from kailash.trust import ConfidentialityLevel
+from kailash.trust import ConfidentialityLevel, TrustPosture
 from pact import GovernanceEngine, compile_org, load_org_yaml
 from pact import GovernanceContext, PactGovernedAgent
 from pact.governance import (
@@ -42,6 +43,7 @@ from kailash.trust.pact.config import (
     DataAccessConstraintConfig,
     CommunicationConstraintConfig,
 )
+from kailash.trust.pact.stores import SqliteAuditLog
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -100,7 +102,7 @@ roles:
   # Pipeline supervisor
   - id: pipeline_supervisor
     name: "Pipeline Supervisor"
-    is_primary_for_unit: ml_pipeline
+    heads: ml_pipeline
 
   # Worker agents
   - id: data_quality_worker
@@ -119,7 +121,7 @@ roles:
   # Risk governance
   - id: risk_officer
     name: "Risk Officer"
-    is_primary_for_unit: risk_governance
+    heads: risk_governance
 
 clearances:
   - role: pipeline_supervisor
@@ -171,7 +173,11 @@ print(f"  TOP_SECRET   — executives, model risk only")
 # TASK 2: Build governed role hierarchy
 # ══════════════════════════════════════════════════════════════════════
 
-engine = GovernanceEngine(loaded.org_definition)
+# The sqlite store keeps an audit trail. By default an engine keeps none.
+audit_db = Path(tempfile.mkdtemp()) / "audit.db"
+engine = GovernanceEngine(
+    loaded.org_definition, store_backend="sqlite", store_url=str(audit_db)
+)
 
 # Grant clearances
 level_map = {
@@ -251,8 +257,9 @@ for role_id in role_addr:
 # TASK 3: Clearance-based access control
 # ══════════════════════════════════════════════════════════════════════
 #
-# check_access evaluates whether a role can access a knowledge item
-# based on clearance level and compartments.
+# check_access asks two questions: is the role's clearance high enough, and does
+# the role have a path to the owner (the same branch of the organisation, or a
+# sharing rule)? For SECRET and TOP_SECRET items it also checks compartments.
 
 print(f"\n=== Clearance-Based Access Control ===")
 
@@ -261,30 +268,28 @@ knowledge_items = [
     KnowledgeItem(
         item_id="credit_applications",
         classification=ConfidentialityLevel.SECRET,
-        owning_unit_address="R1",  # Owned by pipeline supervisor
+        owning_unit_address=role_addr["pipeline_supervisor"],
         compartments=frozenset(["credit_applications"]),
     ),
     KnowledgeItem(
         item_id="model_predictions",
         classification=ConfidentialityLevel.CONFIDENTIAL,
-        owning_unit_address="R1",
+        owning_unit_address=role_addr["pipeline_supervisor"],
         compartments=frozenset(["model_predictions"]),
     ),
     KnowledgeItem(
         item_id="audit_logs",
         classification=ConfidentialityLevel.TOP_SECRET,
-        owning_unit_address="R2",  # Owned by risk officer
+        owning_unit_address=role_addr["risk_officer"],
         compartments=frozenset(["audit_logs"]),
     ),
     KnowledgeItem(
         item_id="public_reports",
         classification=ConfidentialityLevel.PUBLIC,
-        owning_unit_address="R1",
+        owning_unit_address=role_addr["pipeline_supervisor"],
         compartments=frozenset(),
     ),
 ]
-
-from kailash.trust import TrustPosture
 
 for ki in knowledge_items:
     print(f"\n  Resource: {ki.item_id} (classification={ki.classification.value})")
@@ -300,6 +305,9 @@ for ki in knowledge_items:
             )
             status = "ALLOW" if decision.allowed else "DENY"
             print(f"    {role_id:<25} → {status} ({decision.reason})")
+
+print(f"\nThe SUPERVISED posture caps every role at CONFIDENTIAL. That is why even the")
+print(f"risk officer cannot open the TOP_SECRET logs here.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -334,19 +342,19 @@ for role_id, action, description in fleet_tests:
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n=== Audit Trail ===")
-print(f"Every governance operation is audited:")
-print(f"  - Clearance grants: who granted what to whom")
+print(f"With the sqlite store, the engine writes down:")
+print(f"  - Clearance grants: which role got which clearance")
 print(f"  - Envelope assignments: who set what constraints")
 print(f"  - verify_action calls: every ALLOW/BLOCK decision")
-print(f"  - check_access calls: every knowledge access decision")
+print(f"  - check_access calls: every refusal")
+print(f"Without a store (the default) it writes nothing down, and the check below")
+print(f"passes because there is nothing to check.")
 print()
-print(f"GovernanceEngine supports:")
-print(f"  - In-memory audit (default)")
-print(f"  - SQLite-backed audit (store_backend='sqlite', store_url='path')")
-print(f"  - EATP emission (eatp_emitter=PactEatpEmitter)")
-print()
-integrity = engine.verify_audit_integrity()
-print(f"Audit integrity check: {'VALID' if integrity else 'BROKEN'}")
+entries = SqliteAuditLog(str(audit_db)).get_all_entries()
+for action, count in Counter(entry["action"] for entry in entries).items():
+    print(f"  {action:<20} {count} entries")
+audit_ok, audit_problem = engine.verify_audit_integrity()
+print(f"Audit integrity check: {'VALID' if audit_ok else audit_problem}")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -367,8 +375,7 @@ for role_id, agent in governed_agents.items():
     ctx = agent.context
     print(f"  {role_id:<25} actions={sorted(ctx.allowed_actions)}")
 
-# Parallel governance checks
-print(f"\nParallel envelope verification:")
+print(f"\nEnvelope checks for every worker:")
 for role_id, agent in governed_agents.items():
     for action in ["profile_data", "train_model", "deploy_model"]:
         verdict = engine.verify_action(role_addr[role_id], action)
@@ -392,7 +399,7 @@ Clearance Levels (ConfidentialityLevel enum):
   PUBLIC → RESTRICTED → CONFIDENTIAL → SECRET → TOP_SECRET
   Resource classification independent of role permissions.
   Agent clearance must be >= resource classification.
-  Prevents privilege escalation even with correct role.
+  A role also needs a path to the owner of the resource.
 
 Envelope Enforcement:
   verify_action() checks operational constraints.
@@ -407,9 +414,9 @@ Governed Agents (PactGovernedAgent):
   Unregistered tools are DEFAULT-DENY.
 
 Audit Trail:
-  Every governance event is logged (clearance grants, action verdicts).
-  verify_audit_integrity() checks for tampering.
-  Supports in-memory, SQLite, and EATP emission backends.
+  Kept only if you give the engine a store, such as store_backend="sqlite".
+  Records grants, envelopes, action verdicts and refused access.
+  verify_audit_integrity() checks the stored records for tampering.
 """
 )
 

@@ -11,9 +11,9 @@
 # TASKS:
 #   1. Implement k-anonymity on ICU patients — measure utility at k=5,10,50
 #   2. Membership inference attack via shadow model
-#   3. Defend with L2 regularisation + early stopping, measure AUC reduction
+#   3. Defend with a smaller, simpler forest, measure AUC reduction
 #   4. Generate synthetic data using Gaussian copula, verify properties
-#   5. PACT-governed inference with ClearanceManager checking permissions
+#   5. PACT-governed inference with GovernanceEngine checking permissions
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -41,11 +41,17 @@ from kailash.trust.pact.config import (
     DataAccessConstraintConfig,
     CommunicationConstraintConfig,
 )
+from kailash.trust.pact.stores import SqliteAuditLog
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
+
+
+def count_audit_entries(db_path: Path) -> int:
+    """Number of records in an audit file. 0 means that nothing was recorded."""
+    return len(SqliteAuditLog(str(db_path)).get_all_entries())
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -64,9 +70,9 @@ print(patients.head(5))
 # Direct identifiers: patient_id (must be removed)
 
 
-def generalise_age(age: int, bin_size: int) -> str:
-    """Generalise age into bins (e.g., 25 -> '20-29' for bin_size=10)."""
-    lower = (age // bin_size) * bin_size
+def generalise_age(age: float, bin_size: int) -> str:
+    """Generalise age into bins (e.g., 25.4 -> '20-29' for bin_size=10)."""
+    lower = int(age // bin_size) * bin_size
     upper = lower + bin_size - 1
     return f"{lower}-{upper}"
 
@@ -140,8 +146,9 @@ for k in k_values:
         f"equiv_classes={s['equivalence_classes']}"
     )
 
-print(f"\nTrade-off: higher k = stronger privacy, but more data loss (suppression).")
-print(f"k=5 is the Singapore PDPA recommended minimum for de-identification.")
+print(f"\nTrade-off: a higher k gives stronger privacy, but costs detail (wider age")
+print(f"groups) or rows (suppression).")
+print(f"Singapore's PDPC suggests k=5 when de-identified data leaves the company.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -154,7 +161,8 @@ print(
     f"Method: train shadow model, use confidence scores to train attack classifier.\n"
 )
 
-# Create synthetic features for the classification task
+# The features are random numbers with no link to age. The model can only learn
+# its training rows by heart, which makes the leak easy to see.
 rng = np.random.default_rng(42)
 n = patients.height
 features = rng.normal(0, 1, (n, 6))
@@ -182,11 +190,17 @@ X_shadow_train, X_shadow_test, y_shadow_train, y_shadow_test = train_test_split(
 shadow_model = RandomForestClassifier(n_estimators=100, random_state=42)
 shadow_model.fit(X_shadow_train, y_shadow_train)
 
+
+def attack_features(probabilities: np.ndarray) -> np.ndarray:
+    """Sort each row, so the attack sees how sure the model is, not which class."""
+    return np.sort(probabilities, axis=1)
+
+
 # Build attack dataset from shadow model
 # Members: shadow training data (label=1)
 # Non-members: shadow test data (label=0)
-shadow_train_probs = shadow_model.predict_proba(X_shadow_train)
-shadow_test_probs = shadow_model.predict_proba(X_shadow_test)
+shadow_train_probs = attack_features(shadow_model.predict_proba(X_shadow_train))
+shadow_test_probs = attack_features(shadow_model.predict_proba(X_shadow_test))
 
 attack_X = np.vstack([shadow_train_probs, shadow_test_probs])
 attack_y = np.concatenate(
@@ -201,8 +215,8 @@ attack_model = LogisticRegression(random_state=42)
 attack_model.fit(attack_X, attack_y)
 
 # Evaluate attack on target model
-target_train_probs = target_model.predict_proba(X_train)
-target_holdout_probs = target_model.predict_proba(X_holdout)
+target_train_probs = attack_features(target_model.predict_proba(X_train))
+target_holdout_probs = attack_features(target_model.predict_proba(X_holdout))
 
 eval_X = np.vstack([target_train_probs, target_holdout_probs])
 eval_y = np.concatenate(
@@ -228,23 +242,23 @@ print(f"  {'Vulnerable!' if attack_auc > 0.6 else 'Reasonably private'}")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Defend with L2 regularisation + early stopping
+# TASK 3: Defend with a smaller, simpler forest
 # ══════════════════════════════════════════════════════════════════════
 
-print(f"\n=== Defence: L2 Regularisation + Early Stopping ===")
+print(f"\n=== Defence: A Smaller, Simpler Forest ===")
 
-# Retrain target with strong regularisation (reduces overfitting -> reduces MI leakage)
+# Retrain the target with tight limits (less overfitting -> less leakage)
 defended_model = RandomForestClassifier(
-    n_estimators=50,  # Fewer trees (early stopping proxy)
-    max_depth=3,  # Shallow trees (L2-like constraint)
-    min_samples_leaf=10,  # Minimum samples per leaf (regularisation)
+    n_estimators=50,  # Fewer trees
+    max_depth=3,  # Shallow trees cannot learn single rows by heart
+    min_samples_leaf=10,  # Every leaf covers at least 10 rows
     random_state=42,
 )
 defended_model.fit(X_train, y_train)
 
 # Re-run membership inference attack on defended model
-defended_train_probs = defended_model.predict_proba(X_train)
-defended_holdout_probs = defended_model.predict_proba(X_holdout)
+defended_train_probs = attack_features(defended_model.predict_proba(X_train))
+defended_holdout_probs = attack_features(defended_model.predict_proba(X_holdout))
 
 defended_eval_X = np.vstack([defended_train_probs, defended_holdout_probs])
 defended_attack_probs = attack_model.predict_proba(defended_eval_X)[:, 1]
@@ -255,7 +269,8 @@ defended_auc = roc_auc_score(eval_y, defended_attack_probs)
 
 model_acc = accuracy_score(y_holdout, defended_model.predict(X_holdout))
 
-print(f"Defended model accuracy: {model_acc:.4f}")
+print(f"Defended model accuracy: {model_acc:.4f} (0.5 is a coin toss: the features")
+print(f"  are random, so neither model can predict new patients)")
 print(f"Attack on defended model:")
 print(f"  Attack accuracy: {defended_acc:.4f} (was {attack_acc:.4f})")
 print(f"  Attack AUC: {defended_auc:.4f} (was {attack_auc:.4f})")
@@ -274,7 +289,7 @@ print(f"\n=== Synthetic Data Generation (Gaussian Copula) ===")
 def fit_gaussian_copula(
     data: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Fit a Gaussian copula by estimating marginal CDFs and correlation.
+    """Fit a Gaussian copula: the correlation, plus each column's mean and std.
 
     Steps:
     1. Transform each column to uniform marginals via empirical CDF
@@ -318,7 +333,8 @@ def sample_gaussian_copula(
         np.zeros(n_features), corr_matrix, size=n_samples
     )
 
-    # Transform back using marginal statistics
+    # Transform back with each column's mean and std. This is right only for
+    # columns that follow a normal curve, as ours do.
     synthetic = normals * marginal_stds + marginal_means
 
     return synthetic
@@ -354,8 +370,9 @@ corr_diff = np.abs(real_corr - synth_corr).mean()
 print(f"\nMean absolute correlation difference: {corr_diff:.4f}")
 print(f"Correlation structure {'preserved' if corr_diff < 0.1 else 'divergent'}")
 
-print(f"\nSynthetic data provides inherent privacy: no real individual's record")
-print(f"appears in the synthetic dataset (generated from learned distribution).")
+print(f"\nNo real row is copied into the synthetic data. That alone does not prove")
+print(f"privacy: the averages and correlations still come from real people. A proof")
+print(f"needs a method such as differential privacy (Exercise 2).")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -375,7 +392,7 @@ departments:
 roles:
   - id: service_admin
     name: "Service Administrator"
-    is_primary_for_unit: ml_service
+    heads: ml_service
 
   - id: researcher
     name: "Research Analyst"
@@ -394,7 +411,7 @@ roles:
 
   - id: dpo
     name: "Data Protection Officer"
-    is_primary_for_unit: data_governance
+    heads: data_governance
 
 clearances:
   - role: service_admin
@@ -418,7 +435,13 @@ priv_file = Path(tempfile.mktemp(suffix=".yaml"))
 priv_file.write_text(privacy_org_yaml)
 priv_loaded = load_org_yaml(str(priv_file))
 priv_compiled = compile_org(priv_loaded.org_definition)
-priv_engine = GovernanceEngine(priv_loaded.org_definition)
+# The sqlite store keeps an audit trail. By default an engine keeps none.
+audit_db = Path(tempfile.mkdtemp()) / "audit.db"
+priv_engine = GovernanceEngine(
+    priv_loaded.org_definition,
+    store_backend="sqlite",
+    store_url=str(audit_db),
+)
 
 priv_roles = {}
 for addr, node in priv_compiled.nodes.items():
@@ -493,8 +516,10 @@ for item in inference_items:
                 priv_roles[req_id], item, TrustPosture.SUPERVISED
             )
             status = "ALLOW" if decision.allowed else "DENY"
-            print(f"  {req_id:<20} -> {status}")
+            print(f"  {req_id:<20} -> {status}: {decision.reason}")
     print()
+print("SUPERVISED caps every role at CONFIDENTIAL, so nobody here can open the SECRET")
+print("patient record, not even the top-secret data protection officer.")
 
 # Governed inference workflow
 governed_inf = PactGovernedAgent(
@@ -513,8 +538,9 @@ for action in ["predict", "get_model_info", "export_raw_data", "modify_model"]:
     status = "ALLOW" if verdict.level == "auto_approved" else "BLOCK"
     print(f"  Action '{action}': {status}")
 
-integrity = priv_engine.verify_audit_integrity()
-print(f"\nAudit integrity: {'VALID' if integrity else 'BROKEN'}")
+audit_ok, audit_problem = priv_engine.verify_audit_integrity()
+print(f"\nAudit integrity: {'VALID' if audit_ok else audit_problem}")
+print(f"Audit entries: {count_audit_entries(audit_db)}")
 
 priv_file.unlink()
 

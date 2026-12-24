@@ -12,10 +12,12 @@
 #   1. Design model governance registry using DataFlow (@db.model + db.express)
 #   2. Implement governance policy engine with structured verdicts
 #   3. Model retirement automation: DriftMonitor -> PACT clearance downgrade
-#   4. Multi-tenancy isolation: shared InferenceServer, isolated governance
+#   4. Multi-tenancy isolation: one governance engine for each organisation
 #   5. Governance incident simulation: bias -> alert -> audit -> remediation
 # ════════════════════════════════════════════════════════════════════════
 """
+# Do not add "from __future__ import annotations" to this file. It turns the type
+# hints into text, and DataFlow needs the real types to build its tables.
 import asyncio
 import hashlib
 import json
@@ -44,12 +46,18 @@ from kailash.trust.pact.config import (
     DataAccessConstraintConfig,
     CommunicationConstraintConfig,
 )
+from kailash.trust.pact.stores import SqliteAuditLog
 from nexus import Nexus
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
+
+
+def count_audit_entries(db_path: Path) -> int:
+    """Number of records in an audit file. 0 means that nothing was recorded."""
+    return len(SqliteAuditLog(str(db_path)).get_all_entries())
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -99,7 +107,8 @@ async def setup_registry():
     """Initialise DataFlow and create governance tables."""
     await db.initialize()
 
-    # Register models in the governance registry
+    # Register models in the governance registry. The hashes are of made-up text;
+    # a real registry would hash the training files themselves.
     models_to_register = [
         {
             "model_id": "fraud_detector_v1",
@@ -170,6 +179,13 @@ print(f"=== Governance Policy Engine ===")
 print(f"{'=' * 70}\n")
 
 
+def audited_recently(last_audit_at: str, max_days: int = 90) -> bool:
+    """True if the audit date is not empty and is at most max_days old."""
+    if not last_audit_at:
+        return False
+    return (datetime.now() - datetime.fromisoformat(last_audit_at)).days <= max_days
+
+
 # Define policies as structured rules
 GOVERNANCE_POLICIES = [
     {
@@ -204,7 +220,7 @@ GOVERNANCE_POLICIES = [
         "policy_id": "POL-005",
         "name": "Audit recency",
         "description": "Model should have been audited within the last 90 days",
-        "check": lambda m: bool(m.get("last_audit_at")),
+        "check": lambda m: audited_recently(m.get("last_audit_at", "")),
         "severity": "WARNING",
     },
 ]
@@ -283,7 +299,7 @@ departments:
 roles:
   - id: ops_lead
     name: "ML Operations Lead"
-    is_primary_for_unit: ml_ops
+    heads: ml_ops
 
   - id: model_agent
     name: "Model Serving Agent"
@@ -328,11 +344,15 @@ for cs in retire_loaded.clearances:
 
 
 async def simulate_retirement_automation():
-    """Simulate: PSI > 0.25 on two consecutive checks -> downgrade + retire."""
+    """Simulate: drift on two checks in a row -> downgrade + start retirement."""
     drift_conn = ConnectionManager("sqlite:///:memory:")
     await drift_conn.initialize()
     try:
-        monitor = DriftMonitor(drift_conn, psi_threshold=0.25)
+        monitor = DriftMonitor(
+            drift_conn,
+            psi_threshold=0.25,
+            ks_threshold=0.001,  # Ten features, ten tests: avoid false alarms
+        )
         ref_df = pl.DataFrame(reference_data, schema=feature_names)
         await monitor.set_reference_data(
             model_name="fraud_detector_v1",
@@ -452,7 +472,7 @@ retire_file.unlink()
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Multi-tenancy isolation — shared infrastructure, isolated governance
+# TASK 4: Multi-tenancy isolation — one governance engine per organisation
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n{'=' * 70}")
@@ -469,7 +489,7 @@ departments:
 roles:
   - id: alpha_agent
     name: "Alpha ML Agent"
-    is_primary_for_unit: ml_team
+    heads: ml_team
     agent: true
 clearances:
   - role: alpha_agent
@@ -486,7 +506,7 @@ departments:
 roles:
   - id: beta_agent
     name: "Beta ML Agent"
-    is_primary_for_unit: ml_team
+    heads: ml_team
     agent: true
 clearances:
   - role: beta_agent
@@ -502,8 +522,18 @@ file_b.write_text(org_b_yaml)
 loaded_a = load_org_yaml(str(file_a))
 loaded_b = load_org_yaml(str(file_b))
 
-engine_a = GovernanceEngine(loaded_a.org_definition)
-engine_b = GovernanceEngine(loaded_b.org_definition)
+# The sqlite store keeps an audit trail. By default an engine keeps none.
+audit_dir = Path(tempfile.mkdtemp())
+engine_a = GovernanceEngine(
+    loaded_a.org_definition,
+    store_backend="sqlite",
+    store_url=str(audit_dir / "alpha.db"),
+)
+engine_b = GovernanceEngine(
+    loaded_b.org_definition,
+    store_backend="sqlite",
+    store_url=str(audit_dir / "beta.db"),
+)
 
 compiled_a = compile_org(loaded_a.org_definition)
 compiled_b = compile_org(loaded_b.org_definition)
@@ -543,7 +573,7 @@ for cs in loaded_b.clearances:
             ),
         )
 
-# Verify isolation: Bank Alpha agent cannot access Bank Beta's data
+# One model for each bank, to test that the banks are kept apart
 from pact.governance import KnowledgeItem
 
 alpha_model = KnowledgeItem(
@@ -560,7 +590,18 @@ beta_model = KnowledgeItem(
     compartments=frozenset(["beta_models"]),
 )
 
-# Each org's engine only knows about its own roles
+banks = {"alpha": (engine_a, roles_a), "beta": (engine_b, roles_b)}
+
+
+def request_access(role_id: str, bank: str, item: KnowledgeItem) -> tuple[bool, str]:
+    """Ask the bank that owns the item. The role must belong to that bank."""
+    engine, roles = banks[bank]
+    if role_id not in roles:
+        return False, f"{role_id} is not a role of bank {bank}"
+    decision = engine.check_access(roles[role_id], item, TrustPosture.SUPERVISED)
+    return decision.allowed, decision.reason
+
+
 print(f"Bank Alpha agent accessing Alpha model:")
 result_a = engine_a.check_access(
     roles_a["alpha_agent"], alpha_model, TrustPosture.SUPERVISED
@@ -573,16 +614,25 @@ result_b = engine_b.check_access(
 )
 print(f"  {'ALLOW' if result_b.allowed else 'DENY'}: {result_b.reason}")
 
-print(f"\nIsolation guarantee:")
-print(f"  Separate GovernanceEngines per organisation")
-print(f"  Bank Alpha roles do not exist in Bank Beta's engine (and vice versa)")
-print(f"  Shared InferenceServer routes requests through org-specific governance")
-print(f"  Audit trails are per-org (no cross-tenant log leakage)")
+print(f"\nBank Alpha agent asking Bank Beta for the Beta model:")
+cross_allowed, cross_reason = request_access("alpha_agent", "beta", beta_model)
+print(f"  {'ALLOW' if cross_allowed else 'DENY'}: {cross_reason}")
 
-integrity_a = engine_a.verify_audit_integrity()
-integrity_b = engine_b.verify_audit_integrity()
-print(f"\n  Bank Alpha audit integrity: {'VALID' if integrity_a else 'BROKEN'}")
-print(f"  Bank Beta audit integrity: {'VALID' if integrity_b else 'BROKEN'}")
+print(f"\nHow the two banks are kept apart:")
+print(f"  Each bank has its own GovernanceEngine, roles and audit trail.")
+print(f"  Our function request_access refuses a role that the bank does not have.")
+print(f"  It must look the role up by name, because both banks' agents have the same")
+print(f"  address here: {roles_a['alpha_agent']} and {roles_b['beta_agent']}.")
+print()
+
+integrity_a, _ = engine_a.verify_audit_integrity()
+integrity_b, _ = engine_b.verify_audit_integrity()
+for bank, db_file, intact in [
+    ("Alpha", "alpha.db", integrity_a),
+    ("Beta", "beta.db", integrity_b),
+]:
+    entries = count_audit_entries(audit_dir / db_file)
+    print(f"  Bank {bank} audit: {'VALID' if intact else 'BROKEN'}, {entries} entries")
 
 file_a.unlink()
 file_b.unlink()
@@ -613,41 +663,44 @@ incident_model = GradientBoostingClassifier(
 )
 incident_model.fit(X_train, y_train)
 
-# Simulate biased predictions on a segment
 amount_test = X_test[:, -1]
 high_value_mask = amount_test > np.percentile(amount_test, 75)
 low_value_mask = amount_test <= np.percentile(amount_test, 25)
 
+# The simulated fault: a rushed rule flags every transaction above the 90th
+# percentile of amount, whatever the model says.
 y_pred = incident_model.predict(X_test)
-high_value_fpr = (y_pred[high_value_mask] == 1).mean()
-low_value_fpr = (y_pred[low_value_mask] == 1).mean()
+y_pred[amount_test > np.percentile(amount_test, 90)] = 1
+
+# False positive rate: the share of genuine transactions that are flagged
+genuine = y_test == 0
+high_value_fpr = (y_pred[high_value_mask & genuine] == 1).mean()
+low_value_fpr = (y_pred[low_value_mask & genuine] == 1).mean()
 fpr_gap = abs(high_value_fpr - low_value_fpr)
 
-print(f"Incident: Biased fraud prediction rates detected")
+print(f"Incident check: false alarms by transaction amount")
 print(f"  High-value transaction FPR: {high_value_fpr:.4f}")
 print(f"  Low-value transaction FPR: {low_value_fpr:.4f}")
 print(f"  FPR gap: {fpr_gap:.4f} ({'ALERT' if fpr_gap > 0.05 else 'OK'})")
 
-if fpr_gap > 0.02:
-    print(f"\nIncident Response Chain (D/T/R):")
-    print(f"  1. ALERT: DriftMonitor/bias check flags FPR gap > 5%")
-    print(f"  2. AUDIT: ComplianceAuditAgent triggered automatically")
-    print(f"     - Model card validity: STALE (bias metrics changed)")
-    print(f"     - EU AI Act Art 10: NON_COMPLIANT (data governance gap)")
-    print(f"     - SG AI Verify Fairness: NON_COMPLIANT")
-    print(f"  3. ROOT CAUSE: Model overfits on transaction amount feature")
-    print(f"     - High-value transactions have different V-feature distributions")
-    print(f"     - Amount feature dominates split decisions in GBM")
+if fpr_gap > 0.05:
+    print(f"\nIncident response (an example plan):")
+    print(f"  1. ALERT: the FPR gap of {fpr_gap:.4f} is above 0.05")
+    print(f"  2. AUDIT: the last bias audit no longer describes this system,")
+    print(f"     so its model card and fairness check are out of date")
+    print(f"  3. ROOT CAUSE: the new amount rule, not the model")
+    model_only = incident_model.predict(X_test)
+    print(
+        f"     Without the rule: high-value FPR="
+        f"{model_only[high_value_mask & genuine].mean():.4f}, "
+        f"low-value FPR={model_only[low_value_mask & genuine].mean():.4f}"
+    )
     print(f"  4. REMEDIATION:")
-    print(f"     a. Retrain with stratified sampling across amount segments")
-    print(f"     b. Add fairness constraint (demographic parity on amount segment)")
-    print(f"     c. Update model card with per-segment metrics")
-    print(f"     d. Re-run compliance audit")
-    print(f"  5. ACCOUNTABILITY (D/T/R chain):")
-    print(f"     D (Delegator): ML Operations Lead authorised the model deployment")
-    print(f"     T (Task): Fraud detection serving")
-    print(f"     R (Responsible): Model Serving Agent executed predictions")
-    print(f"     Trace: all steps logged in GovernanceEngine audit trail")
+    print(f"     a. Remove the rule")
+    print(f"     b. Repeat the bias audit and update the model card")
+    print(f"     c. Require a bias audit before any new rule goes live")
+    print(f"  5. ACCOUNTABILITY: the ML Operations Lead approves the fix;")
+    print(f"     the event is written to the GovernanceEvent table below")
 
     # Log the incident
     async def log_incident():
@@ -656,14 +709,14 @@ if fpr_gap > 0.02:
             {
                 "event_type": "POLICY_VIOLATION",
                 "model_id": "fraud_detector_v1",
-                "actor": "drift_monitor_system",
+                "actor": "bias_check",
                 "details": json.dumps(
                     {
                         "type": "bias_alert",
                         "high_value_fpr": float(high_value_fpr),
                         "low_value_fpr": float(low_value_fpr),
                         "fpr_gap": float(fpr_gap),
-                        "remediation": "retrain_with_fairness_constraint",
+                        "remediation": "remove_amount_rule",
                     }
                 ),
                 "timestamp": datetime.now().isoformat(),
@@ -678,8 +731,5 @@ asyncio.run(dataflow.close_async())
 
 # Remove temporary database
 Path(_db_path).unlink(missing_ok=True)
-db_path = Path("ascent10_governance.db")
-if db_path.exists():
-    db_path.unlink()
 
 print("\n--- Exercise 7 complete: enterprise ML governance at scale ---")

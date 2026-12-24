@@ -9,11 +9,10 @@
 #
 # TASKS:
 #   1. Set up Gymnasium environment (inventory management)
-#   2. Configure RLTrainer with PPO
-#   3. Train RL agent
-#   4. Implement heuristic baseline for comparison
-#   5. Evaluate and compare policies
-#   6. Track with ExperimentTracker
+#   2. Configure RLTrainer with PPO and train the agent
+#   3. Add a heuristic and a random baseline; score all three the same way
+#   4. Chart the comparison
+#   5. Track with ExperimentTracker
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -23,6 +22,7 @@ import asyncio
 import numpy as np
 import gymnasium as gym
 from gymnasium import spaces
+from stable_baselines3 import PPO
 
 from kailash.db.connection import ConnectionManager
 from kailash_ml.rl.trainer import RLTrainer, RLTrainingConfig
@@ -139,7 +139,7 @@ print(f"Episode length: {env.max_steps} days")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 2: Configure RLTrainer with PPO
+# TASK 2: Configure RLTrainer with PPO and train
 # ══════════════════════════════════════════════════════════════════════
 
 
@@ -183,7 +183,7 @@ trainer, rl_result = train_rl()
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Heuristic baseline — (s, S) policy
+# TASK 3: Baselines, and a fair comparison
 # ══════════════════════════════════════════════════════════════════════
 # Classic inventory policy: if stock < s, order up to S
 
@@ -216,21 +216,28 @@ def ss_policy(obs):
 
 
 # Random baseline
+policy_rng = np.random.default_rng(42)
+
+
 def random_policy(obs):
-    return np.random.randint(0, 51)
+    return int(policy_rng.integers(0, 51))
+
+
+# RLTrainer saved the trained agent. Load it, so that it plays the same 100
+# episodes as the other two policies.
+ppo_model = PPO.load(rl_result.artifact_path)
+
+
+def ppo_policy(obs):
+    action, _ = ppo_model.predict(obs, deterministic=True)
+    return int(action)
 
 
 # Evaluate all policies
 heuristic_rewards = evaluate_policy(env, ss_policy)
 random_rewards = evaluate_policy(env, random_policy)
 
-# Use RL result metrics directly (already evaluated during training)
-rl_mean = rl_result.mean_reward
-rl_std = rl_result.std_reward
-# Create synthetic array for comparison display using mean/std
-rl_rewards = np.array(
-    [rl_mean + rl_std * x for x in np.random.default_rng(42).standard_normal(100)]
-)
+rl_rewards = evaluate_policy(env, ppo_policy)
 
 print(f"\n=== Policy Comparison ===")
 print(f"{'Policy':<15} {'Mean':>10} {'Std':>10} {'Min':>10} {'Max':>10}")
@@ -247,7 +254,7 @@ for name, rewards in [
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Visualise training and comparison
+# TASK 4: Chart the comparison
 # ══════════════════════════════════════════════════════════════════════
 
 viz = ModelVisualizer()

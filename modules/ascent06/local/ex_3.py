@@ -9,11 +9,10 @@
 #
 # TASKS:
 #   1. Set up Gymnasium environment (inventory management)
-#   2. Configure RLTrainer with PPO
-#   3. Train RL agent
-#   4. Implement heuristic baseline for comparison
-#   5. Evaluate and compare policies
-#   6. Track with ExperimentTracker
+#   2. Configure RLTrainer with PPO and train the agent
+#   3. Add a heuristic and a random baseline; score all three the same way
+#   4. Chart the comparison
+#   5. Track with ExperimentTracker
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -23,6 +22,7 @@ import asyncio
 import numpy as np
 import gymnasium as gym
 from gymnasium import spaces
+from stable_baselines3 import PPO
 
 from kailash.db.connection import ConnectionManager
 from kailash_ml.rl.trainer import RLTrainer, RLTrainingConfig
@@ -110,22 +110,23 @@ print(f"Episode length: {env.max_steps} days")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 2: Configure RLTrainer with PPO
+# TASK 2: Configure RLTrainer with PPO and train
 # ══════════════════════════════════════════════════════════════════════
 
 
 def train_rl():
     # TODO: Implement train_rl.
-    # Create RLTrainer(). Build RLTrainingConfig with algorithm="PPO",
+    # Set trainer = RLTrainer(). Build rl_config, an RLTrainingConfig with algorithm="PPO",
     # total_timesteps=50_000, seed=42, and PPO hyperparameters:
     #   learning_rate=3e-4, n_steps=2048, batch_size=64, n_epochs=10,
     #   gamma=0.99, gae_lambda=0.95, clip_range=0.2.
     # Call trainer.train(env_name="InventoryManagement-v0",
     #   policy_name="inventory_ppo", config=rl_config).
-    # Print: algorithm, mean_reward, std_reward, training_time_seconds, artifact_path.
-    ____
-    ____
-    ____
+    # Print these fields of the result: algorithm, mean_reward, std_reward,
+    # training_time_seconds, artifact_path.
+    trainer = ____
+    rl_config = ____
+    result = ____
     ____
     ____
     ____
@@ -137,7 +138,7 @@ trainer, rl_result = train_rl()
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Heuristic baseline — (s, S) policy
+# TASK 3: Baselines, and a fair comparison
 # ══════════════════════════════════════════════════════════════════════
 # Classic inventory policy: if stock < s, order up to S
 
@@ -166,8 +167,23 @@ def ss_policy(obs):
     ____
 
 
+policy_rng = np.random.default_rng(42)
+
+
 def random_policy(obs):
-    # TODO: Implement random policy: return random int in [0, 50].
+    # TODO: Return a random whole number from 0 to 50:
+    # int(policy_rng.integers(0, 51)).
+    ____
+
+
+# RLTrainer saved the trained agent. Load it, so that it plays the same 100
+# episodes as the other two policies.
+ppo_model = PPO.load(rl_result.artifact_path)
+
+
+def ppo_policy(obs):
+    # TODO: action, _ = ppo_model.predict(obs, deterministic=True).
+    # Return it as an int.
     ____
 
 
@@ -175,23 +191,17 @@ def random_policy(obs):
 heuristic_rewards = evaluate_policy(env, ss_policy)
 random_rewards = evaluate_policy(env, random_policy)
 
-# Use RL result metrics directly (already evaluated during training)
-rl_mean = rl_result.mean_reward
-rl_std = rl_result.std_reward
-# Create synthetic array for comparison display using mean/std
-rl_rewards = np.array(
-    [rl_mean + rl_std * x for x in np.random.default_rng(42).standard_normal(100)]
-)
+rl_rewards = evaluate_policy(env, ppo_policy)
 
-# TODO: Print comparison table.
-# Rows: Random, (s,S) Heuristic, PPO — columns: Mean, Std, Min, Max.
+# TODO: Print a comparison table from random_rewards, heuristic_rewards and
+# rl_rewards. Rows: Random, (s,S) Heuristic, PPO — columns: Mean, Std, Min, Max.
 ____
 ____
 ____
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Visualise training and comparison
+# TASK 4: Chart the comparison
 # ══════════════════════════════════════════════════════════════════════
 
 # TODO: Use ModelVisualizer.metric_comparison() to create a bar chart comparing
@@ -209,13 +219,17 @@ ____
 
 async def track_experiment():
     # TODO: Implement track_experiment.
-    # 1. Open ConnectionManager("sqlite:///ascent06_experiments.db") and initialize.
-    # 2. Create ExperimentTracker(conn).
-    # 3. Create experiment "ascent06_reinforcement_learning".
-    # 4. Log 3 runs: random_baseline, ss_heuristic, ppo_agent.
-    #    Each run: log_params (policy type / algorithm), log_metrics
+    # 1. conn = ConnectionManager("sqlite:///ascent06_experiments.db"), then
+    #    await conn.initialize().
+    # 2. tracker = ExperimentTracker(conn).
+    # 3. await tracker.create_experiment(name="ascent06_reinforcement_learning",
+    #    description="...").
+    # 4. Log 3 runs: random_baseline, ss_heuristic, ppo_agent. For each:
+    #      async with tracker.run(experiment_name, run_name=...) as run:
+    #    then await run.log_params({...}) (text values), run.log_metrics({...})
     #    (mean_reward, std_reward, min_reward, max_reward), set_tag("domain","rl-inventory").
-    # 5. Close connection.
+    #    (await these two as well.)
+    # 5. await conn.close().
     ____
     ____
     ____

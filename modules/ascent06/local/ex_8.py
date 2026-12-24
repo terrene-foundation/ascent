@@ -8,13 +8,14 @@
 #   platform: trained model (M3) → InferenceServer → PACT governance
 #   → Nexus multi-channel deployment.
 #
-# This is the capstone exercise demonstrating the entire Kailash platform.
+# This is the capstone exercise. It joins the ML, governance and deployment parts
+# of the Kailash platform.
 #
 # TASKS:
 #   1. Train and register a real model in ModelRegistry
 #   2. Deploy via InferenceServer
 #   3. Apply PACT governance (operating envelopes)
-#   4. Deploy through Nexus (API + CLI + MCP)
+#   4. Register the governed prediction with Nexus (API + CLI + MCP)
 #   5. End-to-end governed prediction through all layers
 # ════════════════════════════════════════════════════════════════════════
 """
@@ -29,6 +30,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 import numpy as np
+from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.metrics import average_precision_score
+from sklearn.model_selection import train_test_split
 
 from kailash.db.connection import ConnectionManager
 from kailash_ml.engines.model_registry import ModelRegistry
@@ -46,12 +50,18 @@ from kailash.trust.pact.config import (
     DataAccessConstraintConfig,
     CommunicationConstraintConfig,
 )
+from kailash.trust.pact.stores import SqliteAuditLog
 
 from nexus import Nexus
 
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
+
+
+def count_audit_entries(db_path: Path) -> int:
+    """Number of records in an audit file. 0 means that nothing was recorded."""
+    return len(SqliteAuditLog(str(db_path)).get_all_entries())
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -61,17 +71,33 @@ setup_environment()
 
 async def setup_model():
     # TODO: Implement setup_model.
-    # 1. Open ConnectionManager("sqlite:///ascent_capstone.db") and initialize.
-    # 2. Create ModelRegistry(conn).
-    # 3. Train a GradientBoostingClassifier (n_estimators=50, max_depth=3) on 1000
-    #    synthetic credit samples: features are annual_income, total_debt,
-    #    credit_utilisation, late_payments_12m, account_age_months; target is
-    #    default (derived from debt_ratio and late_payments via sigmoid).
-    # 4. Pickle the model. Build ModelSignature with FeatureSchema (5 fields)
-    #    and output_columns=["default_probability","decision"].
-    # 5. Call registry.register_model() then registry.promote_model() to "production".
-    # 6. Print: model name + version, stage, artifact size, model type.
-    # 7. Return (conn, registry, signature).
+    # 1. conn = ConnectionManager("sqlite:///:memory:"), then await conn.initialize().
+    # 2. registry = ModelRegistry(conn).
+    # 3. Make 1,000 rows of synthetic data with rng = np.random.default_rng(42), in
+    #    this order:
+    #      annual_income = rng.normal(70000, 25000, 1000).clip(20000, 200000)
+    #      total_debt = rng.normal(20000, 15000, 1000).clip(0, 100000)
+    #      credit_util = rng.beta(2, 5, 1000)
+    #      late_payments = rng.poisson(1, 1000).clip(0, 10)
+    #      account_age = rng.integers(6, 120, 1000)
+    #    Chance of default = sigmoid(3 * total_debt / annual_income
+    #      + 0.5 * late_payments - credit_util - 1.5).
+    #    default = 1 where rng.random(1000) is below that chance, else 0.
+    # 4. Hold out 20% (train_test_split, stratify=default, random_state=42). Train
+    #    GradientBoostingClassifier(n_estimators=50, max_depth=3, random_state=42),
+    #    and compute auc_pr = average_precision_score on the held-out rows.
+    # 5. Pickle the model. signature = ModelSignature(input_schema=FeatureSchema(
+    #    name=..., features=[FeatureField(name=..., dtype=...)], for annual_income,
+    #    total_debt, credit_utilisation ("float64"), late_payments_12m and
+    #    account_age_months ("int64"), entity_id_column="application_id"),
+    #    output_columns=["default"], output_dtypes=["int64"],
+    #    model_type="classifier").
+    # 6. model_version = await registry.register_model(
+    #    name="credit_default_production", artifact=<pickled bytes>,
+    #    metrics=[MetricSpec(name="auc_pr", value=float(auc_pr))],
+    #    signature=signature). Then await registry.promote_model(name=...,
+    #    version=model_version.version, target_stage="production", reason="...").
+    # 7. Print name and version, artifact size, and auc_pr.
     ____
     ____
     ____
@@ -96,14 +122,15 @@ conn, registry, signature = asyncio.run(setup_model())
 
 async def setup_inference():
     # TODO: Implement setup_inference.
-    # 1. Create InferenceServer(registry, cache_size=5).
-    # 2. Warm the cache for "credit_default_production".
-    # 3. Call server.get_model_info() and print name, version, stage.
-    # 4. Run a test prediction with a sample application (annual_income=85000,
+    # 1. server = InferenceServer(registry, cache_size=5).
+    # 2. await server.warm_cache(["credit_default_production"]).
+    # 3. info = await server.get_model_info("credit_default_production") (a dict).
+    #    Print its "name", its newest version (info["versions"][0]) and its "stage".
+    # 4. result = await server.predict(model_name=..., features={...}), a sample application (annual_income=85000,
     #    total_debt=25000, credit_utilisation=0.45, late_payments_12m=1,
     #    account_age_months=36, application_id="test_001").
-    # 5. Print prediction and inference_time_ms + inference_path.
-    # 6. Return server.
+    # 5. Print result.prediction (1 = default expected, 0 = not),
+    #    result.inference_time_ms and result.inference_path.
     ____
     ____
     ____
@@ -120,27 +147,33 @@ server = asyncio.run(setup_inference())
 # TASK 3: PACT governance
 # ══════════════════════════════════════════════════════════════════════
 
-# TODO: Write an org_yaml string for "ASCENT Bank" with 1 department (lending),
-# 1 team (auto_underwriting), 1 role (credit_agent, agent=true),
+# TODO: org_yaml is the text for "ASCENT Bank" with 1 department (lending),
+# 1 team (auto_underwriting), 1 role (credit_agent, heads: lending, agent: true),
 # clearance: confidential[credit_applications, model_predictions].
-# Load it, create GovernanceEngine, find credit_agent address, grant clearance,
-# set envelope (allowed_actions: predict_default, query_application),
-# get context, and print: agent_addr, clearance, compartments, allowed_actions.
+# Then follow the steps of Exercise 6, with these names:
+#   org_file: the temporary YAML file (Path(tempfile.mktemp(suffix=".yaml")))
+#   gov_engine: GovernanceEngine(..., store_backend="sqlite",
+#     store_url=str(audit_db)). The sqlite store keeps an audit trail. By
+#     default an engine keeps none.
+#   agent_addr: the address of credit_agent, which gets a CONFIDENTIAL clearance
+#     and an envelope that allows predict_default and query_application
+#   gov_context: gov_engine.get_context(agent_addr)
+audit_db = Path(tempfile.mkdtemp()) / "audit.db"
+org_yaml = ____
+org_file = ____
+____
+____
+____
+gov_engine = ____
+____
+agent_addr = ____
 ____
 ____
 ____
 ____
 ____
 ____
-____
-____
-____
-____
-____
-____
-____
-____
-____
+gov_context = ____
 
 print(f"\n=== PACT Governance ===")
 print(f"Agent address: {agent_addr}")
@@ -152,11 +185,27 @@ org_file.unlink()
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Nexus multi-channel deployment
+# TASK 4: Nexus multi-channel registration
 # ══════════════════════════════════════════════════════════════════════
 
-# TODO: Create a Nexus() app. Print that Nexus provides unified deployment
-# across API (REST), CLI, and MCP channels. Confirm the app was created.
+
+async def score_application(application_id: str) -> dict:
+    """Ask PACT first, then score one application."""
+    # TODO: verdict = gov_engine.verify_action(agent_addr, "predict_default").
+    # If verdict.level is not "auto_approved", return {"allowed": False,
+    # "reason": verdict.reason} without calling the model.
+    # Otherwise result = await server.predict(...) with the sample values from
+    # Task 2 and this application_id. Return a dict with the keys allowed (True),
+    # reason, prediction, model (result.model_name and result.model_version) and
+    # milliseconds (result.inference_time_ms).
+    ____
+    ____
+    ____
+
+
+# TODO: app = Nexus(), then app.register_handler("score_application",
+# score_application, description="..."). After app.start(), Nexus would serve this
+# function as an API, a command and an AI tool (MCP). We do not start the server.
 ____
 ____
 
@@ -172,14 +221,16 @@ async def end_to_end():
     # 1. Define a sample credit application string (income=85k, debt=25k,
     #    util=45%, late_payments=1, account_age=36m, purpose=home renovation).
     # 2. Print the "CAPSTONE: END-TO-END GOVERNED CREDIT DECISION" banner.
-    # 3. Verify the credit_agent has permission to "predict_default" via
-    #    gov_engine.verify_action(); print the verdict level and reason.
-    # 4. Call server.predict() for "credit_default_production" with the
-    #    application features; print prediction and inference timing.
-    # 5. Print the full audit trail: application ID, model name+version,
-    #    agent address, allowed_actions, clearance level, and audit integrity.
-    # 6. Print the 6-layer "PLATFORM STACK" diagram (Nexus → PACT → Kaizen →
-    #    ML → DataFlow → Core SDK) with the closing message.
+    # 3. answer = await score_application("CAP-2026-001"). If it was not allowed,
+    #    print the reason and return. Otherwise print the prediction and the time.
+    # 4. Show a refusal: verify_action(agent_addr, "approve_loan") is outside the
+    #    envelope, so its level is "blocked".
+    # 5. Print the audit details: application ID, model name and version, agent
+    #    address, allowed actions, clearance level. Then audit_ok, audit_problem =
+    #    gov_engine.verify_audit_integrity(): print VALID or the problem, and
+    #    count_audit_entries(audit_db). With 0 entries, VALID means nothing.
+    # 6. Print which platform parts this exercise used: ModelRegistry,
+    #    InferenceServer, PACT and Nexus.
     ____
     ____
     ____
@@ -201,6 +252,6 @@ asyncio.run(end_to_end())
 # Clean up
 asyncio.run(conn.close())
 
-print("✓ Exercise 8 (CAPSTONE) complete — full Kailash platform deployment")
+print("✓ Exercise 8 (CAPSTONE) complete — a governed prediction service")
 print("  Module 6 complete: alignment, governance, RL, and governed deployment")
 print("  Module 6 capstone complete")

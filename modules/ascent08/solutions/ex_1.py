@@ -88,10 +88,12 @@ def get_pair_freqs(vocab: dict[str, int]) -> Counter:
 def merge_pair(pair: tuple[str, str], vocab: dict[str, int]) -> dict[str, int]:
     """Merge the most frequent pair in the vocabulary."""
     new_vocab = {}
-    bigram = " ".join(pair)
     replacement = "".join(pair)
+    # Match whole symbols only. A plain word.replace("h e", "he") would also
+    # change "th e", where "h" is only the end of the symbol "th".
+    pattern = re.compile(r"(?<!\S)" + re.escape(" ".join(pair)) + r"(?!\S)")
     for word, freq in vocab.items():
-        new_word = word.replace(bigram, replacement)
+        new_word = pattern.sub(replacement, word)
         new_vocab[new_word] = freq
     return new_vocab
 
@@ -115,7 +117,7 @@ for step in range(num_merges):
         break
     best_pair = pairs.most_common(1)[0]
     bpe_vocab = merge_pair(best_pair[0], bpe_vocab)
-    merges_log.append((best_pair[0], best_pair[1]))
+    merges_log.append(best_pair)
     print(f"  Merge {step+1}: {best_pair[0]} (freq={best_pair[1]})")
 
 print(f"\nAfter {len(merges_log)} merges: {len(bpe_vocab)} word forms")
@@ -147,8 +149,23 @@ def simple_stem(word: str) -> str:
     return word
 
 
-# Note: PreprocessingPipeline() provides data preprocessing capabilities.
-# For lemmatization, we demonstrate the concept with a simple suffix-based approach.
+# A stemmer cuts endings by rule. A lemmatizer looks each word up in a
+# dictionary. Real ones hold many thousands of entries; this one holds only
+# our test words, so that you can see the difference.
+LEMMAS = {
+    "running": "run",
+    "universities": "university",
+    "better": "good",
+    "happiness": "happiness",
+    "studies": "study",
+    "economically": "economically",
+}
+
+
+def lemmatize(word: str) -> str:
+    """Return the dictionary form of a word, or the word itself if unknown."""
+    return LEMMAS.get(word, word)
+
 
 test_words = [
     "running",
@@ -158,16 +175,13 @@ test_words = [
     "studies",
     "economically",
 ]
-print(f"\n{'Word':<18} {'Stemmed':<15} {'Note'}")
+print(f"\n{'Word':<18} {'Stemmed':<15} {'Lemma'}")
 print("-" * 50)
 for word in test_words:
-    stemmed = simple_stem(word)
-    print(
-        f"{word:<18} {stemmed:<15} {'aggressive' if stemmed != word[:3] else 'minimal'}"
-    )
+    print(f"{word:<18} {simple_stem(word):<15} {lemmatize(word)}")
 
-print("\nStemming: fast, rule-based, lossy (may produce non-words)")
-print("Lemmatization: dictionary-based, produces valid words, context-aware")
+print("\nStemming: fast, uses rules, and may produce non-words such as 'studi'")
+print("Lemmatization: uses a dictionary, so its results are real words")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -248,5 +262,5 @@ post_summary = asyncio.run(explorer_post.profile(processed.select("token_count")
 print(f"\nToken count distribution:\n{post_summary}")
 
 print(
-    "\n✓ Exercise 1 complete — NLP preprocessing pipeline with tokenization, BPE, stemming, n-grams"
+    "\n✓ Exercise 1 complete — NLP preprocessing pipeline with tokenization, BPE, stemming, lemmatization, n-grams"
 )

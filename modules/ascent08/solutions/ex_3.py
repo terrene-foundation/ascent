@@ -5,14 +5,15 @@
 # ASCENT08 — Exercise 3: Word Embeddings
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Train Word2Vec skip-gram from scratch, explore word analogies,
-#   and visualize embedding space with ModelVisualizer (t-SNE).
+#   and draw the embedding space with DimReductionEngine (t-SNE) and
+#   ModelVisualizer.
 #
 # TASKS:
 #   1. Build skip-gram training pairs from corpus
 #   2. Implement Word2Vec training loop
 #   3. Test word similarity and analogies
-#   4. Visualize embeddings with ModelVisualizer (t-SNE)
-#   5. Compare with pre-trained GloVe vectors
+#   4. Draw the embeddings in 2D (t-SNE + ModelVisualizer)
+#   5. Compare our training size with published GloVe figures
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -26,11 +27,13 @@ from collections import Counter
 import polars as pl
 
 from kailash_ml import DataExplorer, ModelVisualizer
+from kailash_ml.engines.dim_reduction import DimReductionEngine
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
+random.seed(42)  # the same start for every run, so results can be compared
 
 
 # ── Data Loading ──────────────────────────────────────────────────────
@@ -130,10 +133,12 @@ def train_skipgram(
     epochs: int = 3,
     lr: float = 0.01,
     n_negative: int = 5,
+    max_pairs: int = 20_000,
 ) -> list[float]:
-    """Train skip-gram with negative sampling."""
+    """Train skip-gram with negative sampling on max_pairs random pairs per epoch."""
     losses = []
-    # Build unigram distribution for negative sampling
+    # Negative samples are words drawn at random. Common words are drawn more
+    # often, but less than their count suggests: weight = count ** 0.75.
     token_freq = [0] * vocab_size
     for c, t in pairs:
         token_freq[c] += 1
@@ -143,7 +148,7 @@ def train_skipgram(
     for epoch in range(epochs):
         epoch_loss = 0.0
         random.shuffle(pairs)
-        for center, context in pairs[:5000]:  # Limit for speed
+        for center, context in pairs[:max_pairs]:  # Limit for speed
             # Positive pair
             score = dot_product(W_center[center], W_context[context])
             prob = sigmoid(score)
@@ -171,7 +176,7 @@ def train_skipgram(
 
             epoch_loss += loss
 
-        avg_loss = epoch_loss / min(len(pairs), 5000)
+        avg_loss = epoch_loss / min(len(pairs), max_pairs)
         losses.append(avg_loss)
         print(f"  Epoch {epoch+1}/{epochs}: loss={avg_loss:.4f}")
 
@@ -179,7 +184,7 @@ def train_skipgram(
 
 
 print(f"\nTraining skip-gram (dim={embedding_dim})...")
-losses = train_skipgram(pairs, W_center, W_context, epochs=3, lr=0.01)
+losses = train_skipgram(pairs, W_center, W_context, epochs=5, lr=0.05)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -232,53 +237,85 @@ def analogy(a: str, b: str, c: str, top_k: int = 3) -> list[tuple[str, float]]:
     return sims[:top_k]
 
 
-test_words = ["singapore", "economy", "government", "policy"]
+test_words = ["rose", "singapore", "economy", "policy"]
 for word in test_words:
     similar = most_similar(word, top_k=5)
     if similar:
         print(f"\nMost similar to '{word}': {similar}")
 
-# Try analogies
+# Look at "rose" first. Its neighbours should be other words for change, such as
+# "fell" and "recovered". Skip-gram puts words close together when they appear in
+# the same places, so opposites end up near each other. Our text is small, so
+# the neighbours of the other words are much less clear.
+
+# Famous examples such as man:woman :: king:queen need a large and varied text.
+# Those words are not in our news articles at all, so the second line shows
+# what happens when a word is missing.
 print(f"\n--- Word Analogies ---")
-analogy_tests = [("man", "woman", "king"), ("singapore", "asia", "london")]
+analogy_tests = [("rose", "fell", "expanded"), ("man", "woman", "king")]
 for a, b, c in analogy_tests:
     result = analogy(a, b, c)
     if result:
         print(f"  {a}:{b} :: {c}:? → {result}")
+    else:
+        print(f"  {a}:{b} :: {c}:? → a word is missing from the vocabulary")
+print("A good answer to the first one is 'contracted'.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Visualize embeddings with ModelVisualizer (t-SNE)
+# TASK 4: Draw the embeddings in 2D (t-SNE + ModelVisualizer)
 # ══════════════════════════════════════════════════════════════════════
 
 # Select top words for visualization
 top_words = vocab[:100]
 top_embeddings = [W_center[word_to_idx[w]] for w in top_words]
 
+# Each word has 50 numbers, too many to draw. t-SNE gives each word a point in
+# 2D and tries to keep close neighbours close. Distances between far-apart
+# groups in a t-SNE picture mean very little.
+embedding_table = pl.DataFrame(
+    {f"dim_{d}": [vec[d] for vec in top_embeddings] for d in range(embedding_dim)}
+)
+reduced = DimReductionEngine().reduce(
+    embedding_table, algorithm="tsne", n_components=2, seed=42
+)
+points = pl.DataFrame(
+    {
+        "x": [p[0] for p in reduced.transformed],
+        "y": [p[1] for p in reduced.transformed],
+    }
+)
+
 viz = ModelVisualizer()
-# Note: plot_embeddings is not available in this SDK version.
-# In production, use viz.scatter() or a dedicated t-SNE visualization.
-print(f"\n=== Embedding visualization generated ===")
-print(f"Plotted {len(top_words)} words in 2D via t-SNE")
+fig = viz.scatter(points, x="x", y="y", title="The 100 most common words")
+fig.update_traces(text=top_words, mode="markers+text", textposition="top center")
+fig.write_html("ex3_word_embeddings.html")
+print(f"\n=== t-SNE plot: {len(top_words)} words ===")
+print("Open ex3_word_embeddings.html in a browser to see it")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Compare with pre-trained GloVe vectors
+# TASK 5: Compare our training size with published GloVe figures
 # ══════════════════════════════════════════════════════════════════════
 
+# We do not load GloVe here (it is a large download). These are its published sizes.
+pairs_per_epoch = min(len(pairs), 20_000)
 print(f"\n--- Trained vs Pre-trained Comparison ---")
+print(f"Our model: {vocab_size} words, {embedding_dim}D, {len(pairs):,} pairs")
 print(
-    f"Our model: {vocab_size} words, {embedding_dim}D, trained on {len(pairs):,} pairs"
+    f"  ({pairs_per_epoch:,} of them, drawn at random, in each of {len(losses)} epochs)"
 )
 print(f"GloVe-6B:  400K words, 50/100/200/300D, trained on 6B tokens")
 print(f"\nKey differences:")
-print(f"  1. Corpus size: ours ~small vs GloVe ~6B tokens (Wikipedia + news)")
+print(
+    f"  1. Text used: ours {len(sample_tokens):,} tokens vs GloVe 6B (Wikipedia + news)"
+)
 print(f"  2. Vocabulary: ours {vocab_size} vs GloVe 400K")
 print(f"  3. Training: our skip-gram vs GloVe co-occurrence matrix factorization")
-print(f"  4. Quality: pre-trained captures more semantic relationships")
+print(f"  4. More text usually gives clearer word relationships")
 print(f"\nWhen to use each:")
-print(f"  Pre-trained: general NLP, limited domain data")
-print(f"  Custom-trained: domain-specific terminology (e.g. Singapore policy)")
+print(f"  Pre-trained: general text, or when you have little text of your own")
+print(f"  Custom-trained: special terms, if you have enough text")
 
 print(
     "\n✓ Exercise 3 complete — Word2Vec skip-gram training, analogies, t-SNE visualization"

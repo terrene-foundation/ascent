@@ -5,15 +5,15 @@
 # ASCENT08 — Exercise 2: Bag of Words and TF-IDF
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Implement BoW, TF-IDF, and BM25 from scratch, then use them
-#   for document classification on Singapore Parliament speeches via
-#   TrainingPipeline.
+#   to search Singapore Parliament speeches. Exercise 7 uses TF-IDF
+#   vectors to train a classifier with TrainingPipeline.
 #
 # TASKS:
 #   1. Build Bag-of-Words representation
 #   2. Implement TF-IDF from formula
 #   3. Implement BM25 scoring
-#   4. Compare retrieval quality across methods
-#   5. Use TF-IDF features for text classification via TrainingPipeline
+#   4. Compare the search rankings of the three methods
+#   5. See how TF-IDF vectors become features for a classifier
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -118,14 +118,11 @@ def compute_tf(tokens: list[str], vocab: list[str]) -> list[float]:
 
 
 def compute_idf(tokenized_docs: list[list[str]], vocab: list[str]) -> list[float]:
-    """Inverse document frequency: log(N / df(t))."""
+    """Smoothed IDF: log((N+1)/(df+1)) + 1."""
     n_docs = len(tokenized_docs)
     doc_freq = Counter()
     for doc in tokenized_docs:
-        unique_tokens = set(doc)
-        for token in unique_tokens:
-            if token in set(vocab):
-                doc_freq[token] += 1
+        doc_freq.update(set(doc))  # each document counts a word once
 
     idf = []
     for word in vocab:
@@ -195,7 +192,7 @@ def bm25_score(
     return score
 
 
-query = tokenize("economic policy budget Singapore")
+query = tokenize("fiscal policy growth Singapore")
 print(f"\n--- BM25 Retrieval for: '{' '.join(query)}' ---")
 
 scores = []
@@ -210,7 +207,7 @@ for rank, (idx, score) in enumerate(scores[:5]):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Compare retrieval quality
+# TASK 4: Compare the search rankings
 # ══════════════════════════════════════════════════════════════════════
 
 
@@ -258,24 +255,22 @@ for rank in range(min(5, len(corpus))):
 
 print("\nBoW: raw frequency, no term importance weighting")
 print("TF-IDF: down-weights common terms, highlights distinctive terms")
-print("BM25: TF saturation + length normalization, best for retrieval")
+print("BM25: limits the effect of repeated words and allows for document length")
+print("There are no right answers to score against here, so this table shows how")
+print("the rankings differ, not which one is best.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: TF-IDF features for classification via TrainingPipeline
+# TASK 5: From TF-IDF vectors to a classifier
 # ══════════════════════════════════════════════════════════════════════
 
-# Note: TrainingPipeline(feature_store, registry) is used for full ML lifecycle.
-# Here we use our TF-IDF features directly for classification.
-print(f"\n=== TF-IDF Classification ===")
-print(f"The TF-IDF vectors computed above can be used as features for any classifier.")
-print(
-    f"In production, TrainingPipeline(feature_store, registry) manages the full lifecycle:"
-)
-print(f"  - Feature versioning via FeatureStore")
-print(f"  - Model versioning via ModelRegistry")
-print(f"  - Automated evaluation and comparison")
+# Nothing is trained in this exercise. A classifier needs one row per document
+# and one column per vocabulary word, and tfidf_vectors already has that shape.
+print(f"\n=== From TF-IDF to a Classifier ===")
+print(f"Rows (documents): {len(tfidf_vectors)}")
+print(f"Columns (features): {len(tfidf_vectors[0])}")
+print(f"In Exercise 7 you will train a classifier on features like these:")
+print(f"  TrainingPipeline.train() fits and scores the model")
+print(f"  ModelRegistry keeps each trained version")
 
-print(
-    "\n✓ Exercise 2 complete — BoW, TF-IDF, BM25 from scratch + TrainingPipeline classification"
-)
+print("\n✓ Exercise 2 complete — BoW, TF-IDF and BM25 from scratch")

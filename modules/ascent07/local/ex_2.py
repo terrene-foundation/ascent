@@ -13,7 +13,7 @@
 #   2. Build 2-layer network with sigmoid
 #   3. Train on XOR via gradient descent
 #   4. Visualize decision boundary with ModelVisualizer
-#   5. Extend to multi-class on synthetic spirals data
+#   5. Look at a harder dataset with the same problem: two spirals
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -31,7 +31,9 @@ from shared.kailash_helpers import setup_environment
 
 setup_environment()
 
-random.seed(42)
+# The starting weights are random. Some starts get stuck before XOR is solved: of
+# the seeds 0 to 19, only 10 reach the right answers. Seed 1 is one of them.
+random.seed(1)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -145,6 +147,9 @@ for x, y in zip(xor_inputs, xor_targets):
     _, y_hat = forward_pass(x)
     print(f"  {x} -> {y_hat:.4f} (target: {y})")
 
+# Try it: change the seed at the top to 0 and run the file again. The loss stops near
+# 0.42 and XOR is not solved. More epochs do not help; new starting weights do.
+
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 4: Visualize decision boundary with ModelVisualizer
@@ -159,13 +164,12 @@ for gx in range(0, 101, 5):
 boundary_df = pl.DataFrame(grid_points)
 viz = ModelVisualizer()
 
-xor_df = pl.DataFrame(
-    {
-        "x1": [x[0] for x in xor_inputs],
-        "x2": [x[1] for x in xor_inputs],
-        "label": xor_targets,
-    }
-)
+# TODO: Draw the grid with viz.scatter(boundary_df, x=..., y=..., color=...), with
+# the colour showing "prediction".
+fig = ____
+fig.update_layout(title="XOR: the network's output across the input square")
+fig.write_html("ex2_xor_boundary.html")
+print("\nSaved: ex2_xor_boundary.html (open it in a browser)")
 
 print(f"\nGrid points: {boundary_df.height}")
 for x, y in zip(xor_inputs, xor_targets):
@@ -174,7 +178,7 @@ for x, y in zip(xor_inputs, xor_targets):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Extend to multi-class on synthetic spirals data
+# TASK 5: Look at a harder dataset: two spirals
 # ══════════════════════════════════════════════════════════════════════
 
 loader = ASCENTDataLoader()
@@ -191,4 +195,4 @@ print(
 class_counts = ____
 print(class_counts)
 
-print("\n✓ Exercise 2 complete — hidden layers solve XOR and non-linear classification")
+print("\n✓ Exercise 2 complete — a hidden layer solves XOR")
