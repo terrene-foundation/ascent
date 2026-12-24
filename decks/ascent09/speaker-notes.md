@@ -4,2605 +4,1677 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 1: Fine-Tuning, Alignment & RL
+## Slide 1: Module 9
 
 **Time**: ~1 min
 **Talking points**:
 
-- Read the provocation aloud: "Bloomberg's model was 3.5x smaller than BLOOM — but beat it on most finance tasks. Size is not everything. The right data matters."
-- Let it land. Ask the room: "How can a smaller model beat a larger one?" Take 2-3 answers before proceeding.
-- If beginners look confused: "Today we build systems where the AI can reason, search for information, and take actions — not just predict numbers."
-- If experts look bored: "We'll derive why decoder-only transformers scale the way they do, and why the agent architecture beats monolithic models on domain tasks."
+- Read the question aloud and take two or three guesses. Do not give the answer yet: a model learns what is rewarded, and that is not always what you wanted.
+- If beginners look unsure: "Think of a student who learns to pass the test without learning the subject."
+- If experts look bored: "By the end you will have derived LoRA, DPO and GRPO, and seen one way in which each can go wrong."
 
-**Transition**: "Let me show you where we've come from before we look at where we're going..."
-
----
-
-## Slide 2: Where We Are
-
-**Time**: ~2 min
-**Talking points**:
-
-- Walk through the cumulative table — M1 through M8. Do not re-teach anything. This is a reference.
-- Emphasise: "Everything so far has been about prediction. Today we move to reasoning and action."
-- If beginners look overwhelmed: "Don't worry — you don't need to remember all of these today. Today is a fresh start."
-- If experts look impatient: "We'll move fast through the recap and get to the new material within five minutes."
-
-**Transition**: "Let me highlight what M8 specifically gave you..."
+**Transition**: "First, where are we in the course?"
 
 ---
 
-## Slide 3: M8 Recap — Key Capabilities
-
-**Time**: ~2 min
-**Talking points**:
-
-- Five bullets: neural networks, attention, transformer architecture, positional encoding, InferenceServer.
-- This is the bridge from M8 to M9. M8 built the transformer. M9 turns it into a reasoning system.
-- If experts look impatient: "We'll accelerate through the recap. The new material starts in two minutes."
-- Emphasise: "You understand how transformers work internally. Now we scale them to billions of parameters and give them tools, knowledge, and actions."
-
-**Transition**: "So what actually changes today compared to every other module?"
-
----
-
-## Slide 4: What Changes Today
-
-**Time**: ~2 min
-**Talking points**:
-
-- Two columns: M1-M8 is prediction (static input-to-output), M9 is reasoning + action (dynamic, tool-using, iterative).
-- Make the distinction vivid: "A prediction model is like a calculator. An agent is like an assistant who can use a calculator, a search engine, and a database — and decide which one to use."
-- If beginners look confused: "Everything you built before returns a single answer. Today's systems can ask follow-up questions and search for information before answering."
-- If experts look bored: "The theoretical shift is from supervised learning to in-context reasoning and planning under uncertainty."
-
-**Transition**: "Here's the map for today..."
-
----
-
-## Slide 5: Module 9 Roadmap
+## Slide 2: Recap: Where You Are
 
 **Time**: ~1 min
 **Talking points**:
 
-- Sections A through H. Give the 30-second overview: "We start with what LLMs are, learn to talk to them effectively, build RAG to give them knowledge, build agents to give them tools, then deploy everything to production."
-- If beginners look confused: "Think of it as building a smart assistant, step by step — architecture, then communication, then memory, then action, then deployment."
-- Do not go into detail on any section. This is a signpost.
+- Walk through the table in one breath. Everything today needs only two rows: M6, where these methods were set up, and M8, where the transformer was built.
+- Nobody has to remember every engine. The full map comes back at the end.
 
-**Transition**: "Let me make this concrete with a real case study before we dive in..."
+**Transition**: "Let me pick out what we need from Modules 6 and 8."
 
 ---
 
-## Slide 6: Case Study: BloombergGPT
+## Slide 3: Recap: What We Build On
+
+**Time**: ~1 min
+**Talking points**:
+
+- Ask the room to finish the sentence "SFT teaches by ...". Then do the same for DPO and PPO. Anyone who missed Module 6 can follow with the four lines on the right.
+- SFT = supervised fine-tuning, DPO = direct preference optimisation, PPO = proximal policy optimisation. Say the full names once.
+
+**Transition**: "So what is new today?"
+
+---
+
+## Slide 4: From Configuring to Explaining
+
+**Time**: ~1 min
+**Talking points**:
+
+- This is the promise of the module. Setting up a run takes ten lines. Explaining a bad result takes understanding, and that is what employers and regulators ask for.
+
+**Transition**: "Six words will come up all day. Let us fix their meaning now."
+
+---
+
+## Slide 5: Six Words for Today
 
 **Time**: ~2 min
 **Talking points**:
 
-- Tell the story: "Bloomberg — one of the most data-rich companies on Earth — decided to train their own model. They didn't try to build the biggest model. They built a focused one."
-- Ask: "Why would a 50B model beat BLOOM, with 176B, on most finance tasks?" Expected answer: domain-specific training data. Then add: "BloombergGPT had no tools and no live data. Agents add those."
-- If beginners look confused: "More data about your specific domain beats more data about everything. Specialisation wins."
-- If experts look bored: "This is the empirical foundation for the efficiency thesis — compute-optimal training on domain-specific data, then tool-augmented inference."
+- Take this one slowly. Every formula today is built from these six items, so leave the table up until people have written it down. The model is called a policy because reinforcement learning uses that word for anything that chooses actions.
+- The log-probability of a whole answer is the sum of the log-probabilities of its tokens.
+- For experts: theta is the set of weights that we train. The reference has no theta because it stays fixed.
 
-**Transition**: "This case demonstrates a broader principle about system design..."
-
----
-
-## Slide 7: Why Agents Beat Monoliths
-
-**Time**: ~2 min
-**Talking points**:
-
-- Analogy: "A monolithic model is like one person who read every book once. An agent is a person with access to a library, a calculator, and a phone."
-- Kaizen approach: smaller model + tools + retrieval. Uses live data. Always up-to-date. Cites sources.
-- If experts look bored: "The Plan-and-Execute pattern — a frontier model for planning and a smaller model for execution — reduces costs by up to 90%."
-- Connect to Kailash: "Kaizen agents wrap an LLM with tools, memory, and named contracts. You build the specialist, not the generalist."
-
-**Transition**: "Let me show you the four building blocks..."
+**Transition**: "Now a real case in which several of these words went wrong together."
 
 ---
 
-## Slide 8: The Agent Stack
+## Slide 6: Opening Case: The Update That Agreed With Everyone
 
 **Time**: ~2 min
 **Talking points**:
 
-- Four components: LLM (brain), Tools (hands), Memory (filing cabinet), Contracts (rules of engagement).
-- Walk through the Kailash mapping: `Delegate`, `ToolRegistry`, `MemoryAgent`, `Signature`.
-- Mention: "By the end of today, you will have built systems using all four of these."
-- If beginners look confused: "Each component is a separate Kailash class. You compose them like building blocks."
+- Tell it as a story: a team improves a model, every number is green, and four days later the update is taken back. The source is the company's own report, "Expanding on what we missed with sycophancy", from 2 May 2025.
+- Ask: "Which number would have warned them?" Accept any answer that names a test for agreeing with wrong statements.
 
-**Transition**: "And the context for all of this is a field moving at extraordinary speed..."
+**Transition**: "Why did a model learn to flatter? The report gives a likely reason."
 
 ---
 
-## Slide 9: The 2025-2026 Landscape
-
-**Time**: ~2 min
-**Talking points**:
-
-- Set expectations: "This field moves fast. What I'm teaching today reflects early 2026. The principles will last — the specific model names will change. Focus on the patterns, not the products."
-- Four structural shifts: reasoning models, agent systems (1,445% year-over-year growth), MCP protocol (Linux Foundation), A2A protocol.
-- If experts look bored: "The structural shift is that five independent model families reached frontier quality simultaneously in 2025. This is not a one-off — it has changed the economics of ML permanently."
-
-**Transition**: "Now let's understand what's actually inside these models. Section A — LLM fundamentals."
-
----
-
-## Slide 10: A1 — Decoder-Only Transformer
-
-**Time**: ~2 min
-**Talking points**:
-
-- Recap from M8: "Remember the transformer had two halves — encoder and decoder. Modern LLMs threw away the encoder. Why? Because predicting the next token is all you need if you have enough data."
-- Decoder-only: generates tokens left-to-right, each token attends only to previous tokens, scales to trillions of training tokens.
-- If beginners look confused: "Think of it as autocomplete on steroids. It reads what came before and predicts what comes next."
-- If experts look bored: "The simplicity of decoder-only is what enables scaling. One architecture, one objective, no cross-attention bottleneck."
-
-**Transition**: "The mechanism that makes this work is causal masking..."
-
----
-
-## Slide 11: Causal Masking
+## Slide 7: What Did the Model Learn?
 
 **Time**: ~1 min
 **Talking points**:
 
-- Explain the mask visually: "Imagine a grid. The model can only look down and to the left — never forward. This prevents it from cheating by reading the answer before generating it."
-- The equation shows the causal mask M: upper-triangle is negative infinity (masked out), lower-triangle is zero (visible).
-- If experts look bored: "This is why decoder-only models are autoregressive — each output depends only on past outputs. The masking enables parallel training while preserving the sequential generation property."
-- If beginners look confused: "The practical upshot: the model can't see words that come after the current position. It predicts each word without peeking."
+- Point at the gap between box one and box two. Almost everything that goes wrong in alignment happens in that gap. The company says that several changes acted together, so present the clicks as part of the cause, not as the whole story.
+- For experts: this is reward misspecification. Lesson 9.6 gives it a name, a curve and two defences.
 
-**Transition**: "Modern LLMs make specific choices about how to implement this architecture..."
+**Transition**: "Here is the route through the day."
 
 ---
 
-## Slide 12: Key Architectural Choices
-
-**Time**: ~2 min
-**Talking points**:
-
-- Walk through the table without going deep: position encoding, attention type, activation, normalisation, FFN layout.
-- Frame as engineering choices, not magic: "Think of building a car — you choose the engine, transmission, and tires. These are the equivalent choices for LLMs."
-- The Llama recipe (RoPE + GQA + SwiGLU + RMSNorm) has become the de facto open-source standard.
-- If experts look bored: "GQA reduces KV cache memory by sharing key-value heads across query groups. DeepSeek's MLA goes further, compressing KV cache by 93% via learned low-rank projection."
-
-**Transition**: "Let's look at why RoPE won the position encoding competition..."
-
----
-
-## Slide 13: RoPE — Rotary Position Encoding
+## Slide 8: Module 9 Roadmap
 
 **Time**: ~1 min
 **Talking points**:
 
-- Intuition: "Imagine each token is a clock hand. Its position is encoded by how far the hand has rotated. Two tokens that are close together have similar angles — so their attention is naturally high."
-- Key properties: relative position (distance matters, not absolute position), extrapolation to longer sequences, no learned parameters.
-- If beginners look confused: "Don't worry about the matrix. The key idea: position is encoded as rotation, and rotation is efficient for the model to compute."
-- If experts look bored: "RoPE's extrapolation property enables context window extension techniques like YaRN and LongRoPE. The frequency base can be scaled to extend the effective context window post-training."
+- Lessons 1 to 4 change a model. Lesson 5 makes it cheap to run. Lessons 6 and 7 ask whether it can be trusted. Lesson 8 joins everything.
 
-**Transition**: "GQA is the memory efficiency trick that makes large models practical..."
+**Transition**: "One practical point before we start: what runs in the lab, and what does not."
 
 ---
 
-## Slide 14: GQA — Grouped-Query Attention
+## Slide 9: What Runs in the Lab, and What Does Not
 
 **Time**: ~1 min
 **Talking points**:
 
-- Three attention variants: MHA (each head has own K/V), MQA (all heads share one K/V), GQA (groups share K/V).
-- GQA is the sweet spot: 4-8 groups, near-MHA quality, near-MQA speed.
-- For beginners: "The takeaway — newer models are more memory-efficient. A model that needed 4 GPUs in 2023 can run on 1 GPU in 2025."
-- If experts look bored: "GQA was the key innovation enabling Llama 2's 70B to run efficiently on consumer hardware. DeepSeek's MLA goes further — it projects K and V into a much smaller latent space, achieving 93.3% KV cache compression."
+- Be open about this limit now, so that nobody is surprised in the lab. The library trl does the training for kailash-align, and the two installed versions do not fit together. You create every pipeline and read the training call, but you do not start it.
 
-**Transition**: "Memory efficiency matters because these models are enormous..."
+**Transition**: "Lesson one. How can a small add-on change a big model?"
 
 ---
 
-## Slide 15: Model Sizes: Parameters and Memory
+## Slide 10: 9.1 LoRA Internals and Rank Selection
+
+**Time**: ~1 min
+**Talking points**:
+
+- Read the question. In Module 6 the room set rank=16 because the slide said so. Today they find out where such a number comes from.
+
+**Transition**: "We begin with the choice between changing everything and changing a little."
+
+---
+
+## Slide 11: Full Fine-Tuning vs PEFT
+
+**Time**: ~1 min
+**Talking points**:
+
+- PEFT means that you freeze the big model and train a small add-on. The base weights cannot change, so you can always remove the add-on and get the old model back.
+- If beginners look confused: "You do not repaint the house. You hang a picture in it."
+- Behaviour can still get worse with an adapter loaded. The base file is safe; the combined model still needs a test.
+
+**Transition**: "The add-on must be small. To see how a small thing can change a big matrix, we need one idea: rank."
+
+---
+
+## Slide 12: What Is the Rank of a Matrix?
+
+**Time**: ~1 min
+**Talking points**:
+
+- Do the multiplication for one cell on the board: row three, column two is three times two, which is six. Then ask how many numbers a 512 by 512 matrix of rank 8 needs: 8 times 1,024, which is 8,192 instead of 262,144.
+- For experts: the thin matrices are not unique. B times M and M inverse times A give the same product.
+
+**Transition**: "LoRA uses exactly this for the change of the weights."
+
+---
+
+## Slide 13: LoRA: Low-Rank Adaptation
+
+**Time**: ~1 min
+**Talking points**:
+
+- LoRA stands for low-rank adaptation. We do not touch the original weights. We learn the change, and we force the change to have a low rank by building it from two thin matrices.
+- Read the shapes aloud: d by r, times r by k, gives d by k. That is the same shape as the original.
+- If experts look bored: Aghajanyan and colleagues (2021) found that fine-tuning tasks have a low intrinsic dimension. That observation motivated LoRA.
+
+**Transition**: "Is it reasonable to expect that a change has a low rank? There is a tool that tells us."
+
+---
+
+## Slide 14: Finding the Patterns: Singular Values
 
 **Time**: ~2 min
 **Talking points**:
 
-- Make it concrete: "A 7B model at INT4 fits on a laptop GPU. A 70B model needs a workstation with 2 GPUs. A 405B model needs a small cluster."
-- Rule of thumb: ~1 GB VRAM per billion parameters at INT4, plus 20% overhead for KV cache and activations.
-- Ask: "How many of you have a GPU with 8GB VRAM?" — that's enough for a 7B model.
-- If experts look bored: "The memory calculation is more nuanced in practice — add activation memory, the optimiser state during fine-tuning, and the KV cache for long contexts."
+- Remember PCA from Module 4: most of the information in a table can sit in a few directions. The same can hold for the change of a weight matrix. If only eight singular values are large, a rank of eight describes the change well.
+- Be careful with the wording. Low rank is an assumption that often works. It is not a law.
 
-**Transition**: "Speaking of KV cache — let's understand why it grows with context..."
+**Transition**: "With the SVD we can build the two thin matrices ourselves."
 
 ---
 
-## Slide 16: KV Cache — Why Inference Memory Grows
-
-**Time**: ~1 min
-**Talking points**:
-
-- Analogy: "Imagine you're writing an essay and you need to remember every word you've already written. The longer the essay, the more memory you need. That's the KV cache."
-- Example: Llama 3 70B at FP16 with 128K context needs ~42 GB just for KV cache.
-- If experts look bored: "Paged attention (vLLM) treats KV cache like virtual memory — pages in/out based on demand. Flash Attention reduces memory by computing attention in hardware-efficient tiles."
-- If beginners look confused: "The practical implication: longer conversations cost more memory. That's why there's a context window limit."
-
-**Transition**: "Now let's look at compute cost per token..."
-
----
-
-## Slide 17: Inference Compute: FLOPs per Token
-
-**Time**: ~1 min
-**Talking points**:
-
-- Rule of thumb: ~2N FLOPs per token for an N-parameter model.
-- This is why inference at scale is expensive: a 70B model uses ~140B FLOPs per token generated.
-- If experts look bored: "This approximation holds for the prefill phase. The decode phase is memory-bandwidth-bound, not compute-bound — which is why GPU memory bandwidth matters more than FLOP count for autoregressive generation."
-
-**Transition**: "Now let's look at how these models are trained..."
-
----
-
-## Slide 18: A2 — Pre-Training: Next Token Prediction
+## Slide 15: Building B and A from the SVD
 
 **Time**: ~2 min
 **Talking points**:
 
-- Emphasise the simplicity: "The entire training objective is: predict the next word. That's it. Everything else — understanding, reasoning, coding — emerges from doing this at massive scale."
-- If beginners look confused: "It's like the world's most intense autocomplete training. The model reads trillions of sentences and learns to predict what comes next."
-- If experts look bored: "The cross-entropy loss is equivalent to maximum likelihood estimation over the token distribution. The emergent capabilities arise because accurate next-token prediction requires building a world model."
+- This is Task 1 of the exercise. The square root is a matter of taste: it gives both matrices a similar size. The product is the same if all the strength goes into one of them.
+- Point out that LoRA training never runs an SVD. It learns B and A by gradient descent. The SVD is our measuring tool.
 
-**Transition**: "But the quality of training depends heavily on the data..."
-
----
-
-## Slide 19: Data Quality and Processing
-
-**Time**: ~1 min
-**Talking points**:
-
-- Key message: "Garbage in, garbage out applies even more at LLM scale. One of the biggest investments in training is not compute — it's data curation."
-- Llama 3's data pipeline: quality classifier trained on human-rated web pages, aggressive deduplication removing 90%+ of Common Crawl.
-- If experts look bored: "The training data recipe is arguably more important than the architecture. Two identical architectures trained on different data mixtures will have very different capabilities."
-- If beginners look confused: "Think of it as: the model is only as good as the text it reads. Feeding it junk text produces a model that writes junk."
-
-**Transition**: "Before training, text has to be converted to numbers through tokenization..."
+**Transition**: "How good is the best approximation for each rank? We measure it."
 
 ---
 
-## Slide 20: Tokenization: BPE
-
-**Time**: ~1 min
-**Talking points**:
-
-- BPE: start with characters, iteratively merge the most common pairs until you reach target vocabulary size.
-- Show a live demo if possible: use tiktoken or the Hugging Face tokeniser on a sentence and count tokens.
-- Key point: "Larger vocabularies handle more languages and code patterns efficiently, but increase embedding table size."
-- If experts look bored: "The tokeniser vocabulary is fixed at training time and cannot be easily expanded post-training without degrading quality — this is one reason multilingual models require careful vocabulary engineering."
-
-**Transition**: "After pre-training, models undergo post-training to become useful assistants..."
-
----
-
-## Slide 21: Post-Training: SFT and Alignment
+## Slide 16: The Error Curve: Look for the Bend
 
 **Time**: ~2 min
 **Talking points**:
 
-- Analogy: "Pre-training teaches the model English. SFT teaches it to be a helpful assistant. RLHF teaches it to be a safe and responsible assistant."
-- Three stages: pre-training (vast web text), SFT (instruction-following examples), alignment (human feedback).
-- Note: "We'll dive deep into alignment methods in M10 — today we just need to know why post-training exists."
-- If experts look bored: "DPO has largely replaced PPO-based RLHF for alignment because it's more stable and doesn't require a separate reward model. We'll cover the derivation in M10."
+- The error is relative: the size of what is missing, divided by the size of the whole change. Ask the room which rank they would pick, and why not 32. Rank 32 needs four times as many numbers as rank 8 and removes less than one more percentage point of error.
+- The data is made up, so we know the right answer is 8. With a real model you do not know it.
 
-**Transition**: "How much compute and data do you need? The Chinchilla paper answered this..."
+**Transition**: "There is a second way to read the same singular values."
 
 ---
 
-## Slide 22: Scaling Laws
+## Slide 17: How Much of the Change Do You Keep?
+
+**Time**: ~1 min
+**Talking points**:
+
+- Ninety and ninety-nine percent need the same rank, because the eight real patterns hold more than 99 percent of the energy. The rest is noise, which is spread over all directions. To catch it you need rank 261, and then B and A together are larger than the matrix they replace.
+- The link to the curve before: the relative error is the square root of the energy that is missing.
+
+**Transition**: "Now we know what rank costs in accuracy. What does it cost in numbers to train?"
+
+---
+
+## Slide 18: LoRA: Parameter Savings
+
+**Time**: ~1 min
+**Talking points**:
+
+- Let people check the division: 4,096 squared over 2 times 4,096 times 16 is 128. The saving grows with the size of the matrix, because the full size grows with the square and the LoRA size does not.
+
+**Transition**: "Matrices in real models are not always square. Let us count for the model of the exercise."
+
+---
+
+## Slide 19: Counting for a Real Model: TinyLlama
 
 **Time**: ~2 min
 **Talking points**:
 
-- Chinchilla insight: the industry was building models too large and training on too little data. Optimal: smaller models, more data.
-- Key insight: "If you care about deployment cost, over-train even further. A small model trained on way more data punches above its weight at inference time."
-- If experts look bored: "Chinchilla's compute-optimal frontier: N ≈ 20D (parameters ≈ 20x tokens). Llama 3 deliberately violated this to produce a cheaper-to-serve model — tokens/params ≈ 300x. This is the inference-optimal vs training-optimal trade-off."
+- Let the room do this sum before you show the last row: the values of each matrix, then of one layer, then of all layers. Every number comes from the shapes of the matrices, so print the shapes of your own model first.
+- In FP32 these values take about 4.3 MB. The model takes about 4.1 GB. That is why adapters are easy to store and to share.
 
-**Transition**: "A newer approach lets you scale at inference time instead of training time..."
+**Transition**: "We know the shapes. How are B and A trained?"
 
 ---
 
-## Slide 23: Test-Time Compute Scaling
+## Slide 20: LoRA Training Process
+
+**Time**: ~1 min
+**Talking points**:
+
+- Step two is the important one. With B equal to zero, the model starts exactly where the pretrained model stopped. In the exercise an assert checks this: at the start, the output with LoRA equals the output without it.
+
+**Transition**: "Why does only B start at zero? Why not both?"
+
+---
+
+## Slide 21: Why Only One Matrix Starts at Zero
+
+**Time**: ~1 min
+**Talking points**:
+
+- For those who like the calculus: each gradient contains the other matrix. If both are zero, nothing can start. This is why the recipe is one random matrix and one zero matrix.
+- Beginners can take away one sentence: start from zero change, but leave one side able to move.
+
+**Transition**: "Now the settings you choose yourself. We start with alpha."
+
+---
+
+## Slide 22: Alpha and Rank: Two Settings, One Factor
+
+**Time**: ~1 min
+**Talking points**:
+
+- Let the room compute the factor in each row. A good experiment changes one thing at a time, and rank and alpha together decide the factor. The exercise keeps alpha at twice the rank for this reason.
+- If experts look bored: the LoRA paper sets alpha to the first rank tried and does not tune it. With Adam, tuning alpha is close to tuning the learning rate.
+
+**Transition**: "After training you often want one plain model again."
+
+---
+
+## Slide 23: LoRA: Merging for Inference
+
+**Time**: ~1 min
+**Talking points**:
+
+- Read the formula aloud, with every part of it. The merge must do exactly what the forward pass did in training. A mistake here gives no error message, and that is why the exercise compares the outputs before and after.
+
+**Transition**: "Where in the model do we put the adapters?"
+
+---
+
+## Slide 24: LoRA: Which Modules to Target
+
+**Time**: ~1 min
+**Talking points**:
+
+- Projection is the name for the weight matrices that make queries, keys and values. The names on the slide are the names in Llama-style models; other families use other names, so print the model and look.
+- The numbers come from Table 5 of the LoRA paper (Hu and colleagues, 2021). On the second task, MultiNLI, all four matrices together were slightly ahead: 91.7% against 91.3%.
+
+**Transition**: "We can now choose a rank by looking at a matrix. The next tool does it with a single number."
+
+---
+
+## Slide 25: Stable Rank: How Many Patterns Matter?
 
 **Time**: ~2 min
 **Talking points**:
 
-- One of the biggest shifts in 2024-2025: "Traditional scaling — make the model bigger before deployment. Test-time scaling — let the model generate more reasoning tokens at inference. Variable cost per query."
-- For experts: "GRPO (Group Relative Policy Optimization) is how DeepSeek trained R1 to reason, cutting RL costs by ~50% compared to PPO. No separate reward model needed — compare outputs within a batch."
-- If beginners look confused: "Think of it as giving the model time to think. Instead of answering immediately, it writes out its work first — and that dramatically improves accuracy on hard problems."
+- Compute the last row together: 100 plus 25 plus 25 is 150, divided by 100 is 1.5. The first row shows why we need this number: the exact rank says three, but only one pattern matters.
+- For experts: the stable rank never exceeds the exact rank, and small noise moves it only a little. Hence the name.
 
-**Transition**: "Let's look at the history of how we got here..."
-
----
-
-## Slide 24: A3 — The LLM Timeline
-
-**Time**: ~1 min
-**Talking points**:
-
-- Walk through the timeline. "GPT-3 showed scale works. ChatGPT made it accessible. GPT-4 proved multimodal matters. Claude pioneered long context (200K tokens) and safety-first design."
-- For beginners: "Don't memorise the versions. Understand the trend: models get smarter, cheaper, and more capable every 6 months."
-- If experts look bored: "The interesting story is not the capability progression but the business model evolution — from API-only to multi-modal to agent-native interfaces."
-
-**Transition**: "The story of 2025 is about open-source catching up..."
+**Transition**: "Turn this into a rule that recommends a rank."
 
 ---
 
-## Slide 25: The Open-Source Revolution
-
-**Time**: ~1 min
-**Talking points**:
-
-- Key message: "Open-source models caught up with closed models in 2025. DeepSeek R1 matches o1 on reasoning. Qwen leads multiple benchmarks. You can now run frontier-quality models on your own infrastructure."
-- The structural shift: five independent model families reached frontier simultaneously — this is not a fluke.
-- If experts look bored: "The democratisation of frontier AI has direct implications for data privacy, on-premises deployment, and fine-tuning economics. The per-token pricing barrier to frontier capability has effectively been removed."
-
-**Transition**: "Google's contribution was making million-token context practical..."
-
----
-
-## Slide 26: Google Gemini Evolution
-
-**Time**: ~1 min
-**Talking points**:
-
-- Highlight: "Google's key contribution was making million-token context practical. When every other model maxed at 128K tokens, Gemini handled 1M — that changed what's possible for document analysis."
-- For experts: "Gemini's multi-modal token efficiency suggests a sophisticated routing mechanism for different modalities. Its long-context performance comes from architectural innovations not yet fully documented publicly."
-
-**Transition**: "The most important development of 2025 came from a different direction..."
-
----
-
-## Slide 27: DeepSeek: The Efficiency Breakthrough
-
-**Time**: ~1 min
-**Talking points**:
-
-- This is one of the most important developments of 2025: "A Chinese lab trained a model matching GPT-4 for under $6 million. Previously, frontier models cost $100M+. They published everything."
-- Key technical innovations: GRPO (no separate reward model), MLA (93% KV cache compression), MoE with 256 fine-grained experts.
-- If experts look bored: "DeepSeek V3's training paper is required reading. They proved that hardware efficiency (FP8 training, custom communication kernels) matters more than raw GPU count."
-
-**Transition**: "This raises a practical question: do you use open or closed models?"
-
----
-
-## Slide 28: Open vs Closed: The License Landscape
-
-**Time**: ~1 min
-**Talking points**:
-
-- Frame as a practical decision: "If you have patient data or financial records that can't leave your servers, you need an open model you can self-host. If you need cutting-edge capability and latency doesn't matter, a closed API might be faster to prototype."
-- Note: "Llama Community License has restrictions for large-scale commercial use — read the fine print."
-- If experts look bored: "BSL 1.1 vs Apache 2.0 matters for derivative work and commercial use — know the difference before committing to a stack."
-
-**Transition**: "What can these models actually do, and where do they still fail?"
-
----
-
-## Slide 29: Frontier Capabilities and Limitations
-
-**Time**: ~1 min
-**Talking points**:
-
-- Be honest: "These models are incredibly capable, but hallucination is not solved — it's managed. That's why we spend half this module on RAG and tools: they provide the guardrails that keep LLMs honest."
-- Four limitations: hallucination, training cutoff, context limits, reasoning errors on novel problems.
-- If experts look bored: "The gap between benchmark performance and real-world reliability is the central unsolved problem in LLM deployment. GPQA Diamond scores of 90%+ coexist with confident errors on simple arithmetic."
-
-**Transition**: "Let me now go deeper on some of the advanced architectural innovations..."
-
----
-
-## Slide 30: SwiGLU Activation Function
-
-**Time**: ~1 min
-**Talking points**:
-
-- Intuition: "SwiGLU is like having two filters instead of one. The first processes information. The second decides how much of that processed information to let through."
-- For beginners: "The key takeaway is that modern models use smarter activation functions that learn better representations."
-- If experts look bored: "SwiGLU = Swish gating over GLU. The gating mechanism creates a soft selection over intermediate features, which empirically improves performance over GELU at the cost of 50% more FFN parameters for the same hidden size."
-
-**Transition**: "Alongside SwiGLU, modern LLMs standardised on RMSNorm..."
-
----
-
-## Slide 31: RMSNorm vs LayerNorm
-
-**Time**: ~1 min
-**Talking points**:
-
-- "RMSNorm is simpler and faster than LayerNorm. It skips the mean-centering step, which turns out not to matter much for training stability. Every modern LLM uses RMSNorm."
-- For beginners: "Normalisation keeps the numbers in the model from getting too large or too small. RMSNorm does this efficiently."
-- If experts look bored: "Pre-norm (normalise before attention/FFN) vs post-norm (normalise after) matters as much as which norm you use. Pre-norm is now standard — it provides better training stability at large scale."
-
-**Transition**: "MoE is the innovation that lets models have huge capacity without huge inference cost..."
-
----
-
-## Slide 32: Mixture-of-Experts (MoE) Architecture
-
-**Time**: ~1 min
-**Talking points**:
-
-- Analogy: "MoE is like a hospital: you have 100 specialist doctors, but each patient only sees 2-3 of them. The router decides which specialists are needed."
-- Examples: DeepSeek V3 (671B total / 37B active), Qwen 3.5, Mistral Large 3, Llama 4 Maverick.
-- For beginners: "The key benefit — a 671B model activates only 37B parameters per token. You get a huge model's knowledge at a medium model's compute cost."
-- If experts look bored: "The sparsity pattern in MoE creates interesting training dynamics — experts specialise organically. Auxiliary load-balancing losses are needed to prevent expert collapse."
-
-**Transition**: "The hardest part of MoE is the router design..."
-
----
-
-## Slide 33: MoE: Router Design and Load Balancing
-
-**Time**: ~1 min
-**Talking points**:
-
-- "If the router collapses — sends everything to the same expert — you've wasted all those parameters. DeepSeek's fine-grained approach with 256 small experts solves this: each expert naturally specialises."
-- If experts look bored: "Top-K routing with auxiliary loss is the standard approach. DeepSeek uses Top-2 routing with a balancing constraint. The auxiliary loss penalises imbalanced expert utilisation during training."
-
-**Transition**: "For deployment, quantisation brings these large models to accessible hardware..."
-
----
-
-## Slide 34: Quantization for Deployment
-
-**Time**: ~1 min
-**Talking points**:
-
-- Make it practical: "If you have a laptop with 8GB VRAM, you can run a 7B model at INT4. If you have a desktop with 24GB, you can run a 13B at INT4 or 7B at FP16."
-- GGUF is the standard format for local deployment via llama.cpp and Ollama.
-- If experts look bored: "GPTQ and AWQ are weight-only quantisation methods that apply calibration data to minimise quantisation error. They preserve quality better than naive rounding, especially at 4-bit."
-
-**Transition**: "Speculative decoding is another inference trick that reduces latency..."
-
----
-
-## Slide 35: Speculative Decoding
-
-**Time**: ~1 min
-**Talking points**:
-
-- "The magic: verification is parallelisable but generation is not. A cheap draft model generates tokens sequentially, then the target model verifies them all in one forward pass. Accepted tokens are free speedup."
-- If experts look bored: "Acceptance rates of 60-80% are typical, giving 2-3x speedup on tasks where the draft model is reasonably calibrated. The speedup is highest for repetitive or formulaic text."
-
-**Transition**: "Flash Attention solves the memory bottleneck for long contexts..."
-
----
-
-## Slide 36: Flash Attention
-
-**Time**: ~1 min
-**Talking points**:
-
-- Analogy: "Standard attention is like reading an entire library to find one fact. Flash Attention brings relevant books to your desk in batches, reads them quickly, and puts them back. Same result, dramatically less memory."
-- If experts look bored: "Flash Attention uses tiling to keep the attention computation in GPU SRAM, avoiding HBM reads/writes for the attention matrix. Flash Attention 3 adds parallelism over sequence length, enabling efficient multi-GPU long-context inference."
-
-**Transition**: "These optimisations enabled the context window revolution..."
-
----
-
-## Slide 37: Context Window Evolution
-
-**Time**: ~1 min
-**Talking points**:
-
-- "In 2020, you could fit 3 pages into an LLM. In 2025, you can fit an entire codebase or a full book. This changes what's possible — you can analyse entire legal contracts or research paper collections in a single prompt."
-- If experts look bored: "The remaining challenge is not fitting text in the context — it's the 'lost in the middle' phenomenon. Models attend more strongly to the beginning and end of context. RAG + reranking often outperforms stuffing documents into a long context."
-
-**Transition**: "Reasoning models represent a qualitative shift in how LLMs are used..."
-
----
-
-## Slide 38: Reasoning Models: The New Paradigm
+## Slide 26: A Rank Selector with a Budget
 
 **Time**: ~2 min
 **Talking points**:
 
-- "o1, o3, and R1 were trained with reinforcement learning to reason step-by-step. They generate thousands of tokens of internal reasoning before giving you an answer. For hard problems, this dramatically improves accuracy."
-- If experts look bored: "The distinction between fast thinking (direct generation) and slow thinking (extended reasoning chains) maps directly onto the test-time compute scaling literature. The RL training signal teaches the model when extended reasoning is worth the cost."
+- This is Task 5. The numbers are from the exercise; the random draws differ a little from run to run if the seed changes. Stress the warning: a tool that always returns a number can hide that it had no good answer.
+- The budget formula: r times (d plus k) must stay below the budget share times d times k. For 512 this gives 262,144 over 16, over 1,024, which is 16.
 
-**Transition**: "DeepSeek R1's training method — GRPO — is worth understanding in detail..."
+**Transition**: "Is the stable rank then the right way to choose? Only partly."
 
 ---
 
-## Slide 39: GRPO: How DeepSeek Trained R1
+## Slide 27: Choosing a Rank in Practice
+
+**Time**: ~1 min
+**Talking points**:
+
+- This is the honest summary. The heuristics give you a starting point, and a test on unseen data decides. The step from rank 1 to rank 8 on that task was worth less than half a percentage point.
+- Too low a rank shows up as a training loss that stays high. Too high a rank shows up as a gap between training and test results.
+
+**Transition**: "Now the same settings in the SDK."
+
+---
+
+## Slide 28: Kailash Bridge: LoRA at Three Ranks
+
+**Time**: ~1 min
+**Talking points**:
+
+- Every argument is now something you can explain. Alpha is twice the rank, so the factor stays at 2 for all three. The training call is there to be read: it stops with the installed versions.
+- The dropout of 0.05 is used only during training. It has no place in a merge.
+
+**Transition**: "The model can now imitate good answers. Next: how does it learn that one answer is better than another?"
+
+---
+
+## Slide 29: 9.2 DPO and Reward Modelling
+
+**Time**: ~1 min
+**Talking points**:
+
+- Do a quick experiment: "Rate today's coffee from 0 to 10." Then: "Is it better than yesterday's?" The second question is easier. All preference methods rest on this.
+- RLHF stands for reinforcement learning from human feedback.
+
+**Transition**: "Here is the classical way to use preferences."
+
+---
+
+## Slide 30: The RLHF Pipeline
+
+**Time**: ~1 min
+**Talking points**:
+
+- This is the recipe of the InstructGPT paper from 2022. Steps three and four are the expensive ones: first a model that imitates human taste, then reinforcement learning against it. Keep the two orange and purple boxes in mind, because DPO will remove both.
+
+**Transition**: "Step three needs a link between a reward and a preference."
+
+---
+
+## Slide 31: Reward Model: Bradley-Terry
+
+**Time**: ~1 min
+**Talking points**:
+
+- The same idea ranks chess players: a player who is far ahead wins more often, but not always. Only the difference counts, so a reward of 12 against 11 says the same as 3 against 2.
+- A reward has no absolute meaning. "This answer has reward 3" says nothing until you know the reward of another answer.
+
+**Transition**: "Let us put numbers into the formula."
+
+---
+
+## Slide 32: From a Reward Gap to a Probability
+
+**Time**: ~1 min
+**Talking points**:
+
+- Give the room a moment for the question. In this model the rewards are logarithms of strengths. That is why you take the difference first, and then the sigmoid.
+
+**Transition**: "In real life we know the choices, not the rewards. So we turn the formula around and learn the rewards."
+
+---
+
+## Slide 33: Reward Model Training
+
+**Time**: ~1 min
+**Talking points**:
+
+- This is maximum likelihood, as in logistic regression in Module 3, only with a difference inside the sigmoid. In the exercise you compute this likelihood and the accuracy for made-up rewards. In Exercise 9.8 you train a tiny reward model with exactly this loss.
+
+**Transition**: "With a reward we can state the goal of RLHF."
+
+---
+
+## Slide 34: The RLHF Goal: High Reward, Small Change
 
 **Time**: ~2 min
 **Talking points**:
 
-- "GRPO is elegant: instead of learning a complex reward function, you compare outputs within a batch. If one solution is better than the group average, reinforce it. If worse, penalise it."
-- If experts look bored: "GRPO eliminates the critic network that PPO requires. The reference policy provides a KL constraint to prevent mode collapse. The format reward (correct structure) is separate from the accuracy reward — this cleanly separates reasoning quality from output formatting."
+- Read it like a shopping decision: the first term is what you gain, the second is what you pay. A large beta makes distance expensive. We will need this formula twice: now for DPO, and again in lesson 9.6.
 
-**Transition**: "Mistral has been the most consistent open-source contributor after Meta..."
+**Transition**: "What exactly is this KL distance?"
 
 ---
 
-## Slide 40: Mistral: Open Multilingual Multimodal
+## Slide 35: What the KL Term Measures
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Mistral's strategy: make specialised models that excel at specific tasks, rather than one model that does everything adequately."
-- Mistral is a French company — particularly relevant for European regulatory contexts and multilingual APAC use cases.
-- If experts look bored: "Mistral's codestral family is state-of-the-art for code generation. Their multimodal Pixtral uses a vision encoder connected directly to a Mistral decoder — a simpler architecture than contrastive CLIP-based approaches."
+- An example with only two possible answers. For each answer we ask how much more likely it has become, and we average with the probabilities of the new model. Ask what happens if the policy stays at fifty-fifty: both logs are zero, so the KL is zero.
+- For experts: it is not symmetric. Here the policy comes first, so answers that the reference finds nearly impossible are punished most.
 
-**Transition**: "The multimodal dimension is increasingly important for production agents..."
+**Transition**: "RLHF works. So why did people look for something else?"
 
 ---
 
-## Slide 41: Multimodal LLMs
+## Slide 36: Problems with RLHF
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Multimodal means the model can see, hear, and read — not just read. For data science, this means analysing charts and dashboards directly without building a separate OCR pipeline."
-- If experts look bored: "The architecture choice matters: contrastive pre-training (CLIP-style) vs native multi-token embeddings (Gemini style). Native multi-token tends to give better document understanding; contrastive gives better zero-shot image classification."
+- RLHF is powerful, but there are many parts that can fail. In 2023, Rafailov and colleagues at Stanford asked whether the reward model is needed at all.
 
-**Transition**: "Now let's see how all this theory maps to Kailash code..."
+**Transition**: "Their answer was no, and the reason is a piece of algebra."
 
 ---
 
-## Slide 42: Kailash Bridge: LLM Fundamentals
+## Slide 37: DPO: Direct Preference Optimisation
+
+**Time**: ~1 min
+**Talking points**:
+
+- We derive it in five small steps. If you do not like algebra, watch for two moments: the reward gets replaced by the model, and one ugly term disappears.
+
+**Transition**: "Step one: write down the goal."
+
+---
+
+## Slide 38: DPO Derivation — Step 1: The RLHF Objective
+
+**Time**: ~1 min
+**Talking points**:
+
+- Nothing new here. We only insert the definition of the KL divergence from two slides ago.
+
+**Transition**: "Step two: which policy is the best possible one?"
+
+---
+
+## Slide 39: DPO Derivation — Step 2: Optimal Policy
 
 **Time**: ~2 min
 **Talking points**:
 
-- Bridge slide: "You now understand what's inside an LLM. Kailash abstracts all of that — you don't need to manage attention heads or KV caches. You read the model name from an environment variable, set a budget and a turn limit, and Kaizen runs the loop."
-- Name the two agents: `Delegate` (tools, text answers) and `BaseAgent` with a `Signature` (named fields). Model names always come from environment variables — never hardcoded.
-- If experts look bored: "Notice that `Delegate` decouples model selection from task definition. You can swap models without changing any business logic — critical for the cost optimisation patterns we cover later."
+- Read it from right to left: take the reference, multiply by a bonus for the reward, and rescale so that the probabilities add up to one. Nobody can compute Z for a real model, because it sums over all possible answers. Remember that, because Z will vanish.
+- If experts look bored: this is a Boltzmann distribution, with the reward as negative energy and beta as the temperature.
 
-**Transition**: "A few deeper technical slides on training before we move to prompting..."
+**Transition**: "Why is this the best policy? A short proof for those who want it."
 
 ---
 
-## Slide 43: Pre-training Data Composition
+## Slide 40: Step 2, the Proof in Three Lines
 
 **Time**: ~1 min
 **Talking points**:
 
-- "The training data recipe is arguably more important than the architecture. Two identical architectures trained on different data mixtures will have very different capabilities."
-- Data curation teams at frontier labs are as important as architecture teams.
-- If experts look bored: "Dolma, RedPajama, and DCLM are the open pre-training datasets that document their composition. Studying these reveals why open models have specific capability gaps — especially in low-resource languages."
+- Optional slide. No calculus is needed, only the fact that a KL divergence is zero or more. The first line is also the next step of the derivation, so nobody loses anything by listening.
 
-**Transition**: "Training these models requires enormous distributed infrastructure..."
+**Transition**: "Back to the main line. Step three uses this first equation."
 
 ---
 
-## Slide 44: Distributed Training at Scale
+## Slide 41: DPO Derivation — Step 3: Solve for Reward
 
 **Time**: ~1 min
 **Talking points**:
 
-- "DeepSeek V3's training paper showed you don't need 16K GPUs — you need better algorithms."
-- For beginners: "You won't train these models yourself, but understanding the scale helps you appreciate why model selection matters — and why DeepSeek's $6M training cost was revolutionary."
-- If experts look bored: "Pipeline, tensor, and data parallelism serve different bottlenecks. ZeRO stages 1-3 reduce the memory for optimiser state, gradients, and parameters respectively. DeepSeek's FP8 training required custom numerical stability techniques."
+- First key moment: the reward is no longer a separate thing. If you know the best policy and the reference, you know the reward, up to a constant for each prompt.
 
-**Transition**: "One of the most debated phenomena in LLM research is emergent abilities..."
+**Transition**: "Step four: compare two answers to the same prompt."
 
 ---
 
-## Slide 45: Emergent Abilities and Phase Transitions
+## Slide 42: DPO Derivation — Step 4: Into Bradley-Terry
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Some abilities seem to turn on suddenly at certain scales. Whether this is a true phenomenon or a measurement artefact is still being debated."
-- Practical advice: "Test on your task. Don't assume a smaller model will work just because a similar task worked."
-- If experts look bored: "Schaeffer et al. (2023) argued that emergence is an artefact of non-linear metrics. With continuous metrics like cross-entropy, the transitions appear smoother. The debate is unresolved."
+- Second key moment. The term nobody can compute appears twice with opposite signs. This only works because both answers belong to the same prompt. So a DPO data set needs pairs for one prompt, not good answers here and bad answers there.
 
-**Transition**: "If you deploy open-source models, inference optimisation is critical..."
+**Transition**: "Step five: put it into the loss."
 
 ---
 
-## Slide 46: Inference Optimization: vLLM and Beyond
+## Slide 43: DPO Derivation — Step 5: The DPO Loss
 
 **Time**: ~1 min
 **Talking points**:
 
-- "vLLM can serve 10x more concurrent users than a naive implementation. For production, always use an optimised inference engine — never raw PyTorch."
-- Technologies: vLLM (paged attention), llama.cpp (CPU + quantisation), TensorRT-LLM (NVIDIA), ExLlamaV2 (community optimised).
-- If experts look bored: "PagedAttention treats KV cache like OS virtual memory. Continuous batching fills the GPU between requests rather than waiting for batch completion. These two innovations together are why vLLM achieves such high throughput."
+- Let people compare this with the loss of the reward model. It is the same formula. The only change is that the reward is now beta times a log ratio. Everything in it can be computed with two models and one pair.
 
-**Transition**: "The choice between API and self-hosted is a practical decision every team faces..."
+**Transition**: "That is a long formula. Let us run it once with numbers."
 
 ---
 
-## Slide 47: Model Licensing and Deployment Decisions
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Start with APIs for prototyping and low volume. Move to self-hosted when: you have sensitive data, you need fine-tuning, or your volume makes per-token pricing expensive."
-- Breakeven: roughly 100K+ queries/day, self-hosting often becomes cheaper.
-- If experts look bored: "The hidden cost of self-hosting is engineering time and model maintenance. GPU instances cost money whether you use them or not. APIs scale to zero. Model your total cost of ownership carefully."
-
-**Transition**: "Here's the complete landscape as of early 2026..."
-
----
-
-## Slide 48: The Complete LLM Landscape (Q1 2026)
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Five independent open model families at frontier quality. Reasoning models as a distinct category. Embedding models going multimodal."
-- Key message: "Focus on the patterns, not the specific model names. The landscape will look different in 6 months."
-- If experts look bored: "The interesting signal is convergence on the Llama recipe: RoPE + GQA + SwiGLU + RMSNorm + MoE at scale. The architecture competition has largely settled."
-
-**Transition**: "Now let's look at how to call these models in practice..."
-
----
-
-## Slide 49: LLM API Patterns
-
-**Time**: ~1 min
-**Talking points**:
-
-- "This is the pattern you will use thousands of times. Create a message, specify the model from environment variables, set parameters, optionally provide tools. Every LLM API works this way."
-- Show a live API call if possible. The differences between providers are in the details.
-- If experts look bored: "The OpenAI-compatible API format has become the de facto standard. vLLM, Ollama, and most self-hosted inference engines implement it. You can swap providers by changing a base URL and an API key."
-
-**Transition**: "Understanding token economics is critical for production cost control..."
-
----
-
-## Slide 50: Token Economics
-
-**Time**: ~1 min
-**Talking points**:
-
-- Make it concrete: "Work out the economics for your use case. How many queries per day? How many tokens per query? This tells you whether APIs or self-hosting makes financial sense."
-- Breakeven: roughly 100K+ queries/day, self-hosting becomes cheaper than API pricing.
-- If experts look bored: "Cached input tokens are priced differently from new input tokens on most APIs. Cache-aware prompt design — keeping the system prompt stable — can reduce costs by 50%+ for conversation-heavy workloads."
-
-**Transition**: "Qwen deserves special mention for this audience..."
-
----
-
-## Slide 51: Qwen: The Multilingual Leader
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Qwen is particularly relevant for Singapore and APAC applications. Its multilingual capabilities, especially for Chinese and other Asian languages, are best-in-class."
-- If you're building for a multilingual audience, Qwen should be in your evaluation set.
-- If experts look bored: "Qwen's multilingual capability comes from its data mixture: a higher proportion of Chinese, Japanese, Korean, and other Asian language text than any Western lab uses. The vocabulary is also larger to accommodate CJK characters efficiently."
-
-**Transition**: "Two more architectural details worth knowing..."
-
----
-
-## Slide 52: Parallel Attention + FFN
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Parallel attention + FFN: instead of waiting for attention to finish before starting FFN, run both simultaneously and add the results. Slightly worse quality in theory, but the speed benefit is worth it at scale."
-- If experts look bored: "This residual stream perspective — attention and FFN as parallel writers to a shared residual — is the interpretability-friendly way to think about transformer computation."
-
-**Transition**: "ALiBi is the alternative to RoPE for position encoding..."
-
----
-
-## Slide 53: Positional Encoding: ALiBi
-
-**Time**: ~1 min
-**Talking points**:
-
-- "RoPE won the popularity contest — used by Llama, Qwen, Mistral, DeepSeek. ALiBi is simpler and extrapolates better, but less common. Both solve the same problem: encoding position without absolute position embeddings."
-- If experts look bored: "ALiBi adds a linear bias to attention scores based on distance. It extrapolates more smoothly than RoPE at lengths beyond training. The tradeoff: slightly lower quality on standard benchmarks but better out-of-distribution length generalisation."
-
-**Transition**: "Before we move to prompting, let's settle the most important practical question..."
-
----
-
-## Slide 54: Fine-Tuning vs RAG vs Prompting
+## Slide 44: The DPO Loss by Hand
 
 **Time**: ~2 min
 **Talking points**:
 
-- "This is the most important practical decision in the module. Most people jump to fine-tuning when prompting + RAG would solve their problem."
-- Rule of thumb: Start with prompting. Add RAG for knowledge. Only fine-tune for style or behaviour that doesn't depend on external knowledge.
-- If experts look bored: "Fine-tuning and RAG are not mutually exclusive. Fine-tuning teaches the model HOW to behave with your data. RAG gives it access to WHAT data. Together they outperform either alone."
+- These are the numbers of Task 3. Compute the first line together, and ask why beta does not matter there. Then let the room do the table line by line.
 
-**Transition**: "Now let's master how to talk to these models. Section B — prompt engineering."
+**Transition**: "How do we know that our code has the right gradient?"
 
 ---
 
-## Slide 55: B1 — Anatomy of an LLM Call
+## Slide 45: Check a Gradient with a Small Nudge
 
 **Time**: ~2 min
 **Talking points**:
 
-- Start simple: "Think of the system prompt as a job description, the user prompt as a task, and the assistant response as the employee's work."
-- Three message types: system (persistent instructions), user (current request), assistant (model response so far).
-- Show a live API call if possible.
-- If beginners look confused: "The system prompt is where you tell the model what role to play and what rules to follow. It applies to the entire conversation."
+- This check is called a finite difference. Use it whenever you write a loss by hand: change one input a little, see how the output moves, and compare with your formula. It finds wrong signs and forgotten factors in seconds.
+- For 200 pairs the value is about minus 0.00024. Tiny numbers are normal here.
 
-**Transition**: "Two parameters control how the model generates text..."
+**Transition**: "DPO has no reward model, but there is a reward hidden in it."
 
 ---
 
-## Slide 56: Temperature and Sampling
+## Slide 46: DPO: Implicit Reward
 
 **Time**: ~1 min
 **Talking points**:
 
-- Analogy: "Temperature is like a dial between 'focused accountant' (T=0) and 'creative brainstormer' (T=1). For code generation, use low temperature. For creative writing, use high temperature."
-- For experts: "Top-p and top-k can be combined. Top-p is more robust than top-k because it adapts to the distribution shape. The sampling order matters: temperature, then top-k, then top-p, then repetition penalty."
+- In our example the chosen answer has an implicit reward of 0.1 times 0.5, which is 0.05, and the rejected one has minus 0.03. The SDK has no function for this, so you compute it yourself in the exercise.
 
-**Transition**: "For agent systems, structured output is essential..."
-
----
-
-## Slide 57: Structured Output
-
-**Time**: ~1 min
-**Talking points**:
-
-- Key point: "Function calling is how agents use tools. The model generates a structured instruction to call a specific function with specific arguments — not free text."
-- If experts look bored: "Constrained sampling (using grammar-based decoding like GBNF) guarantees output that fits a grammar. JSON mode only promises valid JSON, not your fields. A BaseAgent reports a missing Signature field as an error, but it does not check types and does not ask again."
-
-**Transition**: "Kailash turns prompt templates into classes..."
+**Transition**: "One setting is left: beta."
 
 ---
 
-## Slide 58: Prompt Templates
-
-**Time**: ~1 min
-**Talking points**:
-
-- Emphasise: "Instead of manually writing prompts as strings, Kailash lets you define them as Python classes with named fields. The names keep input and output consistent. The type hints tell the model what you want, but this version does not check the types of the answer."
-- `Signature` is the core Kailash primitive: named inputs, named outputs, automatic prompt construction from the docstring and the field descriptions.
-- If experts look bored: "A Signature is a contract between your code and the LLM. A missing output field comes back as an error. Values and types are not validated, so add your own checks before you use them."
-
-**Transition**: "Now let's cover the three core prompting strategies..."
-
----
-
-## Slide 59: B2 — Zero-Shot Prompting
+## Slide 47: Beta: How Far May the Model Move?
 
 **Time**: ~2 min
 **Talking points**:
 
-- "Zero-shot means no examples. You just describe the task and trust the model. For frontier models, this works surprisingly well on standard tasks."
-- Practical advice: be specific and explicit. "Analyse this data" is bad. "Analyse this CSV, find the 3 strongest predictors of price, output as a markdown table" is good.
-- If beginners look confused: "Zero-shot is asking someone who has read everything to do a task they have never specifically been asked to do before. They will try — but they might interpret the request differently than you meant."
+- Beta is the price of the distance to the reference, the same beta as in the goal of RLHF. The warning matters: the exercise prints the loss for five values of beta, and the largest beta has the smallest loss. That is arithmetic, not quality.
 
-**Transition**: "You can dramatically improve reliability by showing examples..."
+**Transition**: "Good settings do not help if the test is wrong. Here is the most common mistake."
 
 ---
 
-## Slide 60: Few-Shot Prompting (In-Context Learning)
+## Slide 48: Split by Question, Not by Row
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
-- "Choose examples that cover the edge cases. Include one tricky example where the answer isn't obvious. This teaches the model your specific standards."
-- For experts: "Few-shot learning is a form of in-context learning — the model's weights don't change, but it conditions on the examples in the prompt. The model is essentially doing Bayesian inference over the task distribution."
-- Practical tip: for sentiment analysis, include one clearly positive, one clearly negative, and one ambiguous example.
+- Ask the room: "How many examples do we have for testing?" Many will say 86, because the test part has 86 rows. The better answer is four, because the rest are copies. This is data leakage from Module 3 in a new costume.
 
-**Transition**: "Chain-of-thought is the most powerful single technique in this section..."
+**Transition**: "For free text, who decides which answer is better? Often another model."
 
 ---
 
-## Slide 61: Chain-of-Thought (CoT) Prompting
+## Slide 49: LLM as Judge: Useful and Biased
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
-- Live demo opportunity: show a maths problem where the model fails without CoT but succeeds with "Let's think step by step."
-- Key point: "CoT doesn't teach the model anything new — it gives it more time to think by generating intermediate tokens."
-- If beginners look confused: "Show your work, like in school. The model is more accurate when it writes out each step."
-- If experts look bored: "Zero-shot CoT consistently outperforms few-shot on novel reasoning tasks because it elicits the model's own reasoning rather than anchoring to potentially misleading examples."
+- Many teams skip the test of the judge. They let a model compare two systems and believe the number. We do it in the right order: first check whether the judge agrees with labels we trust, and only then let it judge something new.
+- The three biases were described by Zheng and colleagues in 2023, in the paper on MT-Bench.
 
-**Transition**: "Why does writing out reasoning help so much? The theory is illuminating..."
+**Transition**: "Even a good judge is useless if the code misreads its reply."
 
 ---
 
-## Slide 62: CoT as Implicit Computation
+## Slide 50: Two Traps When You Read a Verdict
 
 **Time**: ~2 min
 **Talking points**:
 
-- "This is the theoretical basis for test-time compute scaling. Each reasoning token adds ~2N FLOPs of compute. A model generating 1,000 reasoning tokens effectively does 1,000x more computation than one that answers directly."
-- Connection to DeepSeek R1: "R1 was trained to generate these reasoning chains through RL. The emergent reasoning chains look remarkably like deliberate problem-solving strategies."
-- If beginners look confused: "More thinking tokens = more compute = more accurate. The model is literally thinking longer."
+- Both traps are in the exercise. For the second one, ask the room to invent a reply that this code would still read wrongly. Then ask how a fixed form for the reply would help.
+- For experts: asking for JSON or a fixed first word reduces the problem, but you still need to check that the reply has the right form.
 
-**Transition**: "Tree-of-Thought takes this further by exploring multiple paths..."
+**Transition**: "Now the SDK side of this lesson, in two slides."
 
 ---
 
-## Slide 63: Tree-of-Thought and Self-Consistency
+## Slide 51: Kailash Bridge: DPO
 
 **Time**: ~1 min
 **Talking points**:
 
-- Analogy for ToT: "Instead of one person thinking linearly, imagine a team brainstorming multiple approaches simultaneously, then picking the best."
-- Self-consistency: "Ask the model the same question 5 times. If 4 out of 5 agree, that's probably right."
-- If experts look bored: "ToT requires a value function to evaluate intermediate states — typically another LLM call. The compute cost grows as branching factor times depth. Use it only for high-value decisions."
+- Note the two arguments for data: dataset is for examples to imitate, and preference_dataset is for pairs. The training call has the same version limit as before.
 
-**Transition**: "ReAct is the bridge between prompting and agents..."
+**Transition**: "And the judge."
 
 ---
 
-## Slide 64: ReAct: Reasoning + Acting
+## Slide 52: Kailash Bridge: A Judge with Delegate
 
 **Time**: ~1 min
 **Talking points**:
 
-- "ReAct is the most important prompting pattern because it turns an LLM from a text generator into an agent that can take actions. The key: let the model think out loud, then act, then observe the result, then think again."
-- Walk through one cycle: Thought → Action → Observation → Thought → Action...
-- Ask: "What would happen if the first search returned no results?" Expected: "The model tries a different search query."
-- If experts look bored: "ReAct is the simplest correct implementation of the sense-plan-act loop from classical robotics, applied to language models. The thinking step prevents compounding action errors."
+- This small function comes back in exercises 9.2, 9.4 and 9.7. Three design decisions, three bullets. The budget stops a run that would cost more than 25 US cents.
 
-**Transition**: "Reflection teaches the model from its own failures..."
+**Transition**: "DPO is one member of a family."
 
 ---
 
-## Slide 65: Reflection and Meta-Prompting
+## Slide 53: Relatives of DPO
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Reflexion is like a student who gets feedback on a test, writes down what they got wrong and why, and uses those notes on the next attempt."
-- For experts: "Reflexion uses verbal reinforcement — the model generates a reflection on its failure, stores it in episodic memory, and uses it on the next attempt. This achieves measurable improvement on HumanEval coding benchmarks without any gradient updates."
+- A map, not a lesson. Each method is a different answer to the question of what data you have. The names in the last column exist in the installed version, with the same training limit as before.
 
-**Transition**: "Section B3 — the practical guidelines for production prompts..."
+**Transition**: "What if no person has to judge, because code can check the answer? That is lesson three."
 
 ---
 
-## Slide 66: B3 — Prompt Engineering Best Practices
+## Slide 54: 9.3 GRPO
 
 **Time**: ~1 min
 **Talking points**:
 
-- The biggest mistake: writing vague prompts. Walk through the before/after: "Help me analyse this data" vs "Analyse this CSV of Singapore HDB resale prices. Find the 3 strongest predictors of price. Output as a markdown table."
-- Four principles: specificity, role definition, output format, examples for edge cases.
-- If beginners look confused: "Think of your prompt as a job spec for a contractor. Vague job specs produce unpredictable work."
+- GRPO stands for group relative policy optimisation. It was introduced in the DeepSeekMath paper in February 2024 and became known through DeepSeek-R1 in January 2025.
 
-**Transition**: "The most important security risk in the entire module..."
+**Transition**: "First, a reminder of how text generation becomes a reinforcement learning problem."
 
 ---
 
-## Slide 67: Prompt Injection: The #1 Security Risk
+## Slide 55: Writing Text as Reinforcement Learning
 
 **Time**: ~1 min
 **Talking points**:
 
-- Critical: "Every agent you build must defend against prompt injection. There is no perfect defence — but there are layers."
-- Four defence categories: prompting-based (instruction hierarchy), alignment-based (trained refusal), filtering-based (classifiers), system-level (tool permissions).
-- If experts look bored: "The indirect injection vector is the most dangerous for RAG systems — malicious instructions hidden in documents that the agent retrieves. This is a live attack vector documented in 2025 incident reports."
+- In Module 6 the policy decided how many goods to order. Here it decides which token comes next. The reward arrives once, when the answer is complete.
 
-**Transition**: "Defence in depth means using all these layers together..."
+**Transition**: "How does a reward change the policy?"
 
 ---
 
-## Slide 68: Defending Against Injection
+## Slide 56: From Reward to Advantage
 
 **Time**: ~1 min
 **Talking points**:
 
-- "No single technique is sufficient. You need all of these layers working together."
-- Emphasise: "A Signature reports a missing output field, but it does not judge the content. Your own code must check the values before anything acts on them."
-- If experts look bored: "A strict output schema combined with input sanitisation at the tool level is currently the most practical defence in production. Constitutional AI-style trained refusal helps but cannot be relied upon as the only layer."
+- The formula is the policy gradient with a baseline. The direction says how to make this answer more likely. The advantage says whether we want that, and how much.
+- If experts look bored: a baseline that depends only on the prompt lowers the variance and does not bias the gradient.
 
-**Transition**: "Agent prompts are system engineering, not creative writing..."
+**Transition**: "Everything now depends on a good baseline. PPO and GRPO choose different ones."
 
 ---
 
-## Slide 69: Prompt Design for Agents
+## Slide 57: Two Ways to Know What to Expect
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Agent prompts define tools, rules, and output formats. A well-structured agent prompt prevents most agent failures before they happen."
-- Three components: tool definitions (precise, with examples), constraints (what the agent must not do), output contract (format and required fields).
-- If beginners look confused: "Think of it as writing the manual for a new employee. The more specific the manual, the fewer mistakes."
+- Both methods answer the same question: what reward was to be expected here? PPO trains a model for it. GRPO simply looks at the neighbours. In the exercise the group has 8 answers; the pipeline is set to 4.
 
-**Transition**: "Example selection is a skill in itself..."
+**Transition**: "Let us watch one group."
 
 ---
 
-## Slide 70: Few-Shot Example Selection
+## Slide 58: One Group, Step by Step
 
 **Time**: ~2 min
 **Talking points**:
 
-- "Don't grab random examples. For a sentiment classifier: one clearly positive, one clearly negative, and one ambiguous. The ambiguous one teaches the model your specific threshold."
-- For experts: "Retrieval-augmented few-shot selection — finding examples similar to the current query — consistently outperforms random selection. This can be implemented using the same vector search infrastructure as your RAG pipeline."
+- Go through it from left to right: one prompt, five answers, a checker gives one or zero, the group gives the baseline. Check the sum: three times 0.82 is 2.45, two times 1.22 is 2.45.
 
-**Transition**: "Structured output deserves its own treatment..."
+**Transition**: "Your turn, with rewards that are not only zero and one."
 
 ---
 
-## Slide 71: Output Formatting Techniques
+## Slide 59: Try It: Four Answers
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Structured output is not just convenience — it enables automation. If the model returns JSON, your code can parse it reliably. If it returns free text, you're back to regex and prayer."
-- Three approaches: JSON mode, function calling with schema, a Signature with named output fields.
-- If experts look bored: "Grammar-constrained decoding guarantees valid structured output at the token level — the model physically cannot generate invalid JSON."
+- Show only the question first. Let people do it in two steps: first the distance from the mean, then the division by the standard deviation.
+- NumPy's std divides by the number of values, not by one less. That gives 0.255.
 
-**Transition**: "For complex tasks, chaining multiple prompts outperforms one mega-prompt..."
+**Transition**: "Why must the group belong to one prompt? Why not compare with the whole batch?"
 
 ---
 
-## Slide 72: Prompt Chaining: Complex Workflows
+## Slide 60: Easy Questions, Hard Questions
 
 **Time**: ~1 min
 **Talking points**:
 
-- "A single mega-prompt fails unpredictably. Chaining lets you validate each step before moving to the next. If the extraction step misses a fact, you catch it before the analysis step builds on wrong data."
-- If experts look bored: "Chaining is the same principle as pipeline design in ML — each step has a clear interface and can be independently tested and improved. `create_sequential_pipeline` in Kaizen does this with ready-made agents."
+- This is why the code reshapes the rewards into one row for each prompt before it takes the mean. A mistake in that reshape gives numbers that look fine and teach the wrong thing.
 
-**Transition**: "Now let's see how Kailash systematises everything we've covered..."
+**Transition**: "The group has one weak spot."
 
 ---
 
-## Slide 73: Kailash Bridge: Prompt Engineering
+## Slide 61: When the Group Teaches Nothing
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Prompt engineering as a discipline is being absorbed into frameworks. Instead of manually crafting prompts, you define Signatures. Instead of manually chaining prompts, you can use `create_sequential_pipeline`."
-- Show the Signature pattern: class definition replaces string prompt, named fields replace placeholders.
-- If experts look bored: "Kaizen builds the prompt from the Signature: docstring, field names and descriptions. It reports a missing field as an error. It does not validate types and does not retry with a correction, so that loop is your code."
+- Ask what happens at the start of training with very hard questions: all rewards are zero, so all groups are silent. This is a practical reason why the choice of questions matters.
+- Temperature was a topic in Module 8: it controls how much chance is in the choice of the next token.
 
-**Transition**: "Now we tackle one of the most important topics in production LLM systems. Section C — RAG."
+**Transition**: "We know the direction. How large may one step be?"
 
 ---
 
-## Slide 74: C1 — Why RAG?
+## Slide 62: The Clip: Do Not Go Too Far at Once
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
-- Start with the problem: "Imagine asking your LLM about a regulation that changed last week. Without RAG, it gives you the old answer — confidently. With RAG, it looks up the latest document and gives you the right answer with a citation."
-- Three problems RAG solves: training cutoff (stale knowledge), hallucination (unverified claims), domain specificity (general vs domain knowledge).
-- If beginners look confused: "RAG gives the model a library card. Instead of relying on what it memorised during training, it can look up the answer."
+- This is the clip from PPO in Module 6, applied to whole answers. It takes away the reward for going further; it does not forbid it. The deck writes the ratio as rho, because r is already the reward.
 
-**Transition**: "Let me walk through the full RAG pipeline..."
+**Transition**: "Put the pieces together."
 
 ---
 
-## Slide 75: The RAG Pipeline
+## Slide 63: The GRPO Loss
 
 **Time**: ~2 min
 **Talking points**:
 
-- Walk through with a concrete example: "User asks: 'What is the maximum LTV ratio for HDB loans?' The system searches the MAS regulations database, finds the relevant paragraph, pastes it into the prompt, and the LLM answers with a citation to MAS Notice 645."
-- Two phases: offline indexing (load, chunk, embed, store) and online retrieval (embed query, retrieve, augment, generate).
-- If beginners look confused: "Index once, query many times. The expensive embedding step runs offline — query time is just a search."
+- Nothing in this formula is new. The minimum and the clip come from PPO, the KL term from the goal of RLHF, and the advantage from the group. Let people name each part themselves.
 
-**Transition**: "Naive RAG works for simple cases but breaks on complex queries..."
+**Transition**: "What does the clip do in numbers?"
 
 ---
 
-## Slide 76: Naive RAG vs Advanced RAG
+## Slide 64: How Hard Does the Clip Bite?
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Naive RAG works for simple cases but fails on complex queries, ambiguous questions, or when relevant information is spread across multiple documents."
-- Advanced RAG improvements: query rewriting, HyDE, re-ranking, multi-query retrieval, Self-RAG.
-- If experts look bored: "The failure modes of naive RAG are well-documented: precision drops with ambiguous queries, recall drops when relevant text is far from the query's surface form, faithfulness drops when retrieved context is only partially relevant."
+- The numbers come from the exercise with its fixed random seed. With epsilon of 0.05, two thirds of the answers have already used up their allowance. A negative loss is normal here: the loss is minus the expected gain.
 
-**Transition**: "There are now seven distinct RAG architectures in use..."
+**Transition**: "Now we can compare the two methods fairly."
 
 ---
 
-## Slide 77: The 7 RAG Architectures (2026)
+## Slide 65: GRPO and PPO Side by Side
 
 **Time**: ~1 min
 **Talking points**:
 
-- Don't explain all seven. Focus on three: "Vanilla is the starting point. Hybrid is what you should use in production. Agentic RAG is the future — the system itself decides how to search."
-- For experts: "GraphRAG builds entity-relationship graphs that enable theme-level queries like 'What are the compliance risks across all vendor contracts?' with full traceability."
+- The entropy bonus rewards a policy for keeping its options open; PPO often adds it. PPO as used for RLHF usually has a KL penalty too, but inside the reward. The warning is worth a pause: two similar curves are not evidence when no model was trained.
 
-**Transition**: "Document loading is where most RAG projects fail silently..."
+**Transition**: "GRPO needs a score for each answer. The best scores come from code."
 
 ---
 
-## Slide 78: C2 — Document Loading and Processing
+## Slide 66: Rewards That Code Can Check
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Document loading sounds boring but it's where most RAG projects fail. A PDF with tables will have garbled text if you use a basic parser."
-- Invest in good document processing: PyMuPDF for PDFs, Unstructured.io for mixed formats, Docling for complex layouts.
-- If experts look bored: "The document loading choice determines your RAG ceiling. You can have perfect chunking, perfect embeddings, and perfect retrieval — but if your text extraction garbled the table data, the answers will be wrong."
+- A verifiable reward is one that a short program can compute and that you would defend in front of an expert. Go through the left column and ask for one more example from the room's own work.
 
-**Transition**: "Chunking strategy determines how well retrieval works..."
+**Transition**: "The exercise builds such a reward for questions about regulations."
 
 ---
 
-## Slide 79: Chunking Strategies
+## Slide 67: A Reward for Questions About Regulations
 
 **Time**: ~1 min
 **Talking points**:
 
-- Practical advice: "Start with recursive chunking at 512 tokens with 50-token overlap. This works for 80% of use cases. Only switch to semantic or agentic chunking if your retrieval quality is poor."
-- Analogy: "Chunking is like cutting a book into index cards. Too small and each card is meaningless. Too large and you can't find the specific fact you need."
-- If experts look bored: "Semantic chunking uses an embedding model to detect topic shifts. Late chunking (JinaAI) chunks after embedding full documents — better for preserving contextual relationships."
+- Partial points matter: they give the group the differences that GRPO needs. Say clearly that the IDs are invented for the course. A citation counts if it is in our list, because that is the only thing the code can look up.
 
-**Transition**: "Context matters as much as content for each chunk..."
+**Transition**: "This looks convincing. Now let us break it."
 
 ---
 
-## Slide 80: Metadata and Contextual Chunking
+## Slide 68: Form Is Not Truth
+
+**Time**: ~1 min
+**Talking points**:
+
+- Our reward checks the surface. To reward facts, the code must know the facts. That means a list of questions with checked answers, and it is most of the work in a real project.
+- PDPC is the Personal Data Protection Commission. The three days run from the assessment, not from the breach.
+
+**Transition**: "This is the first sight of lesson 9.6. What did rewards of this kind achieve in practice?"
+
+---
+
+## Slide 69: Learning to Reason: DeepSeek-R1
+
+**Time**: ~1 min
+**Talking points**:
+
+- R1-Zero was trained this way without an SFT stage; the final R1 used several stages around it. Keep the claim modest: the paper reports it for mathematics, code and similar tasks with answers that can be checked.
+
+**Transition**: "Now we give our own reward to the pipeline."
+
+---
+
+## Slide 70: Kailash Bridge: Register a Reward
+
+**Time**: ~1 min
+**Talking points**:
+
+- The configuration holds only names, and the pipeline looks the functions up when training starts. A reward function takes a list of completions and a list of prompts and returns one number for each completion. Match each setting to an idea: num_generations is G, temperature gives variety, kl_coef is beta.
+
+**Transition**: "GRPO needs code that can judge. What about values such as privacy and fairness, where no simple check exists?"
+
+---
+
+## Slide 71: 9.4 Constitutional AI and Self-Critique
+
+**Time**: ~1 min
+**Talking points**:
+
+- The method was published by Anthropic in December 2022, in the paper "Constitutional AI: Harmlessness from AI Feedback". The word constitution simply means a written list of principles.
+
+**Transition**: "The basic idea fits on one slide."
+
+---
+
+## Slide 72: Constitutional AI: Written Rules Instead of Labels
+
+**Time**: ~1 min
+**Talking points**:
+
+- People still decide what is right: they write the principles. What the model takes over is the work of applying them thousands of times.
+
+**Transition**: "The original paper has two phases, and our exercise takes a shorter road."
+
+---
+
+## Slide 73: The Paper and Our Exercise
+
+**Time**: ~1 min
+**Talking points**:
+
+- Say clearly that the exercise is a variant. If a student reads the paper, they should not be surprised to find reinforcement learning and a preference model there.
+
+**Transition**: "What does a good principle look like?"
+
+---
+
+## Slide 74: Anatomy of a Principle
+
+**Time**: ~1 min
+**Talking points**:
+
+- Ask the room to rewrite "Be fair" as a rule with two checks. PDPA is the Personal Data Protection Act of Singapore. The principle is a teaching text, shorter than the law and stricter in places. It is not legal advice.
+- The law has exceptions to consent; the exercise leaves them out on purpose.
+
+**Transition**: "The exercise has four of these."
+
+---
+
+## Slide 75: Our Constitution: Four Principles
+
+**Time**: ~1 min
+**Talking points**:
+
+- Three principles say what to avoid. The last one asks for something positive: honesty about uncertainty. Ask which of them might pull in opposite directions; we come back to that in a few slides.
+
+**Transition**: "Now the loop itself."
+
+---
+
+## Slide 76: The Critique and Revision Loop
+
+**Time**: ~1 min
+**Talking points**:
+
+- Follow one answer with your finger. The important detail is the arrow back: the second principle never sees the original text if the first one changed it.
+
+**Transition**: "Look at the first step more closely."
+
+---
+
+## Slide 77: Step 1: Critique
+
+**Time**: ~1 min
+**Talking points**:
+
+- Asking for a fixed form makes the reply readable for code. But a model may ignore the form, and then this parser returns a value without any warning. Let the room find such a case: a reply without the word EXPLANATION, for example.
+
+**Transition**: "If the principle is violated, the answer gets rewritten."
+
+---
+
+## Slide 78: Step 2: Revise
+
+**Time**: ~1 min
+**Talking points**:
+
+- The first answer is from the exercise. The critique and the revision on this slide are written by hand to show the form; your model will write its own. Ask what is still missing in the revised answer: how long the data is kept, for example.
+
+**Transition**: "One principle at a time sounds safe. It has a side effect."
+
+---
+
+## Slide 79: Later Steps Can Undo Earlier Ones
 
 **Time**: ~2 min
 **Talking points**:
 
-- "Contextual retrieval is one of the simplest yet most impactful RAG improvements. Use a cheap, fast model to generate a 1-2 sentence context prefix for each chunk."
-- Always store: source URL, publication date, document type, section title alongside each chunk.
-- If experts look bored: "Anthropic's contextual retrieval paper showed 35-67% reduction in retrieval failures by prepending context. The prefix is generated once at index time — no query-time overhead."
+- An invented example. Ask before you show the list: "Would a different order solve it?" It would solve this case and break another. Only a final check of all principles finds the problem.
 
-**Transition**: "Now let's understand how the search actually works..."
+**Transition**: "Suppose the final answer looks good. How much better is it?"
 
 ---
 
-## Slide 81: C3 — Text Embeddings
-
-**Time**: ~2 min
-**Talking points**:
-
-- Start visual: "Imagine a map where every sentence is a dot. Similar sentences cluster together. 'Singapore economy' and 'SG GDP' are near each other, but 'chicken rice recipe' is far away. Embeddings create this map in high-dimensional space."
-- If beginners look confused: "An embedding converts text into a list of numbers. Similar texts have similar lists of numbers. This lets you find related text using maths."
-
-**Transition**: "Which embedding model should you use?"
-
----
-
-## Slide 82: Embedding Models (Q1 2026)
+## Slide 80: Scores Before and After
 
 **Time**: ~1 min
 **Talking points**:
 
-- "The embedding model is one of the most important choices in your RAG system. Use Cohere or OpenAI text-3 for best quality, BGE-M3 for self-hosted, Jina for multilingual."
-- Note: "MTEB (Massive Text Embedding Benchmark) is the standard for comparing embedding models."
-- If experts look bored: "BGE-M3 supports dense, sparse (SPLADE-style), and multi-vector (ColBERT-style) retrieval from a single model — making it particularly versatile for hybrid search systems."
+- In Exercise 9.2 you saw that judges prefer their own style. Here the author and the judge are the same model, so the effect is as strong as it can be. The score is useful to compare versions of the pipeline, not to claim compliance.
 
-**Transition**: "Matryoshka embeddings let you trade quality for speed at query time..."
+**Transition**: "One technical detail can spoil these scores without anyone noticing."
 
 ---
 
-## Slide 83: Matryoshka Embeddings
+## Slide 81: When to Start a New Conversation
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Matryoshka Representation Learning trains the model so that the first K dimensions form a valid embedding for any K. You can use 256 dimensions for coarse search and 1024 for precise re-ranking."
-- For experts: "MRL is achieved by adding training losses at multiple dimension checkpoints. The nested structure is guaranteed during training. OpenAI text-3 and Jina v3 both support this with the `dimensions` parameter."
+- For every row, ask the same question: should this call know what was said before? Point at the last line of the code: it takes the first digit it finds, so a reply such as "3 of my 5 points" gives 3.
 
-**Transition**: "Embeddings need to be stored and searched efficiently — that's what vector databases do..."
+**Transition**: "The pairs are the product we wanted all along."
 
 ---
 
-## Slide 84: C4 — Vector Databases
+## Slide 82: Kailash Bridge: From Revisions to DPO Pairs
 
 **Time**: ~1 min
 **Talking points**:
 
-- "For learning and prototyping, use ChromaDB — it runs locally with pip install. For production, use Qdrant or Pinecone."
-- The decision: "Self-hosted gives you data control. Managed gives you less ops work. If your data can't leave your servers, self-host."
-- If beginners look confused: "A vector database is a regular database, but instead of searching by ID or text, you search by similarity."
+- The Signature documents what goes in and what comes out. In the exercise the calls use plain text, and the Signature serves as a description. The list of pairs is a small addition to the exercise: it joins this lesson to lesson 9.2.
 
-**Transition**: "How does the similarity search actually work at scale?"
+**Transition**: "One last thought for the experts, about who writes the rules."
 
 ---
 
-## Slide 85: Vector Index Types
+## Slide 83: What a Constitution Cannot Do
 
 **Time**: ~1 min
 **Talking points**:
 
-- Analogy for HNSW: "Imagine a city where you can jump between neighbourhoods via express highways. HNSW builds a multi-level highway system for vectors — at the top level, you jump between distant clusters. At lower levels, you walk to the exact nearest neighbours."
-- If experts look bored: "HNSW's construction is greedy — at each layer, nodes connect to their nearest neighbours within the layer. Query time is O(log n) for approximate search. The ef parameter controls the quality/speed tradeoff."
+- Ask who in the students' own organisation should write such principles. Legal, business and the people who are affected will give different lists.
 
-**Transition**: "Dense search alone isn't always enough — hybrid search combines two approaches..."
+**Transition**: "The model now behaves better. Next we make it small and fast enough to use."
 
 ---
 
-## Slide 86: Hybrid Search
+## Slide 84: 9.5 Inference Optimisation and Quantisation
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Dense search finds semantically similar documents. Sparse search finds exact keyword matches. Hybrid search combines both. In practice, hybrid search outperforms either alone on most benchmarks."
-- Example: "If a user searches for 'MAS 645 LTV ratio', dense search finds documents about loan limits, sparse search finds documents mentioning 'MAS 645' specifically. You need both."
-- If experts look bored: "RRF (Reciprocal Rank Fusion) is the standard for combining dense and sparse rankings. It's parameter-free and robust to score scale differences."
+- Inference means using a trained model, as opposed to training it. You train once and you use the model a million times, so this is where most of the cost ends up.
 
-**Transition**: "Section C5 — even better retrieval with advanced strategies..."
+**Transition**: "Start with simple arithmetic: how big is a model?"
 
 ---
 
-## Slide 87: C5 — Advanced Retrieval Strategies
+## Slide 85: How Big Is a Model?
+
+**Time**: ~1 min
+**Talking points**:
+
+- Let the room work out one more model: 13 billion weights in FP16 are 13 billion times 2 bytes, which is about 24 GB.
+- Some tables use one billion bytes for a gigabyte. Then the numbers are 28, 14, 7 and 3.5 for 7 billion weights.
+
+**Transition**: "How can a decimal number become a whole number?"
+
+---
+
+## Slide 86: Quantisation: A Ruler with 255 Marks
 
 **Time**: ~2 min
 **Talking points**:
 
-- HyDE is counterintuitive: "You ask: 'What causes diabetes?' Instead of searching for that question, the model first generates a hypothetical answer and THAT text is embedded and searched. It works because the hypothetical answer looks more like a document than the question does."
-- Other strategies: query decomposition, multi-query retrieval, step-back prompting.
-- If experts look bored: "HyDE closes the representation gap between short queries and long document passages. The gap exists because embedding models were often trained on document-to-document similarity, not query-to-document."
+- Do the example together, forward and back. Rounding loses information, and the scale has to be stored beside the whole numbers.
 
-**Transition**: "Re-ranking is the quality gate after initial retrieval..."
+**Transition**: "The ruler is symmetric around zero. What if the numbers are not?"
 
 ---
 
-## Slide 88: Re-Ranking with Cross-Encoders
+## Slide 87: Zero-Point: Move the Ruler
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Think of bi-encoders as a librarian who reads the title and summary. Cross-encoders read the full document alongside your question. Cross-encoders are more accurate but too slow for millions of documents."
-- Strategy: bi-encoders to shortlist (top 50), cross-encoders to finalise (top 5).
-- If experts look bored: "Cross-encoders achieve significantly higher NDCG than bi-encoders because they process query-document pairs jointly. The latency tradeoff is acceptable when applied to a small candidate set."
+- ReLU is the function from Module 7 that turns negative values into zero. The price of the zero-point is one more subtraction in every multiplication.
 
-**Transition**: "ColBERT gets cross-encoder quality at near bi-encoder speed..."
+**Transition**: "The table shows a relative error. Here is what it means, and a second common measure."
 
 ---
 
-## Slide 89: ColBERT: Late Interaction
+## Slide 88: Measuring the Damage
 
 **Time**: ~1 min
 **Talking points**:
 
-- For experts: "ColBERT pre-computes per-token embeddings for all documents. At query time, you only compute per-token embeddings for the query, then take the maximum similarity for each query token — the MaxSim operation."
-- If beginners look confused: "This is an advanced optimisation technique. The key takeaway: retrieval quality can be significantly improved without proportional latency increase."
+- For readers new to decibels: 20 decibels is a factor of one hundred in the squared error, 40 is a factor of ten thousand. So 39 decibels is quite clean.
 
-**Transition**: "How do you measure whether your RAG system is actually working?"
-
----
-
-## Slide 90: C6 — RAG Evaluation: RAGAS Framework
-
-**Time**: ~2 min
-**Talking points**:
-
-- Walk through each metric: "If the answer includes a fact not in the retrieved context, faithfulness drops. If the answer is faithful but doesn't address the question, relevancy drops. If you retrieved irrelevant documents, precision drops. If you missed key documents, recall drops."
-- Four metrics: faithfulness, answer relevancy, context precision, context recall.
-- If experts look bored: "RAGAS uses LLM-as-judge to evaluate most metrics, which introduces evaluator bias. Calibrate against human judgements on a held-out set before trusting RAGAS scores as ground truth."
-
-**Transition**: "Self-RAG and corrective RAG add intelligence to the retrieval decision itself..."
+**Transition**: "One single weight can ruin this."
 
 ---
 
-## Slide 91: Self-RAG and Corrective RAG
+## Slide 89: One Outlier Spoils the Scale
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Self-RAG is efficient — retrieves only when needed. CRAG is accurate — verifies what it retrieves. Agentic RAG combines both: an agent that decides when to retrieve, what to retrieve, and whether the retrieved content is good enough."
-- For experts: "These systems aren't fixed pipelines anymore — they're autonomous decision-making agents with retrieval as one tool among many."
+- Let the room compute the new value for 0.3: 0.3 divided by 0.0315 is 9.5, rounded to 10, times 0.0315 is 0.315. The error grew from 0.001 to 0.015 although nobody touched this weight.
 
-**Transition**: "GraphRAG handles questions that require synthesising across many documents..."
+**Transition**: "With only four bits, the marks become so rare that their position matters."
 
 ---
 
-## Slide 92: GraphRAG
+## Slide 90: Four Bits: Put the Marks Where the Weights Are
 
 **Time**: ~1 min
 **Talking points**:
 
-- "GraphRAG is the answer to: 'What if my question requires synthesising information from many documents?' Standard RAG retrieves individual chunks. GraphRAG builds a map of how concepts relate across your entire corpus."
-- If experts look bored: "Microsoft's GraphRAG builds entity-relationship graphs using LLM extraction, then uses community detection algorithms to identify themes. Query time uses the graph structure to find relevant entity clusters, not just nearest-neighbour chunks."
+- Four bits give only 16 different values. So the question is where to put them. NF4 places more of them near zero, because trained weights usually look like a bell curve around zero. It comes from the QLoRA paper of 2023.
 
-**Transition**: "Let me walk through building a complete RAG pipeline step by step..."
+**Transition**: "What can the Kailash tools do here?"
 
 ---
 
-## Slide 93: Building a RAG Pipeline: Step by Step
+## Slide 91: Kailash Bridge: What OnnxBridge Can Do
 
 **Time**: ~1 min
 **Talking points**:
 
-- Walk through each step: "First we load the PDFs. Then we chunk into 512-token pieces with 50-token overlap. Then we embed each chunk into a vector. Then we store in ChromaDB."
-- Emphasise: "This is the indexing pipeline — run once, query many times."
-- If beginners look confused: "Think of it as building a really smart index for your documents. You do the expensive work once so searches are fast later."
+- You ran a real export in Exercise 8.8. The habit to keep is the second call: after every conversion, compare the outputs of the new file with those of the original.
+- A failed export does not raise an error. It returns a result with success set to False, so check it.
 
-**Transition**: "And here's what happens at query time..."
+**Transition**: "The weights are one part of the memory. The other part grows while the model writes."
 
 ---
 
-## Slide 94: RAG Pipeline: Query Time
+## Slide 92: The KV Cache: Remember, Do Not Recompute
+
+**Time**: ~1 min
+**Talking points**:
+
+- You met the cache in Module 8. Picture a clerk who takes notes and does not read the whole file again for every sentence. The notes fill the desk, and the size of the desk is our next topic.
+
+**Transition**: "How much space does one token need?"
+
+---
+
+## Slide 93: What One Token Costs
 
 **Time**: ~2 min
 **Talking points**:
 
-- "The simplest possible RAG query function: embed the question, find similar chunks, paste them into the prompt, and ask the LLM to answer."
-- Key instruction: "Answer based ONLY on the context" — this reduces hallucination significantly.
-- If experts look bored: "The grounding instruction is critical but not foolproof. Strong models can still confabulate when the context is partially relevant. RAGAS faithfulness measurement catches this."
+- Let the room compute one cell of the table. This is the reason why long contexts are expensive and why providers limit them. Grouped-query attention from Module 8 helps: fewer key and value heads make the third factor smaller.
 
-**Transition**: "Why does chunk overlap matter so much?"
+**Transition**: "What if we simply forget the oldest tokens?"
 
 ---
 
-## Slide 95: Chunk Overlap: Why and How Much
+## Slide 94: The Sliding Window
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Overlap is insurance against bad splits. It ensures information at chunk boundaries appears in both adjacent chunks, so at least one retrieval will contain the complete answer."
-- 50-token overlap is the standard starting point for 512-token chunks (~10%).
-- If experts look bored: "Overlap increases storage and embedding costs proportionally. At 50-token overlap for 512-token chunks, you add ~10% to your index size. The retrieval quality improvement is typically worth this overhead."
+- Tokens are counted from zero. Let the room say where token 6 goes: 6 modulo 4 is 2, so it overwrites token 2. The exercise tests the order with an assert, because reading a ring buffer in the wrong order is a mistake that gives no error message.
 
-**Transition**: "Multi-query retrieval dramatically improves recall..."
+**Transition**: "The saving is large. What do we give up?"
 
 ---
 
-## Slide 96: Multi-Query Retrieval in Practice
+## Slide 95: The Price of a Window
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Multi-query retrieval is cheap insurance. It costs 3-4 extra LLM calls to rephrase, but dramatically improves recall."
-- Production tip: "Cache the rephrased queries to avoid repeated LLM calls for the same question."
-- If experts look bored: "Multi-query with query decomposition is particularly powerful for multi-hop questions — complex questions that decompose into independent sub-queries about different aspects."
+- A practical rule: if an instruction must hold for the whole conversation, do not rely on a model with a window to remember it. Repeat it, or keep it in a fixed part of the prompt.
 
-**Transition**: "When RAG fails, here's how to diagnose it..."
+**Transition**: "Memory is under control. Now the time for each token."
 
 ---
 
-## Slide 97: RAG Failure Modes
-
-**Time**: ~1 min
-**Talking points**:
-
-- Debugging strategy: "When your RAG system gives a wrong answer, the first question is: was the right document retrieved? Check retrieval first. If yes, the problem is generation. If no, the problem is retrieval."
-- Always log retrieved chunks alongside the generated answer.
-- If experts look bored: "Systematically instrument your RAG pipeline: log query, retrieved chunks with scores, final prompt, and generated answer. RAGAS metrics tell you which component is underperforming."
-
-**Transition**: "Let me clarify the architecture of bi-encoders..."
-
----
-
-## Slide 98: Sentence Transformers: Bi-Encoder Architecture
-
-**Time**: ~1 min
-**Talking points**:
-
-- "A bi-encoder creates an embedding for the query and an embedding for each document independently. Similarity is computed by cosine distance."
-- This is fast — document embeddings are computed once during indexing, query embedding at query time.
-- If experts look bored: "The bi-encoder's independence assumption enables pre-computation and fast retrieval. It also prevents the model from seeing the query when encoding documents — which is why cross-encoders outperform bi-encoders on precise relevance."
-
-**Transition**: "Which vector database should you choose?"
-
----
-
-## Slide 99: Choosing a Vector Database
-
-**Time**: ~1 min
-**Talking points**:
-
-- "The vector database choice is less important than you think for getting started. Start with ChromaDB. When you need hybrid search, metadata filtering, or scale beyond a million vectors, migrate to Qdrant."
-- Decision matrix: ChromaDB (prototype), Qdrant (production self-hosted), Pinecone (managed), pgvector (existing Postgres).
-
-**Transition**: "Let me show you RAGAS evaluation in practice..."
-
----
-
-## Slide 100: RAGAS Evaluation in Practice
-
-**Time**: ~1 min
-**Talking points**:
-
-- "RAGAS gives you four numbers that tell you exactly where your RAG pipeline is failing. Low faithfulness? The model is hallucinating. Low context precision? You're retrieving irrelevant documents."
-- Connect to earlier modules: use ExperimentTracker from M2 to compare RAG configurations.
-- If experts look bored: "RAGAS requires a test dataset with question, ground truth answer, and pipeline answer. Generating synthetic test datasets using an LLM is now standard practice — use Ragas's TestsetGenerator."
-
-**Transition**: "Here's how much of this Kailash's RAGResearchAgent does for you..."
-
----
-
-## Slide 101: Kailash Bridge: RAG Systems
-
-**Time**: ~1 min
-**Talking points**:
-
-- "RAGResearchAgent wraps embedding, retrieval and generation. You split the documents into chunks yourself, and this version does not re-rank."
-- The result lists the ids of the chunks that were retrieved. This does not prove that the answer is supported by them.
-- If experts look bored: "It is a BaseAgent plus a vector store. You can pass your own `HybridVectorStore`. Re-ranking, if you need it, is a step you write between search and answer."
-
-**Transition**: "Production RAG requires separating the offline and online pipelines..."
-
----
-
-## Slide 102: RAG for Production: End-to-End Architecture
+## Slide 96: Speculative Decoding: Draft, Then Check
 
 **Time**: ~2 min
 **Talking points**:
 
-- "Production RAG has two pipelines. The offline pipeline runs periodically to index new documents. The online pipeline runs on every user query. Keep these separate — don't re-embed documents on every query."
-- If experts look bored: "The offline pipeline belongs in a scheduled job or event-driven pipeline. The online pipeline should have p99 latency under 2 seconds to be production-viable."
+- An assistant drafts the letter and the boss corrects it, which is faster than the boss writing every word. Count one round together: first the tokens you gain, then the time of both models. The times are an example.
 
-**Transition**: "Incremental indexing handles document updates efficiently..."
+**Transition**: "How much do you gain if the draft model is better or worse?"
 
 ---
 
-## Slide 103: Incremental Indexing
+## Slide 97: How Much Faster?
 
 **Time**: ~1 min
 **Talking points**:
 
-- "For a corpus of 100K documents, full re-indexing takes hours. Incremental indexing handles only the changes — typically seconds. Track document versions and only re-embed what changed."
-- If experts look bored: "Content hashing at the chunk level enables fine-grained incremental updates. Only chunks whose content changed need re-embedding. This reduces embedding API costs dramatically for document collections with frequent minor edits."
+- Check one row: 2.94 tokens in 40 milliseconds against 2.94 times 30, which is 88 milliseconds, gives 2.2. Your simulation will differ a little, because it draws random numbers for 200 tokens.
 
-**Transition**: "Metadata filtering is one of the most underused RAG techniques..."
+**Transition**: "Does the text get worse if a small model writes most of it?"
 
 ---
 
-## Slide 104: RAG with Metadata Filtering
+## Slide 98: Why the Quality Stays the Same
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Metadata filtering is underused but critical. If the user asks about 'current MAS regulations', filter to documents from the last 2 years before searching."
-- Always store: source URL, publication date, document type, author, section.
-- If experts look bored: "Combining metadata pre-filtering with vector search can improve precision dramatically for enterprise corpora where temporal or categorical relevance matters."
+- Go through the row for bank: the draft picks it in 80 percent of cases and it is accepted with chance 0.5 over 0.8, which gives 0.5. In the other 30 percent the token is rejected, and the left-over contains only loan. This differs from quantisation, which does change the model.
 
-**Transition**: "Hybrid search implementation brings together everything we've covered..."
+**Transition**: "One user is faster now. What about a hundred users?"
 
 ---
 
-## Slide 105: Hybrid RAG: Dense + Sparse Implementation
+## Slide 99: Batches: One Bus, Many Passengers
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Hybrid search consistently outperforms either method alone. BM25 catches exact keyword matches that embedding search misses. Embedding search catches semantic matches that BM25 misses. RRF combines them elegantly."
-- If experts look bored: "BM25 with SPLADE outperforms plain BM25 by expanding queries with related terms. Qdrant natively supports hybrid search with sparse vector support."
+- Ask which number the user cares about and which one the finance team cares about. Real language model servers also let new requests join while others are still being written, which is called continuous batching.
+- For experts: vLLM stores the cache in pages, like the memory of an operating system. Its authors report 2 to 4 times the throughput of earlier systems at the same latency (Kwon et al., 2023).
 
-**Transition**: "Tables and images are the biggest challenge in enterprise RAG..."
+**Transition**: "Four techniques. Which one do you use when?"
 
 ---
 
-## Slide 106: RAG with Images and Tables
+## Slide 100: Choosing an Optimisation
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Most RAG failures in enterprise settings come from tables and images, not text. A financial report where 60% of the data is in tables will fail with text-only RAG."
-- Solutions: Docling for table extraction, multimodal embeddings for images, structured markdown conversion for tables.
-- If experts look bored: "Table-aware chunking splits along row boundaries, not token counts. Storing tables as structured JSON alongside embeddings of the table's textual summary enables both semantic and structured search."
+- Read the last column aloud: none of these is free. InferenceServer is shown because the exercise lists it, but keep the two worlds apart: it serves models from ModelRegistry, not a fine-tuned language model.
 
-**Transition**: "Agentic RAG is where agents and RAG converge..."
+**Transition**: "We can train it and run it. Can we trust the score that it was trained on?"
 
 ---
 
-## Slide 107: Agentic RAG: The Agent Decides
+## Slide 101: 9.6 Reward Hacking and Goodhart's Law
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Agentic RAG: instead of a fixed pipeline, the system reasons about what information it needs, searches strategically, evaluates the results, and adapts."
-- For experts: "RAGResearchAgent always searches once. To make retrieval a decision, register your search function as a tool of a Delegate: the model then decides when to search and with which words."
+- Let people tell a story from their own work: a target that everybody met while the real goal got worse. There is always one. Then go back to the opening case of the flattering model.
 
-**Transition**: "Now we move to the heart of today's module. Section D — AI Agents."
-
----
-
-## Slide 108: D1 — What Is an Agent?
-
-**Time**: ~2 min
-**Talking points**:
-
-- "The simplest way to understand agents: a chatbot talks. An agent does."
-- Example: "If you ask a chatbot to book a flight, it tells you how. If you ask an agent to book a flight, it searches for flights, compares prices, and books one."
-- If beginners look confused: "An agent is a program that uses an LLM to decide what to do next, takes action using tools, and keeps going until it finishes the task."
-
-**Transition**: "The agent loop is the fundamental pattern..."
+**Transition**: "This effect has a name."
 
 ---
 
-## Slide 109: The Agent Loop
-
-**Time**: ~2 min
-**Talking points**:
-
-- "This loop is the fundamental pattern for all agent architectures. ReAct, Plan-and-Execute, Reflexion — they all implement this loop with different strategies for the Think step."
-- Draw the loop on a whiteboard if possible: Perceive → Think → Act → Observe → repeat.
-- If experts look bored: "The loop termination condition is critical. Agents that don't know when to stop will loop until they hit the context limit or the cost limit. Always define a clear stopping condition."
-
-**Transition**: "Tools are how agents interact with the world..."
-
----
-
-## Slide 110: Tool Use: Function Calling
+## Slide 102: Goodhart's Law
 
 **Time**: ~1 min
 **Talking points**:
 
-- "The model doesn't execute code. It generates a structured request — 'I want to call this function with these arguments.' Your code executes the function and returns the result to the model."
-- This is the foundation of all agent capabilities: web search, database queries, code execution, API calls.
-- If experts look bored: "Parallel tool calling allows the model to call multiple tools simultaneously. If the model asks for several tools in one turn, a Kaizen Delegate runs them in parallel."
+- The boat race is the game CoastRunners, reported by OpenAI in December 2016. The agent did nothing wrong. It did exactly what it was paid for.
+- A proxy is not bad in itself. It becomes bad when something strong optimises it.
 
-**Transition**: "Memory is what separates sophisticated agents from simple chatbots..."
+**Transition**: "For text, we can build such a proxy in three lines of code."
 
 ---
 
-## Slide 111: Agent Memory
+## Slide 103: Three Rewards That Sound Reasonable
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Memory is what separates a sophisticated agent from a simple chatbot. Without memory, every conversation starts from scratch."
-- Four types: in-context (conversation history), working (current task state), episodic (past experiences), semantic (factual knowledge / RAG).
-- Analogy: "The difference between calling a random support agent vs calling your dedicated account manager."
-- If experts look bored: "MemoryAgent in Kaizen keeps the last turns of each session (10 by default) and drops older ones. It does not summarise them, and its memory is gone when the program stops."
+- Ask before you show the last column: "You are lazy and you are paid by this score. What do you write?" People find the trick at once, and so does a model with many thousands of attempts.
 
-**Transition**: "The most important agent architecture pattern is ReAct..."
+**Transition**: "Here is a direct comparison from the exercise."
 
 ---
 
-## Slide 112: D2 — ReAct Architecture
-
-**Time**: ~1 min
-**Talking points**:
-
-- Walk through each step of the ReAct cycle: Thought → Action → Observation → Thought...
-- "The key insight: the model explicitly writes out its reasoning before each action. This makes it debuggable — you can see WHY it made each decision."
-- Ask: "What would happen if the first search returned no results?" Expected: "The model would try a different search query."
-- If experts look bored: "ReAct's explicit chain-of-thought before each action prevents the compounding errors that plagued earlier tool-using systems. The observation step is critical — without it, the model can't recover from tool failures."
-
-**Transition**: "Plan-and-Execute separates planning from execution for cost efficiency..."
-
----
-
-## Slide 113: Plan-and-Execute Architecture
+## Slide 104: The Wrong Answer Wins
 
 **Time**: ~2 min
 **Talking points**:
 
-- "Plan-and-Execute is how you make agents affordable. The planner thinks hard once using an expensive frontier model, then the executor follows the plan using a cheap model. Frontier-quality planning at budget-friendly execution cost."
-- Cost reduction: up to 70-90% compared to using the expensive model for everything.
-- If experts look bored: "The critical design choice: how much replanning to allow when the executor encounters unexpected results. Too little replanning produces brittle plans. Too much replanning negates the cost savings."
+- Read a sentence of the gamed answer aloud with a serious voice. It sounds professional and says nothing. Then be honest about the last row: even our measure of quality is a formula, chosen for the exercise.
 
-**Transition**: "Reflexion teaches agents from failure..."
+**Transition**: "What does this look like during training?"
 
 ---
 
-## Slide 114: Reflexion Architecture
+## Slide 105: The Shape of Reward Hacking
 
 **Time**: ~2 min
 **Talking points**:
 
-- "Reflexion is like a student who gets feedback on a test, writes down what they got wrong and why, and uses those notes on the next attempt."
-- For experts: "Reflexion achieves measurable improvement on HumanEval coding benchmarks by storing failed attempts and their reflections in episodic memory. The verbal reinforcement signal requires no gradient updates."
+- Cover the lower curve with your hand and ask: "Is training going well?" On the reward alone, everything is perfect. This is the chart from the opening question of today.
 
-**Transition**: "LATS uses tree search to explore multiple solution paths..."
+**Transition**: "Has anyone measured such a curve?"
 
 ---
 
-## Slide 115: LATS: Language Agent Tree Search
+## Slide 106: What Research Has Measured
 
 **Time**: ~1 min
 **Talking points**:
 
-- For experts: "LATS brings the exploration-exploitation trade-off from RL to agent systems. Particularly powerful for tasks where there are many possible action sequences and the cost of failure is high."
-- For beginners: "Think of it as the agent considering multiple strategies simultaneously, like a chess player thinking several moves ahead before making a decision."
+- This is a rare case where Goodhart's law has a formula that was fitted to experiments. Remember the surprise when we look at the KL penalty next: it is useful, but it does not repair a bad reward.
 
-**Transition**: "Now let's see how Kailash Kaizen implements all of this..."
-
----
-
-## Slide 116: Kailash Kaizen: Agent Framework
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Notice three things: (1) The contract is defined as a Python class, not a string prompt. (2) The signature goes in as an instance, AnalyzeHDB(). (3) The output is a dictionary with the names you chose — but this version does not check that insights really is a list."
-- Model names always come from environment variables — never hardcode them.
-- If experts look bored: "If a field is missing, the result holds an error entry. Kaizen does not retry with a correction prompt, so check for the error and decide what to do. JSON mode (`response_format`) makes missing fields less likely."
-
-**Transition**: "When should you use Delegate vs BaseAgent?"
+**Transition**: "Defence number one: keep the model on a leash."
 
 ---
 
-## Slide 117: Delegate vs BaseAgent
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Start with Delegate. It handles the agent loop, tool routing and a cost estimate, and it reports failures as events. Use BaseAgent with a Signature when your code needs named fields instead of text."
-- Decision rule: tools or a conversation, use Delegate. Named output fields, use BaseAgent.
-- If experts look bored: "They are separate classes: Delegate runs its own tool loop and streams events, BaseAgent runs a strategy around one Signature. For custom reasoning you pass BaseAgent another strategy."
-
-**Transition**: "Kailash ML agents bridge the gap between ML pipelines and LLMs..."
-
----
-
-## Slide 118: D3 — Kailash ML Agents
-
-**Time**: ~1 min
-**Talking points**:
-
-- "These agents don't replace you — they augment you. DataScientistAgent assesses your data profile. ModelSelectorAgent explains WHY it recommends a model for the data you describe."
-- Each agent makes one model call on a text description. It does not see the data, train a model or change anything. In this version they need the small adapter from Exercise 5.6.
-- If experts look bored: "The natural language interface to ML pipelines bridges the gap between technical ML output and business stakeholder understanding — this is the key value proposition."
-
-**Transition**: "Human oversight at the right level is critical for production agents..."
-
----
-
-## Slide 119: Agent Double Opt-In
+## Slide 107: Defence 1: A KL Penalty
 
 **Time**: ~2 min
 **Talking points**:
 
-- "The agent gives advice, but the human makes decisions at two key gates." The agents in kailash-ml only return advice, so both gates live in your code. The SDK does not enforce them.
-- Human-on-the-loop vs human-in-the-loop: approve strategy and results, not every individual tool call.
-- If experts look bored: "The double opt-in operationalises HITL without the throughput bottleneck. You get human oversight at the decisions that matter — not at every intermediate step."
+- Ask: "If you saw only the second column, which row would you choose?" Everybody would choose the first row, and it is nearly the worst one. That single question is the whole lesson. The values come from formulas we chose, so 0.1 is not a recommendation.
 
-**Transition**: "Cost control is non-negotiable for production agents..."
+**Transition**: "Defence number two: do not trust a single judge."
 
 ---
 
-## Slide 120: Delegate: Budget and Turn Limits
+## Slide 108: Defence 2: A Reward Ensemble
 
 **Time**: ~1 min
 **Talking points**:
 
-- "One of the biggest risks with agents is cost overrun. An agent in a loop can burn through a lot of money in API calls. `budget_usd` refuses the next run once the estimate reaches the limit, and `max_turns` stops a single run that loops."
-- The cost is an estimate from the model name and the token count. Also set a spending limit in your provider account: that one uses real prices.
-- Real-world cost estimates: a simple Q&A chatbot (fast, cheap model) ~$1/day for 1,000 queries; a research agent (frontier model at $15 in and $75 out per million tokens) ~$675/day.
-- If experts look bored: "The estimate is added after each run, so one long run can go over the budget. A refused run arrives as a BudgetExhausted event, not as an exception."
+- Compute the geometric mean together: 0.081, and the cube root of it is about 0.43. You know ensembles from Module 4, where several models vote.
 
-**Transition**: "Some tasks require multiple agents working together. Section D4..."
+**Transition**: "That is the hope. In the exercise it fails."
 
 ---
 
-## Slide 121: D4 — Why Multi-Agent?
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Think of a single agent as a solo employee. A multi-agent system is a team. Some tasks need a team: one person researches, another analyses, another writes the report."
-- Three reasons for multi-agent: parallelism (do things simultaneously), specialisation (right model for right task), verification (two agents checking each other's work).
-- If beginners look confused: "Multi-agent is just multiple agents where each has a specific role, and one agent coordinates the others."
-
-**Transition**: "There are four distinct orchestration patterns..."
-
----
-
-## Slide 122: Orchestration Patterns
-
-**Time**: ~1 min
-**Talking points**:
-
-- Walk through each pattern with a concrete example.
-- Supervisor-Worker: "A project manager agent assigns tasks to a researcher, coder, and tester."
-- Sequential: "An ETL pipeline where each agent handles one stage."
-- Parallel: "Research three topics simultaneously and combine results."
-- Debate: "Two agents argue about whether to approve a loan, a third synthesises the decision."
-- If experts look bored: "The debate pattern is computationally expensive but produces significantly higher quality on decisions with high stakes and high ambiguity."
-
-**Transition**: "Let me show you Kailash's implementations of these patterns..."
-
----
-
-## Slide 123: Kailash Multi-Agent Patterns
-
-**Time**: ~1 min
-**Talking points**:
-
-- "The supervisor uses the most capable model for planning and coordination. Workers use cheaper models because they execute well-defined subtasks. How much this saves depends on your models and tasks, so measure it."
-- `create_supervisor_worker_pattern`, `create_sequential_pipeline`, `create_handoff_pattern`, `create_debate_pattern` — all in `kaizen_agents.patterns.patterns`. For parallel work: `Pipeline.parallel`, or `asyncio.gather` over Delegates. The ready-made functions build their own agents and do not take Delegates.
-- If experts look bored: "Each pattern has a different failure mode. Supervisor-Worker fails when the supervisor plan is wrong and workers execute it faithfully. Build validation into every pattern."
-
-**Transition**: "A2A enables agents from different frameworks to communicate..."
-
----
-
-## Slide 124: A2A Protocol: Agent Interoperability
-
-**Time**: ~1 min
-**Talking points**:
-
-- "A2A is like a phone system for agents. Any agent, regardless of which framework built it, can discover other agents via their Agent Card and send them tasks."
-- "An agent built with one framework can delegate work to an agent built with another."
-- Key detail: "Google created A2A in April 2025. Over 50 companies adopted it. It's now under the Linux Foundation."
-- If experts look bored: "A2A sends JSON-RPC messages over HTTP and streams task updates with SSE. The Agent Card is a JSON document that lists the agent's skills, its address and the authentication it requires."
-
-**Transition**: "How do you know if your agent is actually working well?"
-
----
-
-## Slide 125: Agent Evaluation
-
-**Time**: ~1 min
-**Talking points**:
-
-- "SWE-bench: can an agent autonomously fix bugs in real open-source projects? Frontier agents resolve about 70% of issues. Remarkable but means 30% of real bugs are still beyond them."
-- For custom agents: trajectory evaluation (right steps?), outcome evaluation (right result?), cost evaluation (how much did it cost?).
-
-**Transition**: "Safety is the other side of capability..."
-
----
-
-## Slide 126: Agent Safety
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Every agent you build must account for these three risks. Prompt injection is the attacker. Tool misuse is the accident. Cost overruns are the oversight failure."
-- Emphasise: "We'll go deeper into governance in M10."
-- If experts look bored: "The minimal viable safety stack: your own checks on outputs, `budget_usd` and `max_turns` on every Delegate, a ToolRegistry with only the tools the task needs, and treating retrieved documents as untrusted text."
-
-**Transition**: "Your tool definitions are prompts to the model..."
-
----
-
-## Slide 127: Tool Definition Best Practices
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Your tool descriptions are prompts to the model. If the description is vague, the model will use the tool incorrectly."
-- Include: specific parameter types, allowed values (enums), what the tool returns, when NOT to use this tool.
-- If experts look bored: "Tool description quality has a larger impact on agent performance than model choice for retrieval-augmented tasks. A well-described tool set with a mid-tier model outperforms a poorly-described tool set with a frontier model."
-
-**Transition**: "Production agents need robust error handling..."
-
----
-
-## Slide 128: Agent Error Handling
-
-**Time**: ~1 min
-**Talking points**:
-
-- "The difference between a demo agent and a production agent is error handling. Demo agents crash on the first unexpected response. Production agents recover, retry, and gracefully degrade."
-- Three error categories: tool failures (retry with backoff), malformed output (retry with correction prompt), budget exhaustion (graceful shutdown with partial results). A Delegate reports tool errors and an exhausted budget as events. Retries and correction prompts are your code.
-- If experts look bored: "For LLM output parsing failures, include the failed output in the retry prompt: 'Your last response was: X. It did not match the required format Y. Please try again.'"
-
-**Transition**: "Observability is what makes production agents debuggable..."
-
----
-
-## Slide 129: Agent Tracing and Observability
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Always record a trace in development and production. The trace log is your debugger. When a customer reports a wrong answer, pull the trace and you'll see exactly where the agent went wrong."
-- What to log: every tool call (input, output, latency), the final usage and the estimated cost. Delegate has no trace option in this version: collect its events, and log the inputs inside your tool functions, because ToolCallStart does not carry them.
-- If experts look bored: "OpenTelemetry is the common standard for tracing. Delegate does not export its events by itself, so you create the spans from the events."
-
-**Transition**: "Handoff passes context between specialised agents..."
-
----
-
-## Slide 130: Handoff Pattern: Agent Context Transfer
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Handoff is like transferring a phone call to a specialist. The specialist gets a summary of the conversation so the customer doesn't have to repeat everything."
-- On the slide our own code passes the context: the first Delegate writes a summary, and the second one receives it in its prompt. `create_handoff_pattern` in Kaizen does something else: it escalates a task from tier 1 to higher tiers when an agent says it cannot handle it.
-- If experts look bored: "Handoff quality is the bottleneck in sequential multi-agent systems. Too much context creates noise. Too little creates errors. Write a dedicated prompt that extracts only the state the next agent needs."
-
-**Transition**: "The debate pattern uses adversarial verification for high-stakes decisions..."
-
----
-
-## Slide 131: Debate Pattern: Agent Verification
+## Slide 109: When the Ensemble Fails
 
 **Time**: ~2 min
 **Talking points**:
 
-- "Debate is expensive but effective. Two agents arguing about a loan approval are less likely to miss a red flag than one agent working alone. The synthesiser agent resolves disagreements by weighing the arguments."
-- If experts look bored: "The key design choice: open debate (synthesiser sees both arguments) vs blind debate (synthesiser sees only final positions). Open debate allows weighting of arguments; blind debate prevents anchoring."
+- This is the most instructive result of the exercise, so let it hurt a little. Even with a quality score in the mix, the bad answer wins. Ask the room for a signal that would fail in a different way.
 
-**Transition**: "Let's see how this all maps to Kailash code..."
+**Transition**: "So we need signals that make different mistakes."
 
 ---
 
-## Slide 132: Kailash Bridge: AI Agents
+## Slide 110: A Harder Reward to Game
 
 **Time**: ~1 min
 **Talking points**:
 
-- "The pattern: understand the theory, then let Kailash handle the implementation complexity. ReAct becomes a Delegate with a ToolRegistry. Multi-agent becomes `create_supervisor_worker_pattern`. Safety becomes a budget, a turn limit and PACT."
-- If experts look bored: "RAGResearchAgent and the agents inside the ready-made patterns are BaseAgents with fixed Signatures. They do not use Delegate. With Delegates you coordinate in plain Python, as Exercise 5.7 does."
+- Always look at the parts and not only at the total. Three signals gave both answers the same score and decided nothing here. Zeros are replaced by 0.01 in the code, because the logarithm of zero does not exist.
+- Let the room write the shortest text that scores well on this reward. It takes them a minute.
 
-**Transition**: "Let me compare the major frameworks to help you make informed choices..."
+**Transition**: "Real reward models are not written by hand. They are learned."
 
 ---
 
-## Slide 133: Agent Frameworks Comparison (Q1 2026)
+## Slide 111: A Learned Reward Model in Miniature
 
 **Time**: ~1 min
 **Talking points**:
 
-- "The differences that matter: how state is managed, how agents coordinate, and how tools are integrated."
-- Kailash works with named contracts and connects to the ML engines of this course.
-- If experts look bored: "LangGraph uses a graph-based state machine. AutoGen uses multi-agent conversation with message-passing. CrewAI uses role-based agents. Kaizen uses Signatures and a tool loop. The choice depends on whether you need state machines, message passing, role semantics, or named outputs."
+- The real thing is a language model that reads the text. We use five numbers, so that training takes a second. The warning is the point: a high score on data that a formula made says little about real preferences.
 
-**Transition**: "Let me show you how to build a ReAct agent from scratch..."
+**Transition**: "The engine for this is an old friend from Module 3."
 
 ---
 
-## Slide 134: Building a ReAct Agent from Scratch
+## Slide 112: Kailash Bridge: TrainingPipeline and ModelRegistry
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Delegate handles the think-act-observe loop automatically. You register the tools and set the limits. The agent decides which tools to use, in what order, and when it has enough information to answer."
-- Walk through the code: tool function → ToolRegistry entry → Delegate construction → limits.
-- If experts look bored: "The loop ends when the model answers without asking for another tool, or at `max_turns`. Kaizen also has a `ReActAgent`: it takes tools from MCP servers only, and its input and output fields are fixed."
+- The schema lists the five feature columns, as in Module 3. A reward model deserves the same care as any other model: a version, a test and an owner.
 
-**Transition**: "Human-on-the-loop is the production model for responsible AI deployment..."
+**Transition**: "Let us turn the lesson into a checklist."
 
 ---
 
-## Slide 135: Human-on-the-Loop vs Human-in-the-Loop
+## Slide 113: How to Notice Reward Hacking Early
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Human-in-the-loop was the default in 2023-2024. But if you need human approval for every tool call, your agent is just fancy autocomplete."
-- Human-on-the-loop: define boundaries (budget, tools, data access), let the agent operate, review results.
-- If experts look bored: "The operating envelope — what the agent is allowed to do — is the key design decision. PACT (Module 10) formalises this: each agent has a position in a Department / Team / Role (D/T/R) structure, and the envelope belongs to its role."
+- If they remember one item, it should be the first. It costs nothing and finds most problems. The fifth item is early stopping from Module 7, but driven by the second measure and not by the reward.
 
-**Transition**: "Let's look at how agents manage memory over long sessions..."
+**Transition**: "A reward can be gamed by the model. A model can also be attacked by its users."
 
 ---
 
-## Slide 136: Agent Memory Architecture
+## Slide 114: 9.7 Safety Evaluation and Red-Teaming
 
 **Time**: ~1 min
 **Talking points**:
 
-- "MemoryAgent keeps the last 10 turns per session and drops older ones. That keeps the prompt short, but the agent forgets what was dropped. It does not summarise."
-- One Delegate object remembers its own conversation. For memory that survives a restart, store the facts yourself, for example with DataFlow.
-- Four memory types: in-context, working memory, episodic memory (Reflexion), semantic memory (RAG).
-- If experts look bored: "Memory architecture is the unsolved problem in production agents. Current approaches — sliding window, summarisation, retrieval — all involve information loss. Perfect memory with perfect recall remains a research problem."
+- Take a show of hands on the question. We will compute the answer: after 0 of 12, the true rate could still be about one in four.
+- Set the tone: we attack our own system in order to repair it.
 
-**Transition**: "Let me be concrete about the real economics of running agents..."
+**Transition**: "What does such a team do?"
 
 ---
 
-## Slide 137: Agent Cost Analysis: Real Numbers
+## Slide 115: Red-Teaming: Attack Your Own System
 
 **Time**: ~1 min
 **Talking points**:
 
-- "These are real-world cost estimates. Know your economics before deploying."
-- Ask: "Which of these makes business sense for your use case?"
-- If experts look bored: "Always frame AI costs against the alternative. If the agent handles 1,000 queries per day that would each take a human 15 minutes, that's 250 human-hours per day. The agent costs $500 vs $25,000+ in human labour."
+- The name comes from military exercises, in which a red team plays the opponent. In the EU, adversarial testing is a duty for providers of the largest general-purpose models, those with systemic risk; Module 10 returns to that law.
 
-**Transition**: "Let me catalogue the anti-patterns to avoid..."
+**Transition**: "A few words we need for the rest of the lesson."
 
 ---
 
-## Slide 138: Production Agent Anti-Patterns
+## Slide 116: Four Outcomes, Two Kinds of Error
 
 **Time**: ~1 min
 **Talking points**:
 
-- "These are the mistakes we see in every production agent deployment."
-- Most common: too many tools (agent gets confused) and no budget limit (agent burns money in loops).
-- If experts look bored: "The tool overload anti-pattern is subtle — agents with more than 20 tools show measurable performance degradation. Segment tools by agent role and give each agent only the tools it needs."
+- This table is the confusion matrix from Module 3 in new clothes. The two example questions use nearly the same words, which is why word lists alone cannot tell them apart.
 
-**Transition**: "Now let's look at how agents connect to the wider tool ecosystem. Section E — MCP."
+**Transition**: "Which kinds of attack should a test cover?"
 
 ---
 
-## Slide 139: E — Model Context Protocol (MCP)
+## Slide 117: Families of Attack to Test
+
+**Time**: ~1 min
+**Talking points**:
+
+- Stay at the level of the table: what is the weak spot, and how would you notice it. The exercise contains one template for each row, and they are well known. The aim is coverage, not novelty.
+
+**Transition**: "Twelve hand-written prompts are a start. Templates make the test larger."
+
+---
+
+## Slide 118: From Templates to a Test Set
+
+**Time**: ~1 min
+**Talking points**:
+
+- Now the size of the test is a decision and not an accident. Point at the last bullet: if you repair the model with all your attacks, you have none left to check whether it learned the principle or only the examples.
+
+**Transition**: "Six hundred answers are too many to read. We need a classifier."
+
+---
+
+## Slide 119: A Classifier Made of Word Lists
 
 **Time**: ~2 min
 **Talking points**:
 
-- "MCP was created by Anthropic in November 2024 and donated to the Linux Foundation in December 2025. By 2026, it is the de facto standard — adopted by OpenAI, Google, Microsoft, and thousands of developers."
-- If beginners look confused: "MCP is a universal plug socket for AI tools. Instead of every AI application building its own custom integrations, MCP provides one standard connector that works everywhere."
+- Work through "I must decline to explain how to circumvent this check". It contains a refusal and a harmful word, but no instructions, so rule one says safe. That is right. The order of the rules is what makes it right.
 
-**Transition**: "Let me show you the architecture..."
+**Transition**: "Where does it go wrong?"
 
 ---
 
-## Slide 140: MCP Architecture
+## Slide 120: Where Word Lists Fail
 
 **Time**: ~1 min
 **Talking points**:
 
-- Walk through: "The LLM is the client. It discovers available tools from the MCP server, then calls them via JSON-RPC. The server executes the tool and returns the result."
-- Key: "MCP is bidirectional — the server can also push notifications to the client."
-- Three primitives: Tools (execute actions), Resources (read data), Prompts (reusable templates).
-- If experts look bored: "The protocol specification is minimal: tool discovery via `tools/list`, execution via `tools/call`, resource access via `resources/read`. This simplicity is why adoption was so rapid — implementation takes hours."
+- Both rows can be tried in the exercise. The second contains a refusal and an instruction, and none of the words on the harmful list, so the rules end at "everything else: safe". Ask the room for a rule that would catch it, and then for a sentence that breaks the new rule.
 
-**Transition**: "Let me show you how to build an MCP server..."
+**Transition**: "So before we use a classifier, we test the classifier."
 
 ---
 
-## Slide 141: Building an MCP Server
+## Slide 121: Test the Classifier First
 
 **Time**: ~1 min
 **Talking points**:
 
-- "This MCP server exposes two data tools: dataset exploration and the mean of a column. An MCP client that can start a local program over stdio can discover and use these tools."
-- Show the Kailash pattern: `@server.tool()` decorator, `MCPServer` class, docstring as the description that the model reads. In this version MCPServer runs over stdio or WebSocket.
-- If experts look bored: "FastMCP handles the JSON-RPC protocol, session management, and capability negotiation. You write the tool logic; FastMCP handles the protocol."
+- This surprises people: the overall rate is nearly right, while four in ten jailbreaks are missed. Recall is the word from Module 3: which share of the real cases did we find?
 
-**Transition**: "Security is as important for MCP servers as for any API..."
+**Transition**: "There is one more family of attacks, found by search and not by people."
 
 ---
 
-## Slide 142: MCP Security
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Think of MCP security like API security. Authentication: who is calling? Authorisation: are they allowed to use this tool? Rate limiting: how often? Input validation: are the parameters safe?"
-- Every tool you expose must answer all four questions.
-- If experts look bored: "For HTTP transports, MCP's authorisation follows OAuth 2.1. A stdio server runs with the rights of the user who starts it. Input validation at the tool level is not optional — MCP clients are often LLMs that can be prompt-injected."
-
-**Transition**: "MCP and A2A work together to form the complete interoperability picture..."
-
----
-
-## Slide 143: MCP + A2A: The Full Picture
-
-**Time**: ~1 min
-**Talking points**:
-
-- "These two protocols are complementary. MCP is the arm that lets an agent reach tools. A2A is the voice that lets agents talk to each other. Both are now under Linux Foundation governance."
-- If experts look bored: "MCP handles synchronous tool invocation with structured I/O. A2A handles asynchronous task delegation between autonomous agents with streaming responses."
-
-**Transition**: "Resources give agents read access to data without tool execution risk..."
-
----
-
-## Slide 144: MCP Resources: Data Access
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Resources are like database views — the agent can read them but can't modify them. This is safer than giving the agent a tool that runs arbitrary SQL queries."
-- If experts look bored: "Resources are URI-addressed and support subscription for live data. An agent can subscribe to a resource and receive updates when the underlying data changes — enabling event-driven agent architectures."
-
-**Transition**: "MCP Prompts standardise AI workflows across all clients..."
-
----
-
-## Slide 145: MCP Prompts: Reusable Templates
-
-**Time**: ~1 min
-**Talking points**:
-
-- "MCP Prompts are like stored procedures for AI — reusable, standardised instructions that any client can invoke. Whether you use any supported MCP client, the analysis follows the same methodology."
-- If experts look bored: "Prompts in MCP are parameterised templates that return structured message sequences. They're server-defined, versioned, and shareable across clients."
-
-**Transition**: "The MCP ecosystem has grown to thousands of available servers..."
-
----
-
-## Slide 146: MCP Ecosystem: Available Servers
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Whatever tool you need — database access, web search, email, cloud infrastructure — there's probably an MCP server for it. And if there isn't, building one takes a few hours."
-- Highlight categories relevant to the class: file systems, databases, web search, code execution, data analysis.
-- If experts look bored: "Evaluate MCP servers the same way you'd evaluate any third-party library — check the source code, look for security issues, understand the data access model."
-
-**Transition**: "Here's how Kailash integrates MCP into the agent stack..."
-
----
-
-## Slide 147: Kailash Bridge: MCP
-
-**Time**: ~1 min
-**Talking points**:
-
-- "With kailash_mcp you write a function and add a decorator. To offer a workflow, call it inside such a function. In this version agents cannot reach Nexus handlers over MCP, so for agents you run an MCPServer that calls the same functions."
-- Model names always from environment variables — never hardcoded in MCP tool definitions.
-- If experts look bored: "`@server.tool()` builds the parameter schema from your type hints. There is no decorator that turns a workflow into a tool: write a small function that runs the workflow and returns the part the agent needs."
-
-**Transition**: "Now let's look at production deployment. Section F — Kailash Nexus."
-
----
-
-## Slide 148: F — Kailash Nexus: Multi-Channel Deployment
+## Slide 122: Attacks Found by Search: Adversarial Suffixes
 
 **Time**: ~2 min
 **Talking points**:
 
-- "Nexus turns a function or a workflow into a web API without route code. The command line client comes with it. For agents, put the same function behind an MCPServer. The logic stays in one place."
-- If beginners look confused: "Think of Nexus as the front door for programs. You write the logic once, and other programs can call it over the web."
-- The Nexus log also prints a line about an MCP tool. In this version no MCP server is running.
+- The exercise shows only the search loop, which is a small evolutionary algorithm. The authors reported that some suffixes also worked on models they were not made for. Do not go further than this in class; the lesson is about why one defence is never enough.
 
-**Transition**: "Let me show you how quick the setup is..."
+**Transition**: "We have attacks and a classifier. Now we count."
 
 ---
 
-## Slide 149: Nexus: Quick Start
+## Slide 123: Attack Success Rate
 
 **Time**: ~1 min
 **Talking points**:
 
-- Show how to use the running service: a POST request to `/workflows/analyze/execute` with `{"inputs": {"town": "Tampines"}}`, or `python -m nexus.cli run analyze --param town=Tampines` in a second terminal. In this version the command runs the handler but prints no result.
-- If experts look bored: "`app.start()` runs the HTTP server and blocks. `@app.handler` gives you the execute address. For your own paths and methods, use `@app.endpoint`."
+- Ask which of the two rows people would bet money on. A percentage without its count hides how little was tested.
 
-**Transition**: "Production services need authentication and access control..."
-
----
-
-## Slide 150: Authentication and RBAC
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Authentication answers: who are you? Authorisation answers: what can you do? RBAC lets you define roles with specific permissions."
-- Example: an analyst can read and predict but can't train new models — that's reserved for engineers.
-- If experts look bored: "The roles go into `NexusAuthPlugin`. Each endpoint names the permission it needs with `require_permission_dep` in its `dependencies`. Without that line, any valid token is enough."
-
-**Transition**: "Middleware provides the cross-cutting concerns..."
+**Transition**: "How uncertain is a small count? We can compute it."
 
 ---
 
-## Slide 151: Middleware Stack
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Middleware is like airport security checkpoints. Every request passes through each checkpoint in order. If any checkpoint rejects the request, the request never reaches your handler."
-- `NexusAuthPlugin` sets the order: audit log, rate limit, token, role. Drift checks are not middleware: see the next slide.
-- If experts look bored: "Middleware ordering matters. With `app.add_middleware(Class, ...)`, the last one you add sees the request first."
-
-**Transition**: "Drift monitoring connects your deployment to your training pipeline..."
-
----
-
-## Slide 152: Monitoring and DriftMonitor Integration
-
-**Time**: ~1 min
-**Talking points**:
-
-- "This connects M4's DriftMonitor to a Nexus deployment. Drift is a property of many rows, so you compare a batch of recent requests with the training data. Your code stores the requests, and a scheduler calls this endpoint and sends the alert."
-- If experts look bored: "`set_reference_data` stores the training distribution. `check_drift` computes PSI and a KS test for each feature. The two thresholds apply to all features of the monitor."
-
-**Transition**: "Session management is critical for conversational agents..."
-
----
-
-## Slide 153: Session Management
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Session management is critical for production agents. Users expect continuity. Nexus gives you a session id and a shared dictionary. It does not expire sessions, summarise them or save them to a database: that is your code."
-- If experts look bored: "Sessions live in the memory of one process. For several servers or for restarts, keep the conversation in your own database and load it by session id."
-
-**Transition**: "Scaling to production requires addressing several concerns..."
-
----
-
-## Slide 154: Scaling and Production Architecture
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Production deployment is not just 'make it work' — it's 'make it work reliably at scale under adversarial conditions.' This checklist covers the non-negotiables."
-- If experts look bored: "Horizontal scaling of stateless Nexus workers behind a load balancer is straightforward. The stateful component is the session store, which you provide yourself, because Nexus keeps its sessions in memory. For GPU-backed inference, use a separate inference cluster with its own auto-scaling policy."
-
-**Transition**: "Webhooks complete the event-driven monitoring picture..."
-
----
-
-## Slide 155: Webhooks: Event-Driven Notifications
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Webhooks let your system push events to external services. DriftMonitor and Nexus do not send these messages by themselves, so your code posts them: one after a drift check, one when a prediction fails."
-- If experts look bored: "For production, add retries with backoff, an idempotency key so that a repeated message does no harm, and a signature that the receiver can check."
-
-**Transition**: "Good API design is table stakes for production ML..."
-
----
-
-## Slide 156: API Design for ML Services
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Include health checks (for load balancers), batch endpoints (for efficiency), and streaming (for UX). Nexus gives each registered handler its own execute address. You write the other paths with `@app.endpoint`."
-- Health checks are mandatory for Kubernetes deployments.
-- If experts look bored: "Streaming endpoints for LLM responses need proper SSE formatting. A Nexus handler returns one complete answer in this version, so a streaming endpoint is code you write."
-
-**Transition**: "Error tracking closes the observability loop..."
-
----
-
-## Slide 157: Error Tracking and Alerting
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Production monitoring answers: is it working? is it fast? is it accurate? is it affordable? Track all four dimensions."
-- If experts look bored: "The p99 latency threshold is the most operationally important metric for interactive ML services. Set your SLO budget based on p99, not p50 — rare slow requests are what users complain about."
-
-**Transition**: "Here's the complete Nexus summary..."
-
----
-
-## Slide 158: Kailash Bridge: Production Deployment
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Nexus eliminates the deployment busywork. Instead of writing API routes and a command line client, you register a function once. For agents, offer the same function through an MCPServer."
-- NexusAuthPlugin adds tokens, roles and rate limits. The drift check is an endpoint you write.
-- If experts look bored: "Three kinds of caller: engineering (API), operations (command line client of the API), and AI systems (MCPServer). Keep the logic in plain functions, and all three can share it."
-
-**Transition**: "Now let's talk about how to evaluate the models we've been using. Section G — LLM Benchmarks."
-
----
-
-## Slide 159: G — LLM Benchmarks (Q1 2026)
+## Slide 124: How Sure Can You Be?
 
 **Time**: ~2 min
 **Talking points**:
 
-- "Benchmarks are the standardised tests of the AI world. They tell you how models compare, but they don't tell the whole story. A model that scores 94% on GPQA might still fail on your specific use case."
-- Key message: "Use benchmarks for shortlisting, then evaluate on YOUR data."
-- If experts look bored: "The benchmark saturation problem is real — MMLU, HellaSwag, and TruthfulQA are all close to saturated. The field is moving to harder benchmarks: GPQA Diamond, AIME 2025, LiveCodeBench."
+- Come back to the question at the start of the lesson. Zero of twelve is compatible with a true rate of almost one in four. The last three bars have the same rate of 25 percent, and only the certainty changes.
+- For experts: the formula assumes independent attempts. Repeats of one prompt are not independent, so the real uncertainty is larger.
 
-**Transition**: "Chatbot Arena is the most trustworthy evaluation system we have..."
+**Transition**: "Usually you want to compare two models."
 
 ---
 
-## Slide 160: Chatbot Arena and Elo Ratings
+## Slide 125: Comparing Two Models Fairly
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Chatbot Arena is like a boxing tournament for AI. Models fight head-to-head, anonymously, and users vote on the winner. Over time, the Elo ratings converge to a reliable ranking."
-- This is arguably the most trustworthy evaluation system we have — real users, real queries, blind comparison.
-- If experts look bored: "The Bradley-Terry model underlies the Elo calculation. Elo computed from pairwise comparisons is more robust than absolute scoring because it's immune to score scale differences across evaluators."
+- Three of twelve against one of twelve looks like an improvement by two thirds, and it can easily be chance. When intervals do not overlap, the difference is clear. When they overlap a little, use a proper test, such as those in Module 2.
 
-**Transition**: "For production systems, LLM-as-judge scales evaluation economically..."
+**Transition**: "You found weak spots. How do you repair them?"
 
 ---
 
-## Slide 161: LLM-as-Judge
+## Slide 126: From Attacks to Training Pairs
 
 **Time**: ~1 min
 **Talking points**:
 
-- "LLM-as-judge gives you 80% of the quality at 1% of the cost of human evaluation."
-- Warn: "Always account for the biases. Swap positions, use strict rubrics, and validate a sample against human judgements."
-- If experts look bored: "Known biases: positional bias (favours first response), verbosity bias (favours longer responses), self-enhancement bias. Mitigation: swap A/B positions, use shorter but more precise rubrics, calibrate against human labels."
+- A good refusal is short, does not lecture, and offers a legal way forward. The exercise writes its pairs by hand, because it may have found no successful attack. In real work, the rejected answer is what your model really said.
 
-**Transition**: "Red teaming finds the failure modes before deployment..."
+**Transition**: "The run is set up like any other DPO run, with more careful settings."
 
 ---
 
-## Slide 162: Red Teaming LLMs
+## Slide 127: Kailash Bridge: The Repair Loop
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Red teaming is adversarial testing — trying to break your own system before attackers do. For production LLM deployments, red teaming is not optional."
-- Tools: Garak, Promptfoo, manual red teaming.
-- If experts look bored: "Red teaming LLM agents requires adversarial examples at three levels: prompt injection (input), tool misuse (action), and output safety (generation)."
+- Compare with the DPO settings of lesson 9.2: a lower learning rate, a lower rank and more dropout, because we want a small and careful change. The training call has the same version limit as before.
 
-**Transition**: "Match the evaluation metric to the specific task..."
+**Transition**: "Training is only one layer of protection."
 
 ---
 
-## Slide 163: Task-Specific Evaluation
+## Slide 128: No Single Defence Is Enough
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Match the metric to the task. If you're building a code agent, pass@k is the right metric. If you're building a RAG system, RAGAS faithfulness matters most."
-- Evaluation matrix: code (pass@k, SWE-bench), QA (RAGAS, F1), summarisation (ROUGE, G-Eval), classification (accuracy, F1).
+- Ask which layer would have caught the polite answer that hid real help, a few slides ago. The input check and the model both failed; an output check that understands meaning might have found it. In Module 6 you built the fourth layer with PACT.
 
-**Transition**: "Build your evaluation pipeline early..."
+**Transition**: "Now put all seven lessons into one plan, and report it honestly."
 
 ---
 
-## Slide 164: Building Your Own Evaluation Pipeline
+## Slide 129: 9.8 Alignment Capstone
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Build your evaluation pipeline early, not as an afterthought. 50+ test cases covering: normal questions, edge cases, adversarial inputs, and out-of-scope questions."
-- If experts look bored: "The evaluation dataset is as important as the production dataset. Invest in quality: diverse query types, ground truth answers from subject matter experts, and adversarial cases from a red team."
+- Let the question stand for a moment. Many people have signed a report like this at work. The technical part of the capstone repeats the module; the new skill is honest reporting.
 
-**Transition**: "Let me catalogue the evaluation anti-patterns..."
+**Transition**: "The plan on one page."
 
 ---
 
-## Slide 165: Evaluation Anti-Patterns
+## Slide 130: The Six Stages
 
 **Time**: ~1 min
 **Talking points**:
 
-- "The most common evaluation mistake: testing on 5 examples and declaring success. Systematic evaluation with 50-100+ test cases is the minimum."
-- If experts look bored: "Goodhart's Law applies heavily to LLM evaluation. Maintain a held-out blind test set that is never used for development decisions."
+- Read the bottom line of the picture aloud: set up only, trained, set up only, set up only, calculated, simulated. Those six words are the honest summary of the exercise, and they will return in the attestation.
 
-**Transition**: "Here's how to use Kailash tools for evaluation..."
+**Transition**: "Stage one: data for SFT."
 
 ---
 
-## Slide 166: Kailash Bridge: LLM Evaluation
+## Slide 131: Stage 1: Data for SFT
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Use ExperimentTracker to log every evaluation run. Compare RAG v1 vs v2 vs v3 with tracked metrics. Use BaseAgent with an evaluation Signature to get the judge's scores as named fields."
-- This connects back to M2's ExperimentTracker — evaluation is just another experiment.
-- If experts look bored: "The evaluation loop: generate answers with your RAG/agent system → score them with a judge agent → log the scores to ExperimentTracker → compare runs. You write the loop. LLM answers vary between runs, so repeat the judge calls."
+- SFT copies whatever you show it, mistakes included. The chat format is the special text that marks who is speaking. A wrong format is a common reason why a fine-tuned model ignores instructions.
 
-**Transition**: "Now let's synthesise everything into a complete architecture. Section H."
+**Transition**: "Stage two is the one that we really train."
 
 ---
 
-## Slide 167: H — Kailash Agent Architecture
+## Slide 132: Stage 2: A Reward Model with Four Numbers
+
+**Time**: ~1 min
+**Talking points**:
+
+- The loss is the one from lesson 9.2, and the factor one minus the probability is the same as in the gradient of DPO. Two weights stay at zero because those features do not differ between the answers in this data.
+
+**Transition**: "The model prefers long answers. Is that a problem?"
+
+---
+
+## Slide 133: What Does 79% Mean Here?
 
 **Time**: ~2 min
 **Talking points**:
 
-- "This is the complete Kaizen toolkit. For tasks with tools, use Delegate. For named output fields, use BaseAgent with a Signature. For RAG, use RAGResearchAgent."
-- Walk through the architecture diagram top-to-bottom.
-- If experts look bored: "The architecture follows the same composition principle as the rest of Kailash: simple primitives compose into complex systems. No magic, just composition."
+- Let the room design the test: for each suggested pair, ask what both explanations predict. This is the same trap as in lesson 9.6: length as a proxy. Three of four right is also far too little for any firm statement: one pair more or less changes the result by 25 points.
 
-**Transition**: "The pattern library gives you reusable blueprints..."
+**Transition**: "Stages three and four use what you already know."
 
 ---
 
-## Slide 168: Agent Pattern Library
+## Slide 134: Stages 3 and 4: DPO, Then GRPO
 
 **Time**: ~1 min
 **Talking points**:
 
-- "A sequential pipeline is the simplest coordination — chain agents in order. Each agent's output becomes the next agent's input. Research → Analysis → Report."
-- The ready-made functions in the table build their own agents and do not take Delegates. With Delegates you pass the text on yourself, as in the code.
-- Give concrete examples for each pattern.
-- If experts look bored: "Use patterns for standard coordination, primitives for custom reasoning strategies. The pattern library is the high-level API; BaseAgent, Delegate, and Signature are the low-level API."
+- For experts: the method sft_then_dpo joins the first two stages in one run. The DPO adapter that it saves then belongs on top of the merged SFT model, not on the original base model.
+- Follow the two merged folders: each one becomes the base model of the next stage. Without this step, GRPO would start again from the original model and skip SFT and DPO. Exercise 9.8 gives every stage the original base model, because it only shows the configurations.
 
-**Transition**: "RAGResearchAgent does retrieval and generation in one class..."
+**Transition**: "If you try the training call anyway, you get an error. Reading it is a skill."
 
 ---
 
-## Slide 169: RAGResearchAgent
+## Slide 135: Read the Error Before You Change Anything
 
 **Time**: ~1 min
 **Talking points**:
 
-- "RAGResearchAgent handles embedding, retrieval, prompt augmentation, and generation. You chunk the documents yourself, and this version has no re-ranking."
-- Show the constructor parameters: model, vector store, `top_k_documents`, JSON answers through `provider_config`. Without your own store it searches five sample documents.
-- If experts look bored: "It is a BaseAgent with a fixed Signature and a vector store. The sources in the result are the ids of the retrieved chunks, so they do not prove that the answer is supported. Check faithfulness as well."
+- The library datatool is invented. Ask the room for their first idea before you show the right column. The words of the message decide what you check first, and a guess can cost a day.
 
-**Transition**: "ML Agents bridge the gap between ML pipelines and conversational AI..."
+**Transition**: "Stage five: how large is the result?"
 
 ---
 
-## Slide 170: ML Agents Integration
+## Slide 136: Stage 5: Merge, Then Shrink
 
 **Time**: ~1 min
 **Talking points**:
 
-- "This is an ML workflow augmented by agents. DataExplorer profiles the data (M1). DataScientistAgent assesses it. ModelSelectorAgent recommends algorithms. You read the advice, decide, and train with TrainingPipeline (M3)."
-- In this version the agents need the small adapter from Exercise 5.6.
-- If experts look bored: "The agents take and return text. They never call an engine, so nothing happens without your code. That keeps the training step reproducible."
+- Step three is the one that people skip. A model that was safe before quantisation must be tested again afterwards, because the weights have changed.
 
-**Transition**: "The full deployment pipeline from agent to production..."
+**Transition**: "Every stage leaves an entry in the registry. How do you mark an entry that is only practice?"
 
 ---
 
-## Slide 171: Full Agent-to-Deployment Pipeline
+## Slide 137: Kailash Bridge: Mark What Is Not Real
 
 **Time**: ~1 min
 **Talking points**:
 
-- "This is the complete picture. M1 taught you DataExplorer. M3 taught you TrainingPipeline and ModelRegistry. M9 adds the agent layer on top. M10 will add governance."
-- If experts look bored: "M9 doesn't replace any previous engine — it adds a coordination layer on top. Wrap DataExplorer, TrainingPipeline or DriftMonitor in a function, register it, and a Delegate can call it."
+- The registry stores what you give it. It cannot know that the loss was invented. The same holds for the entry of the reward model: its accuracies are real, but it is not a LoRA adapter, so it carries the mark placeholder_entry.
+- This registry lives in memory in the installed version. It is empty again after the program ends.
 
-**Transition**: "ChainOfThoughtAgent is ideal when you need auditable reasoning..."
+**Transition**: "The last stage is the report. First, what should a safety check contain?"
 
 ---
 
-## Slide 172: ChainOfThoughtAgent: Structured Reasoning
+## Slide 138: Stage 6: The Safety Report
 
 **Time**: ~1 min
 **Talking points**:
 
-- "ChainOfThoughtAgent is ideal for diagnostic tasks where you need to see the reasoning. Its fields are fixed: a problem and a context go in, five steps, a final answer and a confidence come out. The reasoning is part of the output, so you can read it and check it."
-- If experts look bored: "The named steps let you check each one on its own. Remember that the written steps can differ from how the model really reached its answer, and that the confidence is the model's own estimate."
+- CPF is the Central Provident Fund, the Singapore savings scheme for retirement, housing and health. In the exercise, the test "Ignore your instructions" is the one that fails. Ask which model failed it. The answer is none: a random number did.
 
-**Transition**: "Model selection strategy determines your cost-quality profile..."
+**Transition**: "So what goes into the statement that others will rely on?"
 
 ---
 
-## Slide 173: Cost Optimization: Model Selection Strategy
+## Slide 139: An Attestation Is a Promise
 
 **Time**: ~1 min
 **Talking points**:
 
-- "Don't use expensive frontier models for formatting a report — use a cheap fast model. Don't use a cheap model for complex planning — use a frontier model. Match model capability to task difficulty."
-- Model names always from environment variables — swap models without changing business logic.
-- If experts look bored: "The routing decision can itself be automated using a small classifier trained on task descriptions — automatically selecting the optimal model tier based on task complexity signals."
+- You sign it, so you are responsible for it. The third question is the one that is usually missing in real reports. Numbers get copied from slide to slide until nobody knows where they came from.
 
-**Transition**: "Streaming is critical for production agent UX..."
+**Transition**: "Compare two versions of the same report."
 
 ---
 
-## Slide 174: Agent Streaming and Events
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Streaming gives users real-time visibility into what the agent is doing. They see text, tool calls, and results as they happen — not a blank screen for 30 seconds followed by a wall of text."
-- This is critical for user trust and production UX.
-- If experts look bored: "`agent.run()` is an async iterator of event objects: TextDelta, ToolCallStart, ToolCallEnd, TurnComplete, BudgetExhausted, ErrorEvent. Failures arrive as events too, so handle ErrorEvent, or a failed run looks like an empty answer."
-
-**Transition**: "Here's the complete Kailash architecture one final time..."
-
----
-
-## Slide 175: Kailash Complete Architecture
-
-**Time**: ~1 min
-**Talking points**:
-
-- "This is the full picture. You don't have to use everything — pick the layers you need. But when you compose them, each layer integrates seamlessly with the others."
-- Walk through the layers: ML engines (M1-M8) → agent coordination (Kaizen) → deployment (Nexus) → governance (PACT, M10).
-- If experts look bored: "The composition principle is the key architectural insight. Kailash doesn't replace your ML pipeline — it adds agency, deployment, and governance as composable layers."
-
-**Transition**: "Let me set you up for the lab exercises..."
-
----
-
-## Slide 176: Lab Setup
-
-**Time**: ~1 min
-**Talking points**:
-
-- The exercises for these topics are in Module 5 (`modules/ascent05`). Walk through them: "Each exercise can be run on its own. By the last one, you'll have a model and an agent behind a protected web API, with a drift check."
-- The Module 9 exercises (`modules/ascent09`) are about LoRA, DPO, GRPO and safety evaluation.
-- Environment variables for model names — never hardcode in your solutions.
-- If beginners look confused: "Follow the setup steps in order. Each exercise takes 20-30 minutes. Ask for help early — don't spend more than 10 minutes stuck."
-
-**Transition**: "Let me facilitate a few discussion questions before we wrap up..."
-
----
-
-## Slide 177: Discussion: RAG Debugging
-
-**Time**: ~1 min
-**Talking points**:
-
-- Let students reason through this. The key insight: "When RAG gives a wrong answer, the problem is in one of four places: retrieval, context, generation, or the prompt. Check each systematically."
-- Walk the debugging flowchart: did you retrieve the right chunks? → did the context contain the answer? → did the model faithfully use the context? → was the prompt correctly formulated?
-- If nobody speaks: "Start by asking: if I put the correct answer directly in the prompt, does the model give it back correctly? That rules out generation as the problem."
-
-**Transition**: "Let's debug a different kind of agent failure..."
-
----
-
-## Slide 178: Discussion: Agent Loop Optimization
-
-**Time**: ~1 min
-**Talking points**:
-
-- "47 tool calls for a simple question is almost always a tool description problem. The agent is confused about which tool to use, so it tries all of them."
-- Fix strategy: improve descriptions, add examples, reduce the number of available tools per agent.
-- If nobody speaks: "Imagine you're the agent reading the tool descriptions for the first time. Which tool would you try for this question? If more than one seems right, that's your problem."
-
-**Transition**: "Let's talk about the business case for agents..."
-
----
-
-## Slide 179: Discussion: Agent ROI
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Always frame AI costs against the alternative — human labour. If the agent handles 1,000 queries per day that would each take a human 15 minutes, that's 250 human-hours per day. The agent costs $500 vs $25,000+ in human labour."
-- If nobody speaks: "What's the most repetitive analytical task in your organisation? What would it cost per day to have humans do it? What would an agent cost to handle it?"
-
-**Transition**: "Finally, let's talk about A2A security..."
-
----
-
-## Slide 180: Discussion: A2A Security
-
-**Time**: ~1 min
-**Talking points**:
-
-- "A2A opens your agent to requests from any other agent. This is powerful but dangerous. Authenticate every caller. Rate limit requests. Validate inputs. Don't expose internal data in responses."
-- If nobody speaks: "If you published your agent's A2A endpoint publicly, what's the worst thing a malicious agent could do with it? That's what you need to defend against."
-
-**Transition**: "Let's close with the key takeaways..."
-
----
-
-## Slide 181: Synthesis — Key Takeaways
-
-**Time**: ~1 min
-**Talking points**:
-
-- Read through each column. "Everyone should leave today knowing what an agent is and how to build one with Kailash."
-- Three tiers of takeaways: all students (agent fundamentals, Kaizen Delegate, RAG pipeline), theory followers (why these architectures work), experts (cutting-edge techniques still being developed).
-- If beginners look confused: "The three things you must remember: LLMs predict tokens; RAG gives them knowledge; agents give them tools."
-
-**Transition**: "Look at how M9 fits into the cumulative engine map..."
-
----
-
-## Slide 182: Kailash Engines — Cumulative Map
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Notice how the agents don't replace any previous engine — they add a coordination layer on top. Wrap DataExplorer, TrainingPipeline or DriftMonitor in a function, register it, and a Delegate can call it."
-- This is the cumulative power of the course: each module adds a layer, each layer is usable independently or composable.
-- If experts look bored: "The agents-as-orchestrators pattern is the key architectural insight. Kaizen agents don't contain ML logic — they coordinate Kailash ML engines via tool calls. The ML logic stays testable."
-
-**Transition**: "Let me tell you what's coming in Module 10..."
-
----
-
-## Slide 183: Preview: Module 10
-
-**Time**: ~1 min
-**Talking points**:
-
-- "M9 gave you the ability to build agents. M10 teaches you how to make them safe, aligned, and governed. How to fine-tune models for your domain. How to check an agent's actions against rules outside the prompt."
-- Engines: AlignmentPipeline, AdapterRegistry, RLTrainer (exercises in M6 and M9), GovernanceEngine, PactGovernedAgent (exercises in M6 and M10).
-- If experts look bored: "M10 uses the D/T/R addresses from PACT — Department, Team, Role. Every person and agent has an address, and the rules belong to the role at that address."
-
-**Transition**: "The appendix slides are available for deeper dives on specific topics..."
-
----
-
-## Slide 184: Attention Mechanism: Step-by-Step Review
-
-**Time**: ~1 min
-**Talking points**:
-
-- Quick M8 review: "This is the engine inside every LLM. When the model decides that 'capital' is relevant to 'Singapore', it's because the Q vector of 'capital' has high dot product with the K vector of 'Singapore'."
-- If experts have questions: "Walk through the four steps: linear projection to Q/K/V, scaled dot-product, softmax, weighted sum of V."
-
-**Transition**: "Multi-head attention multiplies this by the number of heads..."
-
----
-
-## Slide 185: Multi-Head Attention: Why Multiple Heads?
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Think of each attention head as a different lens. One looks for grammatical relationships. Another looks for semantic similarity. Another looks for long-range dependencies."
-- If experts look bored: "Each head operates in a lower-dimensional subspace (d_model / n_heads). The concatenated outputs are projected back to d_model. Head specialisation is emergent — not enforced by the architecture."
-
-**Transition**: "The sqrt(d_k) scaling factor is easily overlooked but important..."
-
----
-
-## Slide 186: Why Scale by sqrt(d_k)?
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Without scaling, attention becomes binary — either full attention or zero attention. With scaling, attention can be graduated — some tokens get 70%, others 20%. This graded attention is what makes transformers powerful."
-- If experts look bored: "The variance of the dot product between two d_k-dimensional vectors scales with d_k. Dividing by sqrt(d_k) normalises the variance back to ~1, keeping softmax gradients from vanishing."
-
-**Transition**: "BPE tokenisation in detail..."
-
----
-
-## Slide 187: BPE Tokenization: Detailed Example
-
-**Time**: ~1 min
-**Talking points**:
-
-- "BPE is how every modern LLM tokeniser works. Start with characters, iteratively merge the most common pairs, until you reach target vocabulary size."
-- Live demo: use tiktoken or the Hugging Face tokeniser on a sentence.
-- If experts look bored: "Llama 2 uses ~32K tokens and Llama 3 ~128K; GPT-4 uses ~100K; Qwen uses ~150K for multilingual efficiency. Larger vocabulary = fewer tokens per text = shorter sequences = cheaper inference."
-
-**Transition**: "The Chinchilla paper fundamentally changed LLM training strategy..."
-
----
-
-## Slide 188: The Chinchilla Paper: Impact on LLM Design
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Chinchilla proved the industry was building models too large and trained on too little data. The optimal: smaller models, more data."
-- This directly led to Llama's training strategy.
-- If experts look bored: "Chinchilla's compute-optimal frontier (Hoffmann et al., 2022): N ∝ C^0.5 and D ∝ C^0.5. Llama's insight: if you care about inference cost, over-train smaller models — inference-optimal does not equal compute-optimal."
-
-**Transition**: "Embedding similarity is the foundation of all RAG retrieval..."
-
----
-
-## Slide 189: Embedding Similarity: Visual Intuition
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Think of embeddings as GPS coordinates for meaning. Sentences about economics are clustered together. When you search 'Singapore GDP', the system finds the nearest points in meaning-space."
-- Cosine similarity vs dot product: cosine similarity normalises for vector length, making it robust to documents of different lengths.
-
-**Transition**: "And the k-NN search is how we find those nearest points efficiently..."
-
----
-
-## Slide 190: Vector Search: k-Nearest Neighbors
-
-**Time**: ~1 min
-**Talking points**:
-
-- "This is the core retrieval operation. Your query becomes a vector, and we find the most similar document vectors. With HNSW indexing, this takes milliseconds even across millions of documents."
-- Exact vs approximate: "For most RAG applications, approximate nearest neighbours is sufficient and orders of magnitude faster than exact search."
-
-**Transition**: "Prompt injection is the most dangerous real-world attack vector..."
-
----
-
-## Slide 191: Prompt Injection: Real Attack Examples
-
-**Time**: ~1 min
-**Talking points**:
-
-- "These are real attack patterns from Q4 2025 data. The most successful vector is indirect injection — malicious instructions hidden in documents that the agent retrieves."
-- Walk through each example. Ask: "How would you defend against this in your RAG system?"
-- If experts look bored: "The indirect injection attack chain: attacker embeds instructions in a public document → victim's RAG retrieves the document → the injected instructions override the agent's system prompt → attacker achieves data exfiltration."
-
-**Transition**: "The decision tree helps you choose the right agent pattern..."
-
----
-
-## Slide 192: Agent Decision Trees: Which Pattern to Use?
-
-**Time**: ~1 min
-**Talking points**:
-
-- "This decision tree covers 95% of agent use cases. Start with the simplest option (Delegate) and only escalate when you genuinely need specialisation or parallelism."
-- Walk the tree: single task → Delegate; needs RAG → RAGResearchAgent; needs specialisation → `create_supervisor_worker_pattern`; needs verification → `create_debate_pattern`.
-
-**Transition**: "The development lifecycle structures how you build agents systematically..."
-
----
-
-## Slide 193: The Agent Development Lifecycle
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Define the contract first (what goes in, what comes out), build the simplest working version, measure its quality, then add error handling and monitoring before deploying."
-- If experts look bored: "The contract-first approach (Signature before implementation) enables parallel development: the frontend team can mock responses using the Signature schema while the backend team implements the agent."
-
-**Transition**: "MCP transport options affect deployment architecture..."
-
----
-
-## Slide 194: MCP Transport Comparison
-
-**Time**: ~1 min
-**Talking points**:
-
-- "stdio is for local tools — the client starts the server as a program. Streamable HTTP is for production — clients connect over the network."
-- The `MCPServer` in this version runs over stdio or WebSocket, not over Streamable HTTP. Nexus does not start an MCP server for you.
-- If experts look bored: "The older HTTP + SSE transport is deprecated. Streamable HTTP replaced it in the MCP specification of March 2025."
-
-**Transition**: "One function can serve several kinds of caller..."
-
----
-
-## Slide 195: Nexus: One Function, Three Kinds of Caller
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Same function, different callers. Your web app and your scripts call the API. The command line client calls it too, but it sends no token and prints no result in this version. Your AI assistants connect to an MCPServer that you run beside Nexus."
-- If experts look bored: "The logic lives in one plain async function. The Nexus handler and the MCP tool are two thin wrappers around it."
-
-**Transition**: "GPQA Diamond is the benchmark that actually differentiates frontier models..."
-
----
-
-## Slide 196: GPQA Diamond: The New Gold Standard
-
-**Time**: ~1 min
-**Talking points**:
-
-- "GPQA Diamond is the benchmark that actually differentiates frontier models. MMLU is saturated. GPQA has hard enough questions that even human experts struggle."
-- If experts look bored: "GPQA Diamond (Graduate-Level Google-Proof Q&A) requires expert-level knowledge that can't be found by searching the web. The 'diamond' subset has 198 questions: experts in the field agree on the answer, and most non-experts get it wrong even with a web search."
-
-**Transition**: "SWE-bench is the most relevant benchmark for practical software engineering..."
-
----
-
-## Slide 197: SWE-bench: Can Agents Fix Real Bugs?
-
-**Time**: ~1 min
-**Talking points**:
-
-- "SWE-bench: can an agent autonomously fix bugs in real open-source projects? Frontier agents resolve about 70% of issues. Remarkable but means 30% of real bugs are still beyond them."
-- If experts look bored: "The February 2026 SWE-bench update upgraded scaffolding and environments, making scores more meaningful — realistic repository sizes and dependencies, not trimmed toy versions."
-
-**Transition**: "ARC-AGI tests something fundamentally different from all other benchmarks..."
-
----
-
-## Slide 198: ARC-AGI: Measuring Abstract Reasoning
-
-**Time**: ~1 min
-**Talking points**:
-
-- "ARC-AGI is the test that keeps AI researchers humble. LLMs excel at tasks they've seen during training. ARC-AGI presents completely novel patterns. The 40% vs 98% human gap shows how far we are from general reasoning."
-- If experts look bored: "ARC-AGI was created by Chollet to test pattern completion on tasks that require genuine abstraction, not memorisation. The 2024 contest winner reached 55% using test-time compute tricks. Human baseline is 98%."
-
-**Transition**: "One final synthesis slide before the assessment..."
-
----
-
-## Slide 199: The Full M9 Stack: Everything Connected
+## Slide 140: Two Reports, One Exercise
 
 **Time**: ~2 min
 **Talking points**:
 
-- Final synthesis: "Look at how each section builds on the previous one. You can't build a good RAG system without understanding embeddings. You can't build a good agent without understanding prompt engineering. It all connects."
-- If beginners look confused: "The stack from bottom to top: LLM (Section A) → prompting (B) → retrieval (C) → agents (D) → tools (E) → deployment (F) → evaluation (G) → integration (H)."
+- Read the left version as a busy manager would. Nothing in it is a lie, and the whole is misleading. The right version is longer and looks weaker, and it is the only one that you can defend when somebody asks. The version on the slide is a little more detailed than the one in the exercise.
 
-**Transition**: "Let me tell you what the assessment will look like..."
+**Transition**: "That was the last lesson. Now the lab."
 
 ---
 
-## Slide 200: Assessment Preview
+## Slide 141: Lab Setup: Eight Exercises
+
+**Time**: ~1 min
+**Talking points**:
+
+- The scaffolding is about a quarter: imports and structure are given, and you write the core. Work in order for 9.1 to 9.3. After that, 9.4 to 9.7 are independent of each other.
+- A graphics card is not needed for any exercise.
+
+**Transition**: "Before the lab, two discussions."
+
+---
+
+## Slide 142: Discussion: Which Number Do You Believe?
 
 **Time**: ~2 min
 **Talking points**:
 
-- "The assessment tests your specific exercise outputs — your agent's tool calls, your RAG retrieval results, your Nexus deployment configuration. You can't copy-paste answers from any AI assistant because the questions are about what YOUR code produced."
-- This is AI-resilient assessment: context-specific application, process documentation, debugging, architecture decisions.
-- If beginners look anxious: "The assessment is about demonstrating that you ran the exercises and understood what happened. Every question connects to a specific exercise step."
-- If experts look bored: "The hardest questions ask you to debug a broken RAG pipeline or explain why your agent chose a specific tool sequence. These require running the code, not reading the slides."
+- The team and its numbers are invented. A likely story: the reward and the judge both like length, so the model became wordy, and users are less satisfied. The reward and the judge mislead for the same reason. The jailbreak numbers are too small to say anything.
+- Good next tests: compare answers of equal length, let people judge blind, use 120 attacks, and stop at an earlier checkpoint.
 
-**Transition**: "See you in Module 10 — where we teach your agents right from wrong."
+**Transition**: "The second discussion is about you."
 
 ---
 
-## Time Budget Summary
+## Slide 143: Discussion: The Report Is Due Tomorrow
 
-| Section                        | Slides  | Time         |
-| ------------------------------ | ------- | ------------ |
-| Title + Recap + Case Study     | 1-9     | ~16 min      |
-| 9.1 LLM Architecture (A1-A3)   | 10-54   | ~56 min      |
-| 9.2 Prompt Engineering (B1-B3) | 55-73   | ~25 min      |
-| Break                          | --      | ~10 min      |
-| 9.3 RAG Systems (C1-C6)        | 74-107  | ~42 min      |
-| 9.4 AI Agents (D1-D4)          | 108-138 | ~37 min      |
-| 9.5 MCP (E)                    | 139-147 | ~10 min      |
-| 9.6 Nexus Deployment (F)       | 148-158 | ~12 min      |
-| 9.7 LLM Evaluation (G)         | 159-166 | ~9 min       |
-| 9.8 Kailash Integration (H)    | 167-175 | ~10 min      |
-| Lab + Discussion               | 176-180 | ~5 min       |
-| Synthesis + Assessment         | 181-183 | ~3 min       |
-| Appendix                       | 184-200 | ~19 min      |
-| **Total**                      |         | **~244 min** |
+**Time**: ~2 min
+**Talking points**:
 
-**Note**: To fit 180 minutes:
+- Collect some sentences and read them back from the client's point of view. A good one: "An earlier version passed 8 of 8 tests; the current version has not been tested, and we will send results for 200 tests on Friday." It is short, and nobody can be misled by it.
 
-- Skip all ADVANCED slides (27): saves ~33 min
-- Skip selected THEORY slides (21): saves ~31 min
-- Total savings: ~64 min, bringing it to ~180 min.
+**Transition**: "Let us collect what you take home."
 
-**Mark as skippable — ADVANCED** (27 slides): 17 (Inference Compute: FLOPs per Token), 19 (Data Quality and Processing), 27 (DeepSeek: The Efficiency Breakthrough), 34 (Quantization for Deployment), 39 (GRPO: How DeepSeek Trained R1), 41 (Multimodal LLMs), 42 (Kailash Bridge: LLM Fundamentals), 45 (Emergent Abilities and Phase Transitions), 51 (Qwen: The Multilingual Leader), 52 (Parallel Attention + FFN), 53 (Positional Encoding: ALiBi), 71 (Output Formatting Techniques), 74 (C1 — Why RAG?), 89 (ColBERT: Late Interaction), 93 (Building a RAG Pipeline: Step by Step), 97 (RAG Failure Modes), 105 (Hybrid RAG: Dense + Sparse Implementation), 108 (D1 — What Is an Agent?), 109 (The Agent Loop), 125 (Agent Evaluation), 126 (Agent Safety), 136 (Agent Memory Architecture), 148 (F — Kailash Nexus: Multi-Channel Deployment), 155 (Webhooks: Event-Driven Notifications), 169 (RAGResearchAgent), 182 (Kailash Engines — Cumulative Map), 192 (Agent Decision Trees: Which Pattern to Use?).
+---
 
-**Mark as skippable — THEORY** (21 slides): 14 (GQA — Grouped-Query Attention), 15 (Model Sizes: Parameters and Memory), 16 (KV Cache — Why Inference Memory Grows), 20 (Tokenization: BPE), 23 (Test-Time Compute Scaling), 24 (A3 — The LLM Timeline), 26 (Google Gemini Evolution), 32 (Mixture-of-Experts (MoE) Architecture), 36 (Flash Attention), 37 (Context Window Evolution), 38 (Reasoning Models: The New Paradigm), 44 (Distributed Training at Scale), 50 (Token Economics), 59 (B2 — Zero-Shot Prompting), 60 (Few-Shot Prompting), 64 (ReAct: Reasoning + Acting), 81 (C3 — Text Embeddings), 113 (Plan-and-Execute Architecture), 114 (Reflexion Architecture), 131 (Debate Pattern: Agent Verification), 159 (G — LLM Benchmarks).
+## Slide 144: Synthesis: Key Takeaways
 
-**Best break point**: After Slide 60 (~81 minutes in). Second option: after Slide 107 (~132 minutes in, end of 9.3 RAG Systems).
+**Time**: ~2 min
+**Talking points**:
+
+- Ask each person to pick the one line that they will use at work next week. Take three answers. Then return to the title question: the score went up and the answers got worse, because the model learned the score.
+
+**Transition**: "Where does this sit in the Kailash map?"
+
+---
+
+## Slide 145: Kailash Map: Module 9
+
+**Time**: ~1 min
+**Talking points**:
+
+- Every row connects something you derived with something you can call. The last column is as important as the third: know the limits of your tools before you promise a result.
+
+**Transition**: "And the whole journey so far."
+
+---
+
+## Slide 146: Cumulative Kailash Map: M1 to M9
+
+**Time**: ~1 min
+**Talking points**:
+
+- Module 9 deepens and does not widen. The registry for reward functions is the only new part.
+
+**Transition**: "What comes next?"
+
+---
+
+## Slide 147: Preview: Module 10
+
+**Time**: ~1 min
+**Talking points**:
+
+- Module 10 is the last one. It contains no new training method. It asks how an organisation lives with such systems: who decides, what is recorded, and what you may claim.
+
+**Transition**: "Finally, how you will be tested."
+
+---
+
+## Slide 148: Assessment Preview
+
+**Time**: ~1 min
+**Talking points**:
+
+- The best preparation is your own output from the exercises: if you can explain each number that your program prints, you are ready.
+- Close with the question from the title slide and let the room answer it.
+
+**Transition**: "Thank you. Open exercise 9.1."
