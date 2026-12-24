@@ -69,6 +69,8 @@ print("=== Model Governance Registry ===\n")
 _db_tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
 _db_tmp.close()
 _db_path = _db_tmp.name
+# When you use db, the log can print "Database connection validation failed". Here you
+# can ignore that line: the models are still saved.
 db = DataFlow(f"sqlite:///{_db_path}")
 
 
