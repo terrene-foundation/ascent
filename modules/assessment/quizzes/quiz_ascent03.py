@@ -18,28 +18,32 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "In Exercise 1, you train polynomial models of degree 1 through 12 on "
-                "the Singapore credit dataset. The training MSE decreases monotonically "
-                "but the 5-fold cross-validation MSE is lowest at degree 4 and rises sharply "
-                "from degree 7 onward. What does the rising CV MSE signal, and what "
-                "regularisation approach does the exercise recommend to extend the usable "
-                "polynomial degree?"
+                "In Exercise 1 you fit polynomials to 80 training points from a noisy sine "
+                "curve and test them on 20 other points. Part of the output:\n\n"
+                "  Degree   Train MSE   Test MSE\n"
+                "       1      0.1830     0.1875\n"
+                "       4      0.0379     0.0399\n"
+                "       9      0.0331     0.0430\n"
+                "      15      0.0300     0.0541\n\n"
+                "What do the numbers from degree 4 to degree 15 show, and what could you do "
+                "if you still want to use degree 15?"
             ),
             "options": [
-                "A) Rising CV MSE signals underfitting; you need a more complex model",
-                "B) Rising CV MSE means the polynomial features are correlated; use PCA first",
-                "C) The CV MSE rise is a numerical artefact of cross-validation; use the test set instead",
-                "D) Rising CV MSE from degree 7 signals overfitting — the model has learned training-set noise rather than the true function. The exercise recommends applying Ridge (L2) regularisation, which shrinks polynomial coefficients and lets higher-degree models generalise",
+                "A) Underfitting: the training error is still falling, so use an even higher degree",
+                "B) The test points are bad; choose the degree by the training error instead",
+                "C) Nothing: a test error always rises when the degree rises, starting at degree 1",
+                "D) Overfitting: the training error keeps falling while the test error rises, so the model is learning the noise of the 80 points. Ridge (L2) regularisation can help: it penalises large coefficients, so a degree-15 model stays smoother. Choose its strength by cross-validation",
             ],
             "answer": "D",
             "explanation": (
-                "When CV MSE rises after a minimum, the model is memorising training examples. "
-                "Ridge regularisation adds λ||w||² to the loss, penalising large coefficients. "
-                "This effectively constrains the model even at high polynomial degrees, "
-                "allowing you to use degree 8 or 10 with proper regularisation "
-                "without the CV MSE blowing up."
+                "From degree 1 to 4 both errors fall: the simple model was underfitting. After that only "
+                "the training error falls. The gap between the two errors grows from 0.002 to 0.024, "
+                "which is the sign of high variance. "
+                "Ridge adds a penalty on the squared coefficients to the training error. The wild "
+                "curves of a high degree need large coefficients, so the penalty holds them back. "
+                "More training points would help too."
             ),
-            "learning_outcome": "Diagnose overfitting from bias-variance plots and select correct regularisation",
+            "learning_outcome": "Diagnose overfitting from training and test errors and select correct regularisation",
         },
         {
             "id": "3.1.2",
@@ -66,7 +70,9 @@ QUIZ = {
                 "A model with 10 features is auditable — a regulator can read and understand the coefficients. "
                 "Ridge retains all 33 features with small but non-zero weights, making it harder to explain "
                 "what feature X contributes when its coefficient is 0.003. "
-                "Sparsity is a practical regulatory advantage in Singapore's financial services context."
+                "No rule of MAS asks for Lasso; a short list is simply easier to explain and to check. "
+                "One warning: if two features say almost the same, Lasso may keep either one, so do not read "
+                "a zero as 'this feature has nothing to do with it'."
             ),
             "learning_outcome": "Select Lasso for sparse interpretable models required in regulatory contexts",
         },
@@ -78,11 +84,11 @@ QUIZ = {
             "difficulty": "advanced",
             "question": (
                 "You train a LightGBM model on the credit scoring data and compute SHAP values. "
-                "For customer A (declined for credit), the SHAP summary shows:\n\n"
-                "  debt_to_income_ratio: +0.42\n"
-                "  employment_tenure_months: -0.18\n"
-                "  credit_utilisation: +0.31\n"
-                "  annual_income: -0.09\n\n"
+                "For customer A (declined for credit), the four largest SHAP values are:\n\n"
+                "  debt_to_income: +0.42\n"
+                "  credit_utilization: +0.31\n"
+                "  months_employed: -0.18\n"
+                "  income_sgd: -0.09\n\n"
                 "(Positive SHAP = pushes toward default prediction)\n\n"
                 "Write one sentence that tells the customer the reason in plain language, "
                 "citing the top two factors that contributed to the decline."
@@ -96,7 +102,8 @@ QUIZ = {
             "answer": "A",
             "explanation": (
                 "The two largest positive SHAP contributors (pushing toward default) are "
-                "debt_to_income_ratio (+0.42) and credit_utilisation (+0.31). "
+                "debt_to_income (+0.42) and credit_utilization (+0.31). Employment and income "
+                "counted in the customer's favour, so option D gives the wrong reason. "
                 "A useful reason names the actual factors, not model scores or SHAP values. This fits "
                 "the transparency principle of the MAS FEAT principles, which are guidance, not law. "
                 "Option A translates SHAP outputs into "
@@ -111,26 +118,26 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "In Exercise 3, you compare models trained with no imbalance handling, "
-                "SMOTE oversampling, and cost-sensitive learning. "
-                "The baseline achieves ROC-AUC=0.84, SMOTE achieves 0.83, "
-                "but Average Precision drops from 0.41 (baseline) to 0.38 (SMOTE). "
-                "Why does SMOTE hurt Average Precision despite similar ROC-AUC, "
-                "and what does this tell you about using ROC-AUC as the sole metric for imbalanced data?"
+                "You repeat the comparison of Exercise 3 on another dataset, with 5% defaults. "
+                "On the same test rows you get:\n\n"
+                "  Baseline:   ROC-AUC 0.84, Average Precision 0.31\n"
+                "  With SMOTE: ROC-AUC 0.83, Average Precision 0.22\n\n"
+                "How can Average Precision fall so much while ROC-AUC hardly moves, "
+                "and what does this tell you about using ROC-AUC as the only metric for imbalanced data?"
             ),
             "options": [
-                "A) SMOTE hurts because it adds noise; use more bootstrap samples to fix it",
-                "B) SMOTE always improves precision; the result suggests a bug in the implementation",
-                "C) ROC-AUC is insensitive to class ratio because it measures rank order across all thresholds. SMOTE generates synthetic minority samples that blur the decision boundary — Average Precision penalises this more harshly because it focuses on precision at high-recall operating points where the imbalance is most severe",
-                "D) Average Precision is not meaningful for credit scoring; use F1 instead",
+                "A) The two metrics must always move together, so one of them was calculated wrongly",
+                "B) SMOTE changed the share of defaults in the test rows, so the scores cannot be compared",
+                "C) After SMOTE, more good customers stand at the top of the risk list. They are a tiny share of all good customers, so the false positive rate and ROC-AUC hardly notice. But they are a large share of the first names on the list, where precision is measured. With rare defaults, look at Average Precision too",
+                "D) Average Precision is not meaningful for credit scoring; use accuracy instead",
             ],
             "answer": "C",
             "explanation": (
-                "ROC-AUC integrates over all thresholds and treats false positives and false negatives symmetrically. "
-                "On highly imbalanced data, a model can achieve high ROC-AUC by being confident about the majority class. "
-                "Average Precision (PR-AUC) focuses on how well the model ranks positive examples at the top — "
-                "more sensitive to precision degradation. SMOTE's synthetic points soften the boundary "
-                "between real and synthetic minority samples, hurting precision at the high-recall region."
+                "Take 200,000 customers with 10,000 defaults. If 1,900 good customers "
+                "move to the very top, the false positive rate rises by only 1 percentage point (1,900 of 190,000). "
+                "But the first 2,000 names on the list are now mostly good customers, so precision there is poor. "
+                "SMOTE does not always do this. In Exercise 3 it changes both scores very little. "
+                "And it is applied to the training rows only, never to the test rows."
             ),
             "learning_outcome": "Explain why ROC-AUC and Average Precision diverge under class imbalance",
         },
@@ -141,28 +148,28 @@ QUIZ = {
             "difficulty": "advanced",
             "question": (
                 "Exercise 3 covers post-hoc calibration with Platt scaling and isotonic regression. "
-                "Your model's predicted probabilities cluster around 0.3 and 0.8 "
-                "(few predictions near 0.5). A reliability diagram shows the model is "
-                "overconfident at both extremes. Which calibrator is appropriate and why, "
-                "given that you have 50,000 training examples?"
+                "The reliability diagram of your model has an odd shape. Below 0.4 the probabilities are "
+                "honest. But of the customers with a predicted risk of 0.5, 0.7 or 0.9, always "
+                "about 42% default. You have 50,000 labelled rows that the model has not seen "
+                "in training. Which calibrator fits better, and why?"
             ),
             "options": [
                 "A) Platt scaling — it is always more accurate than isotonic regression",
                 "B) Platt scaling — isotonic regression overfits on datasets larger than 10,000 samples",
-                "C) Neither — overconfidence requires retraining from scratch with temperature scaling",
-                "D) Isotonic regression — with 50,000 samples there is sufficient data to fit a flexible, non-parametric monotonic calibration curve; it can handle the bimodal overconfidence without assuming a parametric form. Platt scaling assumes a sigmoid shape which may not match this distribution",
+                "C) Neither — a model with wrong probabilities can only be repaired by training it again",
+                "D) Isotonic regression — it can follow any curve that never goes down, also one that rises and then stays flat. Platt scaling can only bend the probabilities along one S-shaped curve, which does not fit here. And 50,000 rows are plenty for the more flexible method",
             ],
             "answer": "D",
             "explanation": (
-                "Platt scaling fits a logistic function to map raw scores to probabilities — it works well "
-                "when the uncalibrated scores follow a roughly sigmoidal shape. "
-                "When the model is overconfident at both extremes (bimodal output), "
-                "the sigmoid assumption is violated. "
-                "Isotonic regression fits a piecewise constant monotonic function, "
-                "which can capture non-sigmoid calibration curves. "
-                "With 50k samples, isotonic regression has enough data and avoids overfitting."
+                "Platt scaling fits a logistic curve with two numbers. That is enough for the common "
+                "S-shaped errors and works with few rows. Here it has to compromise: it would put the "
+                "group at 0.5 below 0.42 and the group at 0.9 above it, and it would spoil the honest "
+                "probabilities below 0.4. Isotonic regression learns a rising staircase from the data. "
+                "With few rows (below about 1,000) it can learn noise; with 50,000 that is no problem. "
+                "Fit either one on rows that the model was not trained on, and compare the Brier scores "
+                "on test rows."
             ),
-            "learning_outcome": "Select calibration method based on prediction distribution shape and sample size",
+            "learning_outcome": "Select calibration method based on the shape of the reliability diagram and sample size",
         },
         # ── Lesson 5: WorkflowBuilder and Core SDK patterns ──────────────
         {
@@ -171,35 +178,36 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "foundation",
             "question": (
-                "A student's ML workflow runs without error but produces empty results. "
-                "What is the critical bug?"
+                "A student's workflow stops with this error:\n\n"
+                "  RuntimeExecutionError: ... AttributeError: 'WorkflowBuilder' object has no attribute 'validate'\n\n"
+                "What is the bug?"
             ),
             "code": (
                 "from kailash.workflow.builder import WorkflowBuilder\n"
                 "from kailash.runtime import LocalRuntime\n"
                 "\n"
                 "workflow = WorkflowBuilder()\n"
-                "workflow.add_node('DataPreprocessNode', 'preprocess', {...})\n"
-                "workflow.add_node('ModelTrainNode', 'train', {...})\n"
-                "workflow.add_connection('preprocess', 'result', 'train', 'data')\n"
+                "workflow.add_node('PythonCodeNode', 'preprocess',\n"
+                "                  {'code': \"result = {'target': 'default'}\"})\n"
+                "workflow.add_node('PythonCodeNode', 'train',\n"
+                "                  {'code': \"result = {'uses': previous['target']}\"})\n"
+                "workflow.add_connection('preprocess', 'result', 'train', 'previous')\n"
                 "\n"
                 "runtime = LocalRuntime()\n"
-                "results, run_id = runtime.execute(workflow)  # Bug here"
+                "results, run_id = runtime.execute(workflow)"
             ),
             "options": [
-                "A) runtime.execute() receives the WorkflowBuilder object directly — it must be called with workflow.build() to compile the graph first: runtime.execute(workflow.build())",
-                "B) WorkflowBuilder should be imported from kailash.workflow",
+                "A) runtime.execute() received the WorkflowBuilder itself. It needs the finished workflow, which build() returns: runtime.execute(workflow.build())",
+                "B) The student must call workflow.validate() before runtime.execute()",
                 "C) add_connection() argument order is wrong; it should start with the 'train' node",
-                "D) LocalRuntime should be AsyncLocalRuntime for ML workflows",
+                "D) LocalRuntime cannot run two nodes; use one node for both steps",
             ],
             "answer": "A",
             "explanation": (
-                "This is the single most common Kailash SDK mistake. "
-                "workflow.build() validates the node graph, checks for disconnected nodes, "
-                "and compiles a runtime-executable plan. "
-                "runtime.execute(workflow) passes the builder object (not the plan), "
-                "causing a cryptic AttributeError deep in the runtime. "
-                "Always: runtime.execute(workflow.build())"
+                "The builder is only your drawing of the workflow. build() turns the drawing into a "
+                "Workflow object, and the runtime runs that object. "
+                "The error names the class it received, 'WorkflowBuilder': that is the clue. "
+                "Always write runtime.execute(workflow.build())."
             ),
             "learning_outcome": "Apply the mandatory workflow.build() pattern before runtime.execute()",
         },
@@ -209,36 +217,39 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student builds a DataFlow CreateNode for storing evaluation results "
-                "but gets a validation error on every run. What is wrong with the node config?"
+                "A student has a DataFlow model EvalResult with the fields model_name, roc_auc and run_id. "
+                "DataFlow made the node EvalResultCreateNode for it. The workflow below stops with "
+                "\"Node 'store_result' missing required inputs: ['model_name', 'roc_auc', 'run_id']\". "
+                "What is wrong with the node config?"
             ),
             "code": (
                 "workflow.add_node(\n"
-                "    'CreateEvalResult',\n"
+                "    'EvalResultCreateNode',\n"
                 "    'store_result',\n"
                 "    {\n"
-                "        'data': {        # Bug: nested\n"
+                "        'data': {\n"
                 "            'model_name': 'lightgbm_v1',\n"
                 "            'roc_auc': 0.84,\n"
                 "            'run_id': 'abc123',\n"
                 "        }\n"
                 "    }\n"
-                ")"
+                ")\n"
+                "results, _ = runtime.execute(workflow.build())"
             ),
             "options": [
-                "A) 'CreateEvalResult' is not a valid node type; use 'CreateNode'",
+                "A) The three fields must be sent by three other nodes; a config cannot hold values",
                 "B) workflow.add_node() requires a fourth positional argument for connections",
                 "C) roc_auc cannot be a float in a DataFlow node; it must be cast to str first",
-                "D) DataFlow CreateNode parameters must be flat (not nested under a 'data' key) — the correct form passes field values directly at the top level of the config dict",
+                "D) The values are one level too deep. The node looks for model_name, roc_auc and run_id at the top level of the config and finds only 'data'. Leave out 'data' and write the three fields directly into the config",
             ],
             "answer": "D",
             "explanation": (
-                "DataFlow CreateNode expects a flat parameter dict matching the model's field names. "
-                "Nesting under 'data' was a pattern from an older API version — it is no longer valid "
-                "and causes a validation error. "
-                "Correct: {'model_name': 'lightgbm_v1', 'roc_auc': 0.84, 'run_id': 'abc123'}"
+                "The node made for a DataFlow model takes one input for each field of the model. "
+                "Correct: {'model_name': 'lightgbm_v1', 'roc_auc': 0.84, 'run_id': 'abc123'}. "
+                "The error message lists exactly the fields that the node did not find, "
+                "so compare that list with the top level of your config."
             ),
-            "learning_outcome": "Use flat parameter dicts for DataFlow CreateNode (not nested under 'data')",
+            "learning_outcome": "Use flat parameter dicts for DataFlow create nodes (not nested under 'data')",
         },
         # ── Lesson 6: DataFlow, async patterns ───────────────────────────
         {
@@ -288,25 +299,22 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "Exercise 6 compares db.express (simple CRUD) against WorkflowBuilder for storing "
-                "ML evaluation results. For a training pipeline that stores one evaluation result "
-                "per model run, which approach is correct and why does using WorkflowBuilder "
-                "here violate the framework-first hierarchy?"
+                "Exercise 6 stores its evaluation results with db.express. A colleague wants to build a "
+                "workflow with WorkflowBuilder and one create node instead. For a training script that "
+                "stores one evaluation result per model run, which approach fits better, and why?"
             ),
             "options": [
-                "A) db.express — single-record CRUD is exactly the use case db.express is designed for. WorkflowBuilder adds ~23x overhead from graph construction and validation for a single write operation, violating the principle of using the highest appropriate abstraction layer",
-                "B) WorkflowBuilder — it provides better error handling for single-record operations",
-                "C) Both are equivalent; use whichever is more familiar",
+                "A) db.express — storing one record is exactly what it is made for: one line, one await. A workflow would have to be built, checked and run as a graph, although there is only one step and nothing to connect",
+                "B) WorkflowBuilder — only a workflow can write to a DataFlow database",
+                "C) WorkflowBuilder — db.express forgets the record when the script ends",
                 "D) WorkflowBuilder — db.express cannot be used inside async functions",
             ],
             "answer": "A",
             "explanation": (
-                "The Kailash framework hierarchy: WorkflowBuilder is for multi-step pipelines "
-                "where the graph structure, node connections, and execution plan add value. "
-                "For a single db.express.create('EvalResult', {...}), "
-                "WorkflowBuilder's overhead is pure waste — graph construction, "
-                "topological sort, and validation for a one-node graph. "
-                "db.express is the correct primitive: await db.express.create('EvalResult', result_dict)"
+                "A workflow is worth its extra work when there are several steps that depend on "
+                "each other. For a single write it adds code and time, and nothing else. "
+                "Both ways store the same row in the same table. "
+                "Inside an async function: await db.express.create('ModelRun', {...})"
             ),
             "learning_outcome": "Distinguish when db.express is correct versus WorkflowBuilder based on operation complexity",
         },
@@ -320,27 +328,29 @@ QUIZ = {
                 "You use TrainingPipeline with EvalSpec to evaluate a credit model. "
                 "The spec includes auc as a metric, and you compute the other two with scikit-learn. "
                 "On held-out rows you get:\n\n"
-                "  roc_auc: 0.847\n"
+                "  auc: 0.847\n"
                 "  average_precision: 0.392\n"
                 "  brier_score: 0.089\n\n"
-                "The ModelRegistry has a production model with roc_auc=0.831. "
+                "The production model in the ModelRegistry scores auc=0.831 on the same rows. "
                 "Should you promote the new model to production, and what additional check "
                 "beyond raw metrics should you perform before promotion?"
             ),
             "options": [
                 "A) Yes — any improvement in ROC-AUC justifies promotion",
                 "B) No — production models should never be replaced without a minimum 5% improvement",
-                "C) The metric improvement (0.847 vs 0.831) looks promising, but before promotion you must run a calibration check (reliability diagram) to ensure predicted probabilities are accurate, and compare the confusion matrix at the operational threshold — a 0.016 AUC improvement could hide a precision/recall trade-off shift that matters for loan approval decisions",
+                "C) The metric improvement (0.847 vs 0.831) looks promising, but before promotion check the calibration (reliability diagram), and compare the confusion matrices of both models at the threshold you really use — a better AUC can come with more false alarms or more missed defaults at that threshold",
                 "D) Yes — brier_score < 0.1 confirms the model is well-calibrated, no further checks needed",
             ],
             "answer": "C",
             "explanation": (
-                "Raw AUC comparison is a starting point, not the full gate. "
+                "AUC looks at all thresholds together, but the bank uses one. "
                 "For a credit scoring model, you also need: "
                 "(1) calibration check — does P(default | score=0.3) actually equal 30%? "
-                "(2) business threshold analysis — at the operational cut-off, did false positive rate change? "
+                "(2) business threshold analysis — at the operational cut-off, did the false positive rate change? "
                 "(3) fairness checks — did the improvement come at the cost of a demographic group? "
-                "Call ModelRegistry.promote_model() only after these gates pass."
+                "A Brier score alone is no proof (option D): with 13% defaults, a model that gives everyone "
+                "13% already scores 0.113. "
+                "Call ModelRegistry.promote_model() only after these checks pass."
             ),
             "learning_outcome": "Identify the full model promotion checklist beyond raw metrics",
         },
@@ -380,6 +390,8 @@ QUIZ = {
                 "An in-memory database lives only as long as its process. "
                 "To share models across scripts or services, point both to the same place, "
                 "for example ConnectionManager('sqlite:///ascent03_models.db') or a PostgreSQL server. "
+                "The model file itself goes into the folder .kailash_ml/artifacts where the script runs, "
+                "so start both scripts in the same folder. "
                 "ExperimentTracker and FeatureStore take a ConnectionManager in the same way."
             ),
             "learning_outcome": "Configure ModelRegistry with persistent storage for cross-process model sharing",
@@ -404,11 +416,12 @@ QUIZ = {
             ],
             "answer": "A",
             "explanation": (
-                "kailash-ml provides the training lifecycle: TrainingPipeline runs experiments, "
-                "ModelRegistry versions and promotes models. "
-                "kailash-nexus provides production serving: Nexus() offers a registered workflow through a REST API and the command line, "
-                "with built-in session management, rate limiting, and auth. "
-                "InferenceServer (also kailash-ml) wraps the model for the Nexus endpoint. "
+                "kailash-ml covers the training: TrainingPipeline trains and scores a model, "
+                "ModelRegistry numbers its versions and keeps their stage. "
+                "kailash-nexus covers the serving: Nexus() offers a handler function or a workflow through a REST API and the command line, "
+                "and create_session() starts a session. "
+                "Inside the handler, InferenceServer (also kailash-ml) loads the model and calculates the prediction. "
+                "Who may call the service is a separate decision that you must set up yourself. "
                 "Together: train → register → deploy via Nexus."
             ),
             "learning_outcome": "Identify the correct Kailash packages for training-to-serving pipelines",
@@ -419,27 +432,25 @@ QUIZ = {
             "type": "process_doc",
             "difficulty": "advanced",
             "question": (
-                "After completing the end-to-end credit scoring pipeline in Exercise 8, "
-                "describe the four steps that happen between running "
-                "runtime.execute(workflow.build()) and a prediction being written to the database. "
-                "Your answer should reference specific Kailash classes used in Module 3."
+                "Exercise 8 takes a credit model from training to the stage 'production'. "
+                "Describe the four steps in the right order, "
+                "and name the Kailash class that does the work in steps 3 and 4."
             ),
             "options": [
-                "A) workflow.build() → compile graph → LocalRuntime schedules nodes → outputs returned as dict",
-                "B) workflow.build() → runtime.execute() → model saved to disk → manual database insert",
-                "C) workflow.build() compiles and validates the graph; LocalRuntime executes nodes in topological order (preprocess → train → evaluate); TrainingPipeline returns a trained model artifact; db.express.create() persists the EvalResult using the @db.model schema — all four are specific to the Module 3 exercises",
-                "D) workflow.build() → LocalRuntime forks a subprocess per node → results merged at end",
+                "A) 1. promote the model; 2. train it; 3. test it (ModelVisualizer); 4. save it (DataFlow)",
+                "B) 1. train and calibrate; 2. register_model(), which also promotes the model at once; 3. check the scores on the training rows (InferenceServer); 4. delete the older versions (ModelRegistry)",
+                "C) 1. train and calibrate the model on the training rows; 2. measure AUC-PR and the coverage of the conformal prediction sets on rows it has not seen; 3. register it, and promote it only if both pass the quality gate (ModelRegistry); 4. log the settings, the scores and the stage of the run (ExperimentTracker)",
+                "D) 1. train the model; 2. write the model card; 3. promote it because the card is complete (ExperimentTracker); 4. measure the scores later in production (ModelRegistry)",
             ],
             "answer": "C",
             "explanation": (
-                "Step 1: workflow.build() validates node connectivity and produces a compiled plan. "
-                "Step 2: LocalRuntime runs nodes in dependency order — preprocess first, then train. "
-                "Step 3: TrainingPipeline (inside the train node) fits the model and returns metrics. "
-                "Step 4: A persistence node calls db.express.create('EvalResult', metrics_dict) "
-                "to write the evaluation record to the DataFlow-managed database. "
-                "This four-step sequence is the canonical Module 3 pipeline."
+                "register_model() saves the model with the stage 'staging'. promote_model() is a separate "
+                "call, and the exercise makes it only if AUC-PR is at least 0.30 and the coverage at least 0.88. "
+                "If the check fails, the model stays in staging, and the tracker records that too. "
+                "The order matters: a check after the promotion protects nobody. "
+                "The model card is written as well, but it describes the model; it does not test it."
             ),
-            "learning_outcome": "Trace the four-stage execution path from workflow.build() to database persistence",
+            "learning_outcome": "Trace the steps from training over registration and quality gate to the logged run",
         },
         # ── Additional questions covering lessons 1–8 breadth ─────────────
         {
@@ -448,27 +459,28 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "You train LightGBM on the credit dataset and plot a SHAP summary plot. "
-                "The feature credit_utilisation appears at the top with SHAP values ranging "
+                "You train LightGBM on the credit dataset and draw a SHAP summary plot, which sorts "
+                "the features by their mean absolute SHAP value. "
+                "The feature credit_utilization is at the top, with SHAP values "
                 "from -0.8 (low utilisation) to +1.2 (high utilisation). "
-                "What does the width of this range tell you about the feature, "
+                "What do these numbers tell you about the feature, "
                 "and how do you interpret a SHAP value of exactly 0.0 for a customer?"
             ),
             "options": [
-                "A) The range [-0.8, +1.2] means credit_utilisation has the largest impact on the model output; a customer with very low utilisation reduces the default log-odds by 0.8, while very high utilisation increases it by 1.2. A SHAP value of 0.0 means this feature contributes nothing to the prediction for that customer; their utilisation is near the average and the model cannot discriminate on it",
-                "B) Width = 2.0 means credit_utilisation has 2.0 times more importance than the base rate",
+                "A) credit_utilization has the largest average effect on the model's output. For some customers it lowers the raw score (the log-odds of default) by up to 0.8, for others it raises it by up to 1.2. A SHAP value of 0.0 means that for this customer the feature moves the score neither up nor down from the average prediction",
+                "B) The range is 2.0 wide, so credit_utilization is 2.0 times as important as the base rate",
                 "C) SHAP value 0.0 means the feature is missing for that customer",
                 "D) The asymmetric range (-0.8 to +1.2) indicates the model is biased and should be recalibrated",
             ],
             "answer": "A",
             "explanation": (
-                "SHAP values represent the marginal contribution of each feature to the prediction "
-                "relative to the expected output (base value). "
-                "SHAP = 0 means the feature value is exactly at the reference distribution mean — "
-                "it neither increases nor decreases the prediction. "
-                "The asymmetric range is expected: extreme high utilisation is more predictive of "
-                "default than extreme low utilisation, because lenders rarely worry about customers "
-                "who barely use their credit."
+                "SHAP values share out the difference between one prediction and the average "
+                "prediction (the base value) among the features. "
+                "The place in the plot comes from the average size of the SHAP values, not from the range: "
+                "a feature with one extreme customer has a wide range and can still be unimportant. "
+                "A value of 0.0 says something about the effect, not about the feature's own value: the "
+                "customer's utilisation need not be average. "
+                "An asymmetric range is normal and is no sign of bias."
             ),
             "learning_outcome": "Interpret SHAP value ranges and zero-value SHAP for individual features",
         },
@@ -478,29 +490,27 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "Exercise 4 covers HyperparameterSearch. You run a grid search over "
-                "LightGBM's learning_rate [0.01, 0.05, 0.1], n_estimators [100, 500, 1000], "
-                "and max_depth [3, 5, 7] — 27 combinations × 5-fold CV = 135 model fits. "
-                "A colleague suggests Bayesian optimisation instead. "
-                "At what number of hyperparameter combinations does Bayesian optimisation "
-                "typically outperform grid search, and what does kailash-ml provide for this?"
+                "You want to tune five LightGBM settings with three values each. A grid search with "
+                "5-fold cross-validation would need 3 × 3 × 3 × 3 × 3 = 243 combinations and 1,215 model fits. "
+                "You have time for about 40 trials. A colleague suggests Bayesian optimisation. "
+                "Why does it suit this situation, and what does kailash-ml provide for it?"
             ),
             "options": [
-                "A) Bayesian optimisation is never better; grid search explores all combinations exhaustively",
-                "B) Bayesian optimisation outperforms grid search when the search space has >~20 combinations — it models the performance surface probabilistically and focuses evaluations on promising regions. kailash-ml's HyperparameterSearch supports method='bayesian' which uses a surrogate model (Gaussian process or TPE) to select next trials, typically finding better hyperparameters in 30-50% fewer evaluations",
-                "C) Both require the same number of evaluations; Bayesian optimisation only differs in implementation",
-                "D) Bayesian optimisation requires a minimum of 10,000 trials to build a reliable surrogate",
+                "A) It does not suit it: only a grid search can find good settings, so buy more computers",
+                "B) It learns from earlier trials: after some first trials it tries settings similar to those that scored well, so 40 trials are used better than 40 points of a grid. In kailash-ml, give HyperparameterSearch a SearchConfig(strategy='bayesian', n_trials=40), as in Exercise 7",
+                "C) It trains all 243 combinations too, but it hides the bad ones from the report",
+                "D) It does not suit it: Bayesian optimisation needs at least 10,000 trials before it works",
             ],
             "answer": "B",
             "explanation": (
-                "Grid search evaluates all combinations exhaustively — useful for small spaces (<20 configs). "
-                "For larger spaces, each grid evaluation is independent (no learning from previous results). "
-                "Bayesian optimisation fits a surrogate model (e.g., TPE in Optuna) that predicts "
-                "which hyperparameter combination is likely to perform well given past trials. "
-                "In practice, Bayesian optimisation finds competitive configurations in 30-50 trials "
-                "instead of 135, making it 3-5× more efficient for this search space."
+                "A grid grows quickly: every further setting with three values multiplies the work by three. And it "
+                "forgets everything, because trial 40 does not use what trials 1 to 39 have shown. "
+                "Bayesian optimisation keeps a simple model of which settings gave good scores and uses "
+                "it to choose the next trial. kailash-ml uses the library Optuna for this. "
+                "Good results are likely, not guaranteed: check the winner on all five folds, "
+                "because in kailash-ml 0.9.0 each trial is scored on one fold only."
             ),
-            "learning_outcome": "Select HyperparameterSearch method based on search space size and compute budget",
+            "learning_outcome": "Select a HyperparameterSearch strategy based on search space size and compute budget",
         },
         {
             "id": "3.3.3",
@@ -519,16 +529,20 @@ QUIZ = {
                 "A) Retrain with a lower class weight; threshold optimisation cannot increase precision",
                 "B) Threshold optimisation only works with uncalibrated models; calibrate first",
                 "C) Set threshold=0.65 directly; precision equals the threshold value",
-                "D) Generate the precision-recall curve from predict_proba(), find all threshold values where precision >= 0.65, then select the threshold with the highest recall in that region. In code: from sklearn.metrics import precision_recall_curve; precision, recall, thresholds = precision_recall_curve(y_val, y_scores); valid = thresholds[precision[:-1] >= 0.65]; optimal_threshold = valid[np.argmax(recall[np.where(precision[:-1] >= 0.65)])]",
+                (
+                    "D) Compute precision_recall_curve(y_val, y_scores). Among the thresholds with precision "
+                    "of at least 0.65, take the one with the highest recall"
+                ),
             ],
             "answer": "D",
             "explanation": (
-                "precision_recall_curve() returns precision and recall arrays for all possible thresholds. "
-                "Filtering to precision >= 0.65 identifies the valid operating region. "
-                "Within that region, argmax(recall) finds the threshold that captures the most "
-                "true defaults while staying above the precision floor. "
-                "Do this on validation rows (y_val): the test rows only check the choice afterwards. "
-                "Exercise 3 chooses its threshold in the same way, with the lowest cost as the goal."
+                "precision_recall_curve() returns the precision and the recall for every possible "
+                "threshold. Keep only the thresholds with a precision of at least 0.65. Among these, the "
+                "one with the highest recall finds the most real defaults. In code: precision, recall, "
+                "thresholds = precision_recall_curve(y_val, y_scores); ok = precision[:-1] >= 0.65; best "
+                "= thresholds[ok][np.argmax(recall[:-1][ok])]. Do this on validation rows (y_val): the "
+                "test rows only check the choice afterwards. Exercise 3 chooses its threshold in the same"
+                " way, with the lowest cost as the goal."
             ),
             "learning_outcome": "Implement constraint-based threshold optimisation using the precision-recall curve",
         },
@@ -538,37 +552,39 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student applies Ridge regression using sklearn directly instead of "
-                "going through PreprocessingPipeline first. The test RMSE is extremely high. "
-                "What data preparation step is missing that PreprocessingPipeline would handle?"
+                "A student predicts credit_utilization with Ridge. Compared with a model without "
+                "a penalty, the coefficient of num_late_payments shrinks to about half. The coefficient of "
+                "savings_balance stays almost the same. The student concludes: 'Savings matter "
+                "more.' Which preparation step is missing?"
             ),
             "code": (
                 "from sklearn.linear_model import Ridge\n"
-                "from sklearn.model_selection import train_test_split\n"
-                "import numpy as np\n"
                 "\n"
-                "# credit DataFrame with mixed types\n"
-                "X = credit.drop('default').to_numpy()  # Bug: no normalisation\n"
-                "y = credit['default'].to_numpy()\n"
-                "X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)\n"
+                "rows = credit.head(500)\n"
+                "# savings_balance: 0 to several 100,000 dollars; num_late_payments: 0, 1, 2, ...\n"
+                "X = rows.select('savings_balance', 'num_late_payments').to_numpy()\n"
+                "y = rows['credit_utilization'].to_numpy()\n"
                 "\n"
-                "model = Ridge(alpha=1.0)\n"
-                "model.fit(X_train, y_train)  # income=50000, age=35 on same scale"
+                "model = Ridge(alpha=400)\n"
+                "model.fit(X, y)"
             ),
             "options": [
                 "A) Ridge does not accept numpy arrays; use a Polars DataFrame",
-                "B) Features are on vastly different scales (income ~50,000 vs age ~35) — Ridge's L2 penalty penalises all coefficients equally, so the income coefficient gets artificially shrunk much more than the age coefficient. PreprocessingPipeline with normalize=True standardises all features to mean=0, std=1 before fitting",
-                "C) train_test_split should be replaced with cross_val_score for Ridge",
-                "D) credit.drop() returns a LazyFrame; collect() is needed before to_numpy()",
+                (
+                    "B) The features are not on the same scale, so the penalty treats them unequally. Use "
+                    "PreprocessingPipeline with normalize=True"
+                ),
+                "C) Ridge needs a target of 0 and 1, so credit_utilization must be rounded first",
+                "D) The columns are in the wrong order; Ridge shrinks the last column most",
             ],
             "answer": "B",
             "explanation": (
-                "Ridge regularisation adds λΣwᵢ² to the loss. If income has raw values ~50,000 "
-                "and age ~35, the income weight must be ~1,429× smaller to have the same prediction impact. "
-                "The λ penalty treats both weights symmetrically, so it shrinks income more than age "
-                "— not because income is less important, but because its scale makes the coefficient small. "
-                "Standardisation (PreprocessingPipeline, normalize=True) puts all features on unit scale "
-                "so the regularisation operates fairly."
+                "Ridge adds alpha times the sum of the squared coefficients. If you measure savings "
+                "in dollars, the coefficient is very small, and its square is almost nothing. Measure "
+                "the same savings in millions and the coefficient is a million times larger: "
+                "now the penalty hits it. So without scaling, the unit decides how "
+                "much a feature is shrunk. After scaling, both coefficients here shrink to about half. "
+                "Exercise 1 uses normalize=True for this reason."
             ),
             "learning_outcome": "Explain why Ridge requires feature normalisation due to scale-dependent regularisation",
         },
@@ -578,30 +594,29 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "After running Exercise 6 and querying the EvalResult table, "
-                "you have 5 model runs with ROC-AUC [0.821, 0.834, 0.847, 0.839, 0.851]. "
-                "You call db.express.update() to mark the best model as production candidate. "
-                "A colleague says 'just query for max AUC and update that row'. "
-                "What additional check should you perform before promoting the model with "
-                "AUC=0.851, and why might the 0.847 model be preferable?"
+                "You use the ModelRun table of Exercise 6 for a project of your own. It holds "
+                "5 model runs with ROC-AUC [0.821, 0.834, 0.847, 0.839, 0.851]. "
+                "You want to mark the best one as production candidate with db.express.update(). "
+                "A colleague says 'just take the highest AUC and update that row'. "
+                "What should you check first, and why might the 0.847 model be preferable?"
             ),
             "options": [
-                "A) Check: (1) calibration — does the 0.851 model's reliability diagram show over/underconfidence that the 0.847 model does not? (2) training variance — if AUC=0.851 came from a single favourable random seed, it may not reproduce; compare std across cross-validation folds. (3) model complexity — a 0.004 AUC difference may not justify a more complex hyperparameter set that is harder to maintain",
-                "B) Max AUC is always the correct criterion; no further checks needed",
-                "C) Always promote the model with the highest AUC regardless of other metrics",
-                "D) The 0.851 model should be promoted; the difference is statistically significant",
+                "A) Check: (1) calibration — compare brier_score and the reliability diagrams; the 0.851 model may give worse probabilities. (2) spread — compare the scores over the cross-validation folds; a lead of 0.004 may be luck. (3) complexity — if the 0.851 model is much larger, such a small gain may not be worth its cost",
+                "B) Nothing: a higher AUC also means better probabilities and more stable scores",
+                "C) Only the date: the newest run is always the best candidate",
+                "D) Nothing: five runs are enough to prove that 0.851 is significantly better than 0.847",
             ],
             "answer": "A",
             "explanation": (
-                "A 0.004 AUC difference is within typical cross-validation noise for most datasets. "
-                "The production decision requires: "
-                "(1) Calibration — a model that is better at ranking (AUC) but miscalibrated "
-                "gives wrong probabilities for threshold decisions. "
-                "(2) Reproducibility — query the cv_std column in EvalResult to check variance. "
-                "(3) Complexity trade-off — if 0.851 uses 1,000 trees vs 0.847's 200 trees, "
-                "the inference latency and maintenance cost difference must be considered."
+                "AUC measures only the order of the customers, so it does not show whether "
+                "a predicted 20% really means 20%. "
+                "A difference of 0.004 is often smaller than the difference between two folds. "
+                "ModelRun stores one score per run and no spread, so calculate it with cross_val_score, "
+                "or add a field for it to your own model. "
+                "And if one run uses 1,000 trees and the other 200, the larger one is slower and "
+                "harder to look after."
             ),
-            "learning_outcome": "Apply multi-criteria model selection beyond AUC when promoting via ModelRegistry",
+            "learning_outcome": "Apply multi-criteria model selection beyond AUC before marking a production candidate",
         },
         {
             "id": "3.5.3",
@@ -609,27 +624,30 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "intermediate",
             "question": (
-                "Exercise 5 defines a ModelSignature to specify the input/output schema for "
-                "the trained credit model. A student asks: 'Why define a signature if sklearn "
-                "models already have input arrays?' "
-                "Name two runtime benefits ModelSignature provides that sklearn's raw predict() does not."
+                "Exercise 5 defines a ModelSignature, which lists the inputs and outputs of the "
+                "credit model. A student asks: 'Why define a signature if sklearn "
+                "models already take an array?' The signature itself checks nothing, but "
+                "InferenceServer (Module 4) reads it. "
+                "Name two benefits this gives over calling sklearn's predict() with an array."
             ),
             "options": [
-                "A) ModelSignature is only for documentation; sklearn's predict() is always sufficient",
-                "B) (1) Input validation: ModelSignature checks that incoming features match the expected column names and types before calling predict(), raising a clear error instead of a silent numpy shape mismatch; (2) Schema drift detection: when production features change (e.g., a column is renamed), the signature validation catches the mismatch before the model produces a garbage prediction",
-                "C) ModelSignature compiles the model to ONNX automatically",
-                "D) ModelSignature is required by TrainingPipeline; there is no runtime benefit",
+                "A) None: a signature is only a comment for the reader, and no other class uses it",
+                "B) (1) Missing inputs are refused: InferenceServer compares the names in a request with the signature and raises an error that names the missing ones. (2) The order is safe: a request gives values by name, and the server puts them into the order of the signature. A plain array has no names, so two swapped columns give a wrong prediction without any error",
+                (
+                    "C) (1) The signature chooses the best threshold. (2) It calibrates the probabilities"
+                ),
+                "D) (1) The signature repairs missing inputs with the average value. (2) It trains the model again when the data changes",
             ],
             "answer": "B",
             "explanation": (
-                "sklearn's predict() accepts any numpy array — if you pass 15 features when the model "
-                "expects 14, you get an IndexError deep in the model code, not a useful error message. "
-                "ModelSignature checks: are the required feature names present? Are the dtypes correct? "
-                "Does the column order match training? "
-                "In production where features come from a FeatureStore or API, "
-                "these checks prevent silent failures from upstream schema changes."
+                "sklearn's predict() does notice a wrong NUMBER of columns. It cannot notice "
+                "that income and age have changed places in an array. "
+                "With a signature, a renamed column shows up at once: the old name is missing, and "
+                "the request is refused. The server also refuses values that are not numbers. "
+                "It does not check whether a number makes sense: an age of 400 still passes, "
+                "so your own code must check such limits."
             ),
-            "learning_outcome": "Articulate ModelSignature runtime validation benefits beyond documentation",
+            "learning_outcome": "Explain what a ModelSignature makes possible when a model is served",
         },
         {
             "id": "3.7.3",
@@ -673,27 +691,28 @@ QUIZ = {
             "difficulty": "advanced",
             "question": (
                 "HyperparameterSearch with Bayesian optimisation reports this result after 50 trials:\n\n"
-                "  Best trial: learning_rate=0.031, n_estimators=847, max_depth=5, AUC=0.863\n"
-                "  Trial 38:   learning_rate=0.031, n_estimators=843, AUC=0.862\n"
-                "  Trial 45:   learning_rate=0.030, n_estimators=852, AUC=0.861\n\n"
+                "  Trial 47 (best): learning_rate=0.031, n_estimators=847, max_depth=5, AUC=0.863\n"
+                "  Trial 38:        learning_rate=0.031, n_estimators=843, max_depth=5, AUC=0.862\n"
+                "  Trial 45:        learning_rate=0.030, n_estimators=852, max_depth=5, AUC=0.861\n\n"
                 "A student says 'I should keep running trials to find a better n_estimators'. "
-                "What does this convergence pattern actually indicate, and when should you stop?"
+                "What does this pattern indicate, and what should you do next?"
             ),
             "options": [
-                "A) Convergence: three nearby trials (n_estimators 843-852) all give ~0.862-0.863 AUC, indicating the surrogate model has found a stable optimum. Marginal gain from additional trials is negligible. Stop when the best AUC improvement per trial drops below a threshold (e.g., 0.001 per 10 trials). The real uncertainty is whether this optimum generalises — run a fresh train/val split to validate",
-                "B) Keep running — more trials always improve Bayesian optimisation",
-                "C) The convergence means the model is overfit; reduce n_estimators to 100",
-                "D) AUC differences < 0.005 between trials are always noise; ignore them",
+                "A) The search keeps coming back to the same region, and small changes there hardly change the score. More trials will probably gain very little, so stop. The open question is whether the score holds on other rows: check the best settings on all five folds of the training rows, and then once on the test rows",
+                "B) Keep running — more trials always bring a clearly better score",
+                "C) Similar trials mean the model is overfit; reduce n_estimators to 100",
+                "D) Run the three trials again on the test rows and keep the one with the highest test score",
             ],
             "answer": "A",
             "explanation": (
-                "When Bayesian optimisation repeatedly samples similar hyperparameter values "
-                "with similar scores, the surrogate model has high confidence in the optimum region. "
-                "Further exploration is unlikely to find a better configuration. "
-                "The marginal improvement per additional trial becomes negligible. "
-                "The more important check: the best configuration found uses n_estimators=847 "
-                "which may be overfit to the validation set used during search — "
-                "always validate on a held-out test set that was never touched during the search."
+                "847, 843 and 852 trees give almost the same score, so the exact number does not matter. "
+                "A simple stopping rule: stop when the best score has "
+                "risen by less than, say, 0.001 in the last 10 trials. "
+                "This does not prove that no better region exists; it says that searching "
+                "on is not worth the time. "
+                "The best of 50 scores is also a little too good, because luck helped to choose it. That is why "
+                "you check it on other rows. The test rows must not choose between the trials (option D), "
+                "or their score is no longer an honest test."
             ),
             "learning_outcome": "Identify Bayesian optimisation convergence and determine when to stop trials",
         },
@@ -703,30 +722,35 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "intermediate",
             "question": (
-                "After running HyperparameterSearch on the credit dataset with "
-                "method='random' (50 trials), the best trial achieves AUC=0.851. "
-                "A student re-runs HyperparameterSearch with method='bayesian' (50 trials). "
-                "Bayesian search achieves AUC=0.863. "
-                "Both used the same search space and the same train/val split. "
+                "A student runs HyperparameterSearch on the credit dataset with "
+                "strategy='random' (50 trials). The best trial achieves AUC=0.851. "
+                "With strategy='bayesian' (50 trials) the best trial achieves AUC=0.863. "
+                "Both used the same search space and the same rows. "
                 "The student concludes: 'Bayesian is always better, so I should always use it.' "
                 "Under what conditions would random search be preferable?"
             ),
             "options": [
                 "A) Random search is never preferable; Bayesian always finds better hyperparameters",
-                "B) Random search is preferable when: (1) the search space has many unimportant dimensions (Bayesian's surrogate wastes trials modelling noise); (2) compute is cheap and trials are fast (run 500 random trials instead of 50 Bayesian trials); (3) parallelism is available (random trials are independent; Bayesian trials are sequential by design)",
+                (
+                    "B) When many computers can run trials at the same time, when trials are very quick, or "
+                    "when you can afford only a handful"
+                ),
                 "C) Random search is preferable when the dataset is large",
                 "D) Bayesian search requires a GPU; use random search on CPU-only machines",
             ],
             "answer": "B",
             "explanation": (
-                "Bayesian optimisation builds a surrogate model that requires sequential trial execution — "
-                "each trial informs the next. This prevents parallelism. "
-                "If you can run 8 trials in parallel on 8 workers, 50 random trials take 7 wall-clock "
-                "units vs 50 sequential Bayesian trials taking 50 units. "
-                "For search spaces with many irrelevant hyperparameters, the surrogate model "
-                "spends capacity modelling noise. Random search uniformly covers all dimensions."
+                "Random trials do not depend on each other, but a Bayesian trial learns from the finished"
+                " ones. With 8 computers, 50 random trials take about 7 rounds. Bayesian trials can also "
+                "run at the same time, but then each one knows less about the others and the advantage "
+                "shrinks. If trials are very quick, you can simply run ten times as many. And a handful "
+                "of trials is too few to learn from: Optuna, which kailash-ml uses, draws its first 10 "
+                "trials at random anyway. So with 10 trials the two methods do much the same. And one "
+                "comparison proves little: with other random numbers, random search might have won. "
+                "(HyperparameterSearch in kailash-ml 0.9.0 runs its trials one after the other. To use "
+                "several computers you must share out the trials yourself.)"
             ),
-            "learning_outcome": "Identify conditions where random search outperforms Bayesian optimisation",
+            "learning_outcome": "Identify conditions where random search is a better choice than Bayesian optimisation",
         },
         {
             "id": "3.5.4",
@@ -734,25 +758,29 @@ QUIZ = {
             "type": "process_doc",
             "difficulty": "intermediate",
             "question": (
-                "Exercise 5 connects two WorkflowBuilder nodes with add_connection(). "
-                "A student adds a third node (evaluate) but does not connect it to the train node. "
-                "WorkflowBuilder.build() completes without error, but the evaluate node never receives the model's result. "
-                "What does this tell you about WorkflowBuilder's validation, "
-                "and how would you detect the disconnected node before running?"
+                "Exercise 5 connects three nodes (preprocess, train, evaluate) with two add_connection() "
+                "calls. A student forgets the second call, so evaluate is not connected to train. "
+                "WorkflowBuilder.build() completes without error, but the evaluate node never receives "
+                "the result of the train node. What does this tell you about WorkflowBuilder's "
+                "validation, and how would you detect the disconnected node before running?"
             ),
             "options": [
                 "A) WorkflowBuilder raises an error for any disconnected node; this cannot happen",
                 "B) add_connection() must be called twice — once for each direction of data flow",
                 "C) Disconnected nodes always produce an error at runtime, not at build() time",
-                "D) WorkflowBuilder validates the graph structure but may not flag nodes with no incoming connections if they are valid starting nodes. The evaluate node silently becomes an independent root node. Detect it by looking through workflow.connections before build(): every node except the first should appear there as a to_node",
+                (
+                    "D) build() does not report a node without an incoming connection. Look through "
+                    "workflow.connections: evaluate is missing as a to_node"
+                ),
             ],
             "answer": "D",
             "explanation": (
-                "WorkflowBuilder.build() validates that connections are type-compatible and "
-                "that the graph has no cycles. However, isolated nodes (no incoming connections) "
-                "are valid as root nodes — WorkflowBuilder assumes they are intentional starting points. "
-                "An evaluate node with no connection from the train node still runs, but without the train node's result. "
-                "Best practice: after wiring all connections, print workflow.connections and check that "
+                "build() stops if a connection names a node that does not exist. But it cannot know that you "
+                "forgot a connection: every workflow has nodes without an incoming one, "
+                "because something must run first. "
+                "So the evaluate node runs, but without the train node's result. In Exercise 5 its code "
+                "does not use that result, so you would see no error at all. "
+                "After adding all connections, print workflow.connections and check that "
                 "each step is linked to the one before it."
             ),
             "learning_outcome": "Understand what WorkflowBuilder.build() does not check, and check the connections yourself",
@@ -763,26 +791,26 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "intermediate",
             "question": (
-                "You train an XGBoost model alongside LightGBM on the credit dataset. "
-                "Both achieve similar AUC but XGBoost takes 3× longer to train. "
-                "For a weekly model retraining pipeline that must complete in under 30 minutes, "
-                "and where the AUC difference is 0.002, which would you choose and why?"
+                "You train XGBoost and LightGBM on your credit data every week. The job must finish "
+                "within 30 minutes. On your server XGBoost needs 42 minutes and LightGBM 14 minutes. "
+                "In 5-fold cross-validation XGBoost's mean AUC is 0.002 higher, while the scores of "
+                "single folds differ by up to 0.010. "
+                "Which would you choose and why?"
             ),
             "options": [
                 "A) XGBoost — the 0.002 AUC improvement is always worth the extra training time",
-                "B) LightGBM — for a weekly pipeline with a 30-minute SLA, 3× slower training is a practical constraint. A 0.002 AUC difference is below the noise floor of model validation (well within CV variance). LightGBM's histogram-based algorithm was designed for large datasets with fast retraining as a primary goal",
-                "C) Neither — use AutoMLEngine to decide automatically each week",
-                "D) XGBoost — it handles class imbalance better than LightGBM",
+                "B) LightGBM — it meets the 30-minute limit and XGBoost, with these settings, does not. A difference of 0.002 is small compared with the spread between the folds, so it is weak evidence that XGBoost is better at all",
+                "C) Neither — use AutoMLEngine to choose a new algorithm every week",
+                "D) XGBoost — only XGBoost can handle imbalanced classes",
             ],
             "answer": "B",
             "explanation": (
-                "0.002 AUC difference is negligible — it is within the confidence interval of typical "
-                "cross-validation estimates for credit scoring datasets. "
-                "Operational constraints (30-minute SLA) are real hard requirements. "
-                "LightGBM uses histogram-based splits that are significantly faster than XGBoost's "
-                "exact greedy algorithm on large datasets. "
-                "The framework-first principle applies: choose the tool that meets the requirements, "
-                "not the one with the marginally highest benchmark number."
+                "The time limit is a hard requirement, and the AUC difference is too small to "
+                "matter against it. "
+                "Do not turn this into a rule about the two libraries. Both group the values of a feature into "
+                "bins (XGBoost by default since version 2.0), and which one is faster depends on the "
+                "data, the settings and the computer. So measure both on your own data, as you did here. "
+                "With fewer trees or a higher learning rate XGBoost may also fit into the 30 minutes."
             ),
             "learning_outcome": "Balance model performance vs training time in weekly retraining pipeline design",
         },

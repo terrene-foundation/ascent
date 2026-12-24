@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """ASCENT Module 4 — AI-Resilient Assessment Questions
 
-Unsupervised ML, NLP & Deep Learning
+Unsupervised ML, Anomaly Detection & NLP
 Covers: clustering, EM/GMM, PCA, EnsembleEngine, NLP (TF-IDF/BERTopic),
         DriftMonitor, deep learning, OnnxBridge
 """
 
 QUIZ = {
     "module": "ASCENT04",
-    "title": "Unsupervised ML, NLP & Deep Learning",
+    "title": "Unsupervised ML, Anomaly Detection & NLP",
     "questions": [
         # ── Lesson 1: Clustering ──────────────────────────────────────────
         {
@@ -18,28 +18,27 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "In Exercise 1, you run K-means (k=5), GMM (k=5), and HDBSCAN on the "
-                "e-commerce customer dataset. The silhouette scores are:\n\n"
-                "  K-means:  0.41\n"
-                "  GMM:      0.38\n"
-                "  HDBSCAN:  0.52 (but 18% of points labeled as noise, cluster=-1)\n\n"
-                "A marketing team needs 5 well-defined customer segments to run targeted campaigns. "
+                "You run the methods of Exercise 1 on the customers of another shop. "
+                "The silhouette scores are:\n\n"
+                "  K-means (k=5):  0.41\n"
+                "  GMM (k=5):      0.38\n"
+                "  HDBSCAN:        0.52 (18% of the customers are noise, label -1, and are not scored)\n\n"
+                "A marketing team wants 5 segments, and every customer must be in exactly one of them. "
                 "Which algorithm should you recommend and why?"
             ),
             "options": [
                 "A) HDBSCAN — highest silhouette score means best clustering",
-                "B) GMM — soft cluster assignments are better for marketing because customers can belong to multiple segments",
-                "C) K-means — despite lower silhouette, it produces exactly 5 non-overlapping segments for every customer. HDBSCAN's 18% noise means 18% of customers have no segment and cannot be targeted, making it unsuitable for exhaustive campaign segmentation",
-                "D) Increase HDBSCAN's min_cluster_size to eliminate noise points",
+                "B) GMM — its shares per customer mean that nobody needs to be put into one segment",
+                "C) K-means — it puts every customer into exactly one of 5 segments and scores better than GMM. HDBSCAN leaves 18% of the customers without a segment, which the team does not accept, and you cannot tell it to find 5",
+                "D) HDBSCAN with a larger min_cluster_size — then no customer is noise any more",
             ],
             "answer": "C",
             "explanation": (
-                "HDBSCAN's silhouette is higher because it excludes hard-to-cluster points as noise. "
-                "This is statistically better but operationally problematic — "
-                "18% of customers cannot be assigned to any campaign. "
-                "For exhaustive customer segmentation, K-means guarantees every customer gets a segment. "
-                "The marketing team's requirement ('5 well-defined segments for every customer') "
-                "is a hard operational constraint that overrides the silhouette comparison."
+                "The scores do not measure the same thing. The 0.52 covers only the customers that HDBSCAN "
+                "was sure about; the difficult 18% are left out, which lifts the score. "
+                "The team's requirement decides here, not the highest number. "
+                "A larger min_cluster_size usually gives fewer clusters and does not remove the noise. "
+                "HDBSCAN would be a good choice if 'belongs to no group' were a useful answer."
             ),
             "learning_outcome": "Select clustering algorithm based on operational constraints, not just silhouette score",
         },
@@ -63,7 +62,7 @@ QUIZ = {
                 "A) K-means needs a target column to separate the clusters",
                 "B) n_clusters must equal the number of features, so it should be 2",
                 "C) The features are not scaled. K-means uses distances, so a feature measured in thousands outweighs one measured from 1 to 5. Scale first, for example with StandardScaler",
-                "D) random_state=42 forces the same clusters for every feature",
+                "D) random_state is missing, so K-means uses only the first column",
             ],
             "answer": "C",
             "explanation": (
@@ -86,11 +85,11 @@ QUIZ = {
                 "The fitted component means are S$180, S$520, and S$1,840 "
                 "with mixing weights 0.62, 0.31, and 0.07. "
                 "After E-step, customer A has responsibilities [0.71, 0.24, 0.05]. "
-                "What does this mean practically, and what is the hard assignment "
-                "that K-means would give this customer?"
+                "What does this mean practically, and what is left of it if you keep only one label per customer, "
+                "as K-means does?"
             ),
             "options": [
-                "A) Customer A is most likely from the low-value segment (71% probability), with some chance of being a mid-value customer (24%). K-means hard assignment would place them in segment 1 (lowest mean), ignoring the 24% probability of mid-value membership",
+                "A) Customer A is most likely from the low-value segment (71% probability), with some chance of being a mid-value customer (24%). With one label per customer they are simply in segment 1 (lowest mean), and the 24% chance of being mid-value is lost",
                 "B) The customer belongs to all three segments equally; K-means cannot handle this",
                 "C) The responsibilities sum to 1.0 which means the GMM has converged; the customer is in segment 3",
                 "D) The 0.05 responsibility for the high-value segment means the customer is high-value",
@@ -99,8 +98,8 @@ QUIZ = {
             "explanation": (
                 "GMM responsibilities (posterior probabilities from the E-step) represent soft membership. "
                 "Customer A is most likely low-value (0.71) but has meaningful mid-value probability (0.24). "
-                "K-means assigns to the nearest centroid — here the S$180 centroid — "
-                "discarding all uncertainty. "
+                "K-means gives only the number of the nearest centre, so you cannot see whether a customer "
+                "is a clear case or close to the border. "
                 "GMM's soft assignment is useful when the 24% mid-value probability should influence "
                 "which campaign tier the customer receives."
             ),
@@ -114,29 +113,26 @@ QUIZ = {
             "difficulty": "advanced",
             "question": (
                 "Your e-commerce dataset has 85 features after one-hot encoding. "
-                "You want to visualise customer clusters in 2D. "
-                "A colleague suggests PCA; you propose UMAP. "
-                "Given that the data has non-linear manifold structure (confirmed by "
-                "a t-SNE plot showing curved cluster boundaries), which is more appropriate "
-                "and what is the operational trade-off?"
+                "You want to show the customer groups in a 2D picture. "
+                "With PCA the groups lie on top of each other, and the first two components hold "
+                "only 28% of the variance. You propose UMAP. "
+                "Why can UMAP show more here, and what do you give up?"
             ),
             "options": [
-                "A) UMAP for visualisation of non-linear structure — it preserves local neighbourhood relationships and handles curved manifolds. Trade-off: UMAP embeddings are not linearly interpretable (you cannot say 'UMAP dimension 1 = purchasing frequency'), while PCA components are linear combinations of original features",
-                "B) PCA — always use PCA before any visualisation to avoid overfitting",
-                "C) Both are equivalent for 2D projection; use PCA because it is faster",
-                "D) UMAP only works if clusters are spherical; use PCA for curved boundaries",
+                "A) UMAP tries to keep near neighbours together and may bend the space to do so, so groups that PCA's flat projection puts on top of each other can come apart. You give up the meaning of the axes: a PCA component is a weighted sum of features that you can read, a UMAP axis is not. Distances between UMAP groups are not reliable either",
+                "B) UMAP keeps 100% of the variance in two dimensions, so nothing is given up",
+                "C) UMAP is PCA with a faster algorithm; both pictures would be the same",
+                "D) UMAP only works if clusters are spherical, so you must use K-means first",
             ],
             "answer": "A",
             "explanation": (
-                "PCA finds the directions of maximum variance assuming linear structure. "
-                "When clusters lie on a curved manifold, PCA projects them into overlapping 2D blobs "
-                "that look un-separated. "
-                "UMAP (and t-SNE) optimise for preserving local neighbourhood relationships, "
-                "making non-linear structure visible. "
-                "The interpretability trade-off is real — stakeholders often want to know "
-                "what each axis means, which PCA provides but UMAP does not."
+                "PCA is linear: it looks at the data from the one direction that shows the most variance. "
+                "72% of the variance is not in this picture, so groups can hide behind each other. "
+                "UMAP builds a graph of near neighbours and draws a map that respects it. "
+                "Use the map for the question 'which customers are alike?'. Do not read the size of a group "
+                "or the gap between two groups as a fact, and check the groups in the original features."
             ),
-            "learning_outcome": "Select dimensionality reduction method based on data manifold structure",
+            "learning_outcome": "Select a dimensionality reduction method and name what is lost with it",
         },
         # ── Lesson 4: EnsembleEngine ──────────────────────────────────────
         {
@@ -145,27 +141,27 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "advanced",
             "question": (
-                "You run EnsembleEngine().stack(models, data, target='default') on the credit scoring task. "
-                "The base models are LightGBM (AUC=0.847), LogisticRegression (AUC=0.801), "
-                "and XGBoost (AUC=0.839). The stacked ensemble achieves AUC=0.861. "
-                "A colleague points out that the improvement is small (1.4%). "
+                "You run EnsembleEngine().stack(models, data, target='default') on a credit scoring task. "
+                "On the same held-out rows the base models score AUC 0.847 (LightGBM), 0.839 (XGBoost) and "
+                "0.801 (LogisticRegression). The stacked ensemble scores 0.861. "
+                "A colleague points out that the gain over the best single model is small (0.014). "
                 "Under what conditions is stacking NOT worth the added complexity?"
             ),
             "options": [
                 "A) Stacking is never worth it — use the best single model",
-                "B) The 1.4% improvement is always worth it regardless of operational cost",
-                "C) Stacking only helps when all base models have similar AUC scores",
-                "D) Stacking adds minimal benefit when base models are highly correlated (similar errors on the same samples). If LightGBM and XGBoost make mistakes on the same customers, the meta-learner has nothing to correct — the 1.4% gain may not justify the inference latency, increased model complexity, and maintenance of three model artefacts",
+                "B) Any gain is always worth it, regardless of operational cost",
+                "C) Stacking is not worth it when the base models make different mistakes",
+                "D) When the base models make mostly the same mistakes. If LightGBM and XGBoost are wrong about the same customers, the second model has little to correct. Then a small gain may not pay for running, storing and watching three base models instead of one",
             ],
             "answer": "D",
             "explanation": (
-                "Ensemble diversity is the key predictor of stacking benefit. "
-                "LightGBM and XGBoost are both gradient boosting frameworks — "
-                "they tend to make correlated errors. "
-                "A meta-learner trained on top of correlated base models cannot learn much. "
-                "In production, stacking triples inference time (three models instead of one), "
-                "requires three model artefacts in the registry, and complicates SHAP explanations. "
-                "If the diversity gain is low, a well-tuned single model is preferable."
+                "Stacking gains most when the base models are good and differ from each other. "
+                "LightGBM and XGBoost both build boosted trees, so their mistakes are often alike. "
+                "The logistic regression is weaker, but it works differently and may add more. "
+                "In production every request must pass through all base models and the second model, "
+                "and a decision is harder to explain. "
+                "Whether 0.014 is worth that depends on the money behind it, and first on "
+                "whether the gain holds on other rows."
             ),
             "learning_outcome": "Identify when stacking adds insufficient value due to base model correlation",
         },
@@ -176,27 +172,26 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "In Exercise 5, you compute TF-IDF on the Singapore news corpus. "
-                "The word 'Singapore' appears in 94% of all documents and has IDF = 0.062. "
-                "The word 'monetary' appears in 3% of documents and has IDF = 3.507. "
-                "A document about MAS policy contains both words with TF = 0.08 each. "
+                "Use the plain formulas from Exercise 5: TF-IDF = TF × IDF, with IDF = ln(N / df). "
+                "In a collection of Singapore news, the word 'Singapore' appears in 94% of all documents, so its "
+                "IDF is 0.062. The word 'monetary' appears in 3% of the documents, so its IDF is 3.507. "
+                "One document contains both words with TF = 0.08 each. "
                 "What are the TF-IDF scores for each word in this document, "
-                "and which is more discriminative?"
+                "and which word says more about it?"
             ),
             "options": [
                 "A) Both scores are identical because TF is the same; TF-IDF cannot distinguish them",
-                "B) Singapore TF-IDF = 0; words appearing in >90% of documents are stopwords",
+                "B) Singapore: 0, because a word in more than 90% of the documents always counts as 0; monetary: 0.08",
                 "C) Singapore: 0.062; monetary: 3.507. TF is not multiplied in — IDF alone determines importance",
-                "D) Singapore: 0.08 × 0.062 = 0.005; monetary: 0.08 × 3.507 = 0.281. 'monetary' is far more discriminative — its high IDF reflects that it appears in very few documents, so high TF-IDF signals a document genuinely about monetary policy",
+                "D) Singapore: 0.08 × 0.062 = 0.005; monetary: 0.08 × 3.507 = 0.281. 'monetary' says more: few documents contain it, so it separates this document from the others",
             ],
             "answer": "D",
             "explanation": (
-                "TF-IDF = TF × IDF. Both words have the same TF (0.08 occurrences per token). "
-                "'Singapore' is near-universal so IDF ≈ log(1/0.94) ≈ 0.062 — tiny. "
-                "'monetary' is rare: IDF ≈ log(1/0.03) ≈ 3.507 — large. "
-                "In this document, 'monetary' has TF-IDF 56× higher than 'Singapore', "
-                "correctly marking the document as being about monetary policy rather than "
-                "just being a Singapore-origin document."
+                "ln(1 / 0.94) = 0.062 and ln(1 / 0.03) = 3.507. TF is the same for both words, so the "
+                "scores differ only through IDF: the score of 'monetary' is about 57 times higher. "
+                "'Singapore' says almost nothing here, because nearly every document contains it. "
+                "scikit-learn uses a slightly different IDF, ln((1 + N) / (1 + df)) + 1, and then scales each "
+                "document to length 1. Its numbers are different, but the order of the two words is the same."
             ),
             "learning_outcome": "Compute and interpret TF-IDF values to identify discriminative terms",
         },
@@ -206,27 +201,28 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "You have a corpus of 50,000 Singapore news articles and want to discover "
-                "topics. Your compute budget allows a single GPU for 2 hours. "
-                "Exercise 5 covers both NMF (on TF-IDF) and BERTopic. "
-                "Which is more appropriate given the budget, and what does BERTopic "
+                "You have 50,000 news articles and want to discover topics. Different newspapers "
+                "use different words for the same thing, such as 'flat', 'apartment' and 'unit'. "
+                "You can use one GPU for 2 hours. "
+                "Exercise 5 contains both NMF (on TF-IDF) and BERTopic. "
+                "Which fits this problem better, and what does BERTopic "
                 "require that NMF does not?"
             ),
             "options": [
-                "A) NMF — always faster; BERTopic is only for academic research",
-                "B) BERTopic requires 10+ GPUs; NMF is the only practical choice",
-                "C) With a 2-hour GPU budget, BERTopic is feasible — it requires a pretrained sentence transformer (SentenceTransformer) for embeddings, which NMF does not. NMF on TF-IDF runs on CPU in minutes but produces topics as word bags. BERTopic captures semantic similarity and discovers more coherent topics from 50,000 articles",
-                "D) NMF is better because BERTopic topics are not interpretable",
+                "A) NMF — it reads the meaning of the words, while BERTopic only counts them",
+                "B) NMF — BERTopic needs articles that already have topic labels",
+                "C) BERTopic — it turns each article into an embedding, so articles with a similar meaning can end up together even if they use other words. For this it needs a pretrained sentence-embedding model, such as all-MiniLM-L6-v2. NMF needs only the TF-IDF table and runs quickly on a CPU",
+                "D) Neither — both methods need the exact number of topics before they start",
             ],
             "answer": "C",
             "explanation": (
-                "NMF factors a TF-IDF matrix — purely algebraic, runs on CPU, topics are word frequency vectors. "
-                "BERTopic uses a sentence transformer to embed documents into a semantic space, "
-                "then clusters with UMAP + HDBSCAN, and extracts topics using c-TF-IDF. "
-                "The sentence transformer is the key additional requirement — "
-                "it needs a pretrained model (e.g., all-MiniLM-L6-v2) downloaded to the local machine. "
-                "On a single GPU, embedding 50,000 short news articles takes ~15-30 minutes, "
-                "well within the 2-hour budget."
+                "NMF splits the TF-IDF table into topics, so it sees only which words appear together. "
+                "BERTopic embeds the articles, reduces the dimensions with UMAP, finds groups with "
+                "HDBSCAN and then describes each group with its typical words. "
+                "all-MiniLM-L6-v2 is a small model, so 2 hours on a GPU should be enough, but time it on 1,000 articles "
+                "first. Such a model reads only the beginning of a long article. "
+                "Whether the topics are really better is a question for your data: compare both methods with "
+                "NPMI, as in Exercise 5, and read some articles of each topic."
             ),
             "learning_outcome": "Identify BERTopic's sentence transformer requirement vs NMF's TF-IDF input",
         },
@@ -239,28 +235,28 @@ QUIZ = {
             "question": (
                 "You watch a credit model with DriftMonitor, as in Exercise 6. One feature "
                 "of the report looks like this:\n\n"
-                "  feature_name: debt_to_income_ratio\n"
+                "  feature_name: debt_to_income\n"
                 "  psi: 0.42\n"
                 "  ks_statistic: 0.31, ks_pvalue: 0.0001\n"
                 "  drift_type: severe\n\n"
                 "The model was trained in 2023. It is now the end of 2026. "
-                "What action should you take immediately, and what does the alert mean for the "
+                "What should you do, and what does the alert mean for the "
                 "governance of the model in a Singapore bank?"
             ),
             "options": [
                 "A) No action needed; PSI < 0.5 is within normal range",
                 "B) Increase psi_threshold to 0.5 to suppress the alert",
-                "C) PSI = 0.42 indicates severe drift (>0.25 is the critical threshold). Immediately shadow the production model with a retrained version on 2026 data. Validate the model again and record the decision: the MAS Guidelines on AI Risk Management, issued in October 2026, expect banks to monitor their AI models for drift",
-                "D) PSI measures concept drift only; feature drift does not require retraining",
+                "C) PSI = 0.42 is a severe shift (above 0.25). First check the data: a changed unit or form can cause it too. If the shift is real, test the model on recent customers whose result is known, and retrain and validate it if it has become worse. Record what you found and decided: the MAS Guidelines on AI Risk Management, issued in October 2026, expect banks to monitor their AI models",
+                "D) PSI shows that the link between the features and default has changed, so the model is certainly wrong",
             ],
             "answer": "C",
             "explanation": (
-                "PSI interpretation: < 0.1 = no drift, 0.1–0.25 = moderate (investigate), > 0.25 = severe (retrain). "
-                "PSI = 0.42 is well above the critical threshold — debt_to_income_ratio distribution "
-                "has shifted significantly since 2023, likely due to rising interest rates. "
-                "A model trained on 2023 data may now incorrectly score 2026 borrowers. "
+                "Common rules of thumb: PSI below 0.1 = no relevant shift, 0.1 to 0.25 = moderate (investigate), above 0.25 = severe (act). "
+                "PSI compares the values of an input column, then and now. It does not see whether the "
+                "predictions are still right (option D): for that you need the real results. "
+                "The report does not say why the column moved, so do not guess: look. "
                 "The MAS Guidelines on AI Risk Management take effect in steps from October 2027. They "
-                "are not a law. The PSI limits above are rules of thumb: the bank sets its own and acts on them."
+                "are not a law, and they do not set the PSI limits: the bank chooses its own and acts on them."
             ),
             "learning_outcome": "Interpret PSI thresholds and trigger appropriate model revalidation governance",
         },
@@ -271,7 +267,7 @@ QUIZ = {
             "difficulty": "intermediate",
             "question": (
                 "A student wires up DriftMonitor and the reference call raises "
-                "TypeError: set_reference_data() missing 1 required positional argument: 'feature_columns'. "
+                "TypeError: DriftMonitor.set_reference_data() missing 1 required positional argument: 'feature_columns'. "
                 "What is wrong with the setup?"
             ),
             "code": (
@@ -305,7 +301,7 @@ QUIZ = {
                 "    await monitor.set_reference_data(\n"
                 "        model_name='credit_default_lgbm',\n"
                 "        reference_data=reference_df,\n"
-                "        feature_columns=['age', 'income', 'dti', ...],\n"
+                "        feature_columns=['age', 'income_sgd', 'debt_to_income'],\n"
                 "    )\n"
                 "Thresholds are passed to DriftMonitor's constructor, not per-call."
             ),
@@ -318,29 +314,30 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "You train a CNN with cosine annealing with warm restarts, which raises the LR again after each cycle. "
+                "You train a CNN with cosine annealing with warm restarts, which raises the learning rate (LR) again after each cycle. "
                 "The training loss curve shows:\n\n"
-                "  Epoch 1-5:   loss drops from 0.82 to 0.41 (fast descent)\n"
-                "  Epoch 6-20:  loss oscillates between 0.38 and 0.44 (rising LR phases)\n"
-                "  Epoch 21-30: loss stabilises at 0.31 (final cycle)\n\n"
-                "A student says the oscillations in epochs 6-20 indicate training instability. "
-                "Why are they wrong, and what is the purpose of the LR rises in cosine annealing?"
+                "  Epoch 1-5:   loss drops from 0.82 to 0.41\n"
+                "  Epoch 6-20:  loss goes up and down between 0.38 and 0.44; each rise follows a restart\n"
+                "  Epoch 21-30: loss falls to 0.31 (last cycle, LR close to its minimum at the end)\n\n"
+                "A student says the waves in epochs 6-20 show that the training is unstable. "
+                "Why are they wrong, and what is the purpose of raising the LR again?"
             ),
             "options": [
-                "A) The oscillations are expected: cosine annealing cyclically increases LR from near-zero back to a warm value, helping the model escape local minima. The loss rises when LR rises (exploration) then falls as LR decreases (exploitation). The final cycle stabilises at 0.31, lower than the 0.41 achieved without restarts — confirming the approach worked",
-                "B) The student is right — oscillating loss means the LR is too high and should be reduced",
-                "C) Oscillations are a numerical precision issue; switch to Adam optimiser",
-                "D) Cosine annealing only has one cycle; multiple oscillations indicate a bug",
+                "A) The waves follow the schedule: after each restart the steps are large again and the loss rises, then the LR falls and the loss falls with it. The jump gives the network a chance to leave a poor spot and find a better one. Whether it helped here, only a comparison with a run without restarts can show",
+                "B) The student is right — a loss that rises at any time means that the training has failed",
+                "C) The waves are rounding errors; they disappear with a larger batch",
+                "D) The LR rises because the loss rises: the schedule reacts to bad epochs",
             ],
             "answer": "A",
             "explanation": (
-                "Cosine Annealing with Warm Restarts (SGDR) deliberately raises the LR at restart points. "
-                "The high-LR phase allows the model to jump out of a sharp local minimum into a broader basin. "
-                "The loss rising during the LR increase is the model 'exploring' — trading short-term performance "
-                "for the chance to find a flatter (more generalisable) minimum. "
-                "The lower final loss (0.31 vs 0.41) confirms the exploration was beneficial."
+                "The clue is the timing: each rise comes directly after a restart. Waves without "
+                "such a pattern, or a loss that keeps growing, would be a warning. "
+                "The schedule is fixed in advance and does not look at the loss (option D). "
+                "The final 0.31 is lower than 0.41, but a run without restarts might also have reached it after 30 "
+                "epochs. And this is the training loss: look at the validation loss before you call the "
+                "model good. Exercise 7 uses the plain version, one cycle without restarts."
             ),
-            "learning_outcome": "Interpret cosine annealing loss curves and distinguish exploration vs instability",
+            "learning_outcome": "Interpret cosine annealing loss curves and distinguish planned waves from instability",
         },
         {
             "id": "4.7.2",
@@ -387,26 +384,26 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "You need to serve the ONNX credit scoring model via REST API with "
-                "sub-10ms p99 latency and real-time drift monitoring. "
-                "Which kailash-ml engine serves inference, and which engine monitors the "
-                "incoming prediction requests for drift? Name both engines and one config "
-                "parameter unique to each."
+                "A credit model is stored in the ModelRegistry. Your web service must calculate "
+                "predictions with it, and you want to notice when the incoming applications "
+                "start to look different from the training data. "
+                "Which two kailash-ml engines do these two jobs? Name one setting of each."
             ),
             "options": [
-                "A) TrainingPipeline (serves inference) + AutoMLEngine (detects drift); TrainingPipeline has batch_size, AutoMLEngine has max_trials",
-                "B) InferenceServer (serves inference, config: cache_size=5, the number of models kept in memory) + DriftMonitor (monitors production data, config: psi_threshold=0.2)",
-                "C) ModelRegistry (serves inference) + ExperimentTracker (monitors drift)",
-                "D) Nexus (serves inference) + FeatureStore (monitors drift via feature retrieval counts)",
+                "A) TrainingPipeline (calculates the predictions) + AutoMLEngine (detects drift); TrainingPipeline has batch_size, AutoMLEngine has max_trials",
+                "B) InferenceServer (calculates the predictions; cache_size=5 is the number of models kept in memory) + DriftMonitor (compares new data with the training data; psi_threshold=0.2 is the limit for an alert)",
+                "C) ModelRegistry (calculates the predictions) + ExperimentTracker (detects drift)",
+                "D) ModelVisualizer (calculates the predictions) + FeatureStore (detects drift by counting requests)",
             ],
             "answer": "B",
             "explanation": (
                 "InferenceServer loads a trained model from the ModelRegistry, keeps it in memory "
-                "and returns predictions for single rows or batches. "
-                "DriftMonitor compares incoming production feature distributions against "
-                "the reference (training) distribution using PSI and KS tests. "
-                "DriftMonitor does not watch requests by itself: your code must give it each "
-                "new batch with check_drift()."
+                "and returns predictions for single rows or batches. To offer them on the web, "
+                "put Nexus in front of it, as in Exercise 8. "
+                "DriftMonitor compares the columns of new data with the reference (training) data "
+                "using PSI and the KS test. "
+                "It does not watch requests by itself: your code must collect them and give each "
+                "new batch to check_drift()."
             ),
             "learning_outcome": "Identify InferenceServer and DriftMonitor as the production serving pair",
         },
@@ -417,36 +414,39 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student initialises a GMM but the EM algorithm does not converge "
-                "and log-likelihood decreases after iteration 3. What is the most likely cause?"
+                "The 2,000 points in X form five clear groups. The student's GMM reports success, "
+                "but its five means are almost equal, all near the middle of the data. With "
+                "the default settings of scikit-learn the lower bound is much better, -4.43. "
+                "What went wrong?"
             ),
             "code": (
                 "from sklearn.mixture import GaussianMixture\n"
                 "\n"
-                "# Bug: covariance_type misspecified, bad initialisation\n"
                 "gmm = GaussianMixture(\n"
                 "    n_components=5,\n"
                 "    covariance_type='full',\n"
-                "    init_params='random',   # Bug: random init with small dataset\n"
-                "    random_state=None,       # Bug: no seed\n"
-                "    max_iter=10,             # Bug: too few iterations\n"
-                ")"
+                "    init_params='random',\n"
+                "    max_iter=10,\n"
+                ")\n"
+                "gmm.fit(X)\n"
+                "print(gmm.converged_, gmm.n_iter_, round(gmm.lower_bound_, 2))  # True 2 -5.46"
             ),
             "options": [
-                "A) GaussianMixture does not support n_components=5 for 2D data",
-                "B) covariance_type='full' requires n_components=1",
-                "C) Log-likelihood decrease is expected in EM; it always increases after iteration 5",
-                "D) Three bugs combine: random init_params can place centroids in degenerate positions; None random_state makes results irreproducible; max_iter=10 may not reach convergence. Use init_params='kmeans' (more stable), random_state=42 (reproducibility), and max_iter=200 (sufficient for convergence)",
+                "A) GaussianMixture cannot use n_components=5 when the data has two columns",
+                "B) covariance_type='full' always makes the means of all components equal",
+                "C) EM lowers the log-likelihood in every step, so it must be stopped after one step",
+                "D) The start was bad. init_params='random' gives every point random shares in all five components, so all five start as almost the same average of the data. From there EM improves so little that it stops after 2 steps. Use the default init_params='kmeans', and n_init=10 to try several starts and keep the best",
             ],
             "answer": "D",
             "explanation": (
-                "EM is guaranteed to increase the log-likelihood at each step only if the initialisation "
-                "is non-degenerate. Random initialisation can place a component centroid on a single point, "
-                "causing a near-singular covariance matrix (covariance_type='full' is most vulnerable). "
-                "KMeans initialisation places components at cluster centroids — far more stable. "
-                "max_iter=10 terminates before the algorithm finds a good local optimum."
+                "EM never lowers the log-likelihood, but it only climbs to a point near its start. "
+                "converged_=True means 'the last step brought almost nothing', not 'this is the best "
+                "solution'. A higher max_iter does not help, because EM stopped by itself after 2 of 10 "
+                "steps. Starting from a K-means result places the components in different parts of the "
+                "data. Compare lower_bound_ between runs, and look at the means before you trust a fit. "
+                "Setting random_state makes the result repeatable, but it does not make it better."
             ),
-            "learning_outcome": "Configure GaussianMixture with stable initialisation and sufficient iterations",
+            "learning_outcome": "Recognise a bad EM start in GaussianMixture and choose a better one",
         },
         {
             "id": "4.3.2",
@@ -454,27 +454,26 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "Running PCA on the 85-feature customer dataset, the explained variance "
+                "Running PCA on a scaled dataset with 85 features, the explained variance "
                 "ratios for the first 5 components are [0.31, 0.18, 0.12, 0.08, 0.06]. "
                 "The cumulative variance is [0.31, 0.49, 0.61, 0.69, 0.75]. "
                 "A colleague wants to retain 90% variance. "
-                "How many components are needed, and what does the slow variance accumulation "
-                "after component 1 suggest about the data structure?"
+                "What can you say about the number of components, and what does the shape of the "
+                "list tell you?"
             ),
             "options": [
                 "A) 5 components suffice for 90% variance; the first component captures most information",
-                "B) The first component (31%) captures most information; use only 1 component",
-                "C) More than 5 components are needed (cumulative at 5 is only 75%). The slow accumulation after component 1 (from 31% to 18% to 12%...) suggests the data does not have a dominant low-dimensional linear structure — variance is distributed across many dimensions. This is typical of customer behaviour data where no single factor dominates",
-                "D) 90% variance always requires exactly half the original dimensions",
+                "B) The first component is the largest, so 1 component is enough",
+                "C) At least 8. The components are sorted, so each further one adds at most 0.06, and the missing 0.15 needs three or more of them. The values fall step by step without a sharp drop, so there is no clear elbow: no single direction describes these customers",
+                "D) 90% variance always requires exactly 90% of the original features, so 77 components",
             ],
             "answer": "C",
             "explanation": (
-                "With cumulative variance at 75% after 5 components, you need more components to reach 90%. "
-                "The steeper the 'elbow' in the scree plot, the more dominant the first few components. "
-                "Here, variance decreases gradually (31 → 18 → 12 → 8 → 6), indicating no sharp elbow — "
-                "the data variance is spread across many dimensions. "
-                "This is common for customer data where purchasing patterns, demographics, and "
-                "browsing behaviour all contribute independent variance."
+                "0.90 - 0.75 = 0.15, and 0.15 / 0.06 = 2.5, so you need at least 3 more. If the next "
+                "values are smaller than 0.06, you need more than 8. The cumulative list of all "
+                "components gives the exact number, as in Exercise 3. "
+                "A sharp drop after some component (an elbow) would suggest a natural place to stop. "
+                "Without one, the choice comes from the purpose, such as the 90% here."
             ),
             "learning_outcome": "Interpret PCA explained variance ratios and scree plot shape for component selection",
         },
@@ -498,17 +497,20 @@ QUIZ = {
             ),
             "options": [
                 "A) The meta-learner must see the original features, not the predictions",
-                "B) Base model predictions on X_train are in-sample — the models have already memorised X_train, so their predictions are overfit. The meta-learner learns to exploit this overfit. Correct: generate out-of-fold predictions via cross_val_predict(model, X_train, y_train, cv=5) for each base model — these are predictions on data the model never saw during training",
+                (
+                    "B) The meta-learner learns from predictions on rows that the base models were trained "
+                    "on, so they look too good. Use out-of-fold predictions: cross_val_predict(model, "
+                    "X_train, y_train, cv=5, method='predict_proba')[:, 1]"
+                ),
                 "C) All base models must be the same type for stacking to work",
                 "D) meta_learner.fit() should use X_test, not meta_X",
             ],
             "answer": "B",
             "explanation": (
-                "The critical stacking implementation rule: base model predictions used to train the "
-                "meta-learner must be out-of-fold predictions. In-sample predictions are over-optimistic "
-                "because the model has memorised the training labels. "
-                "Use cross_val_predict() with cv=5 to generate held-out predictions for each fold — "
-                "each training row gets a prediction from a model that was not trained on it. "
+                "A base model has already seen the answers of its own training rows, so its predictions "
+                "there are better than on new rows. The meta-learner then trusts the base models too "
+                "much. Use cross_val_predict() with cv=5 and method='predict_proba': each training row "
+                "gets a prediction from a model that was not trained on it. "
                 "EnsembleEngine().stack(models, data, target) does this for you: fold=5 is its default."
             ),
             "learning_outcome": "Implement stacking with out-of-fold base predictions to prevent meta-learner leakage",
@@ -519,28 +521,28 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "advanced",
             "question": (
-                "After DriftMonitor flags debt_to_income_ratio with PSI=0.42, "
-                "you retrain the credit model on 2026 data. "
-                "Before deploying the new model, you run DriftMonitor with the 2026 training data "
-                "as the new reference. PSI drops to 0.04. "
-                "What does this tell you and what should be the new psi_threshold "
-                "for monitoring going forward?"
+                "DriftMonitor flagged debt_to_income with PSI=0.42, so "
+                "you retrained the credit model on data from 2026. "
+                "Then you call set_reference_data() with the new training data and run check_drift() on "
+                "last month's applications. Now PSI is 0.04. "
+                "What does this tell you, and what about psi_threshold from now on?"
             ),
             "options": [
-                "A) PSI=0.04 means no drift is possible with the new model; set threshold to 0.01",
-                "B) Keep the old reference distribution; updating it defeats the purpose of monitoring",
-                "C) PSI=0.04 means the reference is wrong; it should always be 0.00",
-                "D) PSI=0.04 confirms the new reference distribution matches current production data — the 'drift' is now baselined away. Going forward, set psi_threshold to 0.15 (moderate drift) or 0.25 (severe) with the new reference. The threshold choice depends on how quickly you can retrain: monthly retraining supports 0.25, weekly supports 0.15",
+                "A) PSI=0.04 proves that the new model predicts well; no more monitoring is needed",
+                "B) You should have kept the 2023 data as the reference; a reference must never change",
+                "C) PSI=0.04 means the new reference is wrong; it must be exactly 0.00",
+                "D) Last month's applications look like the data the new model learned from. It does not tell you whether the predictions are good: test that separately. The low PSI is no reason to change psi_threshold. Choose it by what you can act on: 0.1 warns early and more often, 0.25 only for severe shifts",
             ],
             "answer": "D",
             "explanation": (
-                "When you retrain on current data, the new training distribution becomes the reference. "
-                "PSI=0.04 vs the new reference confirms the model and data are now aligned. "
-                "The threshold choice is a business decision: how much drift is acceptable before retraining? "
-                "A lower threshold (0.15) catches drift sooner at the cost of more false alarms. "
-                "A higher threshold (0.25) reduces noise at the cost of longer model degradation before detection."
+                "The reference should be the data that the current model was trained on, because the question "
+                "is 'does the model meet something new?'. So a new model needs a new reference. "
+                "Two samples from the same source are never identical, so a small PSI such as 0.04 is normal. "
+                "A low threshold finds a shift sooner but brings more false alarms; a high one is quieter "
+                "but later. psi_threshold decides what is flagged. The word in drift_type always uses "
+                "0.1 and 0.25 in kailash-ml 0.9.0."
             ),
-            "learning_outcome": "Update DriftMonitor reference after retraining and choose threshold based on retraining cadence",
+            "learning_outcome": "Update DriftMonitor reference after retraining and choose the threshold deliberately",
         },
         {
             "id": "4.5.3",
@@ -548,26 +550,27 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "You run BERTopic, as in Exercise 5, on 50,000 news articles, and "
-                "the model produces 47 topics. Topics 31-47 each contain fewer than 20 documents. "
-                "Your stakeholder wants exactly 10 topic categories. "
+                "You run BERTopic on 50,000 news articles. It finds 47 topics, and 3,000 articles "
+                "are in topic -1, the articles without a clear topic. "
+                "Your stakeholder wants exactly 10 topics. "
                 "Which BERTopic parameter controls the number of topics, "
-                "and what is the alternative approach that does not require retraining?"
+                "and how do you get there without fitting the model again?"
             ),
             "options": [
-                "A) Increase min_topic_size; BERTopic automatically merges small topics",
-                "B) Set nr_topics=10 in BERTopic constructor to request approximately 10 topics during training. Alternatively, after training, use topic_model.reduce_topics(docs, nr_topics=10) which merges similar topics using c-TF-IDF cosine similarity — no retraining required",
-                "C) BERTopic always produces exactly as many topics as HDBSCAN clusters; change HDBSCAN min_cluster_size",
-                "D) Retrain with a smaller sentence transformer to reduce topic granularity",
+                "A) min_topic_size=10 sets the number of topics to 10; the model must be fitted again",
+                "B) nr_topics. After the fit, call topic_model.reduce_topics(docs, nr_topics=11), which merges similar topics. Topic -1 counts as one of the 11, so 10 real topics remain. You can also set nr_topics in the constructor before the fit",
+                "C) No parameter does this: BERTopic always returns every cluster that HDBSCAN finds",
+                "D) embedding_model: a smaller sentence transformer gives exactly 10 topics",
             ],
             "answer": "B",
             "explanation": (
-                "BERTopic's nr_topics parameter requests a target number of topics by merging "
-                "the most similar ones during training. "
-                "Post-hoc reduction via topic_model.reduce_topics() merges topics using cosine similarity "
-                "of their c-TF-IDF representations — topics with similar word distributions are merged first. "
-                "This avoids the costly embedding and clustering step, "
-                "which is practical when the stakeholder changes the target number after initial exploration."
+                "reduce_topics() compares the topics with each other and merges the ones that are most alike. "
+                "The articles keep their embeddings and clusters, so it is quick, and you can try "
+                "several numbers. "
+                "With nr_topics=10 you would get 9 real topics plus topic -1. Without any leftover articles, "
+                "10 would be right, so look at get_topic_info() afterwards. "
+                "min_topic_size sets the smallest group that counts as a topic. A higher value gives fewer "
+                "topics, but not a fixed number."
             ),
             "learning_outcome": "Control BERTopic topic count via nr_topics and post-hoc reduce_topics()",
         },
@@ -577,28 +580,37 @@ QUIZ = {
             "type": "process_doc",
             "difficulty": "advanced",
             "question": (
-                "After Exercise 7 you also time the CNN in both formats. Suppose you measure:\n\n"
+                "After Exercise 7 you also time the CNN in both formats. Suppose you measure:\n"
+                "\n"
                 "  PyTorch (CPU): 4.2 ms/sample\n"
-                "  ONNX Runtime (CPU): 1.1 ms/sample\n\n"
-                "A developer asks: 'Why is ONNX 4× faster if it runs the same computation?' "
-                "Explain two optimisations the ONNX Runtime applies that PyTorch's default CPU backend does not."
+                "  ONNX Runtime (CPU): 1.1 ms/sample\n"
+                "\n"
+                "A developer asks: 'Why is ONNX Runtime almost 4× faster if it runs the same model?' The "
+                "developer fears that ONNX Runtime changes the model to save time. Which answer is right?"
             ),
             "options": [
-                "A) ONNX Runtime skips error checking; PyTorch validates every tensor operation",
-                "B) ONNX Runtime uses GPU automatically even when told to use CPU",
-                "C) (1) Operator fusion: ONNX Runtime merges sequential operators (Conv + BatchNorm + ReLU) into a single fused kernel, reducing memory round-trips. (2) Graph optimisation: ONNX Runtime applies constant folding and dead code elimination at the graph level before execution, removing redundant operations that PyTorch's eager mode cannot eliminate",
-                "D) PyTorch's Python overhead is the only difference; ONNX eliminates Python calls",
+                (
+                    "A) It leaves out some layers and uses rounded weights, so the predictions are only "
+                    "roughly the same"
+                ),
+                "B) It uses the GPU even when told to use the CPU, and it skips every second sample",
+                (
+                    "C) It joins neighbouring steps and calculates fixed parts once, when it loads the file. "
+                    "The predictions stay the same apart from tiny rounding"
+                ),
+                "D) It trains the model a little further, and it keeps the answers of earlier requests",
             ],
             "answer": "C",
             "explanation": (
-                "PyTorch eager mode executes each operation independently — Conv writes to memory, "
-                "BatchNorm reads from memory, ReLU reads from memory again. "
-                "ONNX Runtime's graph-level optimiser fuses these into a single operation "
-                "that never writes intermediate results to main memory. "
-                "Constant folding precomputes fixed operations (e.g., normalisation constants) "
-                "at load time. Together, these optimisations explain the 4× speedup — "
-                "not just Python overhead removal. The size of the speedup depends on the model "
-                "and the computer, so always measure it."
+                "When you call model(x), PyTorch carries out one operation after the other as the Python "
+                "code asks for them. It does not see the whole model in advance. ONNX Runtime has the "
+                "complete graph before the first prediction, so it can rearrange it. Operator fusion "
+                "turns neighbouring steps, such as Conv and the ReLU after it, into one step, so there is"
+                " less reading and writing of memory. Constant folding calculates parts that never change"
+                " once, when the file is loaded. These are typical reasons, but the timing alone does not"
+                " prove how much each one contributes. The speedup depends on the model, the number of "
+                "threads and the computer, so always measure it. (PyTorch can also optimise a whole "
+                "graph, with torch.compile.)"
             ),
             "learning_outcome": "Explain ONNX Runtime operator fusion and graph optimisation as sources of inference speedup",
         },
@@ -610,25 +622,27 @@ QUIZ = {
             "question": (
                 "Exercise 1 evaluates clusters with three metrics: silhouette (higher=better), "
                 "Calinski-Harabasz (CH, higher=better), and Davies-Bouldin (DB, lower=better). "
-                "K-means with k=5 gives: silhouette=0.41, CH=1240, DB=0.89. "
-                "K-means with k=8 gives: silhouette=0.38, CH=1680, DB=0.72. "
-                "The metrics disagree on k=5 vs k=8. How do you resolve this contradiction "
-                "for the marketing segmentation use case from question 4.1.1?"
+                "On your own data K-means gives:\n\n"
+                "  k=5: silhouette 0.41, CH 1240, DB 0.89\n"
+                "  k=8: silhouette 0.38, CH 1680, DB 0.72\n\n"
+                "The metrics disagree. The marketing team has the budget for five campaigns, one for each "
+                "segment. How do you decide?"
             ),
             "options": [
-                "A) Metrics measure different properties: silhouette measures cohesion and separation (k=5 wins), CH measures cluster compactness relative to separation (k=8 wins), DB measures average worst-case similarity (k=8 wins). For 5 well-defined marketing segments (business requirement), k=5 is correct — the silhouette advantage and operational simplicity (fewer segments to manage) outweigh DB/CH improvements from k=8",
+                "A) Each metric measures cluster quality in its own way: silhouette prefers k=5, CH and DB prefer k=8. None of them knows what the clusters are for. The team can use five segments, and k=5 has a reasonable score, so take k=5 and check that the five profiles make sense",
                 "B) CH always wins; use k=8 because CH=1680 > 1240",
-                "C) Always use the metric that gives the best score for the chosen k",
-                "D) Use the average of all three metrics to produce a single ranking",
+                "C) Two metrics against one: the majority always decides, so use k=8",
+                "D) Use the average of the three numbers to produce a single ranking",
             ],
             "answer": "A",
             "explanation": (
-                "Cluster evaluation metrics are not perfectly correlated because they measure different things. "
-                "When they disagree, the business requirement is the tiebreaker. "
-                "CH and DB both favour k=8 because more clusters generally produce tighter, "
-                "more separated groups. But the marketing team has a constraint: 5 segments max "
-                "(for campaign budget, message design, and analyst comprehension). "
-                "Silhouette's advantage for k=5 confirms the 5-cluster solution is still meaningful."
+                "Silhouette compares, for each point, its own cluster with the nearest other one. CH compares "
+                "the spread between the clusters with the spread inside them. DB looks at how similar "
+                "each cluster is to its closest neighbour. So they can disagree, and there is no true "
+                "answer to check against. "
+                "When the scores are close, the purpose decides. "
+                "An average of the three (option D) has no meaning: CH is in the thousands, "
+                "the others are near 1, and for DB lower is better."
             ),
             "learning_outcome": "Resolve clustering metric disagreement using business constraints as tiebreaker",
         },
@@ -673,25 +687,25 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "After fitting a GMM with 5 components to customer revenue data, "
-                "you check convergence by printing gmm.converged_. It is False. "
-                "The lower_bound_ (log-likelihood) at the last iteration is -14,203. "
+                "After fitting a scikit-learn GMM with 5 components to customer data, "
+                "you print gmm.converged_. It is False. "
+                "lower_bound_, the average log-likelihood per customer, is -4.71 at the end. "
                 "What does non-convergence mean practically, and what are two ways to address it?"
             ),
             "options": [
-                "A) non-convergence means the EM algorithm hit max_iter before the log-likelihood stopped improving — the found solution may be a suboptimal local optimum. Address: (1) increase max_iter (e.g., from 100 to 500); (2) run multiple restarts with different random seeds (n_init=10) and take the solution with the highest lower_bound_",
+                "A) EM reached max_iter while the log-likelihood was still improving, so the fit is unfinished. (1) Increase max_iter, for example from 100 to 500. (2) Try several starts with n_init=10; scikit-learn keeps the one with the highest lower_bound_. Then check converged_ again",
                 "B) Non-convergence means the data has no cluster structure; use K-means instead",
-                "C) Non-convergence is normal; the model is still usable as-is",
-                "D) Reduce n_components until converged_ is True",
+                "C) It means nothing: converged_ is always False when more than 3 components are used",
+                "D) The lower bound is negative, which is an error; scale the data until it is positive",
             ],
             "answer": "A",
             "explanation": (
-                "EM is guaranteed to increase log-likelihood monotonically but may plateau slowly. "
-                "converged_=False means the algorithm was cut off before plateauing. "
-                "Increasing max_iter gives the algorithm more steps to converge. "
-                "n_init=10 runs from 10 different initialisations and keeps the best — "
-                "the best lower_bound_ across restarts is the global optimum candidate. "
-                "Both are standard GMM best practices in sklearn and kailash-ml wrappers."
+                "Each EM step raises the log-likelihood or leaves it as it is. converged_ becomes True when "
+                "a step gains less than tol. False means that the limit of steps came first. "
+                "A slow fit often has clusters that overlap a lot, and another start can get there faster. "
+                "The best of 10 starts is still not guaranteed to be the best possible solution. "
+                "A negative value is normal here: it is the logarithm of a density, "
+                "and only the comparison between fits on the same data has a meaning."
             ),
             "learning_outcome": "Interpret GaussianMixture converged_ and lower_bound_ and apply remediation",
         },
@@ -701,36 +715,33 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student applies PCA but gets worse model performance after dimensionality "
-                "reduction compared to the original features. "
-                "They reduced from 85 to 10 components. "
-                "What did they likely forget to do before PCA, and what does this cause?"
+                "A student reduces 85 features to 10 with PCA. On the test rows the model is now "
+                "almost as bad as guessing. The features have very different units: income in "
+                "dollars, age in years. Which two mistakes do you see?"
             ),
             "code": (
                 "from sklearn.decomposition import PCA\n"
                 "\n"
-                "# Bug: no standardisation before PCA\n"
                 "X_pca_train = PCA(n_components=10).fit_transform(X_train)\n"
-                "X_pca_test = PCA(n_components=10).fit_transform(X_test)  # Second bug\n"
+                "X_pca_test = PCA(n_components=10).fit_transform(X_test)\n"
                 "\n"
                 "model.fit(X_pca_train, y_train)\n"
                 "model.predict(X_pca_test)"
             ),
             "options": [
-                "A) PCA requires categorical encoding before application",
-                "B) Two bugs: (1) No StandardScaler before PCA — PCA's principal components are dominated by features with large variance (e.g., income ~50,000 overwhelms age ~35); (2) PCA is fit separately on X_test which produces different component directions — the test PCA is not aligned with training. Fix: fit scaler and PCA on X_train, then transform(X_test) with the same fitted objects",
-                "C) PCA should be applied after model training, not before",
-                "D) n_components=10 is too few; use n_components='mle' for automatic selection",
+                "A) PCA needs the target as an input, and n_components must be larger than 85",
+                "B) (1) The features were not scaled, so the first components follow mainly the feature with the largest numbers, such as income. (2) PCA was fitted a second time on the test rows, so the test columns are other directions than the ones the model learned. Fit the scaler and PCA on X_train, then only transform X_test with the same objects",
+                "C) PCA should be applied after model training, and the test rows need more components",
+                "D) fit_transform() must not be used on training rows, and PCA works only with whole numbers",
             ],
             "answer": "B",
             "explanation": (
-                "PCA finds directions of maximum variance. Without standardisation, "
-                "high-variance features (income) dominate the first principal components — "
-                "not because they are important but because they have large absolute values. "
-                "The second bug (fitting PCA on test data) is a leakage issue: "
-                "the test PCA components are computed from test labels' implicit information "
-                "and are in a different orientation than the training components. "
-                "Always fit scaler + PCA on train only, then apply to test."
+                "(1) PCA looks for the largest variance. Income in dollars has a huge variance only because "
+                "of its unit. StandardScaler removes the effect of the unit. "
+                "(2) The second PCA finds its own directions in the test rows. Its columns can come in "
+                "another order or with the opposite sign, so the model reads column 1 as something "
+                "it is not. The second mistake is the one that ruins the predictions. "
+                "In code: scaler and pca call fit_transform(X_train), and later only transform(X_test)."
             ),
             "learning_outcome": "Apply PCA correctly with prior standardisation and train-only fitting",
         },
@@ -741,27 +752,31 @@ QUIZ = {
             "difficulty": "advanced",
             "question": (
                 "Your DriftMonitor is configured with psi_threshold=0.25 and ks_threshold=0.05. "
-                "In production, PSI=0.18 and KS p-value=0.02 for the same feature. "
-                "PSI says no severe drift (0.18 < 0.25); KS test says significant drift (p < 0.05). "
-                "Which test should you trust more for a continuous feature, and why might they disagree?"
+                "The reference and the current data have 20,000 rows each. For one feature it reports:\n\n"
+                "  psi: 0.04\n"
+                "  ks_statistic: 0.08, ks_pvalue: below 0.0001\n"
+                "  drift_detected: True, drift_type: none\n\n"
+                "Why do PSI and the KS p-value seem to disagree, and what should you do?"
             ),
             "options": [
-                "A) PSI is always more reliable; ignore KS when PSI < 0.25",
-                "B) For continuous features, the KS test is more powerful — it is sensitive to location shifts, scale changes, and shape differences in the distribution. PSI discretises the distribution into bins before computing, which can miss subtle distributional changes. A PSI=0.18 with KS p=0.02 suggests a moderate but real distributional shift that PSI's binning smoothed over. Investigate the feature's distribution visually before deciding on retraining",
-                "C) Use the average of both thresholds to make a decision",
+                "A) One of them has a bug: with the same data both must always agree",
+                (
+                    "B) The p-value shows that there is a difference, PSI that it is small. Watch the "
+                    "feature; do not retrain now"
+                ),
+                "C) Use the average of PSI and the p-value and compare it with 0.25",
                 "D) KS p-value < 0.05 always requires immediate retraining regardless of PSI",
             ],
             "answer": "B",
             "explanation": (
-                "PSI bins the continuous distribution and measures relative frequency shifts per bin. "
-                "It can miss shifts that don't change which bin data falls into (e.g., the distribution "
-                "mean shifts by 5% but the data stays in the same bins). "
-                "KS tests the maximum cumulative distribution difference — it is more sensitive "
-                "to location shifts and is distribution-agnostic. "
-                "When they disagree, visualise the feature's distribution (both reference and current) "
-                "to understand the nature of the shift before deciding on action."
+                "DriftMonitor flags a feature if either limit is crossed. The p-value depends on the "
+                "number of rows. The same small shift gives a high p-value with 200 rows and a tiny one "
+                "with 20,000. So for large tables look at the size of the shift first: psi, and "
+                "ks_statistic, the largest gap between the two cumulative curves (0.08 = 8 percentage "
+                "points). With few rows the danger is the opposite: PSI itself jumps around by chance. "
+                "Exercise 6 gives the same advice: do not act on the KS flag alone."
             ),
-            "learning_outcome": "Compare PSI and KS test sensitivity for continuous feature drift detection",
+            "learning_outcome": "Tell the size of a shift (PSI, KS statistic) from its certainty (p-value)",
         },
         {
             "id": "4.5.4",
@@ -769,37 +784,34 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student builds a TF-IDF vectoriser for Singapore news classification "
-                "but all documents get identical TF-IDF vectors. What is wrong?"
+                "Every article in a corpus contains the word 'singapore'. A student learned that "
+                "IDF = ln(N / df), so this word should get weight 0. But in scikit-learn it has "
+                "a weight above 0 in every article, and in articles that repeat it often it is even "
+                "the strongest word. Why, and how can the student remove it?"
             ),
             "code": (
                 "from sklearn.feature_extraction.text import TfidfVectorizer\n"
                 "\n"
-                "# Bug: max_features not set, but more critically:\n"
-                "vectorizer = TfidfVectorizer(\n"
-                "    stop_words='english',\n"
-                "    max_df=1.0,  # Bug: keeps all terms including universal ones\n"
-                "    min_df=1,\n"
-                ")\n"
+                "vectorizer = TfidfVectorizer(stop_words='english', max_df=1.0, min_df=1)\n"
                 "X = vectorizer.fit_transform(corpus)\n"
-                "# Result: IDF is near-zero for all terms"
+                "print(vectorizer.idf_[vectorizer.vocabulary_['singapore']])  # 1.0"
             ),
             "options": [
-                "A) TfidfVectorizer must receive a Polars Series, not a list of strings",
-                "B) max_df=1.0 keeps terms that appear in up to 100% of documents — including near-universal terms like 'Singapore' which appear in almost every article. Their IDF ≈ log(1/1.0) ≈ 0, making all document vectors near-zero. Set max_df=0.85 to remove terms appearing in more than 85% of documents",
-                "C) stop_words='english' removes all meaningful terms in Singapore news",
-                "D) fit_transform must be called separately: fit() then transform()",
+                "A) stop_words='english' protects country names; remove this argument",
+                "B) scikit-learn uses IDF = ln((1 + N) / (1 + df)) + 1, which is 1 and not 0 for a word in every document. So the word keeps a weight and grows with each repetition. Set max_df=0.85: words that appear in more than 85% of the documents are then left out",
+                "C) min_df=1 raises the IDF of all words to at least 1; set min_df=0",
+                "D) fit_transform() skips the IDF step; call fit() and then transform()",
             ],
             "answer": "B",
             "explanation": (
-                "IDF = log(N / df(t)) where df(t) is the fraction of documents containing term t. "
-                "With max_df=1.0, a term appearing in 98% of Singapore news articles has "
-                "IDF = log(1/0.98) ≈ 0.02 — nearly zero. "
-                "TF-IDF for that term is near-zero for every document. "
-                "Setting max_df=0.85 removes terms present in >85% of documents, "
-                "ensuring discriminative terms have meaningful IDF values."
+                "1 is the lowest IDF that scikit-learn gives. A rare word gets a higher value, but a common "
+                "word can still win if an article repeats it often enough, because TF is multiplied in. "
+                "max_df=1.0 is the default and removes nothing. "
+                "Exercise 5 uses max_df=0.95 for the news corpus. The right limit depends on the "
+                "corpus, so check which words disappear. "
+                "You can also add 'singapore' to your own list of stop words."
             ),
-            "learning_outcome": "Set max_df in TfidfVectorizer to remove near-universal terms with near-zero IDF",
+            "learning_outcome": "Set max_df in TfidfVectorizer to remove near-universal terms that keep a weight",
         },
     ],
 }
