@@ -39,10 +39,15 @@ On completing M2 a student can:
 
 ## Datasets
 
-- Singapore HDB Resale (from M1, familiar territory)
-- E-commerce Experiment (500K users) for A/B and CUPED
-- Healthcare ICU (60K stays) for DiD
-- Singapore Housing + Policy for causal exercises
+All data is synthetic unless noted (see `datasets.md`, "What is committed today"):
+
+- `ascent01/hdb_resale` (150,750 flat sales, 2.1, 2.6 and 2.8)
+- `ascent02/economic_indicators` (52 quarters, 2.2)
+- `ascent01/ecommerce_ab_test` (10,000 users, 2.3)
+- `ascent02/experiment_data` (500,000 users, 2.4)
+- `ascent02/ecommerce_experiment` (20,000 users, 2.5)
+- `ascent02/sg_cooling_measures` (5 real policy events, 2.6)
+- `ascent02/icu_*` (60,000 admissions of 20,000 patients, with vital signs, laboratory results and medication, 2.7)
 
 ## Kailash Surface Area
 

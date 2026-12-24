@@ -14,11 +14,11 @@
 2. EM algorithm and Gaussian Mixture Models on customer data
 3. Dimensionality reduction: PCA, t-SNE, UMAP comparison
 4. Anomaly detection with EnsembleEngine score blending
-5. NLP: BERTopic on Singapore news corpus with topic evolution
+5. NLP: topics in a synthetic Singapore news corpus (BERTopic or NMF) and how they change over time
 6. DriftMonitor: simulate drift, detect with PSI + KS test
 7. Deep learning foundations: CNN on made-up X-ray-sized images with ONNX export
 8. Capstone: put a credit model into service with InferenceServer + Nexus
 
 ## Datasets
 
-E-commerce Transactions (200K), Credit Card Fraud (Kaggle, 284K), Singapore News (50K), ChestX-ray14 (10K subset)
+All data is synthetic, written by a program: e-commerce customers (100,000), card payments with 0.5% fraud (50,000), news articles in Singapore style (5,000), and the credit applications of Module 3 (100,000). Exercise 7 makes 5,000 random-noise images in the shape of small X-rays

@@ -88,7 +88,7 @@ print(f"Default rate (train): {y_train.mean():.2%}")
 # ══════════════════════════════════════════════════════════════════════
 # DataFlow uses declarative models — define once, get CRUD for free.
 # The @db.model decorator registers the class with the DataFlow engine.
-# field(primary_key=True) marks the auto-increment primary key.
+# The column named id is the primary key. The database numbers the rows itself.
 # Timestamps are auto-managed — never set them manually.
 
 _db_path = os.path.join(tempfile.gettempdir(), "ascent03_ex6_results.db")

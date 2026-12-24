@@ -75,10 +75,10 @@ A banker and a PhD sit in the same classroom. Both leave having learned somethin
 | Component     | Count         | Details                                                            |
 | ------------- | ------------- | ------------------------------------------------------------------ |
 | Lecture decks | 10            | Reveal.js HTML, three-layer depth, KaTeX math, speaker notes       |
-| Slides        | 1,333         | Every equation derived, every algorithm stepped through            |
+| Slides        | 1,358         | Every equation derived, every algorithm stepped through            |
 | Speaker notes | 10            | Per-slide timing, beginner tips, expert tangents                   |
 | Exercises     | 80            | Solutions + local + Jupyter + Colab (three-format consistency)     |
-| Datasets      | 11            | Singapore-context: HDB 15M, taxi 50K, credit 100K, experiment 500K |
+| Datasets      | 41 files      | Nearly all synthetic: HDB 150K, taxi 50K, credit 100K, users 500K  |
 | Quizzes       | 10            | 246 AI-resilient questions (context-specific, not recall)          |
 | SDK Textbook  | 163 tutorials | 83 Python + 80 Rust, basic to advanced, every Kailash engine       |
 

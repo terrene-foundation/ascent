@@ -99,8 +99,10 @@ embedding_tsne = ____
 
 print(f"t-SNE embedding: {embedding_tsne.shape}")
 print("\nUMAP vs t-SNE:")
-print("  UMAP: preserves global structure, faster, supports transform()")
-print("  t-SNE: better local structure, slower, no out-of-sample transform")
+print("  UMAP: faster, supports transform() for new rows")
+print("  t-SNE: slower, no out-of-sample transform")
+print("  Both keep near neighbours together. With both, distances between clusters are")
+print("  not reliable: the overall layout depends largely on the starting positions.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -212,6 +214,9 @@ blend_df = pl.DataFrame(
 #       method="soft"
 blend_result = ____
 
+# Do not use blend_result.metrics here. blend() shuffles the rows before it computes
+# them, but our wrapper returns stored scores in the original order. So scores and
+# labels would not belong together. We compute our own numbers on the whole table.
 blend_features = blend_df.drop("is_fraud")
 X_blend = blend_features.to_numpy()
 ensemble_scores = blend_result.ensemble_model.predict_proba(X_blend)[:, 1]

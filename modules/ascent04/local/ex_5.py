@@ -17,6 +17,8 @@
 """
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import polars as pl
 from collections import Counter
@@ -199,7 +201,8 @@ else:
 # TASK 4: Topic coherence evaluation (NPMI)
 # ══════════════════════════════════════════════════════════════════════
 # NPMI(w_i, w_j) = (log P(w_i,w_j)/(P(w_i)P(w_j))) / (-log P(w_i,w_j))
-# Range: [-1, 1]. Higher = more coherent topic.
+# Range: [-1, 1]. Higher = more coherent topic. A pair that never occurs together
+# counts as -1. Leaving it out would make the topic look better than it is.
 
 
 def compute_npmi(
@@ -211,7 +214,9 @@ def compute_npmi(
     n_docs = len(documents)
 
     for doc in documents:
-        words = set(doc.lower().split())
+        # Cut the text into words as TfidfVectorizer does. A plain split() would keep
+        # "month," with its comma, and then the topic word "month" is never found.
+        words = set(re.findall(r"\b\w\w+\b", doc.lower()))
         # TODO: Update word_doc_count for every word in this document
         for w in words:
             word_doc_count[____] += 1
@@ -234,13 +239,16 @@ def compute_npmi(
                 p_j = ____  # Hint: word_doc_count.get(w_j, 0) / n_docs
                 p_ij = ____  # Hint: pair_doc_count.get(pair, 0) / n_docs
 
-                if p_ij > 0 and p_i > 0 and p_j > 0:
+                if p_ij > 0:
                     # TODO: PMI = log(p_ij / (p_i * p_j))
                     pmi = ____
                     # TODO: Normalise PMI to NPMI by dividing by -log(p_ij)
                     npmi = ____
-                    npmi_sum += npmi
-                    n_pairs += 1
+                else:
+                    # TODO: The NPMI of two words that never occur together
+                    npmi = ____  # Hint: the lowest possible value
+                npmi_sum += npmi
+                n_pairs += 1
 
         coherences.append(npmi_sum / max(n_pairs, 1))
     return coherences
@@ -262,6 +270,8 @@ coherences = compute_npmi(documents[:5000], topic_words)
 
 print(f"\n=== Topic Coherence (NPMI) ===")
 print(f"Mean NPMI: {np.mean(coherences):.4f}")
+print(f"Values near 1 are not normal. These articles are synthetic: a program filled in a")
+print(f"few templates, so the same words always come together. Expect less from real news.")
 print(f"Best topic: {np.argmax(coherences)} (NPMI={max(coherences):.4f})")
 print(f"Worst topic: {np.argmin(coherences)} (NPMI={min(coherences):.4f})")
 for i, c in enumerate(coherences[:10]):

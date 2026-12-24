@@ -305,14 +305,20 @@ async def persist_final():
         ],
     )
 
-    # Promote to production
-    await registry.promote_model(
-        name="credit_default_production",
-        version=model_version.version,
-        target_stage="production",
-        reason=f"Final model of Module 3: AUC-PR={metrics['auc_pr']:.4f}, "
-        f"Brier={metrics['brier']:.4f}, Coverage={coverage:.4f}",
-    )
+    # Quality gate: check first, then promote. If the check fails, the model stays
+    # in staging.
+    min_auc_pr = 0.30  # as in Exercise 7; guessing gives about the default rate
+    min_coverage = 0.88  # the target is 0.90, and a little less can be chance
+    passed = metrics["auc_pr"] >= min_auc_pr and coverage >= min_coverage
+    if passed:
+        await registry.promote_model(
+            name="credit_default_production",
+            version=model_version.version,
+            target_stage="production",
+            reason=f"Passed quality gate: AUC-PR={metrics['auc_pr']:.4f}, "
+            f"Brier={metrics['brier']:.4f}, Coverage={coverage:.4f}",
+        )
+    stage = "production" if passed else "staging"
     model_id = model_version.version
 
     # Log to experiment tracker
@@ -325,11 +331,14 @@ async def persist_final():
     ) as run:
         await run.log_param("model", "lgbm_calibrated_conformal")
         await run.log_metrics({**metrics, "conformal_coverage": coverage})
-        await run.set_tag("stage", "production")
+        await run.set_tag("stage", stage)
 
     print(f"\n=== Final Artifacts ===")
     print(f"Model registered: {model_id}")
-    print(f"Stage: production")
+    print(f"Quality gate: {'passed' if passed else 'failed'}")
+    print(f"Stage: {stage}")
+    print(f"  The stage is a label in the registry. Nobody uses the model yet, and the")
+    print(f"  model card still asks for a disparate impact test before deployment.")
     print(f"Model card: ex6_model_card.md")
 
     await conn.close()
@@ -349,5 +358,5 @@ fig.write_html("ex6_final_metrics.html")
 print("Saved: ex6_final_metrics.html")
 
 print("\n✓ Exercise 8 complete — end-to-end supervised ML pipeline")
-print("  Pipeline: preprocess → train → calibrate → conformal → persist → deploy")
+print("  Pipeline: preprocess → train → calibrate → conformal → register → check → promote")
 print("  Module 3 complete: 8 exercises covering supervised ML theory to production")

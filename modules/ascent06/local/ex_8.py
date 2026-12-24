@@ -15,7 +15,7 @@
 #   1. Train and register a real model in ModelRegistry
 #   2. Deploy via InferenceServer
 #   3. Apply PACT governance (operating envelopes)
-#   4. Register the governed prediction with Nexus (API + CLI + MCP)
+#   4. Register the governed prediction with Nexus (API + CLI)
 #   5. End-to-end governed prediction through all layers
 # ════════════════════════════════════════════════════════════════════════
 """
@@ -204,8 +204,10 @@ async def score_application(application_id: str) -> dict:
 
 
 # TODO: app = Nexus(), then app.register_handler("score_application",
-# score_application, description="..."). After app.start(), Nexus would serve this
-# function as an API, a command and an AI tool (MCP). We do not start the server.
+# score_application, description="..."). After app.start(), you could call this
+# function through the API and the command line. We do not start the server.
+# Nexus 2.0.1 does not offer it to AI agents over MCP, although its log prints
+# "MCP Tool". For agents, use the MCPServer from Module 5.
 ____
 ____
 

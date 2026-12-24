@@ -145,7 +145,7 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "advanced",
             "question": (
-                "You run EnsembleEngine with method='stacking' on the credit scoring task. "
+                "You run EnsembleEngine().stack(models, data, target='default') on the credit scoring task. "
                 "The base models are LightGBM (AUC=0.847), LogisticRegression (AUC=0.801), "
                 "and XGBoost (AUC=0.839). The stacked ensemble achieves AUC=0.861. "
                 "A colleague points out that the improvement is small (1.4%). "
@@ -237,20 +237,20 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "Running DriftMonitor in Exercise 6 produces this alert for the credit model:\n\n"
-                "  DRIFT ALERT [CRITICAL]\n"
-                "  feature: debt_to_income_ratio\n"
-                "  PSI: 0.42\n"
-                "  KS statistic: 0.31, KS p-value: 0.0001\n"
-                "  drift_type: feature_shift\n\n"
-                "The model was trained in 2023. It is now mid-2026. "
-                "What action should you take immediately, and what is the governance implication "
-                "under MAS model risk management guidelines?"
+                "You watch a credit model with DriftMonitor, as in Exercise 6. One feature "
+                "of the report looks like this:\n\n"
+                "  feature_name: debt_to_income_ratio\n"
+                "  psi: 0.42\n"
+                "  ks_statistic: 0.31, ks_pvalue: 0.0001\n"
+                "  drift_type: severe\n\n"
+                "The model was trained in 2023. It is now the end of 2026. "
+                "What action should you take immediately, and what does the alert mean for the "
+                "governance of the model in a Singapore bank?"
             ),
             "options": [
                 "A) No action needed; PSI < 0.5 is within normal range",
                 "B) Increase psi_threshold to 0.5 to suppress the alert",
-                "C) PSI = 0.42 indicates severe drift (>0.25 is the critical threshold). Immediately shadow the production model with a retrained version on 2026 data. Under MAS model risk management, a drift alert at this severity triggers mandatory model revalidation — continued use without revalidation exposes the bank to regulatory sanction",
+                "C) PSI = 0.42 indicates severe drift (>0.25 is the critical threshold). Immediately shadow the production model with a retrained version on 2026 data. Validate the model again and record the decision: the MAS Guidelines on AI Risk Management, issued in October 2026, expect banks to monitor their AI models for drift",
                 "D) PSI measures concept drift only; feature drift does not require retraining",
             ],
             "answer": "C",
@@ -259,8 +259,8 @@ QUIZ = {
                 "PSI = 0.42 is well above the critical threshold — debt_to_income_ratio distribution "
                 "has shifted significantly since 2023, likely due to rising interest rates. "
                 "A model trained on 2023 data may now incorrectly score 2026 borrowers. "
-                "MAS MRM guidelines (MAS Notice 644) require models to be revalidated when material "
-                "data or environment changes occur — this drift event qualifies."
+                "The MAS Guidelines on AI Risk Management take effect in steps from October 2027. They "
+                "are not a law. The PSI limits above are rules of thumb: the bank sets its own and acts on them."
             ),
             "learning_outcome": "Interpret PSI thresholds and trigger appropriate model revalidation governance",
         },
@@ -484,25 +484,20 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student configures EnsembleEngine but gets a data leakage warning. "
-                "What is wrong with this stacking setup?"
+                "A student builds a stacking ensemble by hand. It looks excellent on the training "
+                "rows and disappoints on new rows. What is wrong with this setup?"
             ),
             "code": (
-                "from kailash_ml import EnsembleEngine\n"
-                "\n"
-                "engine = EnsembleEngine(method='stacking')\n"
-                "\n"
-                "# Bug: fitting meta-learner on the same data used for base models\n"
                 "base_preds_train = []\n"
                 "for model in [lgb_model, lr_model, xgb_model]:\n"
                 "    model.fit(X_train, y_train)\n"
-                "    base_preds_train.append(model.predict_proba(X_train)[:, 1])  # Bug\n"
+                "    base_preds_train.append(model.predict_proba(X_train)[:, 1])\n"
                 "\n"
                 "meta_X = np.column_stack(base_preds_train)\n"
-                "meta_learner.fit(meta_X, y_train)  # Meta-learner sees in-sample predictions"
+                "meta_learner.fit(meta_X, y_train)"
             ),
             "options": [
-                "A) EnsembleEngine.method must be 'stack', not 'stacking'",
+                "A) The meta-learner must see the original features, not the predictions",
                 "B) Base model predictions on X_train are in-sample — the models have already memorised X_train, so their predictions are overfit. The meta-learner learns to exploit this overfit. Correct: generate out-of-fold predictions via cross_val_predict(model, X_train, y_train, cv=5) for each base model — these are predictions on data the model never saw during training",
                 "C) All base models must be the same type for stacking to work",
                 "D) meta_learner.fit() should use X_test, not meta_X",
@@ -514,7 +509,7 @@ QUIZ = {
                 "because the model has memorised the training labels. "
                 "Use cross_val_predict() with cv=5 to generate held-out predictions for each fold — "
                 "each training row gets a prediction from a model that was not trained on it. "
-                "EnsembleEngine handles this correctly internally; the bug is in the manual implementation."
+                "EnsembleEngine().stack(models, data, target) does this for you: fold=5 is its default."
             ),
             "learning_outcome": "Implement stacking with out-of-fold base predictions to prevent meta-learner leakage",
         },
@@ -553,7 +548,7 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "After running BERTopic on 50,000 Singapore news articles in Exercise 5, "
+                "You run BERTopic, as in Exercise 5, on 50,000 news articles, and "
                 "the model produces 47 topics. Topics 31-47 each contain fewer than 20 documents. "
                 "Your stakeholder wants exactly 10 topic categories. "
                 "Which BERTopic parameter controls the number of topics, "
@@ -582,7 +577,7 @@ QUIZ = {
             "type": "process_doc",
             "difficulty": "advanced",
             "question": (
-                "In Exercise 7, after exporting the CNN to ONNX, you compare inference latency:\n\n"
+                "After Exercise 7 you also time the CNN in both formats. Suppose you measure:\n\n"
                 "  PyTorch (CPU): 4.2 ms/sample\n"
                 "  ONNX Runtime (CPU): 1.1 ms/sample\n\n"
                 "A developer asks: 'Why is ONNX 4× faster if it runs the same computation?' "
@@ -602,7 +597,8 @@ QUIZ = {
                 "that never writes intermediate results to main memory. "
                 "Constant folding precomputes fixed operations (e.g., normalisation constants) "
                 "at load time. Together, these optimisations explain the 4× speedup — "
-                "not just Python overhead removal."
+                "not just Python overhead removal. The size of the speedup depends on the model "
+                "and the computer, so always measure it."
             ),
             "learning_outcome": "Explain ONNX Runtime operator fusion and graph optimisation as sources of inference speedup",
         },
@@ -642,35 +638,34 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student deploys InferenceServer but predictions are always based on "
-                "stale model weights even after retraining. What is the architecture issue?"
+                "Version 1 of a credit model is in production. After the weekly retraining, "
+                "version 2 is registered but nobody has promoted it: its stage is 'staging'. "
+                "Still, the service answers with version 2 at once. Why, and what is the fix?"
             ),
             "code": (
-                "from kailash_ml.engines.inference_server import InferenceServer\n"
+                "server = InferenceServer(registry, cache_size=5)\n"
                 "\n"
-                "# Model loaded at startup — never refreshed\n"
-                "model = registry.get('credit_v1')  # fetched once at import time\n"
-                "server = InferenceServer(model=model, cache_predictions=True)\n"
-                "\n"
-                "# Weekly retrain runs and updates registry to 'credit_v2'\n"
-                "# but the running InferenceServer still holds credit_v1"
+                "result = await server.predict(\n"
+                "    model_name='credit_default',\n"
+                "    features=application,\n"
+                ")\n"
+                "print(result.model_version)  # 2"
             ),
             "options": [
-                "A) InferenceServer automatically polls ModelRegistry for updates",
-                "B) Use registry.get('credit_v2') instead of 'credit_v1' to always get the latest",
-                "C) cache_predictions=True prevents model updates; set it to False",
-                "D) The model is fetched once at startup and held in memory — the server never checks ModelRegistry for newer versions. Fix: pass a model_loader callable instead of a model object: server = InferenceServer(model_loader=lambda: registry.get_latest('credit'), cache_predictions=True, cache_ttl=3600); the server reloads the model on cache miss",
+                "A) register_model() always promotes the new version to production",
+                "B) cache_size=5 mixes five versions of the model; set it to 1",
+                "C) InferenceServer reads the newest file from disk and does not use the registry",
+                "D) Without a version, predict() uses the newest registered version, whatever its stage. Ask the registry for the approved one, prod = await registry.get_model('credit_default', stage='production'), and call predict(..., version=prod.version)",
             ],
             "answer": "D",
             "explanation": (
-                "Passing a model object binds the server to that specific instance for its lifetime. "
-                "The InferenceServer pattern for live model updates uses a model_loader callable — "
-                "a function that fetches the current production model from ModelRegistry. "
-                "Combined with cache_ttl, the server reloads the model periodically. "
-                "When the weekly retrain promotes credit_v2 to production, the loader returns the new model "
-                "on the next cache expiry without restarting the server."
+                "In kailash-ml 0.9.0 predict() asks the registry for the newest version on each "
+                "call, so a new version answers as soon as it is registered. The stage is a label: "
+                "it protects customers only if your code looks at it. With version=prod.version "
+                "the service changes when somebody promotes version 2, and not before. The cache "
+                "keeps each version under its own key, so it does not serve old weights."
             ),
-            "learning_outcome": "Configure InferenceServer with a model_loader for live model updates from ModelRegistry",
+            "learning_outcome": "Serve the approved model version and not simply the newest one",
         },
         {
             "id": "4.2.3",

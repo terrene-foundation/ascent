@@ -39,10 +39,12 @@ On completing M7 a student can:
 
 ## Datasets
 
-- MNIST sample (~10K images)
-- Fashion-MNIST sample (~10K images)
-- HDB resale prices (carried over from M1 for the single-neuron regression exercise)
-- Synthetic spirals (parametric, generated) for XOR / decision-boundary teaching
+All data is synthetic unless noted (see `datasets.md`, "What is committed today"):
+
+- `ascent07/hdb_resale_sample` (2,000 flat sales, 7.1)
+- `ascent07/synthetic_spirals` (500 points, 7.2)
+- `ascent07/mnist_sample` (3,000 images, 7.3-7.6)
+- `ascent07/fashion_mnist_sample` (3,000 images, 7.7 and 7.8)
 
 ## Kailash Surface Area
 

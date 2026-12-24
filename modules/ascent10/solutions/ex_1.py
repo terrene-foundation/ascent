@@ -53,8 +53,11 @@ def count_audit_entries(db_path: Path) -> int:
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 1: Define two PACT organisations — MAS and DBS Bank
+# TASK 1: Define two PACT organisations — MAS and ASCENT Bank
 # ══════════════════════════════════════════════════════════════════════
+
+# MAS is a real regulator, but its departments, roles and clearances here are made up.
+# ASCENT Bank does not exist.
 
 # --- MAS (Monetary Authority of Singapore) ---
 mas_yaml = """
@@ -107,10 +110,10 @@ clearances:
     compartments: [model_cards, audit_trails, inspection_reports]
 """
 
-# --- DBS Bank ---
+# --- ASCENT Bank ---
 bank_yaml = """
-org_id: dbs_bank
-name: "DBS Bank"
+org_id: ascent_bank
+name: "ASCENT Bank"
 
 departments:
   - id: ai_centre
@@ -195,7 +198,7 @@ print(f"Nodes: {len(mas_compiled.nodes)}")
 for role_id, addr in mas_roles.items():
     print(f"  {role_id:<25} -> {addr}")
 
-print(f"\n=== Organisation 2: DBS Bank ===")
+print(f"\n=== Organisation 2: ASCENT Bank ===")
 print(f"Org ID: {bank_compiled.org_id}")
 print(f"Nodes: {len(bank_compiled.nodes)}")
 for role_id, addr in bank_roles.items():
@@ -255,8 +258,8 @@ print(f"\nGovernance engines created and clearances granted.")
 # request from the bank during inspections
 
 ksp_bridge = {
-    "bridge_id": "mas-dbs-inspection-2026",
-    "source_org": "dbs_bank",
+    "bridge_id": "mas-ascent-bank-inspection-2026",
+    "source_org": "ascent_bank",
     "target_org": "mas_singapore",
     "permitted_compartments": [
         "model_cards",  # MAS can see model documentation
@@ -280,6 +283,8 @@ print(f"Direction: {ksp_bridge['source_org']} -> {ksp_bridge['target_org']}")
 print(f"Permitted compartments: {ksp_bridge['permitted_compartments']}")
 print(f"Restricted compartments: {ksp_bridge['restricted_compartments']}")
 print(f"Conditions: {ksp_bridge['conditions']}")
+print(f"The conditions are only printed, not enforced. The check below looks at the")
+print(f"compartments and the clearance. It does not ask about notice or approval.")
 
 
 def check_cross_org_access(
@@ -365,7 +370,7 @@ bank_items = [
 ]
 
 print(f"\n=== Regulatory Inspection Simulation ===")
-print(f"MAS inspector requesting access to DBS Bank resources:\n")
+print(f"MAS inspector requesting access to ASCENT Bank resources:\n")
 
 for item in bank_items:
     result = check_cross_org_access(

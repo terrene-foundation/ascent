@@ -39,9 +39,11 @@ On completing M8 a student can:
 
 ## Datasets
 
-- Singapore news articles (carried from M4)
-- Singapore Parliament speeches
-- Product reviews (APAC e-commerce)
+All data is synthetic unless noted (see `datasets.md`, "What is committed today"):
+
+- `ascent08/sg_news_articles` (5,000 articles, 8.1, 8.3, 8.6 and 8.8)
+- `ascent08/sg_parliament_speeches` (500 speeches with invented text, 8.2)
+- `ascent08/sg_product_reviews` (2,000 reviews, 8.4, 8.5 and 8.7)
 
 ## Kailash Surface Area
 

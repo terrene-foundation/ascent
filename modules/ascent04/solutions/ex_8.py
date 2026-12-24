@@ -5,8 +5,8 @@
 # ASCENT04 — Exercise 8: M4 Capstone — Put a Model into Service
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Train a small credit model, register it, serve predictions with
-#   InferenceServer, and offer them through Nexus as a web API and as a tool
-#   for AI agents. The model's signature checks the inputs.
+#   InferenceServer, and offer them through Nexus as a web API and on the
+#   command line. The model's signature checks the inputs.
 #
 # TASKS:
 #   1. Train a small model with TrainingPipeline, which also registers it
