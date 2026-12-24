@@ -379,7 +379,7 @@ assert delegate_with_tools.budget_remaining < 5.0
 
 This run called the model three times: two tool requests and one answer. Running a tool uses no tokens itself. The cost is added when the whole run has finished.
 
-Use a new Delegate for each task. When you reuse one, every run adds the tokens of all earlier runs again. The estimate becomes too high, and the Delegate may refuse a run too early.
+Use a new Delegate for each task. When you reuse one, every run adds the tokens of all earlier runs again. The estimate becomes too high, and the Delegate may refuse a run too early. But a new Delegate starts at zero, so its budget does not know what earlier tasks cost. Keep your own total, as in [Cost Tracking](../03-kaizen/05_cost_tracking.md).
 
 ### The Same Delegate with a Real Model
 

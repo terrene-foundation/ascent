@@ -307,6 +307,12 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 is not enough either: it is also <code>True</code> for
 <code>flagged</code>, and the engine may not have checked every limit
 then.</p>
+<blockquote>
+<p><strong><code>PactGovernedAgent</code> is less strict.</strong> It
+makes a similar check before each tool runs. But when an action is
+<code>flagged</code>, it only logs a warning and then runs the tool. The
+function above refuses a flagged action.</p>
+</blockquote>
 <h3 id="posture-capped-clearance">Posture-capped clearance</h3>
 <div class="sourceCode" id="cb7"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># SUPERVISED ceiling = CONFIDENTIAL, role max = RESTRICTED → effective = RESTRICTED</span></span>

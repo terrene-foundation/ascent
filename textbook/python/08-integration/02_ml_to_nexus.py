@@ -146,8 +146,8 @@ async def main(work_dir: Path) -> None:
         # AI agents cannot call the handler as a tool.
         #
         # SECURITY: Nexus starts without a login, so anyone who can reach
-        # the port can call this model.  Turn on authentication before you
-        # open it to other people.
+        # the port can call this model.  Before you open the port, install
+        # NexusAuthPlugin (see 02-nexus/06_presets.py, section 8).
 
         @app.handler("predict", description="Predict whether an applicant defaults")
         async def predict(income: float, debt_ratio: float) -> dict:
@@ -165,8 +165,8 @@ async def main(work_dir: Path) -> None:
 
         # ── 6. Send real requests ───────────────────────────────────
         # ASGITransport passes HTTP requests straight to the app, so we can
-        # test the endpoint without opening a port.  In production, call
-        # app.start() instead and send requests to
+        # test the endpoint without opening a port.  In production, first
+        # install NexusAuthPlugin.  Then call app.start() and send requests to
         #   POST http://<host>:8000/workflows/predict/execute
 
         transport = httpx.ASGITransport(app=app.fastapi_app)

@@ -66,6 +66,11 @@ and envelope, and register each tool with a
 <code>PactGovernedAgent</code></li>
 <li><strong>When</strong>: Every production agent deployment</li>
 </ul>
+<blockquote>
+<p><strong>Not a total budget:</strong> the engine looks at one action
+at a time, and uses the cost that you declare. Many small actions can
+together cost more than the limit. So keep your own total.</p>
+</blockquote>
 <h3 id="concept-2-governancecontext-is-frozen">Concept 2:
 GovernanceContext Is Frozen</h3>
 <p>Agents receive a <code>GovernanceContext</code>, <strong>not</strong>
@@ -267,7 +272,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 <span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <h3 id="step-4-register-the-tools">Step 4: Register the Tools</h3>
 <p>Give each tool its expected cost in USD. The engine compares that
-cost with the envelope before the tool runs.</p>
+cost with the envelope before the tool runs. It does not measure the
+real cost, and it does not add up the costs of several actions.</p>
 <blockquote>
 <p><strong>Set the approval limit below 80% of the spending
 limit</strong>, as in Step 3. A cost above 80% of

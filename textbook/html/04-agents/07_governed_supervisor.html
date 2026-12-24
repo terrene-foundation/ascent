@@ -272,9 +272,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> configured.clearance_level <span class="op">==</span> ConfidentialityLevel.RESTRICTED</span>
 <span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(configured.tools) <span class="op">==</span> <span class="dv">3</span></span></code></pre></div>
 <p>Layer 2 adds operational configuration: which tools are allowed, the
-clearance level, when to warn about budget consumption, how long a held
-decision may stay open (<code>timeout_seconds</code>), and who is
-responsible for the policy (<code>policy_source</code>).</p>
+clearance level, when to warn about budget consumption, a time setting
+that is stored but not enforced (<code>timeout_seconds</code>), and who
+is responsible for the policy (<code>policy_source</code>).</p>
 <h3 id="budget-validation">Budget Validation</h3>
 <div class="sourceCode" id="cb4"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
@@ -311,10 +311,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 <span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span>:</span>
 <span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">pass</span></span></code></pre></div>
 <p>Timeouts must be positive. Zero and negative values are rejected –
-but this setting does <strong>not</strong> stop a slow run. It sets how
-long a held decision may stay open, and the supervisor cuts it to 300
-seconds, so 600 becomes 300. To limit a run, put
-<code>asyncio.timeout()</code> around it, as shown below.</p>
+but this setting does <strong>not</strong> stop a slow run. In this
+version the supervisor stores it, and nothing acts on it. To limit a
+run, put <code>asyncio.timeout()</code> around it, as shown below.</p>
 <h3 id="data-clearance-levels">Data Clearance Levels</h3>
 <div class="sourceCode" id="cb6"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>clearance_mapping <span class="op">=</span> {</span>

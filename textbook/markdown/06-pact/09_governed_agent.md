@@ -186,6 +186,8 @@ except GovernanceBlockedError as e:
 
 Go ahead only when `verdict.level` is `auto_approved`. A held action is not "blocked", so `is_blocked` is not a safe test. `verdict.allowed` is not enough either: it is also `True` for `flagged`, and the engine may not have checked every limit then.
 
+> **`PactGovernedAgent` is less strict.** It makes a similar check before each tool runs. But when an action is `flagged`, it only logs a warning and then runs the tool. The function above refuses a flagged action.
+
 ### Posture-capped clearance
 
 ```python

@@ -27,7 +27,7 @@ The Delegate looks up a price by the start of the model name, and multiplies it 
 
 `(prompt_tokens * input_rate + completion_tokens * output_rate) / 1_000_000`
 
-This is an approximation. Real prices change, so check your bill. If you call `run()` several times on one Delegate, the estimate is too high, because each run adds the tokens of the whole session again. The Delegate may then refuse a run too early. Create a new Delegate for each task.
+This is an approximation. Real prices change, so check your bill. If you call `run()` several times on one Delegate, the estimate is too high, because each run adds the tokens of the whole session again. The Delegate may then refuse a run too early. Create a new Delegate for each task. A new Delegate starts at zero, so its budget does not know what earlier tasks cost. Keep your own total, as section 7 of the code shows.
 
 ### Concept 3: Costs That the Budget Does Not See
 
@@ -137,7 +137,8 @@ assert math.isclose(delegate.budget_remaining, 1.0 - 0.0105)
 # Note: use a new Delegate for each task if you need this figure to be
 # accurate. When you call run() again on the same Delegate, it adds the
 # token total of the whole session again, not only the new tokens. The
-# estimate is then higher than the real cost.
+# estimate is then higher than the real cost. But a new Delegate starts at
+# zero, so keep your own total for all tasks (section 7).
 
 reused = Delegate(
     model=DEMO_MODEL,
@@ -244,29 +245,43 @@ zero_budget = Delegate(model=DEMO_MODEL, adapter=adapter, budget_usd=0.0)
 refused = asyncio.run(collect(zero_budget, "Hello"))
 assert isinstance(refused[0], BudgetExhausted)
 
-# ── 7. Production pattern: budget per request ───────────────────────
-# In production, create a new Delegate, with its own budget, per request.
-# Limit the size of a single run with max_turns, because the budget is only
-# checked between runs.
+# ── 7. Production pattern: keep your own total ──────────────────────
+# In production, create a new Delegate per request. Each one starts at zero
+# and runs once, so its budget_usd would never refuse a request. Keep your own
+# total for all requests, and check it before each one.
+#
+# This is a help, not a hard limit. The request that crosses the limit still
+# completes, and so do requests that run at the same time. Limit the size of a
+# single run with max_turns. A real app keeps the total in a database, because
+# a variable is lost when the program stops.
+
+TOTAL_BUDGET_USD = 0.003
+total_spent_usd = 0.0
 
 
 async def handle_request(prompt: str) -> str:
-    """Answer one request with its own budget."""
+    """Answer one request, unless the total budget is used up."""
+    global total_spent_usd
+    if total_spent_usd >= TOTAL_BUDGET_USD:
+        return "The total budget is used up"
     request_delegate = Delegate(
         model=DEMO_MODEL,
         adapter=ScriptedAdapter(prompt_tokens=200, completion_tokens=100),
-        budget_usd=0.50,
         max_turns=5,
     )
+    answer = "No answer"
     async for event in request_delegate.run(prompt):
-        if isinstance(event, BudgetExhausted):
-            return "Request exceeded cost limit"
         if isinstance(event, TurnComplete):
-            return event.text
-    return "No answer"
+            answer = event.text
+    total_spent_usd += request_delegate.consumed_usd
+    return answer
 
 
-assert asyncio.run(handle_request("Hello")) == "Done."
+# Each request costs an estimated $0.0021. The second one crosses the limit
+# and still completes. The third one is refused.
+answers = [asyncio.run(handle_request("Hello")) for _ in range(3)]
+assert answers == ["Done.", "Done.", "The total budget is used up"]
+assert math.isclose(total_spent_usd, 0.0042)
 
 print("PASS: 03-kaizen/05_cost_tracking")
 ```
@@ -285,7 +300,7 @@ print("PASS: 03-kaizen/05_cost_tracking")
 
 6. **Validation**: Negative and `NaN` budgets raise `ValueError`. A zero budget refuses the first run.
 
-7. **Production pattern**: Create a new Delegate for each request, with its own budget and with `max_turns`.
+7. **Production pattern**: Create a new Delegate for each request, with `max_turns`. Add its cost to your own total, and check that total before the next request.
 
 The script starts its async functions with `asyncio.run()`. That does not work in a Jupyter cell, because a cell already runs an event loop. There, write `await collect(delegate, "...")` directly.
 
@@ -296,6 +311,7 @@ The script starts its async functions with `asyncio.run()`. That does not work i
 | Treating `budget_usd` as a hard limit        | Also set `max_turns`, and a limit at your provider     | The budget is only checked before a run starts                     |
 | Retrying a failing run until it works        | Stop after a fixed number of tries                     | Failed runs are not counted, so the budget never stops them        |
 | Reusing a Delegate across requests           | Create a new Delegate per request                      | The runs share one budget, and the estimate becomes too high       |
+| Expecting a new Delegate to know past costs  | Keep your own total for all requests                   | Each new Delegate starts at zero                                   |
 | Catching `BudgetExhausted` with `except`     | Check `isinstance(event, BudgetExhausted)` in the loop | It is an event, not an exception                                   |
 | Using cost estimates for billing             | Use your provider's billing data                       | Estimates are approximations                                       |
 
@@ -313,7 +329,7 @@ The script starts its async functions with `asyncio.run()`. That does not work i
 - It does not stop a run that has started: limit that with `max_turns`
 - Failed runs, runs you stop early, and runs without token usage are not counted
 - `BudgetExhausted` is an event, not an exception; `run_sync()` raises `RuntimeError`
-- Create one Delegate per request, with its own budget
+- Create one Delegate per request, and keep your own total for all requests
 - Set a spending limit in your provider's account as well
 
 ## Next Chapter
