@@ -20,7 +20,7 @@
 #   - Mixed granularity: monthly CPI, quarterly employment, daily FX
 #   - Missing quarters in employment data after forward-fill
 #   - Currency conversion inconsistencies in FX rates
-#   - Outlier periods (COVID shock, Global Financial Crisis)
+#   - Outlier period (COVID shock, 2020)
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -83,6 +83,13 @@ print(fx_rates.head(5))
 #
 # Forward-filling is the standard approach for quarterly economic data:
 # the Q1 figure applies to Jan, Feb, and Mar; Q2 to Apr, May, Jun, etc.
+
+# Dates often arrive as text, so practise on a small example first. A format code tells
+# polars how to read the text: %d is the day, %m the month and %Y the four-digit year.
+text_dates = pl.DataFrame({"date": ["31/01/2010", "30/04/2010"]})
+text_dates = text_dates.with_columns(pl.col("date").str.to_date("%d/%m/%Y"))
+print("\n=== Text Turned into Dates ===")
+print(text_dates)
 
 # Parse date columns to proper date types (if not already parsed by the loader).
 # Polars' read_csv with try_parse_dates=True may auto-detect date columns,
@@ -189,7 +196,7 @@ alert_config = AlertConfig(
     # Cardinality: date-derived columns will look "high cardinality" because
     # every month is unique. Relax the threshold to avoid false alarms.
     high_cardinality_ratio=0.95,
-    # Skewness: crisis periods (GFC 2008, COVID 2020) create extreme spikes
+    # Skewness: crisis periods (such as COVID in 2020) create extreme spikes
     # in economic indicators. A threshold of 3.0 flags only severe cases.
     skewness_threshold=3.0,
     # Zeros: some indicators legitimately hit zero (e.g., certain trade flows
@@ -234,7 +241,7 @@ def _interpret_alert(alert_type: str, column: str, value) -> str:
         ),
         "high_skewness": (
             f"Column '{column}' skewness={value:.2f}. "
-            "Crisis-period outliers (GFC 2008, COVID 2020) cause this. "
+            "Crisis-period outliers (such as COVID in 2020) can cause this. "
             "Consider: log-transform, winsorise at 99th percentile, or model separately."
         ),
         "high_zeros": (

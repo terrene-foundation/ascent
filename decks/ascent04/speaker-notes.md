@@ -236,17 +236,17 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 18: Kailash Bridge -- AutoMLEngine for Clustering
+## Slide 18: Kailash Bridge -- ClusteringEngine
 
 **Time**: ~3 min
 **Talking points**:
 
 - This is a KAILASH BRIDGE slide. Show how theory maps to engine.
-- Walk through the code: AutoMLConfig with task="clustering", algorithms list, metric, n_trials.
-- Emphasise: the engine compares all algorithms programmatically. You do not have to implement each one.
-- SWITCH TO LIVE CODING if time allows. Show AutoMLEngine with the exercise dataset.
-- If beginners look confused: "All that theory we just covered? Kailash does it in 6 lines of code."
-- If experts look bored: "Look at the metric parameter -- you can plug in custom metrics."
+- Walk through the code: ClusteringEngine().sweep_k(data, k_range=range(2, 7), algorithm="kmeans", criterion="silhouette").
+- Emphasise: one call tries every value of K and returns every result. The student still chooses the algorithm.
+- SWITCH TO LIVE CODING if time allows. Show sweep_k with the exercise dataset (Exercise 1, Task 4).
+- If beginners look confused: "In Task 1 you wrote a loop over K. This is the same loop in one call."
+- If experts look bored: "The engine has kmeans, gmm, spectral and dbscan, but no HDBSCAN, so for that one we use scikit-learn. AutoMLEngine is only for classification and regression."
   **Transition**: "K-means gives hard assignments. What if a point belongs to multiple groups?"
 
 ---
@@ -347,7 +347,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the SVG diagram: Initialise, E-step, M-step, Converged?, loop back.
-- The Kailash callout connects back to practice: AutoMLEngine compares GMM against other algorithms automatically.
+- The Kailash callout connects back to practice: ClusteringEngine tries several GMM sizes in one call (algorithm="gmm").
 - SKIPPABLE if running short -- this is a visual summary of what was just taught.
   **Transition**: "Now we have clusters, but we still cannot visualise them in high dimensions..."
 
@@ -1136,7 +1136,7 @@ Total time: ~180 minutes (3 hours)
 
 - Slide 15: Eigengap Heuristic
 - Slide 17: Information-Theoretic Clustering
-- Slide 18: Kailash Bridge -- AutoMLEngine for Clustering
+- Slide 18: Kailash Bridge -- ClusteringEngine
 - Slide 19: Section Title -- 4.2 EM Algorithm and GMMs
 - Slide 22: The Log-Likelihood Problem
 - Slide 23: EM Algorithm -- E-Step

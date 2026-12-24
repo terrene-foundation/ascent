@@ -12,18 +12,21 @@
 #   1. Load and inspect messy Singapore taxi trip data
 #   2. Profile raw data with DataExplorer to identify quality issues
 #   3. Clean the data based on profile alerts (GPS noise, fare outliers,
-#      duration anomalies)
-#   4. Engineer temporal and spatial features
+#      impossible speeds, repeated trip_ids)
+#   4. Engineer time and price features
 #   5. Prepare a model-ready dataset with PreprocessingPipeline
 #   6. Visualise key patterns with ModelVisualizer
 #   7. Re-profile cleaned data to confirm quality improvements
 #
 # DATA QUALITY ISSUES (by design):
-#   - GPS coordinates outside Singapore's bounding box
-#   - Negative and extreme fare outliers
-#   - Zero-length and unrealistically long trips
-#   - Missing pickup/dropoff coordinates
-#   - Schema drift across collection years (column names changed)
+#   - GPS coordinates outside Singapore (latitude and longitude swapped)
+#   - Zero and negative fares
+#   - Trips whose distance and time give an impossible speed
+#   - trip_id values shared by two different trips
+#   - Missing pickup zones, dropoff zones and tips
+#   - Left for you to spot, NOT cleaned here: trips dated 2027, passenger
+#     counts of 0 or -1, very long distances, and payment types spelled
+#     several ways
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -87,22 +90,24 @@ for col in numeric_cols:
 # It surfaces problems as typed alerts with severity levels, which you
 # can programmatically map to cleaning actions.
 
+# Strict thresholds: every problem should surface.
+# We use the SAME thresholds again in Task 7. If they changed, the number of
+# alerts before and after cleaning could not be compared.
+alert_config = AlertConfig(
+    high_null_pct_threshold=0.02,  # Even 2% missing is worth investigating
+    skewness_threshold=2.0,  # Flag heavy tails in fare/distance
+    high_cardinality_ratio=0.80,  # Flag near-unique string columns
+    zero_pct_threshold=0.10,  # Flag columns with >10% zeros
+    high_correlation_threshold=0.90,  # Flag potentially redundant features
+)
+
 
 async def profile_raw_data():
     """Profile the raw taxi data and collect recommended cleaning actions."""
 
-    # Strict thresholds for raw data: every problem should surface
-    alert_config = AlertConfig(
-        high_null_pct_threshold=0.02,  # Even 2% missing is worth investigating
-        skewness_threshold=2.0,  # Flag heavy tails in fare/distance
-        high_cardinality_ratio=0.80,  # Flag near-unique string columns
-        zero_pct_threshold=0.10,  # Flag columns with >10% zeros
-        high_correlation_threshold=0.90,  # Flag potentially redundant features
-    )
-
     explorer = DataExplorer(alert_config=alert_config)
 
-    # Sample for profiling speed — full dataset may be millions of rows
+    # Profile at most 200,000 rows to stay fast (this dataset has 50,000, so all are used)
     sample_size = min(200_000, taxi_raw.height)
     taxi_sample = taxi_raw.sample(n=sample_size, seed=42)
 
@@ -158,7 +163,13 @@ profile_raw, cleaning_actions = asyncio.run(profile_raw_data())
 SG_LAT_MIN, SG_LAT_MAX = 1.15, 1.47
 SG_LNG_MIN, SG_LNG_MAX = 103.60, 104.05
 
-taxi_clean = taxi_raw.clone()
+# The date columns arrive as text, so turn them into real datetimes first.
+datetime_cols = [
+    c for c in taxi_raw.columns if "time" in c.lower() or "date" in c.lower()
+]
+taxi_clean = taxi_raw.with_columns(
+    pl.col(c).str.to_datetime() for c in datetime_cols if taxi_raw[c].dtype == pl.Utf8
+)
 rows_before = taxi_clean.height
 
 # Step 3a: Remove GPS coordinates outside Singapore
@@ -168,7 +179,7 @@ lng_cols = [c for c in taxi_clean.columns if "lng" in c.lower() or "lon" in c.lo
 for lat_col in lat_cols:
     before = taxi_clean.height
     taxi_clean = taxi_clean.filter(
-        # Keep nulls at this stage — we handle them in step 3d
+        # Keep nulls: a missing coordinate is not a wrong one
         pl.col(lat_col).is_null()
         | ((pl.col(lat_col) >= SG_LAT_MIN) & (pl.col(lat_col) <= SG_LAT_MAX))
     )
@@ -190,7 +201,7 @@ for lng_col in lng_cols:
 if "fare_sgd" in taxi_clean.columns:
     before = taxi_clean.height
     taxi_clean = taxi_clean.filter(pl.col("fare_sgd") > 0)
-    print(f"Negative fare filter: removed {before - taxi_clean.height:,} rows")
+    print(f"Zero or negative fare filter: removed {before - taxi_clean.height:,} rows")
 
     # 99.9th percentile cap — values above this are almost certainly data errors
     fare_p999 = taxi_clean["fare_sgd"].quantile(0.999)
@@ -200,25 +211,43 @@ if "fare_sgd" in taxi_clean.columns:
         f"Extreme fare cap (>{fare_p999:.0f}): removed {before - taxi_clean.height:,} rows"
     )
 
-# Step 3c: Remove duration anomalies
-if "trip_duration_sec" in taxi_clean.columns:
-    # Less than 60 seconds: too short to be a real paid trip
-    before = taxi_clean.height
-    taxi_clean = taxi_clean.filter(pl.col("trip_duration_sec") > 60)
-    print(f"Short trip filter (<60 s): removed {before - taxi_clean.height:,} rows")
+# Step 3c: Remove impossible durations and speeds
+# The data has no duration column, so we work it out from the two datetimes.
+taxi_clean = taxi_clean.with_columns(
+    (pl.col("dropoff_datetime") - pl.col("pickup_datetime"))
+    .dt.total_seconds()
+    .alias("trip_duration_sec")
+)
 
-    # More than 3 hours: plausible for cross-island trips but beyond that
-    # the data is likely a GPS dropout or a meter left running
-    before = taxi_clean.height
-    taxi_clean = taxi_clean.filter(pl.col("trip_duration_sec") <= 10_800)
-    print(f"Long trip filter (>3 h): removed {before - taxi_clean.height:,} rows")
+# Less than 60 seconds: too short to be a real paid trip.
+# More than 3 hours: the meter was probably left running.
+# This dataset has neither, so both lines report 0. The check is still worth
+# making: now you know, instead of hoping.
+before = taxi_clean.height
+taxi_clean = taxi_clean.filter(pl.col("trip_duration_sec") >= 60)
+print(f"Short trip filter (<60 s): removed {before - taxi_clean.height:,} rows")
 
-# Step 3d: Drop rows missing critical coordinates (can't compute distance)
-critical_cols = lat_cols + lng_cols
-if critical_cols:
-    before = taxi_clean.height
-    taxi_clean = taxi_clean.drop_nulls(subset=critical_cols)
-    print(f"Null coordinate filter: removed {before - taxi_clean.height:,} rows")
+before = taxi_clean.height
+taxi_clean = taxi_clean.filter(pl.col("trip_duration_sec") <= 10_800)
+print(f"Long trip filter (>3 h): removed {before - taxi_clean.height:,} rows")
+
+# Average speed = distance / hours. No taxi averages more than 120 km/h across
+# a whole trip in Singapore, so a higher value means a wrong distance or time.
+taxi_clean = taxi_clean.with_columns(
+    (pl.col("distance_km") / (pl.col("trip_duration_sec") / 3600)).alias(
+        "avg_speed_kmh"
+    )
+)
+before = taxi_clean.height
+taxi_clean = taxi_clean.filter(pl.col("avg_speed_kmh") <= 120)
+print(f"Speed filter (>120 km/h): removed {before - taxi_clean.height:,} rows")
+
+# Step 3d: A trip_id should name exactly one trip. Here some ids are shared by
+# two different trips, and nothing tells us which one the id belongs to.
+# We keep the first and drop the second: a small loss, about 0.4% of the rows.
+before = taxi_clean.height
+taxi_clean = taxi_clean.unique(subset="trip_id", keep="first", maintain_order=True)
+print(f"Repeated trip_id filter: removed {before - taxi_clean.height:,} rows")
 
 print(f"\n=== Cleaning Summary ===")
 print(
@@ -232,16 +261,8 @@ print(
 # ══════════════════════════════════════════════════════════════════════
 # Raw columns like pickup_datetime don't directly tell us about demand
 # patterns. We extract meaningful signals: hour of day, weekend flag,
-# distance, speed. This is feature engineering — turning raw data into
+# fare per km. This is feature engineering — turning raw data into
 # model-ready signals.
-
-# Parse datetime columns
-datetime_cols = [
-    c for c in taxi_clean.columns if "time" in c.lower() or "date" in c.lower()
-]
-for col in datetime_cols:
-    if taxi_clean[col].dtype == pl.Utf8:
-        taxi_clean = taxi_clean.with_columns(pl.col(col).str.to_datetime().alias(col))
 
 # Temporal features from pickup time
 pickup_col = next(
@@ -256,15 +277,15 @@ pickup_col = next(
 if pickup_col:
     taxi_clean = taxi_clean.with_columns(
         pl.col(pickup_col).dt.hour().alias("hour_of_day"),
-        # 0=Monday … 6=Sunday
+        # Polars counts 1=Monday … 7=Sunday
         pl.col(pickup_col).dt.weekday().alias("day_of_week"),
         pl.col(pickup_col).dt.month().alias("month"),
-        # is_weekend is a Boolean — weekday() returns 5 for Saturday, 6 for Sunday
-        (pl.col(pickup_col).dt.weekday() >= 5).alias("is_weekend"),
+        # is_weekend is True or False: Saturday is 6 and Sunday is 7
+        (pl.col(pickup_col).dt.weekday() >= 6).alias("is_weekend"),
     )
 
     # Peak-hour classification — useful as a categorical feature
-    # Singapore Land Transport Authority defines peak hours as 7–9 am and 6–8 pm
+    # Here morning peak is hours 7 to 9 and evening peak is hours 17 to 20 (24-hour clock)
     taxi_clean = taxi_clean.with_columns(
         pl.when((pl.col("hour_of_day") >= 7) & (pl.col("hour_of_day") <= 9))
         .then(pl.lit("morning_peak"))
@@ -276,58 +297,12 @@ if pickup_col:
         .alias("time_period")
     )
 
-# Haversine distance between pickup and dropoff
-# The haversine formula computes the great-circle distance (shortest path
-# on a sphere) between two lat/lng points. For Singapore-scale distances
-# this is accurate to within ~0.5%, which is more than sufficient.
-if lat_cols and lng_cols and len(lat_cols) >= 2 and len(lng_cols) >= 2:
-    pickup_lat, dropoff_lat = lat_cols[0], lat_cols[1]
-    pickup_lng, dropoff_lng = lng_cols[0], lng_cols[1]
-
-    # π / 180 converts degrees to radians (required for trig functions)
-    _RAD = pl.lit(3.141592653589793 / 180)
-
-    taxi_clean = taxi_clean.with_columns(
-        (
-            2
-            * 6371  # Earth radius in km
-            * (
-                (
-                    ((pl.col(dropoff_lat) - pl.col(pickup_lat)) * _RAD / 2).sin().pow(2)
-                    + (pl.col(pickup_lat) * _RAD).cos()
-                    * (pl.col(dropoff_lat) * _RAD).cos()
-                    * ((pl.col(dropoff_lng) - pl.col(pickup_lng)) * _RAD / 2)
-                    .sin()
-                    .pow(2)
-                )
-                .sqrt()
-                .arcsin()
-            )
-        ).alias("haversine_km")
-    )
-
-    # Average speed — another quality check (>120 km/h in Singapore is impossible)
-    if "trip_duration_sec" in taxi_clean.columns:
-        taxi_clean = taxi_clean.with_columns(
-            (pl.col("haversine_km") / (pl.col("trip_duration_sec") / 3600)).alias(
-                "avg_speed_kmh"
-            )
-        )
-
-        before = taxi_clean.height
-        taxi_clean = taxi_clean.filter(
-            (pl.col("avg_speed_kmh") > 0) & (pl.col("avg_speed_kmh") <= 120)
-        )
-        if before - taxi_clean.height > 0:
-            print(
-                f"Speed filter (>120 km/h): removed {before - taxi_clean.height:,} rows"
-            )
-
-# Fare per km — normalised efficiency metric
-if "fare_sgd" in taxi_clean.columns and "haversine_km" in taxi_clean.columns:
-    taxi_clean = taxi_clean.with_columns(
-        (pl.col("fare_sgd") / pl.col("haversine_km")).alias("fare_per_km")
-    )
+# Fare per km — how much a trip costs for its length.
+# (The data has coordinates for the pickup only, so the distance has to come from
+# the distance_km column. It cannot be worked out from the coordinates.)
+taxi_clean = taxi_clean.with_columns(
+    (pl.col("fare_sgd") / pl.col("distance_km")).alias("fare_per_km")
+)
 
 new_cols = [c for c in taxi_clean.columns if c not in taxi_raw.columns]
 print(f"\n=== Engineered Features ({len(new_cols)}) ===")
@@ -353,7 +328,7 @@ exclude = set(
     ["fare_sgd", "fare_per_km", "trip_id"]  # target, derivative, and ID column
     + datetime_cols  # raw datetimes — use extracted features instead
     + lat_cols
-    + lng_cols  # raw coordinates — use haversine instead
+    + lng_cols  # raw coordinates — use the zone names and distance_km instead
 )
 feature_cols = [
     c
@@ -365,6 +340,7 @@ feature_cols = [
         pl.Float32,
         pl.Int64,
         pl.Int32,
+        pl.Int8,  # hour_of_day, day_of_week and month
         pl.Utf8,
         pl.Boolean,
         pl.Categorical,
@@ -403,7 +379,7 @@ if "fare_sgd" in taxi_sample.columns:
     print(f"Numeric features:   {result.numeric_columns}")
     print(f"Categorical feats:  {result.categorical_columns}")
 else:
-    print("\n'fare' column not found — skipping PreprocessingPipeline demo")
+    print("\n'fare_sgd' column not found — skipping PreprocessingPipeline demo")
     result = None
 
 
@@ -413,24 +389,15 @@ else:
 
 viz = ModelVisualizer()
 
-# Fare distribution — compare before and after cleaning
-raw_fares = (
-    taxi_raw["fare_sgd"].drop_nulls().to_list()
-    if "fare_sgd" in taxi_raw.columns
-    else []
-)
-clean_fares = (
-    taxi_clean["fare_sgd"].drop_nulls().to_list()
-    if "fare_sgd" in taxi_clean.columns
-    else []
-)
-
-if clean_fares:
-    # ModelVisualizer covers ML evaluation charts; for EDA histograms, use Plotly
-    fig_dist = px.histogram(
-        x=clean_fares, nbins=80, title="Taxi Fare Distribution (After Cleaning)"
+# Fare distribution after cleaning
+if "fare_sgd" in taxi_clean.columns:
+    fig_dist = viz.histogram(
+        taxi_clean,
+        "fare_sgd",
+        bins=80,
+        title="Taxi Fare Distribution (After Cleaning)",
     )
-    fig_dist.update_layout(xaxis_title="Fare (S$)", yaxis_title="Count")
+    fig_dist.update_layout(xaxis_title="Fare (S$)")
     fig_dist.write_html("ex8_fare_distribution.html")
     print("\nSaved: ex8_fare_distribution.html")
 
@@ -444,17 +411,16 @@ if "time_period" in taxi_clean.columns and "fare_sgd" in taxi_clean.columns:
         if subset.height > 0:
             time_metrics[period] = {
                 "avg_fare": float(subset["fare_sgd"].mean() or 0),
-                "avg_distance_km": (
-                    float(subset["haversine_km"].mean() or 0)
-                    if "haversine_km" in subset.columns
-                    else 0.0
-                ),
-                "trip_count": float(subset.height),
+                "avg_distance_km": float(subset["distance_km"].mean() or 0),
             }
 
     if time_metrics:
         fig_periods = viz.metric_comparison(time_metrics)
-        fig_periods.update_layout(title="Trip Metrics by Time Period")
+        fig_periods.update_layout(
+            title="Average Fare (S$) and Distance (km) by Time Period",
+            xaxis_title="Time Period",
+            yaxis_title="Average",
+        )
         fig_periods.write_html("ex8_time_period_metrics.html")
         print("Saved: ex8_time_period_metrics.html")
 
@@ -477,6 +443,8 @@ if "hour_of_day" in taxi_clean.columns:
         metrics={"Trip Volume": hourly["trip_count"].to_list()},
         x_label="Hour of Day",
     )
+    # training_history() numbers the points 1, 2, 3… so put in the real hours
+    fig_hourly.update_traces(x=hourly["hour_of_day"].to_list())
     fig_hourly.update_layout(
         title="Taxi Trip Volume by Hour of Day", yaxis_title="Number of Trips"
     )
@@ -509,16 +477,12 @@ if result is not None:
 async def profile_cleaned_data():
     """Profile cleaned data and compare alert counts with the raw profile."""
 
-    # Stricter thresholds post-cleaning — problems that survived should be rare
-    explorer = DataExplorer(
-        alert_config=AlertConfig(
-            high_null_pct_threshold=0.01,
-            skewness_threshold=2.0,
-        )
-    )
+    # Same thresholds and same columns as the first profile, so that the two
+    # alert counts can be compared fairly
+    explorer = DataExplorer(alert_config=alert_config)
 
     sample = taxi_clean.sample(n=min(200_000, taxi_clean.height), seed=42)
-    profile_clean = await explorer.profile(sample)
+    profile_clean = await explorer.profile(sample.select(taxi_raw.columns))
 
     print(f"\n=== Data Quality: Before vs After Cleaning ===")
     print(f"  Alerts before: {len(profile_raw.alerts)}")
@@ -532,7 +496,7 @@ async def profile_cleaned_data():
                 f"{alert.get('column', 'N/A')}"
             )
     else:
-        print("  No remaining alerts — data quality confirmed clean.")
+        print("  No remaining alerts at these thresholds.")
 
     # Final HTML report combining statistics and charts
     report_html = await explorer.to_html(

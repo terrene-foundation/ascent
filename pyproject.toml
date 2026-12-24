@@ -73,6 +73,7 @@ full = [
     "shap>=0.44",
     "imbalanced-learn>=0.12",
     "gymnasium>=1.0",
+    "sentence-transformers>=3.0",
     "jupyter>=1.0",
     "nbformat>=5.9",
     "ipywidgets>=8.0",

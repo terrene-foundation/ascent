@@ -9,7 +9,7 @@
 #   runtime.execute(workflow.build()) pattern.
 #
 # TASKS:
-#   1. Build a Kailash workflow for the ML pipeline
+#   1. Build a Kailash workflow with one node per pipeline step
 #   2. Define @db.model for evaluation results (DataFlow)
 #   3. Execute the workflow with LocalRuntime
 #   4. Persist results with db.express
@@ -42,6 +42,12 @@ setup_environment()
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
+
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 1: Build a Kailash ML workflow
@@ -50,6 +56,8 @@ credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 # This is the Kailash Core SDK pattern for orchestrating multi-step operations.
 # We use PythonCodeNode — the general-purpose computation node — to
 # wire preprocessing → training → evaluation into a single workflow.
+# To keep it short, each node only returns a small dict describing its step.
+# The real training happens in Task 3.
 
 workflow = WorkflowBuilder("credit_scoring_pipeline")
 
@@ -84,7 +92,6 @@ result = {
 }
 """,
     },
-    connections=["preprocess"],
 )
 
 # Node 3: Evaluation step
@@ -99,8 +106,13 @@ result = {
 }
 """,
     },
-    connections=["train"],
 )
+
+# Connect the nodes. add_connection(from, output, to, input) sends one node's output to
+# the next, so a node runs only after the one before it. "result" is the dictionary
+# that a node's code creates; the next node receives it under the name "previous".
+workflow.add_connection("preprocess", "result", "train", "previous")
+workflow.add_connection("train", "result", "evaluate", "previous")
 
 # Build and execute
 runtime = LocalRuntime()
@@ -117,7 +129,12 @@ print(f"Node results: {list(results.keys())}")
 # DataFlow lets us persist structured data to a database using
 # declarative models. This is how ML artifacts get stored.
 
-_db_path = os.path.join(tempfile.gettempdir(), "ascent03_models.db")
+_db_path = os.path.join(tempfile.gettempdir(), "ascent03_ex5_results.db")
+# Start from an empty database, so old results from an earlier run are not mixed in
+for _ending in ("", "-shm", "-wal", "-journal"):
+    if os.path.exists(_db_path + _ending):
+        os.remove(_db_path + _ending)
+
 db = DataFlow(f"sqlite:///{_db_path}")
 
 
@@ -153,8 +170,7 @@ class ModelArtifact:
 # ══════════════════════════════════════════════════════════════════════
 # TASK 3: Train and evaluate manually (parallel to workflow)
 # ══════════════════════════════════════════════════════════════════════
-# The workflow orchestrates the pipeline. Here we also do it manually
-# to understand what each node does internally.
+# The workflow above only described the steps. Here we carry them out for real.
 
 import lightgbm as lgb
 from sklearn.metrics import (
@@ -242,9 +258,9 @@ async def persist_results():
         {
             "model_name": "lgbm_credit_v1",
             "version": 1,
-            "artifact_path": "models/lgbm_credit_v1.pkl",
+            "artifact_path": "models/lgbm_credit_v1.pkl",  # example path, no file is saved
             "is_production": False,
-            "created_by": "ascent03_ex4",
+            "created_by": "ascent03_ex5",
         },
     )
     artifacts = await db.express.list("ModelArtifact", {"model_name": "lgbm_credit_v1"})
@@ -285,7 +301,7 @@ print(f"Input features: {len(signature.input_schema.features)}")
 print(f"Output: {signature.output_columns}")
 print(f"Model type: {signature.model_type}")
 print(f"\nModelSignature is the contract between model and deployment.")
-print("InferenceServer (M4) validates inputs against this signature.")
+print("InferenceServer (M4) reads the expected feature names from this signature.")
 
 
 # ══════════════════════════════════════════════════════════════════════

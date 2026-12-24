@@ -4,29 +4,26 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT05 — Exercise 7: Multi-Agent Orchestration
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Implement formal multi-agent coordination patterns using
-#   Delegate agents. Cover four production patterns:
+# OBJECTIVE: Make several Delegate agents work together in four ways:
 #   supervisor-worker, sequential pipeline, parallel fan-out, and handoff.
-#   Each pattern is demonstrated with a practical ML scenario.
+#   Each pattern has its own ML scenario.
 #
 # TASKS:
 #   1. Supervisor-Worker: one coordinator dispatches to specialised workers
 #   2. Sequential Pipeline: strict ordering, each agent builds on prior output
 #   3. Parallel Fan-out: independent agents run concurrently, results merged
 #   4. Handoff Pattern: agent transfers ownership based on conditions
-#   5. Choosing the right pattern for ML production scenarios
+#   5. Choose the right pattern and compare what each one costs
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
-import asyncio
+import asyncio  # asyncio.gather() runs several agents at the same time
 import os
 import time
 
-import polars as pl
-
-from kaizen import Signature, InputField, OutputField
 from kaizen_agents import Delegate
+from kaizen_agents.delegate import BudgetExhausted, ErrorEvent, TextDelta
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -44,10 +41,22 @@ if not model or not os.environ.get("OPENAI_API_KEY"):
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
+
+# The agents see only this text, never the rows, so it must hold the facts they need
+null_rates = ", ".join(
+    f"{name} {credit[name].null_count() / credit.height:.0%}" for name in credit.columns
+)
 data_context = (
     f"Singapore Credit Scoring: {credit.height:,} rows, "
     f"{len(credit.columns)} columns, target=default "
-    f"({credit['default'].mean():.1%} default rate)"
+    f"({credit['default'].mean():.1%} default rate). "
+    f"Columns with the share of missing values: {null_rates}. "
+    f"You see only this summary, so say so when a question needs the rows."
 )
 
 print(f"=== Multi-Agent Orchestration ===")
@@ -62,7 +71,11 @@ async def run_delegate(delegate: Delegate, prompt: str) -> str:
     """Run a Delegate and collect the full text response."""
     text = ""
     async for event in delegate.run(prompt):
-        if hasattr(event, "text"):
+        # A Delegate does not raise by itself. Without this check, the next agent
+        # would work with an empty text.
+        if isinstance(event, (ErrorEvent, BudgetExhausted)):
+            raise RuntimeError(f"The Delegate stopped: {event}")
+        if isinstance(event, TextDelta):  # The last event repeats the whole answer
             text += event.text
     return text
 
@@ -85,10 +98,13 @@ async def run_delegate(delegate: Delegate, prompt: str) -> str:
 #           ↓
 #      Supervisor synthesizes
 #
-# In production, use SupervisorWorkerPattern from kaizen_agents.patterns:
-#   from kaizen_agents.patterns.patterns import SupervisorWorkerPattern
-#   pattern = SupervisorWorkerPattern(supervisor=supervisor_agent, workers=[...])
-#   result = await pattern.execute_task("Audit the model")
+# kaizen_agents also has this pattern ready-made:
+#   from kaizen_agents.patterns.patterns import create_supervisor_worker_pattern
+#   as_json = {"response_format": {"type": "json_object"}}  # its agents read JSON answers
+#   pattern = create_supervisor_worker_pattern(
+#       num_workers=3, model=model, supervisor_config=as_json,
+#       worker_config=as_json, coordinator_config=as_json)
+#   tasks = pattern.delegate("Audit the model")
 #
 # Here we implement the pattern manually with Delegate to show the mechanics.
 
@@ -178,10 +194,11 @@ supervisor_result = asyncio.run(pattern_supervisor_worker())
 #   DataProfiler → FeatureSelector → TransformDesigner → ValidationPlan
 #       handoff       →   handoff      →   handoff       → final output
 #
-# In production, use SequentialPipelinePattern from kaizen_agents.patterns:
-#   from kaizen_agents.patterns.patterns import SequentialPipelinePattern
-#   pipeline = create_sequential_pipeline(stage_agents)
-#   result = await pipeline.execute("Build features for credit scoring")
+# kaizen_agents also has this pattern ready-made:
+#   from kaizen_agents.patterns.patterns import create_sequential_pipeline
+#   pipeline = create_sequential_pipeline(stages=[...])
+#   result = pipeline.execute_pipeline("Build features for credit scoring")
+# Create each stage with BaseAgentConfig(..., response_format={"type": "json_object"}).
 
 
 async def pattern_sequential():
@@ -245,8 +262,8 @@ sequential_result = asyncio.run(pattern_sequential())
 # ══════════════════════════════════════════════════════════════════════
 #
 # Pattern: Independent tasks dispatched concurrently; results merged.
-# Each agent is unaware of the others. Fastest pattern — wall-clock
-# time is max(individual times), not sum(individual times).
+# Each agent is unaware of the others. The waiting time is about that of the
+# slowest agent, not the sum of all of them. The cost is still the sum.
 #
 # ML use case: Model comparison — evaluate 3 model architectures in
 # parallel and merge results for final selection.
@@ -255,9 +272,9 @@ sequential_result = asyncio.run(pattern_sequential())
 #   ├─ XGBoost analyst ───┤ → Merge → Final recommendation
 #   └─ Neural Net analyst ┘
 #
-# Parallel fan-out uses asyncio.gather for concurrent execution.
-# There is no dedicated ParallelPattern class — concurrency is built
-# into Python's asyncio. The pattern is in the structure, not a class.
+# Here asyncio.gather runs the agents at the same time. kaizen_agents also has
+# this pattern ready-made: Pipeline.parallel in kaizen_agents.patterns.pipeline. Create
+# its agents with BaseAgentConfig(..., response_format={"type": "json_object"}).
 
 
 async def pattern_parallel():
@@ -338,22 +355,21 @@ parallel_result, merged_recommendation = asyncio.run(pattern_parallel())
 # TASK 4: Handoff Pattern
 # ══════════════════════════════════════════════════════════════════════
 #
-# Pattern: An agent evaluates a task and either handles it or transfers
-# ownership to a more appropriate specialist. Creates a routing layer
-# without a central coordinator.
+# Pattern: The first agent decides who should own a task and passes it on.
+# Here a router reads each query and hands it to one of four specialists.
 #
 # ML use case: Intelligent request routing — an incoming model query
 # is routed to the right specialist based on query type.
 #
-#   Query → Router Agent
-#                ├── HANDLE (within capability)
-#                └── HANDOFF → Specialist Agent
-#                                  └── Result
+#   Query → Router Agent → HANDOFF → Specialist Agent → Answer
 #
-# In production, use HandoffPattern from kaizen_agents.patterns:
-#   from kaizen_agents.patterns.patterns import HandoffPattern
-#   pattern = create_handoff_pattern(handoff_agents)
-#   result = await pattern.execute("Route this query")
+# kaizen_agents also has a handoff pattern. It passes a task up a list of tiers until
+# one agent can handle it:
+#   from kaizen_agents.patterns.patterns import create_handoff_pattern
+#   as_json = {"response_format": {"type": "json_object"}}  # its agents read JSON answers
+#   pattern = create_handoff_pattern(
+#       num_tiers=3, model=model, tier_configs={1: as_json, 2: as_json, 3: as_json})
+#   result = pattern.execute_with_handoff("Route this query")
 
 
 async def pattern_handoff():
@@ -381,7 +397,7 @@ async def pattern_handoff():
     router = Delegate(model=model, budget_usd=0.3)
 
     queries = [
-        "What is the null rate in the annual_income column?",
+        "What is the null rate in the income_sgd column?",
         "Why is AUC-PR better than AUC-ROC for this credit dataset?",
         "How do I reduce inference latency below 20ms?",
         "Does the credit model satisfy MAS FEAT requirements?",
@@ -456,25 +472,16 @@ print(
 ├──────────────────────┼──────────────────────────────────────────┤
 │ Handoff              │ - Heterogeneous query types              │
 │                      │ - Single entry point, multiple handlers  │
-│                      │ - Agents know their own limits           │
 │                      │ - Example: support routing, triage       │
 └──────────────────────┴──────────────────────────────────────────┘
 
-Production pattern classes (kaizen_agents.patterns.patterns):
-  SupervisorWorkerPattern — managed supervisor + worker lifecycle
-  SequentialPipelinePattern — stage-by-stage with handoff context
-  HandoffPattern — agent-to-agent ownership transfer
+You pay for every model call, whether the calls run one by one or together:
+  Supervisor-Worker: all workers + the supervisor
+  Sequential:        all stages
+  Parallel:          all agents + the merger. Parallel saves time, not money
+  Handoff:           for each query, the router + one specialist
 
-Cost comparison (approx for this exercise):
-  Supervisor-Worker: N_workers x worker_cost + supervisor_cost
-  Sequential:        Sum of all stage costs (sequential billing)
-  Parallel:          Max of individual costs (wall-clock savings)
-  Handoff:           router_cost + 1 x specialist_cost
-
-In Module 6, all patterns are wrapped with PACT governance:
-  -> Each agent gets a frozen GovernanceContext
-  -> Supervisor cannot grant workers more than its own permissions
-  -> Every handoff is logged in the AuditChain
+Module 6 shows how to limit what each agent may do and keep a record of it.
 """
 )
 

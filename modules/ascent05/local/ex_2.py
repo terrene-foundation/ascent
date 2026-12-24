@@ -4,15 +4,13 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT05 — Exercise 2: Chain-of-Thought Reasoning
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Build a ChainOfThoughtAgent that reasons step-by-step about
-#   Module 4 clustering results. Compare CoT vs direct answering.
+# OBJECTIVE: Use a ChainOfThoughtAgent (CoT) that reasons step by step about
+#   customer clusters like those in Module 4. Compare it with a direct answer.
 #
 # TASKS:
-#   1. Build ChainOfThoughtAgent for cluster interpretation
-#   2. Provide clustering results as context
-#   3. Agent explains WHY segments formed, not just WHAT
-#   4. Compare CoT vs direct answer quality
-#   5. Evaluate reasoning chain quality
+#   1. Ask a ChainOfThoughtAgent three questions about the clusters
+#   2. Ask a Delegate the first question again, without step-by-step reasoning
+#   3. Compare the two answers
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -20,14 +18,12 @@ from __future__ import annotations
 import asyncio
 import os
 
-import polars as pl
 from dotenv import load_dotenv
 
-from kaizen import Signature, InputField, OutputField
 from kaizen_agents import Delegate
 from kaizen_agents.agents.specialized.chain_of_thought import ChainOfThoughtAgent
+from kaizen_agents.delegate import BudgetExhausted, ErrorEvent, TextDelta
 
-from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
@@ -38,11 +34,10 @@ if not model or not os.environ.get("OPENAI_API_KEY"):
     raise SystemExit(0)
 
 
-# ── Prepare clustering context from M4 ───────────────────────────────
+# ── The clusters to interpret ────────────────────────────────────────
 
-loader = ASCENTDataLoader()
-customers = loader.load("ascent04", "ecommerce_customers.parquet")
-
+# These numbers are made up for this exercise. They have the same form as a
+# K-means summary from Module 4, but they are not your own Module 4 results.
 cluster_summary = """
 Clustering Results (K-means, K=4, Silhouette=0.42):
 
@@ -65,36 +60,28 @@ Cluster 3 (n=11,300 — "Bargain Hunters"):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 1: Define Signature for cluster interpretation
+# TASK 1: ChainOfThoughtAgent
 # ══════════════════════════════════════════════════════════════════════
 
 
-# TODO: Define ClusterInterpretation(Signature) with:
-#   InputField:  cluster_data (str), question (str)
-#   OutputField: reasoning_steps (list[str]), interpretation (str),
-#                actionable_insights (list[str]), confidence (float)
-____
-____
-____
-____
-____
-____
-____
-____
-
-
-# ══════════════════════════════════════════════════════════════════════
-# TASK 2: ChainOfThoughtAgent
-# ══════════════════════════════════════════════════════════════════════
+# This agent reads its fields from JSON, so tell the model to answer in JSON.
+# Without this setting, this version of Kaizen offers the model extra tools, and
+# the model may call a tool instead of answering.
+JSON_ANSWER = {"type": "json_object"}
 
 
 async def cot_analysis():
     # TODO: Implement cot_analysis():
-    #   1. Create ChainOfThoughtAgent(model=model)
+    #   1. Create ChainOfThoughtAgent(model=model, provider_config=JSON_ANSWER)
     #   2. Define three interpretation questions (why clusters differ, ROI opportunity, retention target)
-    #   3. For each question: call cot_agent.run(problem=q, context=cluster_summary) — sync call
-    #   4. Extract reasoning, answer, confidence from result dict (check both key variants)
-    #   5. Print Q/Reasoning/Answer/Confidence; append result to list
+    #   3. For each question: call cot_agent.run(problem=q, context=cluster_summary).
+    #      This call needs no await.
+    #   4. The result is a dictionary. Read "step1" to "step5" (the reasoning),
+    #      "final_answer" and "confidence".
+    #      A failed agent returns its error in the result and does not raise it. So raise
+    #      RuntimeError when "error" is in the result, or when "step1" or "final_answer" is
+    #      empty: then you did not get a step-by-step answer.
+    #   5. Print the question, each step, the answer and the confidence; append the result to a list
     #   6. Return results list
     ____
     ____
@@ -112,16 +99,19 @@ cot_results = asyncio.run(cot_analysis())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Compare with direct answering (no CoT)
+# TASK 2: Compare with direct answering (no CoT)
 # ══════════════════════════════════════════════════════════════════════
 
 
 async def direct_analysis():
     # TODO: Implement direct_analysis():
     #   1. Create Delegate(model=model, budget_usd=1.0)
-    #   2. Build prompt asking the cluster question WITHOUT step-by-step reasoning
-    #   3. Stream the Delegate response into direct_answer (async for / event.text)
-    #   4. Print and return direct_answer[:500]
+    #   2. Build a prompt from cluster_summary and the FIRST question of Task 1, and ask
+    #      for a direct answer without step-by-step reasoning
+    #   3. Stream delegate.run(prompt) with async for. Raise RuntimeError when the event is an
+    #      ErrorEvent or BudgetExhausted. Add event.text to direct_answer only when
+    #      isinstance(event, TextDelta)
+    #   4. Print the first 500 characters of direct_answer; return direct_answer
     ____
     ____
     ____
@@ -135,14 +125,15 @@ direct_answer = asyncio.run(direct_analysis())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Evaluate reasoning quality
+# TASK 3: Compare the reasoning
 # ══════════════════════════════════════════════════════════════════════
 
-# TODO: Print a CoT vs Direct comparison showing:
-#   - Extract CoT reasoning from cot_results[0] (check "reasoning_steps" or "reasoning" key)
-#   - Print first 200 chars of reasoning
-#   - Explain: CoT has structured output (chain, answer, confidence); Direct is free-form
-#   - Explain why CoT matters: debugging, trust, reproducibility, Module 6 AuditChain
+# TODO: Print a comparison of the two answers to the first question:
+#   - The first reasoning step from cot_results[0] (key "step1") and its "final_answer",
+#     200 characters each
+#   - The first 200 characters of direct_answer
+#   - What differs: CoT gives named fields (steps, answer, confidence); direct is free text
+#   - Why visible steps help: you can check them and look for the step that went wrong
 ____
 ____
 ____
@@ -153,4 +144,4 @@ ____
 ____
 ____
 
-print("\n✓ Exercise 2 complete — ChainOfThoughtAgent with reasoning evaluation")
+print("\n✓ Exercise 2 complete — ChainOfThoughtAgent compared with a direct answer")

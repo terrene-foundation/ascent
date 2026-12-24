@@ -4,17 +4,16 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT05 — Exercise 5: MCP Servers and Tool Integration
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Build an MCP server that exposes kailash-ml tools (DataExplorer,
-#   ModelVisualizer) to agents at scale. Understand the MCP protocol, tool
-#   registration pattern, and SSE transport setup.
+# OBJECTIVE: Build an MCP server that offers data tools to agents. Learn how
+#   MCP works, how to register a tool, and how a client reaches the server.
 #
 # TASKS:
 #   1. Understand the MCP architecture (server / client / protocol)
 #   2. Create an MCP server with MCPServer
-#   3. Register ML tools (profile_data, visualize_feature, describe_column)
-#   4. Configure SSE transport for production use
-#   5. Test tool invocation through the MCP protocol
-#   6. Connect an agent to the MCP server as a tool provider
+#   3. Register four data tools on the server
+#   4. Learn which transports (ways to connect) the server can run
+#   5. Test each tool by calling its function directly
+#   6. Give the same four tools to an agent
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -26,6 +25,13 @@ import polars as pl
 
 from kailash_mcp import MCPServer
 from kaizen_agents import Delegate
+from kaizen_agents.delegate import (
+    BudgetExhausted,
+    ErrorEvent,
+    TextDelta,
+    ToolCallStart,
+)
+from kaizen_agents.delegate.loop import ToolRegistry
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -42,6 +48,12 @@ if not model or not os.environ.get("OPENAI_API_KEY"):
 
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
+
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
 customers = loader.load("ascent04", "ecommerce_customers.parquet")
 
 print(f"=== MCP Server Exercise ===")
@@ -65,24 +77,25 @@ print(f"Customers dataset: {customers.shape}")
 #                                                                │
 #                                                    ┌───────────┼───────────┐
 #                                                    ▼           ▼           ▼
-#                                             profile_data  visualize   describe
-#                                             (DataExplorer)(ModelViz)  (column)
+#                                             profile     describe     target
+#                                             _dataset    _column      _analysis …
 #
-# Transport options:
-#   StdioTransport  — subprocess pipe, great for local/testing
-#   SSETransport    — HTTP Server-Sent Events, production/remote
-#   WebSocketTransport — bidirectional, streaming use cases
+# Transport options in the MCP standard:
+#   stdio            — the client starts the server as a program and talks to it
+#                      through its standard input and output. Good for local tools.
+#   Streamable HTTP  — the server runs at a web address. It replaces the older
+#                      HTTP + SSE (Server-Sent Events) transport.
 #
 # Why MCP?
 #   - Tool definitions live on the server, not hardcoded in agent
 #   - Agents discover tools dynamically at runtime
 #   - Same server can serve many different agents
-#   - Centralised tool versioning and access control
+#   - Tool versions and access can be managed in one place
 
 print(f"\n=== MCP Architecture ===")
-print(f"Protocol: tool_list → tool_call → tool_result")
-print(f"Transport: StdioTransport (local), SSETransport (production)")
-print(f"Discovery: agent calls list_tools() at startup")
+print(f"Protocol: the client sends tools/list, then tools/call for each call")
+print(f"Transport: stdio (local) or Streamable HTTP (remote)")
+print(f"Discovery: the answer to tools/list gives each tool's name and parameters")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -105,14 +118,16 @@ print(f"Name: {server.name}")
 # ══════════════════════════════════════════════════════════════════════
 # TASK 3: Register ML tools
 # ══════════════════════════════════════════════════════════════════════
-# Each tool has: name, description, input_schema, and an async handler.
-# The input_schema uses JSON Schema so agents know what arguments to pass.
+# @server.tool() turns a function into a tool. The name comes from the function, the
+# description from its docstring, and the parameters from its type hints.
 
 
 # TODO: Register profile_dataset as an MCP tool using the @server.tool() decorator.
 #   The function must be async and accept dataset (str) and sample_size (int = 5000).
 #   Use DataExplorer to profile a sample of credit or customers;
 #   return formatted string: dataset name, rows, columns, types, and alerts.
+#   Each alert is a dictionary with "type" and either "column" or "columns".
+#   Write a docstring for every tool: the model reads it to choose a tool.
 # Hint: @server.tool()
 #       async def profile_dataset(dataset: str, sample_size: int = 5000) -> str:
 ____
@@ -145,7 +160,9 @@ ____
 
 # TODO: Register target_analysis as an MCP tool using @server.tool().
 #   Accepts dataset (str), feature (str), target (str).
-#   For numeric features: bin into quartiles with pl.col(feature).cut(breaks=[...]).
+#   For numeric features: bin at the quartiles with pl.col(feature).cut(breaks=[...]).
+#   Two quartiles can be equal (num_late_payments), and cut() needs different values,
+#   so use sorted({q25, q50, q75}): a set keeps each value once.
 #   For categorical: group directly. Return target rate by feature group (top 10).
 # Hint: @server.tool()
 #       async def target_analysis(dataset: str, feature: str, target: str) -> str: ...
@@ -184,35 +201,26 @@ for tool_name, tool_info in stats.get("tools", {}).get("tools", {}).items():
 # TASK 4: Configure transports
 # ══════════════════════════════════════════════════════════════════════
 #
-# StdioTransport: used for local testing and subprocess-based agent
-#   connections. The server reads JSON-RPC from stdin, writes to stdout.
+# You choose the transport when you create the server, and run() starts it:
+#   MCPServer(name="kailash-ml-tools").run()      # stdio, the default
+#   MCPServer(name="kailash-ml-tools", transport="websocket",
+#             websocket_port=3001).run()          # WebSocket (outside the MCP standard)
 #
-# SSETransport: used for production. Clients connect via HTTP GET to
-#   an /events endpoint, receive events as a stream. Tool calls go via
-#   HTTP POST to /call. This is what hosted MCP servers use.
-
-# MCPServer supports two transport modes:
-#   stdio  — default, used for local dev and subprocess-based agent connections
-#   sse    — HTTP Server-Sent Events, used for production/remote access
-#
-# In production you'd run:
-#   server.run()                          # stdio (default)
-#   server.run(transport="sse", port=8765) # SSE
-#
-# For this exercise we test tools in-process (no transport needed).
+# With the kailash-mcp version used in this course, run() supports only these two.
+# run() keeps the program busy until you stop it, so this exercise does not call it.
+# You test the tool functions inside this program instead.
 
 print(f"\n=== Transport Configuration ===")
-print(f"stdio: stdin/stdout (local dev / subprocess) — default")
-print(f"sse:   HTTP Server-Sent Events (production / remote)")
-print(f"  → tool list:  GET  /mcp/tools")
-print(f"  → tool call:  POST /mcp/call")
-print(f"  → events:     GET  /mcp/events (SSE stream)")
+print(f"stdio:     the client starts the server as a program on the same computer")
+print(f"websocket: clients connect to an address such as ws://127.0.0.1:3001")
+print(f"This server is set to: {server.transport}")
 
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 5: Test tool invocation directly
 # ══════════════════════════════════════════════════════════════════════
-# Before wiring the agent, verify each tool works in isolation.
+# Before you give the tools to an agent, check that each one works on its own.
+# This calls the Python functions. It does not use the MCP protocol.
 
 
 async def test_tools_directly():
@@ -224,16 +232,16 @@ async def test_tools_directly():
     print(f"\ntool: list_columns(credit)")
     print(result[:300])
 
-    # TODO: Call describe_column on dataset="credit", column="annual_income"
+    # TODO: Call describe_column on dataset="credit", column="income_sgd"
     result = (
-        ____  # Hint: await describe_column(dataset="credit", column="annual_income")
+        ____  # Hint: await describe_column(dataset="credit", column="income_sgd")
     )
-    print(f"\ntool: describe_column(credit, annual_income)")
+    print(f"\ntool: describe_column(credit, income_sgd)")
     print(result)
 
-    # TODO: Call target_analysis with dataset="credit", feature="late_payments_12m", target="default"
-    result = ____  # Hint: await target_analysis(dataset="credit", feature="late_payments_12m", target="default")
-    print(f"\ntool: target_analysis(credit, late_payments_12m, default)")
+    # TODO: Call target_analysis with dataset="credit", feature="num_late_payments", target="default"
+    result = ____  # Hint: await target_analysis(dataset="credit", feature="num_late_payments", target="default")
+    print(f"\ntool: target_analysis(credit, num_late_payments, default)")
     print(result[:400])
 
     # TODO: Call profile_dataset with dataset="credit" and sample_size=2000
@@ -246,31 +254,53 @@ asyncio.run(test_tools_directly())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 6: Connect an agent to the MCP server
+# TASK 6: Give the same tools to an agent
 # ══════════════════════════════════════════════════════════════════════
-# Rather than hard-coding tool functions in the agent, the agent
-# discovers tools from the MCP server at runtime. This decouples
-# agent logic from tool implementation.
+# In a real system the server runs as its own program, and the agent asks it for
+# its tools. Here everything is in one program, so you register the same four
+# functions in the agent's ToolRegistry. The summary at the end shows the real way.
+
+DATASET = {"type": "string", "description": "'credit' or 'customers'"}
+
+
+def tool_parameters(**properties) -> dict:
+    """Describe a tool's parameters as JSON Schema; all of them are required."""
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+    }
+
+
+# tool function → its parameters
+agent_tools = {
+    list_columns: tool_parameters(dataset=DATASET),
+    describe_column: tool_parameters(dataset=DATASET, column={"type": "string"}),
+    target_analysis: tool_parameters(
+        dataset=DATASET, feature={"type": "string"}, target={"type": "string"}
+    ),
+    profile_dataset: tool_parameters(
+        dataset=DATASET, sample_size={"type": "integer"}
+    ),
+}
 
 
 async def agent_with_mcp_tools():
-    """Run a Delegate agent with tools sourced from the MCP server."""
+    """Run a Delegate with the functions that the MCP server offers."""
 
-    # In production, tools are discovered via MCP protocol over a transport:
-    #   agent.connect_mcp("http://host:8765/mcp")
-    #
-    # For this exercise, we wire the registered tool functions directly into
-    # a Delegate. The MCP server's @server.tool() decorated functions are
-    # standard async callables — the agent calls them the same way it would
-    # call any tool, but the server provides the canonical registry.
-
-    print(f"\n=== Agent Tool Discovery via MCP ===")
+    print(f"\n=== Tools on the MCP Server ===")
     tool_stats = server.get_server_stats().get("tools", {}).get("tools", {})
     print(f"Tools available: {list(tool_stats.keys())}")
 
-    # TODO: Create a Delegate with model, the four registered tool functions as the
-    #   tools list, and a budget_usd=3.0 cap
-    # Hint: Delegate(model=model, tools=[list_columns, describe_column, target_analysis, profile_dataset], budget_usd=3.0)
+    # TODO: Create a ToolRegistry. For each function and its parameters in agent_tools,
+    #   call registry.register(name=function.__name__, description=function.__doc__,
+    #   parameters=parameters, executor=function)
+    ____
+    ____
+    ____
+
+    # TODO: Create a Delegate with model, tools=registry, budget_usd=3.0 and max_turns=20.
+    #   A plain list of functions would not work: tools takes a ToolRegistry.
     agent = ____
 
     task = (
@@ -280,12 +310,19 @@ async def agent_with_mcp_tools():
         "Recommend the top 5 predictive features."
     )
 
-    print(f"\n=== Agent via MCP Tools ===")
+    print(f"\n=== Agent with the Same Tools ===")
     print(f"Task: {task}")
 
-    # TODO: Stream the agent response into response_text
+    # TODO: Stream agent.run(task) with async for. When the event is an ErrorEvent or
+    #   BudgetExhausted, raise RuntimeError: the Delegate does not raise by itself.
+    #   When isinstance(event, ToolCallStart), print event.name; when
+    #   isinstance(event, TextDelta), add event.text to response_text
     response_text = ""
-    ____  # Hint: async for event in agent.run(task): if hasattr(event, "text"): response_text += event.text
+    ____
+    ____
+    ____
+    ____
+    ____
 
     print(f"\nAgent response:")
     print(f"  {response_text[:500]}...")
@@ -305,26 +342,30 @@ print(
     """
 Why MCP matters at scale:
 
-  Traditional (M3-M5 pattern):
+  Tools inside the agent script (Exercise 3):
     - Tool functions defined inside each agent script
-    - Changing a tool requires redeploying the agent
-    - Different agents duplicate the same tool logic
+    - Changing a tool means changing every script that contains it
 
   MCP server pattern:
     - Tools live on the server, agents discover them at runtime
     - Update the server → all agents get the updated tool
-    - Add auth, rate limiting, versioning at the server layer
-    - One server can serve many agents (internal + external)
+    - Access checks and rate limits can be added on the server. MCPServer applies
+      them only when you also give it a login provider (auth_provider=...)
+    - One server can serve many agents
 
-Production deployment flow:
-  1. python modules/ascent05/local/ex_5_server.py  # runs the MCPServer directly
-  2. Agent: await delegate.connect_mcp("http://localhost:8765/mcp")
-  3. Agent discovers tools automatically → uses them in reasoning loop
+To use a real MCP server with a Delegate:
+  1. Move the server, its data and its tools into their own file, my_server.py,
+     and end that file with server.run()
+  2. In the agent's file, import McpClient, McpServerConfig and register_mcp_tools
+     from kaizen_agents.delegate.mcp
+  3. client = McpClient(McpServerConfig(name="ml", command="python",
+                                        args=["my_server.py"]))
+     await client.start()                         # starts my_server.py
+     await register_mcp_tools(client, registry)   # sends tools/list
+  4. Pass registry to the Delegate, and call await client.stop() at the end
 
-In Module 6, MCP tool access is governed by PACT:
-  → GovernanceEngine controls which agents can call which MCP tools
-  → MCPServer validates the GovernanceContext token on each call
+Module 6 shows how to decide which agent may use which tool.
 """
 )
 
-print("✓ Exercise 5 complete — MCP server with tool registration and SSE transport")
+print("✓ Exercise 5 complete — an MCP server with four tools, used by an agent")

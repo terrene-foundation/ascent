@@ -11,8 +11,8 @@
 # TASKS:
 #   1. Write helper functions with def, parameters, and return values
 #   2. Use group_by() + agg() to summarise data by category
-#   3. Compute mean, median, std, count, and quantiles per district
-#   4. Apply functions inside Polars expressions with map_elements()
+#   3. Add columns that compare districts, such as the spread of prices
+#   4. Group by two columns at once, and by year
 #   5. Build a ranked district report and iterate over it with a for loop
 # ════════════════════════════════════════════════════════════════════════
 """

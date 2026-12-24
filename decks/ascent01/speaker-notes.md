@@ -687,7 +687,7 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Walk through the three theory-to-engine mappings.
-- "Distributions, correlation, outliers = DataExplorer. Type detection, encoding, scaling = PreprocessingPipeline. Histograms, scatter, heatmaps = ModelVisualizer."
+- "Distributions, correlation, outliers = DataExplorer. Type detection, encoding, scaling = PreprocessingPipeline. Histograms, scatter, box plots = ModelVisualizer."
 - "You learn both paths: manual (to understand) and engine (to be productive)."
   **Transition**: "Let us see DataExplorer in action."
 
@@ -735,7 +735,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~3 min
 **Talking points**:
 
-- "One API for all chart types. Polars-native — no .to_pandas() conversion."
+- "One API for quick histograms, scatter and box plots; Plotly for bar charts and heatmaps. Polars-native — no .to_pandas() conversion."
 - "In M1, you learn both Plotly directly and ModelVisualizer. Understanding both means you can customise when needed."
   **Transition**: "ConnectionManager stores all your results."
 

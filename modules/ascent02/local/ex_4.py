@@ -12,7 +12,7 @@
 #   1. Load experiment data and compute basic sample statistics
 #   2. Implement percentile, basic, and BCa bootstrap intervals
 #   3. Parametric bootstrap — simulate from fitted distribution
-#   4. Distribution-free methods: sign test, Wilcoxon signed-rank
+#   4. Distribution-free methods: sign test, Mann-Whitney U
 #   5. Compare bootstrap run configurations with ExperimentTracker
 #   6. Visualise bootstrap distributions with ModelVisualizer
 # ════════════════════════════════════════════════════════════════════════
@@ -187,7 +187,8 @@ bca_lo, bca_hi, z0_manual, a_manual, boot_manual = bca_manual(
     treatment_revenue, np.median, n_boot=5000, alpha=alpha
 )
 print(f"\nManual BCa: z0={z0_manual:.4f}, a={a_manual:.4f}")
-print(f"  z0 > 0 → bootstrap distribution is biased above true median (upward skew)")
+print(f"  z0 > 0 → more than half of the bootstrap medians fall BELOW our estimate")
+print(f"  z0 < 0 → more than half fall ABOVE it. z0 = 0 means no bias to correct")
 print(f"  a ≠ 0 → SE changes with location (acceleration)")
 print(f"Manual BCa CI: [${bca_lo:.2f}, ${bca_hi:.2f}]")
 
@@ -295,15 +296,16 @@ async def compare_bootstrap_runs():
     await conn.initialize()
     tracker = ExperimentTracker(conn)
 
-    # TODO: Create an experiment with tags for the M2 bootstrap comparison
+    # TODO: Name the experiment. Runs are added to an experiment by its NAME
+    exp_name = ____  # Hint: "ascent02_bootstrap_comparison"
     exp_id = await tracker.create_experiment(
-        name=____,  # Hint: "ascent02_bootstrap_comparison"
+        name=exp_name,
         description="Bootstrap CI methods comparison — percentile, basic, BCa, parametric",
-        tags=["ascent02", "bootstrap", "inference"],
+        tags={"module": "ascent02", "topic": "bootstrap"},
     )
 
     # Run 1: Non-parametric percentile bootstrap
-    async with tracker.run(exp_id, run_name="nonparam_percentile") as run:
+    async with tracker.run(exp_name, run_name="nonparam_percentile") as run:
         await run.log_params(
             {
                 "method": "percentile",
@@ -325,7 +327,7 @@ async def compare_bootstrap_runs():
         await run.set_tag("method_type", "nonparametric")
 
     # Run 2: BCa bootstrap
-    async with tracker.run(exp_id, run_name="nonparam_bca") as run:
+    async with tracker.run(exp_name, run_name="nonparam_bca") as run:
         await run.log_params(
             {
                 "method": "BCa",
@@ -350,7 +352,7 @@ async def compare_bootstrap_runs():
         await run.set_tag("method_type", "nonparametric")
 
     # Run 3: Parametric bootstrap
-    async with tracker.run(exp_id, run_name="parametric_normal") as run:
+    async with tracker.run(exp_name, run_name="parametric_normal") as run:
         await run.log_params(
             {
                 "method": "percentile",
@@ -376,7 +378,7 @@ async def compare_bootstrap_runs():
         await run.set_tag("method_type", "parametric")
 
     print(f"\n=== ExperimentTracker: Bootstrap Run Comparison ===")
-    print(f"  Experiment: {exp_id}")
+    print(f"  Experiment: {exp_name} (id {exp_id})")
     print(f"  Logged 3 runs: nonparam_percentile, nonparam_bca, parametric_normal")
     print(
         f"  CI widths — percentile: ${pct_ci[1]-pct_ci[0]:.2f}, "

@@ -4,45 +4,57 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT05 — Exercise 6: ML Agent Pipeline
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Chain all 6 kailash-ml agents in a full ML pipeline:
-#   DataScientist → FeatureEngineer → ModelSelector → ExperimentInterpreter
-#   → DriftAnalyst → RetrainingDecision. Demonstrate the double opt-in
-#   pattern (AgentInfusionProtocol).
+# OBJECTIVE: Ask the six kailash-ml agents for advice, one for each stage of an
+#   ML project: data analysis, features, model choice, reading results, drift
+#   and retraining. The agents give advice in text; they do not train models.
 #
 # TASKS:
-#   1. Set up the 6 ML agents with cost budgets
-#   2. DataScientistAgent: initial data analysis
-#   3. FeatureEngineerAgent: suggest features
-#   4. ModelSelectorAgent: recommend model architecture
-#   5. ExperimentInterpreterAgent: interpret results
-#   6. DriftAnalyst + RetrainingDecision: production monitoring
+#   1. DataScientistAgent: first analysis of the data
+#   2. FeatureEngineerAgent: suggest features
+#   3. ModelSelectorAgent: recommend a model
+#   4. ExperimentInterpreterAgent: explain results
+#   5. DriftAnalystAgent, then RetrainingDecisionAgent on its answer
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
 import asyncio
 import os
+from types import SimpleNamespace
 
 import polars as pl
 from dotenv import load_dotenv
 
-# Patch kaizen.core to re-export BaseAgent for kailash-ml compatibility.
-# kailash-ml agents expect `from kaizen.core import BaseAgent` but the installed
-# kaizen version only exports it at kaizen.core.base_agent.  This shim bridges
-# the gap until the SDK packages are aligned.
-import kaizen.core as _kaizen_core
-from kaizen.core.base_agent import BaseAgent as _BaseAgent
+import kaizen.core
+from kaizen import InputField, OutputField, Signature
+from kaizen.core.base_agent import BaseAgent, BaseAgentConfig
 
-if not hasattr(_kaizen_core, "BaseAgent"):
-    _kaizen_core.BaseAgent = _BaseAgent
-from kaizen import Signature, InputField, OutputField
 
-if not hasattr(_kaizen_core, "Signature"):
-    _kaizen_core.Signature = Signature
-if not hasattr(_kaizen_core, "InputField"):
-    _kaizen_core.InputField = InputField
-if not hasattr(_kaizen_core, "OutputField"):
-    _kaizen_core.OutputField = OutputField
+# The six agents of this kailash-ml version expect an older BaseAgent than the
+# installed one. This class connects the two. You do not need to study it.
+class _AgentForKailashML(BaseAgent):
+    sig = None
+
+    def __init__(self, model: str):
+        config = BaseAgentConfig(
+            llm_provider="openai",
+            model=model,
+            response_format={"type": "json_object"},  # Ask for an answer in JSON
+        )
+        super().__init__(config=config, signature=self.sig())
+
+    async def run_async(self, **inputs):
+        answer = await asyncio.to_thread(self.run, **inputs)
+        if "error" in answer:
+            raise RuntimeError(f"The model call failed: {answer['error']}")
+        fields = {name: "(missing)" for name in self.signature.output_fields}
+        return SimpleNamespace(**{**fields, **answer})
+
+
+kaizen.core.BaseAgent = _AgentForKailashML
+kaizen.core.Signature = Signature
+kaizen.core.InputField = InputField
+kaizen.core.OutputField = OutputField
 
 from kailash_ml.agents.data_scientist import DataScientistAgent
 from kailash_ml.agents.model_selector import ModelSelectorAgent
@@ -67,6 +79,12 @@ if not model or not os.environ.get("OPENAI_API_KEY"):
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
+
 data_context = {
     "dataset": "Singapore Credit Scoring",
     "rows": credit.height,
@@ -80,22 +98,6 @@ print(f"=== ML Agent Pipeline ===")
 print(f"Dataset: {data_context['dataset']}")
 print(f"Shape: {data_context['rows']:,} x {data_context['features']} features")
 print(f"Default rate: {data_context['default_rate']:.2%}")
-
-# Check kailash-ml + kaizen version compatibility.  If the installed versions
-# are mismatched (BaseAgent constructor changed between kaizen releases) the
-# agent.analyze() call will fail at runtime.  In that case we fall back to
-# a demonstration mode that shows the correct API pattern without LLM calls.
-_ML_AGENTS_AVAILABLE = True
-try:
-    _test_agent = DataScientistAgent(model=model)
-    # Try building the internal _Agent to verify compatibility
-    _test_agent._ensure_agent()
-except Exception as _compat_err:
-    _ML_AGENTS_AVAILABLE = False
-    print(
-        f"\nNote: kailash-ml agent runtime unavailable ({type(_compat_err).__name__})."
-    )
-    print(f"Running in demonstration mode — correct API patterns shown below.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -117,7 +119,7 @@ async def step_1_data_scientist():
 
     result = await agent.analyze(
         data_profile=data_profile,
-        business_context="Singapore credit scoring for a bank. 12% default rate. Need production model.",
+        business_context="Singapore credit scoring for a bank. 13% default rate. Need production model.",
     )
 
     print(f"\n=== Step 1: DataScientistAgent ===")
@@ -127,14 +129,7 @@ async def step_1_data_scientist():
     return result
 
 
-if _ML_AGENTS_AVAILABLE:
-    ds_result = asyncio.run(step_1_data_scientist())
-else:
-    print("\n=== Step 1: DataScientistAgent (demo) ===")
-    print(
-        "  API: DataScientistAgent(model=model).analyze(data_profile=..., business_context=...)"
-    )
-    ds_result = {}
+ds_result = asyncio.run(step_1_data_scientist())
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -147,8 +142,8 @@ async def step_2_feature_engineer():
 
     data_profile = (
         f"Credit scoring dataset: {credit.height:,} rows, {len(credit.columns)} columns.\n"
-        f"Target: default (12% positive rate).\n"
-        f"Numeric features: annual_income, total_debt, credit_utilisation, etc."
+        f"Target: default (13% positive rate).\n"
+        f"Numeric features: income_sgd, debt_to_income, credit_utilization, etc."
     )
 
     result = await agent.suggest(
@@ -164,14 +159,7 @@ async def step_2_feature_engineer():
     return result
 
 
-if _ML_AGENTS_AVAILABLE:
-    fe_result = asyncio.run(step_2_feature_engineer())
-else:
-    print("\n=== Step 2: FeatureEngineerAgent (demo) ===")
-    print(
-        "  API: FeatureEngineerAgent(model=model).suggest(data_profile=..., target_description=...)"
-    )
-    fe_result = {}
+fe_result = asyncio.run(step_2_feature_engineer())
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -184,7 +172,7 @@ async def step_3_model_selector():
 
     data_characteristics = (
         f"Binary classification task. {credit.height:,} rows, "
-        f"{len(credit.columns) - 1} features. 12% positive rate (imbalanced). "
+        f"{len(credit.columns) - 1} features. 13% positive rate (imbalanced). "
         f"Numeric and categorical features. Singapore credit scoring domain."
     )
 
@@ -201,21 +189,14 @@ async def step_3_model_selector():
     return result
 
 
-if _ML_AGENTS_AVAILABLE:
-    ms_result = asyncio.run(step_3_model_selector())
-else:
-    print("\n=== Step 3: ModelSelectorAgent (demo) ===")
-    print(
-        "  API: ModelSelectorAgent(model=model).select(data_characteristics=..., task_type=...)"
-    )
-    ms_result = {}
+ms_result = asyncio.run(step_3_model_selector())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: ExperimentInterpreterAgent — interpret M3 results
+# TASK 4: ExperimentInterpreterAgent — explain results
 # ══════════════════════════════════════════════════════════════════════
 
-# Simulated experiment results from Module 3
+# Made-up results for this exercise, not your own results from Module 3
 experiment_results = {
     "LightGBM": {"auc_roc": 0.89, "auc_pr": 0.62, "brier": 0.08, "log_loss": 0.31},
     "XGBoost": {"auc_roc": 0.88, "auc_pr": 0.60, "brier": 0.09, "log_loss": 0.33},
@@ -236,7 +217,7 @@ async def step_4_experiment_interpreter():
     result = await agent.interpret(
         experiment_results=f"Model comparison results:\n{exp_str}",
         experiment_goal="Select best model for Singapore credit scoring (target metric: AUC-PR)",
-        data_context="100k samples, 12% default rate, imbalanced binary classification",
+        data_context="100k samples, 13% default rate, imbalanced binary classification",
     )
 
     print(f"\n=== Step 4: ExperimentInterpreterAgent ===")
@@ -246,27 +227,20 @@ async def step_4_experiment_interpreter():
     return result
 
 
-if _ML_AGENTS_AVAILABLE:
-    ei_result = asyncio.run(step_4_experiment_interpreter())
-else:
-    print("\n=== Step 4: ExperimentInterpreterAgent (demo) ===")
-    print(
-        "  API: ExperimentInterpreterAgent(model=model).interpret(experiment_results=..., experiment_goal=...)"
-    )
-    ei_result = {}
+ei_result = asyncio.run(step_4_experiment_interpreter())
 
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 5: DriftAnalyst + RetrainingDecision
 # ══════════════════════════════════════════════════════════════════════
 
-# Simulated drift report from Module 4
+# A made-up drift report. Exercise 8 uses DriftMonitor to produce a real one.
 drift_report = {
     "model": "credit_default_lgbm",
     "overall_severity": "moderate",
     "features_drifted": 3,
     "max_psi": 0.18,
-    "drifted_features": ["annual_income", "total_debt", "credit_utilisation"],
+    "drifted_features": ["income_sgd", "debt_to_income", "credit_utilization"],
     "current_auc_pr": 0.55,
     "baseline_auc_pr": 0.62,
 }
@@ -294,7 +268,7 @@ async def step_5_drift_and_retrain():
     retrain_decision = await retrain_agent.decide(
         drift_assessment=str(drift_analysis),
         current_performance=f"AUC-PR degraded by {perf_degradation:.2f} (from {drift_report['baseline_auc_pr']} to {drift_report['current_auc_pr']})",
-        training_cost=f"Estimated retraining cost: $500. Model age: 180 days.",
+        training_cost="Estimated retraining cost: $500. Model age: 180 days.",
         business_impact="Credit scoring model serves Singapore bank loan decisions.",
     )
 
@@ -305,17 +279,7 @@ async def step_5_drift_and_retrain():
     return drift_analysis, retrain_decision
 
 
-if _ML_AGENTS_AVAILABLE:
-    drift_analysis, retrain_decision = asyncio.run(step_5_drift_and_retrain())
-else:
-    print("\n=== Step 5: DriftAnalystAgent + RetrainingDecisionAgent (demo) ===")
-    print(
-        "  API: DriftAnalystAgent(model=model).analyze(drift_report=..., domain_context=...)"
-    )
-    print(
-        "  API: RetrainingDecisionAgent(model=model).decide(drift_assessment=..., current_performance=...)"
-    )
-    drift_analysis, retrain_decision = {}, {}
+drift_analysis, retrain_decision = asyncio.run(step_5_drift_and_retrain())
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -337,11 +301,14 @@ DataScientistAgent → FeatureEngineerAgent → ModelSelectorAgent
                          ↓
                  DriftAnalystAgent (monitor)
                          ↓
-              RetrainingDecisionAgent (trigger)
+              RetrainingDecisionAgent (advise)
 
-Each agent has budget_usd — governance at every step.
-The double opt-in pattern: agent=True in config + kailash-ml[agents] installed.
+What the code above did, and did not do:
+  - Each agent made one model call and returned named fields.
+  - Only the last agent used another agent's answer. In a real project you would
+    check each answer and use it in the next stage.
+  - These agents take no budget_usd. If you need a cost limit, use a Delegate.
 """
 )
 
-print("✓ Exercise 6 complete — full ML agent pipeline with 6 agents")
+print("✓ Exercise 6 complete — advice from six ML agents")

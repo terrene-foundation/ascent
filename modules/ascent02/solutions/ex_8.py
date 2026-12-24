@@ -9,22 +9,23 @@
 #   execute, analyze, and report the full feature lifecycle.
 #
 # TASKS:
-#   1. Connect to FeatureStore (shared DB with ExperimentTracker)
+#   1. Connect to FeatureStore (one database file, shared with ExperimentTracker)
 #   2. Define FeatureSchema with typed fields and versioning
 #   3. Compute and store features
 #   4. Retrieve features at different points in time (leakage prevention)
 #   5. Version the schema and store updated features
-#   6. Demonstrate data lineage: query which features trained which model
+#   6. Demonstrate data lineage: record which features a model was trained on
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime
+from pathlib import Path
 
 import polars as pl
 from kailash.db.connection import ConnectionManager
-from kailash_ml import FeatureStore, DataExplorer
+from kailash_ml import FeatureStore
 from kailash_ml.engines.experiment_tracker import ExperimentTracker
 from kailash_ml.types import FeatureSchema, FeatureField
 
@@ -39,8 +40,11 @@ setup_environment()
 loader = ASCENTDataLoader()
 hdb = loader.load("ascent01", "hdb_resale.parquet")
 
-# Focus on recent data for feature engineering
-hdb = hdb.with_columns(pl.col("month").str.to_date("%Y-%m").alias("transaction_date"))
+# Add a real date column, and leave out sales with no floor area or storey recorded
+# (the features below need both)
+hdb = hdb.with_columns(
+    pl.col("month").str.to_date("%Y-%m").alias("transaction_date")
+).drop_nulls(["floor_area_sqm", "storey_range"])
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -61,7 +65,7 @@ property_schema_v1 = FeatureSchema(
             name="town_avg_price",
             dtype="float64",
             nullable=True,
-            description="Average resale price in the same town",
+            description="Average resale price in the same town, all earlier months",
         ),
         FeatureField(
             name="storey_midpoint",
@@ -73,7 +77,7 @@ property_schema_v1 = FeatureSchema(
             name="price_per_sqm",
             dtype="float64",
             nullable=False,
-            description="Transaction price per square metre",
+            description="Price per square metre: what a model predicts, NOT an input",
         ),
     ],
     entity_id_column="transaction_id",
@@ -96,12 +100,28 @@ for f in property_schema_v1.features:
 # Compute features from raw data
 def compute_v1_features(df: pl.DataFrame) -> pl.DataFrame:
     """Compute version 1 property features."""
-    # Town-level average price as a location feature
-    town_avg = df.group_by("town").agg(
-        pl.col("resale_price").mean().alias("town_avg_price")
+    # Town-level average price as a location feature.
+    # Use EARLIER months only: an average over all years would let a 2018 sale
+    # "see" 2024 prices. That is leakage, the mistake this exercise is about.
+    town_avg = (
+        df.group_by("town", "transaction_date")
+        .agg(
+            pl.col("resale_price").sum().alias("month_total"),
+            pl.len().alias("month_sales"),
+        )
+        .sort("town", "transaction_date")
+        .with_columns(
+            # shift(1) moves the running totals down one month, leaving out this month
+            (
+                pl.col("month_total").cum_sum().shift(1).over("town")
+                / pl.col("month_sales").cum_sum().shift(1).over("town")
+            ).alias("town_avg_price")
+        )
+        .select("town", "transaction_date", "town_avg_price")
     )
     return (
-        df.with_columns(
+        df.with_row_index("transaction_id")
+        .with_columns(
             # Parse storey range to midpoint
             (
                 (
@@ -115,8 +135,7 @@ def compute_v1_features(df: pl.DataFrame) -> pl.DataFrame:
             # Price per sqm
             (pl.col("resale_price") / pl.col("floor_area_sqm")).alias("price_per_sqm"),
         )
-        .join(town_avg, on="town", how="left")
-        .with_row_index("transaction_id")
+        .join(town_avg, on=["town", "transaction_date"], how="left")
     )
 
 
@@ -138,19 +157,19 @@ property_schema_v2 = FeatureSchema(
             name="town_median_price",
             dtype="float64",
             nullable=True,
-            description="Median price in the same town (trailing 6 months)",
+            description="Average of the town's monthly median prices, previous 6 months",
         ),
         FeatureField(
             name="town_transaction_volume",
             dtype="int64",
             nullable=True,
-            description="Number of transactions in town (trailing 6 months)",
+            description="Number of sales in the town, previous 6 months",
         ),
         FeatureField(
             name="town_price_trend",
             dtype="float64",
             nullable=True,
-            description="6-month price change % in town",
+            description="Change in the town's median price over the previous 6 months, %",
         ),
     ],
     entity_id_column="transaction_id",
@@ -176,19 +195,24 @@ def compute_v2_features(df: pl.DataFrame) -> pl.DataFrame:
         .sort("town", "transaction_date")
     )
 
-    # 6-month rolling stats per town
+    # 6-month rolling stats per town. shift(1) again leaves out the current month.
     town_stats = town_stats.with_columns(
         pl.col("monthly_median")
+        .shift(1)
         .rolling_mean(window_size=6)
         .over("town")
         .alias("town_median_price"),
         pl.col("monthly_volume")
+        .shift(1)
         .rolling_sum(window_size=6)
         .over("town")
         .alias("town_transaction_volume"),
         (
-            (pl.col("monthly_median") - pl.col("monthly_median").shift(6).over("town"))
-            / pl.col("monthly_median").shift(6).over("town")
+            (
+                pl.col("monthly_median").shift(1).over("town")
+                / pl.col("monthly_median").shift(7).over("town")
+                - 1
+            )
             * 100
         ).alias("town_price_trend"),
     )
@@ -218,8 +242,12 @@ features_v2 = compute_v2_features(hdb)
 
 
 async def main():
-    # ── TASK 1: Connect to FeatureStore (shared DB) ──────────────────
-    conn = ConnectionManager("sqlite:///ascent02_experiments.db")
+    # ── TASK 1: Connect to FeatureStore ──────────────────────────────
+    # Start from an empty database file, so you can run this exercise again
+    for ending in ("", "-shm", "-wal", "-journal"):
+        Path(f"ascent02_feature_store.db{ending}").unlink(missing_ok=True)
+
+    conn = ConnectionManager("sqlite:///ascent02_feature_store.db")
     await conn.initialize()
 
     fs = FeatureStore(conn, table_prefix="kml_feat_")
@@ -239,29 +267,35 @@ async def main():
     # If training a model to predict prices at time T, you must only use
     # features computed from data BEFORE time T.
 
-    cutoff_date = datetime(2023, 1, 1)
+    # We start in August 2017 because the data begins in January 2017: the first
+    # months have too few earlier months to compute the town features from.
+    # `end` is included, so to get everything BEFORE 1 January 2023 we stop at
+    # 31 December 2022.
+    # The store compares dates as text, and "2017-08-01" counts as earlier than
+    # "2017-08-01T00:00:00". A start of 1 August would leave out the sales dated 1 August,
+    # so we start one day earlier.
     features_jan_2023 = await fs.get_training_set(
         schema=property_schema_v1,
-        start=datetime(2000, 1, 1),
-        end=cutoff_date,
+        start=datetime(2017, 7, 31),
+        end=datetime(2022, 12, 31),
     )
     print(f"\n=== Point-in-Time Retrieval ===")
-    print(f"Features as of 2023-01-01: {features_jan_2023.height:,} rows")
+    print(f"Sales before 2023-01-01: {features_jan_2023.height:,} rows")
 
     features_jan_2024 = await fs.get_training_set(
         schema=property_schema_v1,
-        start=datetime(2000, 1, 1),
-        end=datetime(2024, 1, 1),
+        start=datetime(2017, 7, 31),
+        end=datetime(2023, 12, 31),
     )
-    print(f"Features as of 2024-01-01: {features_jan_2024.height:,} rows")
+    print(f"Sales before 2024-01-01: {features_jan_2024.height:,} rows")
 
     delta = features_jan_2024.height - features_jan_2023.height
     print(f"Additional transactions in 2023: {delta:,}")
 
     print("\n--- Leakage Prevention ---")
     print("To predict prices at T=2023-01-01:")
-    print("  ✓ Use features retrieved as_of=2023-01-01")
-    print("  ✗ Using features as_of=2024-01-01 would include future transactions")
+    print("  ✓ Use the sales before 2023-01-01")
+    print("  ✗ The sales before 2024-01-01 would include a year of the future")
 
     # ── TASK 5: Store v2 features ────────────────────────────────────
     await fs.register_features(property_schema_v2)
@@ -276,20 +310,31 @@ async def main():
     print(f"Available schemas: {schemas}")
 
     # ── TASK 6: Data lineage — what data trained this model? ─────────
-    experiment_id = await tracker.create_experiment(
-        name="ascent02_feature_store_lifecycle",
-        description="FeatureStore lifecycle demonstration",
-        tags=["ascent02", "feature-store", "lineage"],
+    # Get the v2 rows a model would be trained on: sales before 1 January 2023
+    train_v2 = await fs.get_training_set(
+        schema=property_schema_v2,
+        start=datetime(2017, 7, 31),
+        end=datetime(2022, 12, 31),
     )
 
-    async with tracker.run(experiment_id, run_name="hdb_price_model_v1") as run:
+    # No model is trained in this exercise. The scores below are made-up examples
+    # that show WHERE a real model's scores would go (real training is Module 3).
+    await tracker.create_experiment(
+        name="ascent02_feature_store_lifecycle",
+        description="FeatureStore lifecycle demonstration",
+        tags={"module": "ascent02", "topic": "lineage"},
+    )
+
+    async with tracker.run(
+        "ascent02_feature_store_lifecycle", run_name="hdb_price_model_v1"
+    ) as run:
         await run.log_params(
             {
                 "feature_schema": "hdb_property_features_v2",
                 "feature_version": "2",
-                "as_of_date": "2023-06-01",
-                "train_rows": str(features_jan_2023.height),
-                "model_type": "LightGBM",
+                "data_before": "2023-01-01",
+                "train_rows": str(train_v2.height),
+                "model_type": "example only, no model trained",
             }
         )
         await run.log_metrics(
@@ -300,20 +345,20 @@ async def main():
             }
         )
         await run.set_tag("purpose", "lineage-demo")
-        run_id = run.id if hasattr(run, "id") else "logged"
+        run_id = run.run_id
 
     print(f"\n=== Data Lineage ===")
     print(f"Model run: {run_id}")
     print(f"  → Uses feature schema: hdb_property_features_v2")
-    print(f"  → Features as_of: 2023-06-01")
-    print(f"  → Training rows: {features_jan_2023.height:,}")
+    print(f"  → Sales before: 2023-01-01")
+    print(f"  → Training rows: {train_v2.height:,}")
     print(f"  → Source: HDB resale data (data.gov.sg)")
     print()
     print("If a regulator asks 'what data trained this model?', you can answer:")
     print(f"  1. Model ID: {run_id}")
-    print(f"  2. Feature schema: hdb_property_features_v2 (7 features)")
-    print(f"  3. Point-in-time cutoff: 2023-06-01 (no future leakage)")
-    print(f"  4. Training data: {features_jan_2023.height:,} HDB transactions")
+    print(f"  2. Feature schema: hdb_property_features_v2 (6 inputs + the target)")
+    print(f"  3. Point-in-time cutoff: only sales before 2023-01-01")
+    print(f"  4. Training data: {train_v2.height:,} HDB transactions")
     print(f"  5. Source: data.gov.sg resale flat prices")
 
     # Clean up

@@ -4,45 +4,48 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT05 — Exercise 8: Production Deployment with Nexus
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Deploy an ML model and an agent wrapper through Nexus for
-#   multi-channel access (API + CLI + MCP). Add JWT/RBAC authentication,
-#   middleware (logging, rate limiting), and DriftMonitor integration
-#   for production health monitoring.
+# OBJECTIVE: Offer a credit model and an agent that explains its scores as a
+#   web API with Nexus. Protect the API with tokens, roles and a request limit,
+#   and watch the incoming data for drift.
 #
 # TASKS:
-#   1. Set up ML model via InferenceServer + ModelRegistry
-#   2. Create a Nexus app and register inference endpoints
-#   3. Add JWT authentication and RBAC via NexusAuthPlugin
-#   4. Register an agent-wrapped endpoint for intelligent queries
-#   5. Integrate DriftMonitor for production health monitoring
-#   6. Test all three channels: API, CLI, MCP
+#   1. Train and register a model, and serve it with InferenceServer
+#   2. Create a Nexus app with a prediction endpoint
+#   3. Add tokens (JWT), roles (RBAC), a rate limit and an audit log
+#   4. Add an endpoint where an agent explains the score
+#   5. Add an endpoint that checks for drift with DriftMonitor
+#   6. Offer the model's facts to AI agents too, and open a session
+#   7. Test the API: who gets in, and what comes back
 # ════════════════════════════════════════════════════════════════════════
 """
-# NOTE: Do NOT use `from __future__ import annotations` with Nexus —
-# it breaks Nexus dependency injection which inspects type annotations at runtime.
+# NOTE: Do NOT use `from __future__ import annotations` with Nexus. It turns type
+# hints into text, and Nexus needs the real types to read a request.
 
 import asyncio
 import os
+import secrets
 
 import polars as pl
+# Reason for using FastAPI directly: Nexus is built on it and has no Depends of its own.
+from fastapi import Depends, HTTPException
+from fastapi.testclient import TestClient
+from pydantic import BaseModel
 
 from kailash.db.connection import ConnectionManager
-from kailash_ml.engines.model_registry import ModelRegistry
+from kailash.trust.auth.jwt import JWTValidator
+from kailash_ml.engines.drift_monitor import DriftMonitor
 from kailash_ml.engines.inference_server import InferenceServer
-from kailash_ml.engines.drift_monitor import DriftMonitor, DriftSpec
-from kailash_ml.types import (
-    FeatureSchema,
-    FeatureField,
-    ModelSignature,
-    MetricSpec,
-)
+from kailash_ml.engines.model_registry import ModelRegistry
+from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec, TrainingPipeline
+from kailash_ml.types import FeatureField, FeatureSchema
 
-from kaizen import Signature, InputField, OutputField
 from kaizen_agents import Delegate
+from kaizen_agents.delegate import BudgetExhausted, ErrorEvent, TextDelta
 
 from nexus import Nexus
-from nexus.auth import JWTConfig, AuditConfig
+from nexus.auth import AuditConfig, JWTConfig, RateLimitConfig
 from nexus.auth.plugin import NexusAuthPlugin
+from nexus.auth.rbac import require_permission_dep
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -55,23 +58,54 @@ model_name_llm = os.environ.get(
 if not model_name_llm or not os.environ.get("OPENAI_API_KEY"):
     print("Set OPENAI_API_KEY and DEFAULT_LLM_MODEL in .env to run this exercise")
     raise SystemExit(0)
-# JWT secret must be >= 32 chars for HS256 (JWTConfig validates this)
-jwt_secret = os.environ.get(
-    "NEXUS_JWT_SECRET", "ascent05-exercise-jwt-secret-key-min-32-chars"
-)
+
+# The secret signs the tokens, so anyone who knows it can make a valid token. Never
+# write it in the code. Without NEXUS_JWT_SECRET we make a new random one for this run.
+jwt_secret = os.environ.get("NEXUS_JWT_SECRET") or secrets.token_urlsafe(32)
 
 
 # ── Data Loading ──────────────────────────────────────────────────────
 
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
-# Use a slice as "production reference data" for drift monitoring
-reference_data = credit.sample(n=min(5000, credit.height), seed=0)
-production_data = credit.sample(n=min(1000, credit.height), seed=42)
+
+MODEL_NAME = "credit_default_v2"
+FEATURES = [
+    "age",
+    "credit_utilization",
+    "payment_history_score",
+    "debt_to_income",
+    "num_late_payments",
+]
+
+
+class CreditApplication(BaseModel):
+    """The JSON a caller must send: the five FEATURES, each a number.
+
+    When a field is missing or is not a number, the caller gets status 422 and a
+    message that names the field. Your function does not run.
+    """
+
+    age: float
+    credit_utilization: float
+    payment_history_score: float
+    debt_to_income: float
+    num_late_payments: float
+
+
+# Data for drift monitoring: what the model knows, a normal batch, and a batch in
+# which we raise credit_utilization by 0.15 to imitate a change in the customers.
+reference_data = credit.sample(n=5000, seed=0)
+normal_batch = credit.sample(n=1000, seed=42)
+shifted_batch = normal_batch.with_columns(
+    (pl.col("credit_utilization") + 0.15).clip(0, 1)
+)
+
+# The five inputs as decimal numbers, and the column to predict
+model_data = credit.select(pl.col(FEATURES).cast(pl.Float64), "default")
 
 print(f"=== Production Deployment Exercise ===")
 print(f"Reference data: {reference_data.shape}")
-print(f"Simulated production batch: {production_data.shape}")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -80,295 +114,241 @@ print(f"Simulated production batch: {production_data.shape}")
 
 
 async def setup_ml_stack():
-    """Register and warm a model, return InferenceServer."""
+    """Train and register the model, and return an InferenceServer that has loaded it."""
     conn = ConnectionManager("sqlite:///ascent05_nexus_demo.db")
     await conn.initialize()
 
     registry = ModelRegistry(conn)
 
-    # Model signature defines the contract for prediction requests
-    signature = ModelSignature(
-        input_schema=FeatureSchema(
-            name="credit_input",
-            features=[
-                FeatureField(name="annual_income", dtype="float64"),
-                FeatureField(name="total_debt", dtype="float64"),
-                FeatureField(name="credit_utilisation", dtype="float64"),
-                FeatureField(name="late_payments_12m", dtype="int64"),
-                FeatureField(name="account_age_months", dtype="int64"),
-            ],
-            entity_id_column="application_id",
-        ),
-        output_columns=["default_probability", "risk_tier"],
-        output_dtypes=["float64", "utf8"],
-        model_type="classifier",
+    pipeline = TrainingPipeline(feature_store=None, registry=registry)
+
+    # The schema says which inputs the model needs
+    schema = FeatureSchema(
+        name="credit_input",
+        features=[FeatureField(name=f, dtype="float64") for f in FEATURES],
+        entity_id_column="application_id",
     )
 
-    model_version = await registry.register_model(
-        name="credit_default_v2",
-        artifact=b"model_weights_placeholder",
-        metrics=[
-            MetricSpec(name="auc_pr", value=0.62),
-            MetricSpec(name="auc_roc", value=0.89),
-        ],
-        signature=signature,
+    # As in Module 4 Exercise 8: train, score on 20% test rows, and register
+    training = await pipeline.train(
+        data=model_data,
+        schema=schema,
+        model_spec=ModelSpec(
+            model_class="lightgbm.LGBMClassifier",
+            hyperparameters={"n_estimators": 100, "random_state": 42, "verbose": -1},
+            framework="lightgbm",
+        ),
+        eval_spec=EvalSpec(metrics=["auc"], split_strategy="holdout", test_size=0.2),
+        experiment_name=MODEL_NAME,
     )
+    model_version = training.model_version
 
     await registry.promote_model(
-        name="credit_default_v2",
+        name=MODEL_NAME,
         version=model_version.version,
         target_stage="production",
         reason="Exercise 8 deployment",
     )
 
-    # InferenceServer wraps the registry for low-latency serving
-    # cache_size caches up to N models in memory (ONNX / raw weights)
+    # cache_size is the number of models the server keeps in memory
     server = InferenceServer(registry, cache_size=5)
-    # Note: warm_cache requires real serialised model weights. For this
-    # exercise we skip warming since we used a placeholder artifact.
-    # In production: await server.warm_cache(["credit_default_v2"])
+    await server.warm_cache([MODEL_NAME])  # Load the model before the first request
 
-    print(f"=== ML Stack ===")
-    print(f"Model: credit_default_v2 v{model_version.version} (production)")
-    info = await server.get_model_info("credit_default_v2")
-    print(f"Model info: {info}")
+    print(f"\n=== ML Stack ===")
+    print(f"Model: {MODEL_NAME} v{model_version.version} (production)")
+    print(f"AUC-ROC on test data: {training.metrics['auc']:.3f}")
 
-    return conn, registry, server
+    return conn, server
 
 
-conn, registry, inference_server = asyncio.run(setup_ml_stack())
+conn, inference_server = asyncio.run(setup_ml_stack())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 2: Create Nexus app and register inference endpoints
+# TASK 2: Create Nexus app and register the prediction endpoint
 # ══════════════════════════════════════════════════════════════════════
 #
-# Nexus is a zero-config multi-channel deployment platform.
-# app.register() attaches a workflow or server to all channels.
-# Channels: REST API (FastAPI), CLI (Click), MCP (tool server).
+# @app.endpoint(path, methods=[...]) turns a function into a web address.
+# A parameter "payload: CreditApplication" receives the JSON that the caller sends,
+# already checked. payload.model_dump() turns it into a dictionary.
+#
+# dependencies=[Depends(require_permission_dep("predict:credit"))] checks the
+# caller before your function runs. The caller's role must hold the permission
+# predict:credit. Task 3 defines the roles. Without this line, every caller with
+# a valid token could use the endpoint, whatever their role.
 
 
-async def build_nexus_app(server: InferenceServer) -> Nexus:
+def build_nexus_app(server: InferenceServer) -> Nexus:
     app = Nexus()
 
-    # Register a prediction endpoint using Nexus's @endpoint decorator pattern.
-    # In production with kailash-nexus installed, InferenceServer.register_endpoints(app)
-    # would auto-generate endpoints from the ModelSignature. Here we register manually.
-    @app.endpoint("/models/credit_default_v2/predict", methods=["POST"])
-    async def predict_credit(request):
-        """Predict credit default using the registered model."""
-        return {"model": "credit_default_v2", "status": "registered"}
+    @app.endpoint(
+        "/credit/predict",
+        methods=["POST"],
+        dependencies=[Depends(require_permission_dep("predict:credit"))],
+    )
+    async def predict_credit(payload: CreditApplication) -> dict:
+        """Return the model's default probability for one application."""
+        result = await server.predict(
+            model_name=MODEL_NAME,
+            features=payload.model_dump(),
+        )
+        return {
+            "default_probability": float(result.probabilities[1]),
+            "model_version": result.model_version,
+        }
 
     print(f"\n=== Nexus App ===")
-    print(f"Prediction endpoint registered: POST /models/credit_default_v2/predict")
+    print(f"Prediction endpoint registered: POST /credit/predict")
 
     return app
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: JWT authentication + RBAC via NexusAuthPlugin
+# TASK 3: Tokens, roles, rate limit and audit log
 # ══════════════════════════════════════════════════════════════════════
 #
-# NexusAuthPlugin is the unified authentication solution for Nexus.
-# It combines JWT, RBAC, rate limiting, and audit logging into one plugin.
+# NexusAuthPlugin adds four checks to the web API:
+#   JWT        — a signed token says who the caller is and which role they have.
+#                A request without a valid token gets status 401.
+#   RBAC       — role-based access control: each role has a list of permissions.
+#                "predict:*" covers every permission that starts with "predict:".
+#                A request without the endpoint's permission gets status 403.
+#   Rate limit — a caller who sends too many requests in a minute gets status 429.
+#   Audit      — every request is written to the log.
 #
-# RBAC (Role-Based Access Control) defines what each role can do.
-# JWT tokens carry the user's role in the payload.
-#
-# Role hierarchy for this deployment:
-#   admin        -> full access (predict, monitor, manage models)
-#   analyst      -> predict + view metrics (read-only)
-#   external_api -> predict only (for third-party integrations)
+# Roles for this deployment:
+#   admin        -> everything
+#   analyst      -> predictions, and read the drift report
+#   external_api -> predictions only (for other companies' systems)
+
+jwt_config = JWTConfig(
+    secret=jwt_secret,  # At least 32 characters for HS256
+    algorithm="HS256",
+    exempt_paths=["/health", "/docs", "/openapi.json"],  # No token needed here
+)
 
 
 def configure_auth(app: Nexus) -> Nexus:
-    # Define RBAC roles with permission wildcards
     rbac_roles = {
-        "admin": ["*"],  # Full access
-        "analyst": ["read:*", "predict:*"],  # Read + predict
-        "external_api": ["predict:*"],  # Predict only
+        "admin": ["*"],
+        "analyst": ["read:*", "predict:*"],
+        "external_api": ["predict:*"],
     }
 
-    # NexusAuthPlugin combines JWT + RBAC + rate limiting + audit.
-    # Use basic_auth for JWT + audit. For full RBAC + rate limiting + tenants,
-    # use saas_app() or enterprise() (requires TenantConfig).
-    auth = NexusAuthPlugin.basic_auth(
-        jwt=JWTConfig(
-            secret=jwt_secret,  # Must be >= 32 chars for HS256
-            algorithm="HS256",
-            exempt_paths=["/health", "/docs", "/openapi.json"],
-        ),
+    auth = NexusAuthPlugin(
+        jwt=jwt_config,
+        rbac=rbac_roles,
+        rate_limit=RateLimitConfig(requests_per_minute=60, burst_size=10),
         audit=AuditConfig(
             backend="logging",
             log_level="INFO",
-            log_request_body=False,  # Do not log request bodies (PII risk)
+            log_request_body=False,  # Requests hold personal data, so do not log them
         ),
     )
-
-    # Install auth plugin — applies JWT, RBAC, rate limit, and audit middleware
     app.add_plugin(auth)
 
-    print(f"\n=== Auth + Middleware Stack ===")
-    print(f"JWT:          HS256, exempt: /health /docs")
-    print(f"RBAC:         3 roles, default deny (fail-closed)")
-    print(f"RateLimiter:  60 req/min per user, burst=10")
-    print(f"Audit:        logging backend, body logging disabled (PII)")
-    print(f"\nRoles:")
-    for role, perms in rbac_roles.items():
-        print(f"  {role}: {perms}")
+    print(f"\n=== Auth ===")
+    print(f"Active checks: {auth.enabled_components}")
+    for role, permissions in rbac_roles.items():
+        print(f"  {role}: {permissions}")
 
     return app
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Agent-wrapped endpoint for intelligent queries
+# TASK 4: An endpoint where an agent explains the score
 # ══════════════════════════════════════════════════════════════════════
 #
-# Beyond raw prediction, expose a natural-language endpoint backed by
-# a Delegate agent. Users send a question in plain English; the agent
-# calls the InferenceServer and returns an explanation.
+# The model gives the number. The agent only puts it into words: it must not
+# decide about the loan, because its text can be wrong. A person decides.
 
 
-class CreditAdvice(Signature):
-    """Agent-powered credit advice with model prediction."""
+def build_agent_endpoint(app: Nexus, server: InferenceServer) -> None:
+    """Register POST /credit/explain, which adds an agent's explanation."""
 
-    application_details: str = InputField(description="Credit application details")
-    risk_assessment: str = OutputField(description="Risk assessment")
-    model_prediction_summary: str = OutputField(description="Model prediction summary")
-    recommendation: str = OutputField(description="APPROVE / REVIEW / DENY")
-    explanation: str = OutputField(
-        description="Plain-language explanation for the applicant"
+    @app.endpoint(
+        "/credit/explain",
+        methods=["POST"],
+        dependencies=[Depends(require_permission_dep("predict:credit"))],
     )
+    async def explain_credit(payload: CreditApplication) -> dict:
+        """Return the default probability and an explanation in plain language."""
+        features = payload.model_dump()
+        result = await server.predict(model_name=MODEL_NAME, features=features)
+        probability = float(result.probabilities[1])
 
-
-async def build_agent_endpoint(app: Nexus, server: InferenceServer) -> None:
-    """Register a /predict/explain endpoint backed by an agent."""
-
-    agent = Delegate(model=model_name_llm, budget_usd=1.0)
-
-    async def handle_explain_request(payload: dict) -> dict:
-        """Agent-powered credit explanation endpoint."""
-        # Get raw ML prediction first
-        features = {
-            "annual_income": payload.get("annual_income", 0),
-            "total_debt": payload.get("total_debt", 0),
-            "credit_utilisation": payload.get("credit_utilisation", 0.0),
-            "late_payments_12m": payload.get("late_payments_12m", 0),
-            "account_age_months": payload.get("account_age_months", 0),
-            "application_id": payload.get("application_id", "unknown"),
-        }
-
-        prediction = await server.predict(
-            model_name="credit_default_v2",
-            features=features,
+        # A Delegate remembers its conversation, so each request gets a new one.
+        # Otherwise one applicant's data could appear in another's explanation.
+        agent = Delegate(model=model_name_llm, budget_usd=0.10)
+        prompt = (
+            f"A credit model gave this application a default probability of "
+            f"{probability:.1%}. The average is {credit['default'].mean():.1%}.\n"
+            f"Application: {features}\n\n"
+            f"Explain the score to a loan officer in at most four short sentences. "
+            f"Do not decide about the loan. Say what the officer should check."
         )
 
-        # Pass prediction context to agent for explanation
-        agent_prompt = (
-            f"You are a credit underwriting advisor. A model scored this application:\n"
-            f"Default probability: {prediction.prediction}\n"
-            f"Risk tier: {features}\n\n"
-            f"Provide: risk assessment, model prediction summary, recommendation "
-            f"(APPROVE/REVIEW/DENY), and a plain-language explanation."
-        )
-
-        response_text = ""
-        async for event in agent.run(agent_prompt):
-            if hasattr(event, "text"):
-                response_text += event.text
+        explanation = ""
+        async for event in agent.run(prompt):
+            # The caller should see an error, not an empty explanation
+            if isinstance(event, (ErrorEvent, BudgetExhausted)):
+                raise HTTPException(
+                    status_code=502, detail="The explanation is not available"
+                )
+            if isinstance(event, TextDelta):
+                explanation += event.text
 
         return {
-            "default_probability": prediction.prediction,
-            "inference_time_ms": prediction.inference_time_ms,
-            "model_version": prediction.model_version,
-            "agent_explanation": response_text,
+            "default_probability": probability,
+            "model_version": result.model_version,
+            "explanation": explanation,
         }
 
-    # Register the agent handler as a Nexus endpoint
-    @app.endpoint("/predict/explain", methods=["POST"])
-    async def predict_explain(request):
-        """Agent-powered credit decision with plain-language explanation."""
-        return await handle_explain_request(request)
-
     print(f"\n=== Agent Endpoint ===")
-    print(f"  POST /predict/explain — agent-powered explanation")
-    print(f"  -> raw prediction (InferenceServer) + agent reasoning (Delegate)")
+    print(f"  POST /credit/explain — model score + agent explanation")
 
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 5: DriftMonitor integration
 # ══════════════════════════════════════════════════════════════════════
 #
-# DriftMonitor watches for data distribution shifts between a reference
-# dataset (training distribution) and production batches.
-# PSI > 0.1 = moderate drift, > 0.2 = severe drift.
-#
-# Production pattern:
-#   - Run DriftMonitor on each batch of predictions
-#   - If drift detected: alert on-call, trigger retraining review
-#   - Expose drift metrics via Nexus /monitor/drift endpoint
+# DriftMonitor compares new data with the reference data, feature by feature.
+# PSI (Population Stability Index) measures how far a distribution has moved:
+# above 0.1 is moderate drift, and above 0.25 DriftMonitor calls it severe.
+# It also runs a KS test, which asks whether two samples could come from the
+# same distribution. A small p-value means probably not.
 
 
 async def setup_drift_monitoring(app: Nexus) -> DriftMonitor:
-    """Set up DriftMonitor and register a health endpoint."""
-
-    # Numeric feature columns to monitor
-    numeric_features = [
-        c
-        for c in reference_data.columns
-        if reference_data[c].dtype in (pl.Float64, pl.Float32, pl.Int64, pl.Int32)
-        and c != "default"
-    ][
-        :5
-    ]  # Monitor top 5 numeric features for this exercise
-
-    drift_spec = DriftSpec(
-        feature_columns=numeric_features,
-        psi_threshold=0.1,  # PSI > 0.1 triggers moderate drift alert
-        ks_threshold=0.05,  # KS p-value < 0.05 triggers alert
-        monitor_interval_hours=6,  # Check every 6 hours in production
-    )
-
+    """Check two batches for drift, and register GET /monitor/drift."""
     monitor = DriftMonitor(
-        reference_data=reference_data.select(numeric_features),
-        spec=drift_spec,
+        conn,
+        psi_threshold=0.1,  # PSI above 0.1 is reported as drift
+        ks_threshold=0.01,  # So is a KS p-value below 0.01
     )
+    await monitor.set_reference_data(MODEL_NAME, reference_data, FEATURES)
 
-    # Run drift check on simulated production batch
     print(f"\n=== DriftMonitor ===")
-    print(f"Reference: {reference_data.height:,} rows")
-    print(f"Production batch: {production_data.height:,} rows")
-    print(f"Monitoring features: {numeric_features}")
+    for label, batch in [("Normal", normal_batch), ("Shifted", shifted_batch)]:
+        report = await monitor.check_drift(MODEL_NAME, batch)
+        print(f"\n{label} batch: severity {report.overall_severity}")
+        for result in report.feature_results:
+            flag = " <- ALERT" if result.drift_detected else ""
+            print(f"  {result.feature_name}: PSI={result.psi:.4f}{flag}")
 
-    drift_report = await monitor.check(
-        production_data=production_data.select(numeric_features),
+    # In a real system the newest requests would be checked here
+    @app.endpoint(
+        "/monitor/drift",
+        methods=["GET"],
+        dependencies=[Depends(require_permission_dep("read:drift"))],
     )
-
-    print(f"\nDrift Report:")
-    print(f"  Overall severity: {drift_report.overall_severity}")
-    print(f"  Features drifted: {drift_report.features_drifted}")
-    for feature, result in drift_report.feature_results.items():
-        flag = " <- ALERT" if result.is_drifted else ""
-        print(f"  {feature}: PSI={result.psi:.4f}{flag}")
-
-    # Register a /monitor/drift endpoint so ops can poll health
-    async def drift_health_handler(payload: dict) -> dict:
-        report = await monitor.check(
-            production_data=production_data.select(numeric_features),
-        )
+    async def monitor_drift() -> dict:
+        """Compare the latest batch with the reference data."""
+        report = await monitor.check_drift(MODEL_NAME, shifted_batch)
         return {
             "overall_severity": report.overall_severity,
-            "features_drifted": report.features_drifted,
-            "alerts": [
-                {"feature": f, "psi": r.psi, "drifted": r.is_drifted}
-                for f, r in report.feature_results.items()
-            ],
+            "drifted_features": report.drifted_features,
         }
-
-    @app.endpoint("/monitor/drift", methods=["GET"])
-    async def monitor_drift(request):
-        """Real-time drift health check for the credit model."""
-        return await drift_health_handler({})
 
     print(f"\nDrift endpoint registered: GET /monitor/drift")
 
@@ -376,49 +356,104 @@ async def setup_drift_monitoring(app: Nexus) -> DriftMonitor:
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 6: Assemble and test all channels
+# TASK 6: One more channel, and a session
+# ══════════════════════════════════════════════════════════════════════
+#
+# @app.endpoint belongs to the web API only. @app.handler(name, description=...), which
+# you met in Exercise 8 of Module 4, also offers a function as an MCP tool, so that AI
+# agents can call it, and on the command line. The token checks of Task 3 protect only
+# the web API, so this handler returns facts about the model and no customer data.
+#
+# A session is a place for shared notes: one id that every channel can use. Nexus keeps
+# it in memory, so it is lost when the program stops. Nexus does not fill it by itself:
+# your code decides what goes in.
+
+
+def add_model_info(app: Nexus) -> None:
+    """Offer credit_model_info on every channel, and share a session between two of them."""
+
+    @app.handler("credit_model_info", description="Which credit model is in use")
+    async def credit_model_info() -> dict:
+        return {"model": MODEL_NAME, "inputs": FEATURES}
+
+    # The web API opens the session and leaves a note in it
+    session_id = app.create_session(channel="api")
+    app.sync_session(session_id, "api")["data"]["model"] = MODEL_NAME
+
+    # The MCP channel joins the same session and can read the note
+    session = app.sync_session(session_id, "mcp")
+
+    print(f"\n=== One More Channel ===")
+    print(f"  Web API:  POST /workflows/credit_model_info/execute")
+    print(f"  MCP tool: workflow_credit_model_info")
+    print(f"Session shared by {session['channels']}: {session['data']}")
+
+
+# ══════════════════════════════════════════════════════════════════════
+# TASK 7: Assemble the app and test it
 # ══════════════════════════════════════════════════════════════════════
 
 
-async def assemble_and_test():
-    """Wire all components together and run channel tests."""
-
-    # Build app with prediction endpoint
-    app = await build_nexus_app(inference_server)
-
-    # Add auth + middleware via NexusAuthPlugin
+async def assemble() -> Nexus:
+    """Put the pieces from Tasks 2 to 6 together."""
+    app = build_nexus_app(inference_server)
     app = configure_auth(app)
-
-    # Add agent endpoint (registers /predict/explain)
-    await build_agent_endpoint(app, inference_server)
-
-    # Add drift monitoring (registers /monitor/drift)
-    monitor = await setup_drift_monitoring(app)
-
-    # Create a session (unified state across channels)
-    session = app.create_session()
-
-    print(f"\n=== Full Nexus App Assembled ===")
-    print(f"Session: {session}")
-    print(f"Endpoints:")
-    print(f"  POST /models/credit_default_v2/predict  -- ML prediction")
-    print(f"  POST /predict/explain                   -- agent explanation")
-    print(f"  GET  /monitor/drift                     -- drift health")
-    print(f"Auth: NexusAuthPlugin (JWT + audit)")
-    print(f"Channels: API (FastAPI) + CLI (Click) + MCP (tool server)")
-
-    # In production, channels are tested via:
-    #   API:  httpx.AsyncClient against the FastAPI app
-    #   CLI:  app.cli.invoke(["predict", "--model", "credit_default_v2", ...])
-    #   MCP:  await mcp_client.call_tool("predict_credit_default_v2", {...})
-    #
-    # Each channel serves the same endpoints with the same auth middleware.
-    # This is the Nexus promise: deploy once, serve everywhere.
-
-    return app, monitor
+    build_agent_endpoint(app, inference_server)
+    await setup_drift_monitoring(app)
+    add_model_info(app)
+    return app
 
 
-app, monitor = asyncio.run(assemble_and_test())
+app = asyncio.run(assemble())
+
+# TestClient sends requests to the app inside this program, so no server has to run
+client = TestClient(app.fastapi_app)
+tokens = JWTValidator(jwt_config)
+application = model_data.select(FEATURES).row(0, named=True)
+incomplete = {name: value for name, value in application.items() if name != "age"}
+
+
+def headers_for(role: str) -> dict:
+    """Make a token for a test user with this role."""
+    token = tokens.create_access_token(user_id=f"test-{role}", roles=[role])
+    return {"Authorization": f"Bearer {token}"}
+
+
+print(f"\n=== API Test ===")
+print(f"Application: {application}")
+
+answer = client.post("/credit/predict", json=application)
+print(f"No token:                       {answer.status_code}")
+
+answer = client.post(
+    "/credit/predict", json=application, headers=headers_for("external_api")
+)
+print(f"external_api, /credit/predict:  {answer.status_code} {answer.json()}")
+
+answer = client.get("/monitor/drift", headers=headers_for("external_api"))
+print(f"external_api, /monitor/drift:   {answer.status_code}")
+
+answer = client.get("/monitor/drift", headers=headers_for("analyst"))
+print(f"analyst, /monitor/drift:        {answer.status_code} {answer.json()}")
+
+answer = client.post(
+    "/credit/explain", json=application, headers=headers_for("analyst")
+)
+print(f"analyst, /credit/explain:       {answer.status_code}")
+print(answer.json().get("explanation"))
+
+answer = client.post(
+    "/credit/predict", json=incomplete, headers=headers_for("analyst")
+)
+print(f"analyst, age is missing:        {answer.status_code}")
+
+# This address has no permission check of its own, so every valid token opens it
+answer = client.post(
+    "/workflows/credit_model_info/execute",
+    json={"inputs": {}},
+    headers=headers_for("analyst"),
+)
+print(f"analyst, credit_model_info:     {answer.status_code} {answer.json()['outputs']}")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -426,37 +461,29 @@ app, monitor = asyncio.run(assemble_and_test())
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n{'=' * 70}")
-print(f"   PRODUCTION DEPLOYMENT ARCHITECTURE")
+print(f"   DEPLOYMENT ARCHITECTURE")
 print(f"{'=' * 70}")
 print(
     """
-  REST API ------+
-  CLI      ------| Nexus --- NexusAuthPlugin (JWT + RBAC + Rate Limit + Audit)
-  MCP      ------+    |
-                      +-- POST /models/*/predict  --- InferenceServer
-                      +-- POST /predict/explain   --- InferenceServer + Delegate
-                      +-- GET  /monitor/drift     --- DriftMonitor
+  Request --> audit log --> rate limit --> token (JWT) --> role (RBAC)
+                                                              |
+              POST /credit/predict  --- InferenceServer <-----+
+              POST /credit/explain  --- InferenceServer + Delegate
+              GET  /monitor/drift   --- DriftMonitor
 
-  NexusAuthPlugin stack (applied as single plugin):
-    1. AuditConfig    -- structured JSON logs, no PII
-    2. JWTConfig      -- validates Bearer token (HS256, >= 32-char secret)
-    3. RBAC           -- role-based permissions, fail-closed
-    4. RateLimitConfig -- 60 req/min per user, burst=10
-
-  Channel parity: same model, same auth, same middleware, three channels.
-  This is the Nexus promise: deploy once, serve everywhere.
-
-  Governance (Module 6 preview):
-    -> PACT GovernanceEngine wraps the agent at /predict/explain
-    -> Each credit decision is recorded in an AuditChain
-    -> DriftMonitor alerts feed into the PACT policy engine
-    -> Regulated industries: every prediction is auditable
+  - To serve these endpoints to others, you would call app.start(). We do not do
+    that here, because it keeps running until you stop it.
+  - app.start() listens on every network interface of your computer, so other
+    computers on the same network can reach it, not only your own. Use a firewall,
+    or start it only on a network you trust.
+  - The token checks protect the web API, not the MCP tool. Plan who may reach the
+    MCP tool before you offer more than general facts there.
+  - A model for real credit decisions also needs a person who decides, a way for
+    customers to object, and a record of every decision. Module 6 covers this.
 """
 )
 
 # Clean up
 asyncio.run(conn.close())
 
-print(
-    "✓ Exercise 8 complete — production Nexus deployment with auth + drift monitoring"
-)
+print("✓ Exercise 8 complete — protected credit API with an agent and drift checks")

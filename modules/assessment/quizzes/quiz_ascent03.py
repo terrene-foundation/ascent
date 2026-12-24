@@ -179,7 +179,7 @@ QUIZ = {
                 "workflow = WorkflowBuilder('credit_scoring_pipeline')\n"
                 "workflow.add_node('DataPreprocessNode', 'preprocess', {...})\n"
                 "workflow.add_node('ModelTrainNode', 'train', {...})\n"
-                "workflow.add_connection('preprocess', 'train', 'output', 'input')\n"
+                "workflow.add_connection('preprocess', 'result', 'train', 'data')\n"
                 "\n"
                 "runtime = LocalRuntime()\n"
                 "results, run_id = runtime.execute(workflow)  # Bug here"
@@ -187,7 +187,7 @@ QUIZ = {
             "options": [
                 "A) runtime.execute() receives the WorkflowBuilder object directly — it must be called with workflow.build() to compile the graph first: runtime.execute(workflow.build())",
                 "B) WorkflowBuilder should be imported from kailash.workflow",
-                "C) add_connection() argument order is wrong; it should be ('train', 'preprocess', ...)",
+                "C) add_connection() argument order is wrong; it should start with the 'train' node",
                 "D) LocalRuntime should be AsyncLocalRuntime for ML workflows",
             ],
             "answer": "A",
@@ -729,7 +729,7 @@ QUIZ = {
             "question": (
                 "Exercise 5 connects two WorkflowBuilder nodes with add_connection(). "
                 "A student adds a third node (evaluate) but does not connect it to the train node. "
-                "WorkflowBuilder.build() completes without error but the evaluate node never runs. "
+                "WorkflowBuilder.build() completes without error, but the evaluate node never receives the model's result. "
                 "What does this tell you about WorkflowBuilder's validation, "
                 "and how would you detect the disconnected node before running?"
             ),
@@ -737,18 +737,18 @@ QUIZ = {
                 "A) WorkflowBuilder raises an error for any disconnected node; this cannot happen",
                 "B) add_connection() must be called twice — once for each direction of data flow",
                 "C) Disconnected nodes always produce an error at runtime, not at build() time",
-                "D) WorkflowBuilder validates the graph structure but may not flag nodes with no incoming connections if they are valid starting nodes. The evaluate node silently becomes an independent root node. Detect it by calling workflow.validate() before build() or by inspecting workflow.graph.nodes to confirm every non-root node has at least one incoming connection",
+                "D) WorkflowBuilder validates the graph structure but may not flag nodes with no incoming connections if they are valid starting nodes. The evaluate node silently becomes an independent root node. Detect it by looking through workflow.connections before build(): every node except the first should appear there as a to_node",
             ],
             "answer": "D",
             "explanation": (
                 "WorkflowBuilder.build() validates that connections are type-compatible and "
                 "that the graph has no cycles. However, isolated nodes (no incoming connections) "
                 "are valid as root nodes — WorkflowBuilder assumes they are intentional starting points. "
-                "An evaluate node with no dependency on the train node will execute with empty input. "
-                "Best practice: after wiring all connections, call workflow.validate() which has "
-                "richer semantic checks, or inspect the graph to ensure dependency chains are complete."
+                "An evaluate node with no connection from the train node still runs, but without the train node's result. "
+                "Best practice: after wiring all connections, print workflow.connections and check that "
+                "each step is linked to the one before it."
             ),
-            "learning_outcome": "Understand WorkflowBuilder.build() validation limits and use validate() for semantic checks",
+            "learning_outcome": "Understand what WorkflowBuilder.build() does not check, and check the connections yourself",
         },
         {
             "id": "3.2.3",

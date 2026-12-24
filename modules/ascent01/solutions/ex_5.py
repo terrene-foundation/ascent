@@ -178,12 +178,12 @@ print(
 # For large datasets, lazy evaluation is significantly faster because
 # Polars avoids materialising intermediate results.
 
-# Find towns with consistently high YoY growth over the last 3 years
+# Find towns with consistently high YoY growth since January 2021
 # Using lazy evaluation for the multi-step aggregation pipeline
 
 recent_yoy = (
     monthly_prices.lazy()
-    # Filter to last 3 years of data — lazy: no data moves yet
+    # Keep sales from January 2021 onwards — lazy: no data moves yet
     .filter(pl.col("transaction_date") >= pl.date(2021, 1, 1))
     # Drop rows where YoY is null (first 12 months per town)
     .drop_nulls("yoy_price_change_pct")

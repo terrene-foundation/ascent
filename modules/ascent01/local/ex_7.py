@@ -20,7 +20,7 @@
 #   - Mixed granularity: monthly CPI, quarterly employment, daily FX
 #   - Missing quarters in employment data after forward-fill
 #   - Currency conversion inconsistencies in FX rates
-#   - Outlier periods (COVID shock, Global Financial Crisis)
+#   - Outlier period (COVID shock, 2020)
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -84,11 +84,31 @@ print(fx_rates.head(5))
 # Forward-filling is the standard approach for quarterly economic data:
 # the Q1 figure applies to Jan, Feb, and Mar; Q2 to Apr, May, Jun, etc.
 
-# Parse all date columns to proper date types
-# TODO: Parse the cpi "date" column with format "%Y-%m-%d"
-cpi = cpi.with_columns(pl.col("date").str.to_date(____))
-employment = employment.with_columns(pl.col("date").str.to_date("%Y-%m-%d"))
-fx_rates = fx_rates.with_columns(pl.col("date").str.to_date("%Y-%m-%d"))
+# Dates often arrive as text, so practise on a small example first. A format code tells
+# polars how to read the text: %d is the day, %m the month and %Y the four-digit year.
+text_dates = pl.DataFrame({"date": ["31/01/2010", "30/04/2010"]})
+# TODO: Write the format of these dates: day, month and year with a slash in between
+text_dates = text_dates.with_columns(pl.col("date").str.to_date(____))
+print("\n=== Text Turned into Dates ===")
+print(text_dates)
+
+# Parse date columns to proper date types (if not already parsed by the loader).
+# The loader usually recognises dates by itself, and parsing a column that is
+# already a date raises an error, so we check the type first.
+
+
+def _ensure_date_col(df: pl.DataFrame, col: str = "date") -> pl.DataFrame:
+    """Cast a column to Date if it isn't already."""
+    if df[col].dtype == pl.Utf8:
+        return df.with_columns(pl.col(col).str.to_date("%Y-%m-%d"))
+    if df[col].dtype == pl.Datetime:
+        return df.with_columns(pl.col(col).cast(pl.Date))
+    return df  # already Date
+
+
+cpi = _ensure_date_col(cpi)
+employment = _ensure_date_col(employment)
+fx_rates = _ensure_date_col(fx_rates)
 
 # Truncate all dates to the first of the month for joining
 # TODO: Use "1mo" as the truncation interval to round down to month start
@@ -221,7 +241,7 @@ def _interpret_alert(alert_type: str, column: str, value) -> str:
         ),
         "high_skewness": (
             f"Column '{column}' skewness={value:.2f}. "
-            "Crisis-period outliers (GFC 2008, COVID 2020) cause this. "
+            "Crisis-period outliers (such as COVID in 2020) can cause this. "
             "Consider: log-transform, winsorise at 99th percentile, or model separately."
         ),
         "high_zeros": (

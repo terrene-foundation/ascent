@@ -91,6 +91,10 @@ did_data = hdb.filter(
     ____,  # Hint: (pl.col("resale_price") / pl.col("floor_area_sqm")).alias("price_per_sqm")
 )
 
+# Some sales have no floor area recorded, so their price per sqm is missing.
+# One missing value would turn the whole regression into "nan", so drop those rows.
+did_data = did_data.drop_nulls("price_per_sqm")
+
 # TODO: Create the DiD interaction term: treated * post
 did_data = did_data.with_columns(
     ____  # Hint: (pl.col("treated") * pl.col("post")).alias("did_interaction")
@@ -130,23 +134,19 @@ for group in [0, 1]:
     if len(prices) > 1:
         # TODO: Compute percentage growth from first to last price
         growth = ____  # Hint: (prices[-1] - prices[0]) / prices[0] * 100
-        monthly_growth = growth / len(prices)
+        monthly_growth = growth / (len(prices) - 1)  # 12 months have 11 steps between them
         group_name = "Treatment" if group == 1 else "Control"
         print(
             f"\n{group_name} pre-trend: {growth:.1f}% total, {monthly_growth:.2f}%/month"
         )
 
-# Formal test: interaction of group x time should be non-significant pre-treatment
-pre_months = pre_treatment.with_columns(
-    pl.col("transaction_date").dt.month().alias("month_num")
-)
-
-# Simple linear trend comparison
+# A simple check: fit a straight line to each group before the event and
+# compare the two slopes
 from numpy.polynomial import polynomial as P
 
 for group, name in [(0, "Control"), (1, "Treatment")]:
     group_monthly = (
-        pre_months.filter(pl.col("treated") == group)
+        pre_treatment.filter(pl.col("treated") == group)
         .group_by("transaction_date")
         .agg(pl.col("price_per_sqm").median())
         .sort("transaction_date")
@@ -264,6 +264,7 @@ placebo_data = (
         .alias("post"),
         (pl.col("resale_price") / pl.col("floor_area_sqm")).alias("price_per_sqm"),
     )
+    .drop_nulls("price_per_sqm")
     .with_columns((pl.col("treated") * pl.col("post")).alias("did_interaction"))
 )
 
@@ -302,11 +303,14 @@ else:
 # Estimate treatment effect for each month relative to the event.
 # This shows both pre-trends (should be flat) and post-treatment dynamics.
 
-# Create relative month variable
+# Months since the event. Sales are dated the 1st of the month, so October 2022
+# is the first month after 30 September 2022: call it month 0.
 did_data_event = did_data.with_columns(
-    ((pl.col("transaction_date") - event_date).dt.total_days() / 30)
-    .cast(pl.Int32)
-    .alias("rel_month")
+    (
+        (pl.col("transaction_date").dt.year() - 2022) * 12
+        + pl.col("transaction_date").dt.month().cast(pl.Int32)
+        - 10
+    ).alias("rel_month")
 )
 
 # Estimate treatment effect for each relative month
@@ -353,26 +357,29 @@ async def log_did_analysis():
     # TODO: Create and initialize a ConnectionManager for the shared SQLite DB
     conn = ____  # Hint: ConnectionManager("sqlite:///ascent02_experiments.db")
     await conn.initialize()
-    # TODO: Create and initialize an ExperimentTracker
+    # TODO: Create an ExperimentTracker that uses this connection
     tracker = ____  # Hint: ExperimentTracker(conn)
-    await tracker.initialize()
 
-    # TODO: Create an experiment for this causal inference study
-    exp_id = await tracker.create_experiment(
-        name=____,  # Hint: "ascent02_causal_inference"
-        description="Causal inference on Singapore housing cooling measures",
-        tags=["ascent02", "causal", "did"],
-    )
-
-    # TODO: Open a tracker run and log both params and metrics
-    async with tracker.run(exp_id, run_name="did_cooling_measure_absd_2022") as run:
-        # TODO: Log the method parameters
+    # tracker.run() creates the experiment if it does not exist yet
+    # TODO: Name the experiment
+    async with tracker.run(
+        ____,  # Hint: "ascent02_causal_inference"
+        run_name="did_cooling_measure_absd_2022",
+    ) as run:
         await run.log_params(
-            ____  # Hint: dict with keys "method", "event_date", "treatment_towns", "control_towns", "window_months"
+            {
+                "method": "Difference-in-Differences",
+                "event_date": "2022-09-30",
+                "treatment_towns": ",".join(treatment_towns),
+                "control_towns": ",".join(control_towns),
+                "window_months": "12",
+            }
         )
-        # TODO: Log the DiD results as metrics
+        # TODO: Log these results: did_coef, did_se, did_p, p_placebo.
+        # Use the names "did_estimate", "did_se", "did_p_value", "placebo_p_value"
+        # and turn each number into a plain float with float(...)
         await run.log_metrics(
-            ____  # Hint: dict with keys "did_estimate", "did_se", "did_p_value", "placebo_p_value", "n_treatment", "n_control"
+            ____  # Hint: {"did_estimate": float(did_coef), "did_se": float(did_se), "did_p_value": float(did_p), "placebo_p_value": float(p_placebo)}
         )
         await run.set_tag("method", "did")
     print(f"\nLogged DiD run")

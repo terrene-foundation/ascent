@@ -56,7 +56,7 @@ Foundation Certificate (M1-M6) reduces hand-holding progressively. Advanced Cert
 | ASCENT01 | Foundations — Statistics, Probability & Data | kailash-ml: DataExplorer, PreprocessingPipeline, ModelVisualizer                                                  |
 | ASCENT02 | Feature Engineering & Experiment Design      | kailash-ml: FeatureEngineer, FeatureStore, ExperimentTracker, ModelVisualizer                                     |
 | ASCENT03 | Supervised ML — Theory to Production         | Core SDK WorkflowBuilder, DataFlow, kailash-ml: TrainingPipeline, HyperparameterSearch, ModelRegistry             |
-| ASCENT04 | Unsupervised ML, Anomaly Detection & NLP     | kailash-ml: AutoMLEngine, EnsembleEngine, DriftMonitor, InferenceServer; Nexus                                    |
+| ASCENT04 | Unsupervised ML, Anomaly Detection & NLP     | kailash-ml: ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer; Nexus                                    |
 | ASCENT05 | LLMs, AI Agents & RAG Systems                | Kaizen: Delegate, BaseAgent, Signature; kailash-ml agents; MCP                                                    |
 | ASCENT06 | Alignment, Governance, RL & Production       | Align: AlignmentPipeline, AdapterRegistry; kailash-ml: RLTrainer; PACT; Nexus                                     |
 | ASCENT07 | Deep Learning                                | kailash-ml: OnnxBridge, InferenceServer, TrainingPipeline, ModelVisualizer, ModelRegistry                         |

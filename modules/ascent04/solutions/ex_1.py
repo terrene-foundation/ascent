@@ -5,24 +5,23 @@
 # ASCENT04 — Exercise 1: Clustering
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Compare K-means, spectral clustering, HDBSCAN, and GMM on
-#   e-commerce customer data. Use AutoMLEngine for automated comparison.
+#   e-commerce customer data. Use ClusteringEngine to choose K automatically.
 #
 # TASKS:
 #   1. Load and prepare e-commerce customer features
 #   2. Run K-means, spectral, HDBSCAN, GMM clustering
 #   3. Evaluate with silhouette, Calinski-Harabasz, Davies-Bouldin
-#   4. Use AutoMLEngine with agent=True double opt-in
+#   4. Use ClusteringEngine to try several values of K in one call
 #   5. Analyse cluster profiles
 #   6. Visualise with ModelVisualizer
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
-import asyncio
-
 import numpy as np
 import polars as pl
-from sklearn.cluster import KMeans, SpectralClustering
+# Reason for using sklearn directly: ClusteringEngine in kailash-ml has no HDBSCAN.
+from sklearn.cluster import HDBSCAN, KMeans, SpectralClustering
 from sklearn.mixture import GaussianMixture
 from sklearn.metrics import (
     silhouette_score,
@@ -31,15 +30,10 @@ from sklearn.metrics import (
 )
 from sklearn.preprocessing import StandardScaler
 
-from kailash_ml import PreprocessingPipeline, ModelVisualizer, DataExplorer
+from kailash_ml import ClusteringEngine, ModelVisualizer
 from kailash_ml.interop import to_sklearn_input
 
 from shared import ASCENTDataLoader
-
-try:
-    import hdbscan
-except ImportError:
-    hdbscan = None
 
 
 # ── Data Loading ──────────────────────────────────────────────────────
@@ -104,16 +98,12 @@ spectral_labels = spectral.fit_predict(
     X_scaled[:10_000]
 )  # Spectral is O(n³), sample for speed
 
-# HDBSCAN
-if hdbscan is not None:
-    hdb = hdbscan.HDBSCAN(min_cluster_size=50, min_samples=10)
-    hdbscan_labels = hdb.fit_predict(X_scaled)
-    n_hdbscan_clusters = len(set(hdbscan_labels)) - (1 if -1 in hdbscan_labels else 0)
-    noise_pct = (hdbscan_labels == -1).mean()
-    print(f"\nHDBSCAN: {n_hdbscan_clusters} clusters, {noise_pct:.1%} noise")
-else:
-    hdbscan_labels = km_labels  # Fallback
-    print("\nHDBSCAN not installed, using K-means labels as fallback")
+# HDBSCAN — finds dense groups by itself, and labels everything else noise (-1)
+hdb = HDBSCAN(min_cluster_size=50, min_samples=10)
+hdbscan_labels = hdb.fit_predict(X_scaled[:10_000])  # same 10K rows, for speed
+n_hdbscan_clusters = len(set(hdbscan_labels)) - (1 if -1 in hdbscan_labels else 0)
+noise_pct = (hdbscan_labels == -1).mean()
+print(f"\nHDBSCAN: {n_hdbscan_clusters} clusters, {noise_pct:.1%} noise")
 
 # Gaussian Mixture Model
 gmm = GaussianMixture(n_components=best_k, random_state=42, covariance_type="full")
@@ -140,6 +130,7 @@ for name, labels in all_labels.items():
     # Filter noise points for HDBSCAN
     valid = labels != -1
     if valid.sum() < 2 or len(set(labels[valid])) < 2:
+        print(f"{name}: found fewer than 2 clusters, so it cannot be scored")
         continue
 
     data = X_scaled[: len(labels)]
@@ -158,6 +149,7 @@ for name, labels in all_labels.items():
     }
 
 print(f"\n=== Clustering Comparison ===")
+print("(Spectral and HDBSCAN use the first 10,000 rows, and HDBSCAN is scored without noise)")
 print(f"{'Method':<12} {'K':>4} {'Silhouette':>12} {'CH':>12} {'DB':>8}")
 print("─" * 52)
 for name, r in results.items():
@@ -168,42 +160,27 @@ for name, r in results.items():
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: AutoMLEngine comparison (agent=True double opt-in)
+# TASK 4: ClusteringEngine — try several values of K in one call
 # ══════════════════════════════════════════════════════════════════════
+# In Task 1 you wrote a loop to compare values of K. ClusteringEngine from
+# kailash-ml does the same work in one call and returns every result.
+# (kailash-ml also has AutoMLEngine, but that one is for classification and
+# regression, where there is a right answer to predict. Clustering has none.)
 
-# AutoMLEngine can automate the comparison above
-# The agent=True flag enables LLM-guided algorithm selection
-# max_llm_cost_usd caps the LLM usage — governance in action
+cluster_df = pl.DataFrame(X_scaled[:10_000], schema=feature_cols, orient="row")
 
-from kailash_ml.engines.automl_engine import AutoMLEngine, AutoMLConfig
+clustering = ClusteringEngine()
+sweep = clustering.sweep_k(
+    cluster_df,
+    k_range=range(2, 7),
+    algorithm="kmeans",
+    criterion="silhouette",
+)
 
-
-async def automl_comparison():
-    """Use AutoMLEngine for automated clustering comparison."""
-
-    config = AutoMLConfig(
-        task_type="clustering",
-        metric_to_optimize="silhouette",
-        direction="maximize",
-        search_strategy="random",
-        search_n_trials=20,
-        # Agent guardrails — double opt-in pattern
-        agent=False,  # Set True + install kailash-ml[agents] to enable
-        max_llm_cost_usd=1.0,  # Hard budget cap
-    )
-
-    print(f"\n=== AutoMLEngine Config ===")
-    print(f"Task: {config.task_type}")
-    print(f"Metric: {config.metric_to_optimize}")
-    print(f"Agent enabled: {config.agent}")
-    print(f"LLM cost budget: ${config.max_llm_cost_usd}")
-    print("\nNote: agent=True requires BOTH the flag AND kailash-ml[agents] installed.")
-    print("This is the 'double opt-in' pattern — governance by design.")
-
-    return config
-
-
-config = asyncio.run(automl_comparison())
+print(f"\n=== ClusteringEngine: K-means for K = 2 to 6 (10,000 rows) ===")
+for r in sweep.results:
+    print(f"  K={r.n_clusters}: silhouette={r.silhouette_score:.4f}")
+print(f"Best K by {sweep.criterion}: {sweep.optimal_k}")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -250,11 +227,12 @@ fig.update_layout(title="Clustering Method Comparison")
 fig.write_html("ex1_clustering_comparison.html")
 print("\nSaved: ex1_clustering_comparison.html")
 
-# Elbow curve
+# Silhouette score for each K
 elbow_data = {"Silhouette": sil_scores}
 fig_elbow = viz.training_history(elbow_data, x_label="K")
+fig_elbow.update_traces(x=list(range(2, 11)))  # the real K values
 fig_elbow.update_layout(title="K-means: Silhouette Score vs K")
 fig_elbow.write_html("ex1_elbow.html")
 print("Saved: ex1_elbow.html")
 
-print("\n✓ Exercise 1 complete — clustering comparison with AutoMLEngine")
+print("\n✓ Exercise 1 complete — clustering comparison with ClusteringEngine")

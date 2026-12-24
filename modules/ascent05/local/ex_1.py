@@ -4,16 +4,16 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT05 — Exercise 1: LLM Fundamentals and Kaizen
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Use Delegate for autonomous data analysis Q&A and build a
-#   SimpleQAAgent with custom Signature for structured answers. Set
-#   budget_usd from Exercise 1 — mandatory for all M5 exercises.
+# OBJECTIVE: Ask questions about a dataset in two ways: with a Delegate, which
+#   answers in free text under a cost budget, and with agents whose answers
+#   follow a Signature, which lists the fields the answer must have.
 #
 # TASKS:
-#   1. Set up Delegate with cost budget governance
-#   2. Run Delegate on data analysis questions
-#   3. Build SimpleQAAgent with custom Signature (InputField/OutputField)
-#   4. Compare Delegate vs SimpleQAAgent outputs
-#   5. Track LLM costs and demonstrate budget enforcement
+#   1. Ask three questions, each with its own Delegate and cost budget
+#   2. Write two custom Signatures (InputField/OutputField)
+#   3. Run SimpleQAAgent, then BaseAgent with each of your Signatures
+#   4. Compare free-text answers with structured answers
+#   5. Read the tokens and the rough cost of each question
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -21,12 +21,18 @@ from __future__ import annotations
 import asyncio
 import os
 
-import polars as pl
 from dotenv import load_dotenv
 
-from kaizen_agents import Delegate
 from kaizen import Signature, InputField, OutputField
+from kaizen.core.base_agent import BaseAgent, BaseAgentConfig
+from kaizen_agents import Delegate
 from kaizen_agents.agents.specialized.simple_qa import SimpleQAAgent
+from kaizen_agents.delegate import (
+    BudgetExhausted,
+    ErrorEvent,
+    TextDelta,
+    TurnComplete,
+)
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -66,12 +72,21 @@ async def delegate_analysis():
     """Use Delegate for autonomous data analysis Q&A."""
 
     # TODO: Implement delegate_analysis():
-    #   1. Create Delegate(model=model, budget_usd=2.0) — budget is MANDATORY for all M5 exercises
-    #   2. Define a list of 3 questions about customer segments, churn metrics, and recommendation features
-    #   3. For each question: build prompt = f"{data_summary}\n\nQuestion: {question}"
-    #      Stream delegate.run(prompt) — async for event: accumulate event.text
-    #   4. Print Q{i+1} and first 300 chars of answer; append {question, answer} to results
-    #   5. Return (delegate, results)
+    #   1. Define a list of 3 questions about customer segments, churn metrics, and recommendation features
+    #   2. For each question, create a new Delegate(model=model, budget_usd=2.0). One Delegate
+    #      for all three would remember the earlier questions and count their tokens again.
+    #      Set a budget for every Delegate in this module.
+    #   3. Build prompt = f"{data_summary}\n\nQuestion: {question}"
+    #   4. Stream delegate.run(prompt) with async for, and check each event's type:
+    #      - ErrorEvent or BudgetExhausted: raise RuntimeError with the event in the message.
+    #        A Delegate does not raise by itself: without this check a failure looks like
+    #        an empty answer.
+    #      - TextDelta: add event.text to the answer
+    #      - TurnComplete: this last event repeats the whole answer, so do not add it again.
+    #        Keep event.usage, a dictionary with "prompt_tokens" and "completion_tokens".
+    #   5. Print Q{i+1} and first 300 chars of answer; append a dictionary with question, answer,
+    #      usage and cost (delegate.consumed_usd) to results
+    #   6. Return results
     ____
     ____
     ____
@@ -86,7 +101,7 @@ async def delegate_analysis():
     ____
 
 
-delegate, delegate_results = asyncio.run(delegate_analysis())
+delegate_results = asyncio.run(delegate_analysis())
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -121,20 +136,53 @@ ____
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: SimpleQAAgent with custom Signature
+# TASK 3: Agents with a Signature
 # ══════════════════════════════════════════════════════════════════════
 
 
+# These agents read their fields from JSON, so tell the model to answer in JSON.
+# Without this setting, this version of Kaizen offers the model extra tools, and
+# the model may call a tool instead of answering.
+JSON_ANSWER = {"type": "json_object"}
+
+
+def check(result: dict) -> dict:
+    """Stop when an agent failed: it returns its error in the result and does not raise it."""
+    if "error" in result:
+        raise RuntimeError(f"The agent failed: {result['error']}")
+    return result
+
+
 def structured_analysis():
-    """Use SimpleQAAgent for structured output."""
+    """Run one agent with a built-in Signature and two with your own."""
 
     # TODO: Implement structured_analysis():
-    #   1. Create SimpleQAAgent(model=model); call .run(question="What customer segments should
-    #      we target for a premium loyalty programme?", context=data_summary) → segment_result
-    #   2. Print each key: value[:200] from segment_result
-    #   3. Create a second SimpleQAAgent(model=model); call .run(question about top churn risk
-    #      factors and which metrics to track, context=data_summary) → churn_result
-    #   4. Print each key: value[:200] from churn_result; return (segment_result, churn_result)
+    #   1. SimpleQAAgent has its own fixed Signature: question and context in; answer,
+    #      confidence and reasoning out. Create
+    #      SimpleQAAgent(model=model, provider_config=JSON_ANSWER) and call
+    #      .run(question="What customer segments should we target for a premium loyalty
+    #      programme?", context=data_summary). Put check(...) around the call → qa_result
+    #   2. To get YOUR fields, give a BaseAgent your Signature. Create
+    #      BaseAgent(config=BaseAgentConfig(llm_provider="openai", model=model,
+    #      response_format=JSON_ANSWER), signature=CustomerSegmentAnalysis()) and call
+    #      .run(data_context=data_summary, question=<the same question>), again inside
+    #      check(...) → segment_result
+    #   3. Create a second BaseAgent in the same way with ChurnPrediction() and call
+    #      .run(data_context=data_summary) inside check(...) → churn_result
+    #   4. Each result is a dictionary. Print every key with str(value)[:200] for all three.
+    #   5. Return (qa_result, segment_result, churn_result)
+    ____
+    ____
+    ____
+    ____
+    ____
+    ____
+    ____
+    ____
+    ____
+    ____
+    ____
+    ____
     ____
     ____
     ____
@@ -147,20 +195,23 @@ def structured_analysis():
     ____
 
 
-segment_result, churn_result = structured_analysis()
+qa_result, segment_result, churn_result = structured_analysis()
 
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 4: Compare outputs
 # ══════════════════════════════════════════════════════════════════════
 
-print(f"\n=== Delegate vs SimpleQAAgent ===")
-print(f"Delegate: free-form text, flexible, unpredictable structure")
-print(f"SimpleQA: typed Signature, structured output, guaranteed fields")
+print(f"\n=== Free Text vs Signature ===")
+print(f"Delegate: free text. Flexible, but code cannot rely on its structure")
+print(f"Signature agents: a dictionary. The Signature asks the model for named fields")
+print(f"  Fields asked for:   {sorted(CustomerSegmentAnalysis().output_fields)}")
+print(f"  Fields received:    {sorted(segment_result)}")
+print(f"  When a field is missing, the agent returns an error, and check() stops the program.")
+print(f"  Nothing checks the types: confidence could be text, so check it before you use it.")
 print(f"\nWhen to use each:")
 print(f"  Delegate: exploratory analysis, open-ended questions")
-print(f"  SimpleQA: production pipelines requiring structured data")
-print(f"  → Signature = contract. Like ModelSignature for models, but for agents.")
+print(f"  Signature agents: programs that need the answer in named fields")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -168,13 +219,24 @@ print(f"  → Signature = contract. Like ModelSignature for models, but for agen
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n=== LLM Cost Governance ===")
-print(f"budget_usd is MANDATORY for all M5 exercises.")
-print(f"CO methodology: human-on-the-loop, not in-the-loop.")
-print(f"The budget cap ensures agents cannot run away with API costs.")
+for i, result in enumerate(delegate_results):
+    usage = result["usage"]
+    print(
+        f"Q{i+1}: {usage['prompt_tokens']:,} tokens in, "
+        f"{usage['completion_tokens']:,} tokens out, about ${result['cost']:.4f}"
+    )
+print(f"Total: about ${sum(r['cost'] for r in delegate_results):.4f}")
+print(f"The token counts are what the provider reported. The dollars are a rough estimate:")
+print(f"the Delegate guesses a price from the first letters of the model name, so a small")
+print(f"model may be counted at the price of a large one. For the real cost, multiply the")
+print(f"tokens by the prices of {model} on your provider's website.")
+print(f"\nA Delegate adds the cost after each run() and refuses the next run once its budget is")
+print(f"used up. It cannot stop one long run halfway, so also limit max_turns when it has tools.")
+print(f"SimpleQAAgent and BaseAgent do not take budget_usd, so nothing caps them here.")
 print(f"\nIn production:")
 print(f"  1. Set budget_usd per agent based on expected task complexity")
 print(f"  2. Monitor actual spend vs budget")
 print(f"  3. Alert if spend approaches limit")
 print(f"  4. Module 6: PACT GovernanceEngine formalises cost envelopes")
 
-print("\n✓ Exercise 1 complete — Delegate + SimpleQAAgent with cost governance")
+print("\n✓ Exercise 1 complete — Delegate with a budget, and agents with a Signature")
