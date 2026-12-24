@@ -60,6 +60,9 @@
     .arch-block.encoder { border-color: var(--ascent-primary); background: #F0FDFA; }
     .arch-block.decoder { border-color: var(--ascent-advanced); background: #FAF5FF; }
     .arch-block.attention { border-color: var(--ascent-alert); background: #FFFBEB; }
+    /* Slides with many formulas or blocks: less empty space around them */
+    .reveal .tight .katex-display { margin: 0.2em 0; }
+    .reveal .tight .arch-arrow { font-size: 0.9em; line-height: 1.1; margin: 0; }
     .arch-arrow {
       text-align: center;
       font-size: 1.2em;
@@ -173,10 +176,6 @@
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     SLIDES 2-3 — RECAP / BRIDGE FROM M7
-     ══════════════════════════════════════════════════════════ -->
 <section>
   <h2>Recap: Where We Are</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
@@ -222,27 +221,45 @@
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <div class="columns">
     <div class="col">
-      <h3>First Half</h3>
-      <ul>
-        <li>A. Text Preprocessing</li>
-        <li>B. BoW &amp; TF-IDF</li>
-        <li>C. Word Embeddings</li>
-        <li>D. Recurrent Neural Networks</li>
+      <h3>8.1 Text Preprocessing</h3>
+      <ul style="font-size:0.85em;">
+        <li>Tokens, BPE, stemming, n-grams</li>
+      </ul>
+      <h3>8.2 BoW &amp; TF-IDF</h3>
+      <ul style="font-size:0.85em;">
+        <li>Counting words, BM25, document search</li>
+      </ul>
+      <h3>8.3 Word Embeddings</h3>
+      <ul style="font-size:0.85em;">
+        <li>Word2Vec, GloVe, similarity, analogies</li>
+      </ul>
+      <h3>8.4 Sequence Models</h3>
+      <ul style="font-size:0.85em;">
+        <li>RNN, LSTM, bidirectional models</li>
       </ul>
     </div>
     <div class="col">
-      <h3>Second Half</h3>
-      <ul>
-        <li>E. Attention Mechanisms</li>
-        <li>F. The Transformer</li>
-        <li>G. Pre-training (BERT/GPT)</li>
-        <li>H. NLP Tasks &amp; Decoding</li>
-        <li>I. Kailash + Synthesis</li>
+      <h3>8.5 Attention Mechanisms</h3>
+      <ul style="font-size:0.85em;">
+        <li>Query, key, value, many heads</li>
+      </ul>
+      <h3>8.6 Transformer Architecture</h3>
+      <ul style="font-size:0.85em;">
+        <li>Encoder, decoder, positional encoding</li>
+      </ul>
+      <h3>8.7 TF-IDF Baseline + AutoMLEngine Search</h3>
+      <ul style="font-size:0.85em;">
+        <li>BERT, GPT, decoding, then a baseline to beat</li>
+      </ul>
+      <h3>8.8 NLP Pipeline Capstone</h3>
+      <ul style="font-size:0.85em;">
+        <li>From raw articles to an exported model</li>
       </ul>
     </div>
   </div>
+  <p style="font-size:0.82em;">Each lesson has one exercise with the same number.</p>
   <aside class="notes">
-    Time: ~1 min. Overview of the module sections. "Think of it as a journey: we start with the simplest possible representation of text and build up to the most powerful architecture in AI."
+    Time: ~1 min. Overview of the eight lessons. "Think of it as a journey: we start with the simplest possible representation of text and build up to the most powerful architecture in AI."
   </aside>
 </section>
 
@@ -277,10 +294,6 @@
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     OPENING CASE — BloombergGPT (3 slides)
-     ══════════════════════════════════════════════════════════ -->
 <section>
   <h2>Case Study: BloombergGPT</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
@@ -337,18 +350,15 @@
   <div class="step-row"><span class="step-number">3</span><span>How sequences learn patterns (RNNs, LSTMs)</span></div>
   <div class="step-row"><span class="step-number">4</span><span>How attention solves long-range dependencies</span></div>
   <div class="step-row"><span class="step-number">5</span><span>How transformers combine everything (the architecture)</span></div>
-  <div class="step-row"><span class="step-number">6</span><span>How pre-training creates foundation models (BERT, GPT)</span></div>
+  <div class="step-row"><span class="step-number">6</span><span>How pre-training creates foundation models (BERT, GPT), and which simple baseline they must beat</span></div>
   <aside class="notes">
     Time: ~1 min. "Six layers of understanding. Each builds on the last. Let us begin with the most basic question: how do you turn a sentence into something a computer can process?"
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     SECTION A — TEXT PREPROCESSING (20 slides)
-     ══════════════════════════════════════════════════════════ -->
+<!-- LESSON 8.1 Text Preprocessing -->
 <section>
-  <h2>A. Text Preprocessing</h2>
+  <h2>8.1 Text Preprocessing</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <p class="provocation" style="text-align:left;font-size:1em;">"Raw text is the messiest data type in machine learning."</p>
   <p>Before any model can learn from text, we must transform unstructured character sequences into structured numerical representations.</p>
@@ -499,18 +509,18 @@ tokens = text.lower().split()
 <section>
   <h2>BPE: Detailed Merge Example</h2>
   <span class="marker marker-theory">THEORY</span>
-  <p>Corpus: ["hug", "pug", "pun", "bun", "hugs"]</p>
+  <p>Corpus: ["cat", "hat", "ham", "jam", "cats"]</p>
   <table>
     <thead><tr><th>Step</th><th>Most Frequent Pair</th><th>New Token</th><th>Vocab Addition</th></tr></thead>
     <tbody>
-      <tr><td>0</td><td>&mdash;</td><td>&mdash;</td><td>b, g, h, n, p, s, u</td></tr>
-      <tr><td>1</td><td>(u, g) &rarr; 3 times</td><td>"ug"</td><td>+ ug</td></tr>
-      <tr><td>2</td><td>(h, ug) &rarr; 2 times</td><td>"hug"</td><td>+ hug</td></tr>
-      <tr><td>3</td><td>(u, n) &rarr; 2 times</td><td>"un"</td><td>+ un</td></tr>
-      <tr><td>4</td><td>(p, ug) &rarr; 1 time (tie)</td><td>"pug"</td><td>+ pug</td></tr>
+      <tr><td>0</td><td>&mdash;</td><td>&mdash;</td><td>a, c, h, j, m, s, t</td></tr>
+      <tr><td>1</td><td>(a, t) &rarr; 3 times</td><td>"at"</td><td>+ at</td></tr>
+      <tr><td>2</td><td>(c, at) &rarr; 2 times</td><td>"cat"</td><td>+ cat</td></tr>
+      <tr><td>3</td><td>(a, m) &rarr; 2 times</td><td>"am"</td><td>+ am</td></tr>
+      <tr><td>4</td><td>(h, at) &rarr; 1 time (tie)</td><td>"hat"</td><td>+ hat</td></tr>
     </tbody>
   </table>
-  <p style="font-size:0.82em;">After 4 merges: "hugs" &rarr; ["hug", "s"], "bun" &rarr; ["b", "un"]</p>
+  <p style="font-size:0.82em;">After 4 merges: "cats" &rarr; ["cat", "s"], "jam" &rarr; ["j", "am"]</p>
   <aside class="notes">
     Time: ~2 min. "Walk through each merge step. Notice how frequent combinations get their own token first. This is data-driven tokenisation &mdash; no linguistic rules needed."
   </aside>
@@ -645,7 +655,7 @@ tokens = text.lower().split()
     </tbody>
   </table>
   <div class="callout callout-theory">
-    <strong>Skip-grams:</strong> Allow gaps between words. "the __ sat" captures (the, sat) with skip=1. This is the key idea behind Word2Vec's skip-gram model (Section C).
+    <strong>Skip-grams:</strong> Allow gaps between words. "the __ sat" captures (the, sat) with skip=1. This is the key idea behind Word2Vec's skip-gram model (lesson 8.3).
   </div>
   <aside class="notes">
     Time: ~2 min. "N-grams add local context to bag-of-words models. 'New York' as a bigram is much more useful than 'New' and 'York' separately. But the vocabulary explodes: bigrams give V-squared possible tokens."
@@ -755,7 +765,7 @@ text = re.sub(r'\s+', ' ', text).strip()
 </section>
 
 <section>
-  <h2>Section A: Key Takeaways</h2>
+  <h2>8.1 Key Takeaways</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <ul>
     <li><strong>Text &rarr; numbers</strong> is the fundamental NLP challenge</li>
@@ -766,16 +776,13 @@ text = re.sub(r'\s+', ' ', text).strip()
   </ul>
   <p>Next: How do we turn tokens into numerical representations a model can learn from?</p>
   <aside class="notes">
-    Time: ~1 min. Transition to Section B. "We can now break text into tokens. But tokens are still symbols. We need numbers. Section B gives us the simplest approach."
+    Time: ~1 min. Transition to lesson 8.2. "We can now break text into tokens. But tokens are still symbols. We need numbers. Lesson 8.2 gives us the simplest approach."
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     SECTION B — BOW AND TF-IDF (15 slides)
-     ══════════════════════════════════════════════════════════ -->
+<!-- LESSON 8.2 BoW & TF-IDF -->
 <section>
-  <h2>B. Bag of Words &amp; TF-IDF</h2>
+  <h2>8.2 BoW &amp; TF-IDF</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <p class="provocation" style="text-align:left;font-size:1em;">"Throw away word order and you still capture surprisingly much."</p>
   <p>The simplest way to convert text to numbers: count the words.</p>
@@ -859,6 +866,7 @@ text = re.sub(r'\s+', ' ', text).strip()
       <p style="font-size:0.82em;">$N$ = total documents, $\text{df}(t)$ = documents containing $t$. Rare words get high IDF.</p>
     </div>
   </div>
+  <p style="font-size:0.82em;">The exercises use a smoothed form, $\text{IDF}(t) = \ln\frac{N + 1}{\text{df}(t) + 1} + 1$. It is never 0, so very common words keep a small weight.</p>
   <aside class="notes">
     Time: ~3 min. "TF-IDF is elegant: words that appear often in one document but rarely across all documents get the highest scores. 'The' gets a near-zero IDF because it appears everywhere."
   </aside>
@@ -995,7 +1003,7 @@ print(result.metrics)</code></pre>
 </section>
 
 <section>
-  <h2>Section B: Key Takeaways</h2>
+  <h2>8.2 Key Takeaways</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <ul>
     <li><strong>BoW</strong> converts text to fixed-size vectors by counting words</li>
@@ -1006,16 +1014,13 @@ print(result.metrics)</code></pre>
   </ul>
   <p>Next: What if vectors could capture <em>meaning</em>?</p>
   <aside class="notes">
-    Time: ~1 min. Transition to Section C. "BoW and TF-IDF treat words as independent symbols. But 'king' and 'queen' are clearly related. Word embeddings capture these relationships in vector space."
+    Time: ~1 min. Transition to lesson 8.3. "BoW and TF-IDF treat words as independent symbols. But 'king' and 'queen' are clearly related. Word embeddings capture these relationships in vector space."
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     SECTION C — WORD EMBEDDINGS (30 slides)
-     ══════════════════════════════════════════════════════════ -->
+<!-- LESSON 8.3 Word Embeddings -->
 <section>
-  <h2>C. Word Embeddings</h2>
+  <h2>8.3 Word Embeddings</h2>
   <span class="marker marker-theory">THEORY</span>
   <p class="provocation" style="text-align:left;font-size:1em;">"You shall know a word by the company it keeps." &mdash; J.R. Firth, 1957</p>
   <p>The idea that changed NLP: represent words as dense vectors where <strong>similar words have similar vectors</strong>.</p>
@@ -1352,7 +1357,7 @@ print(result.metrics)</code></pre>
     <strong>ELMo architecture:</strong> 2-layer bidirectional LSTM. The embedding for word $k$ is a learned weighted combination of all layer outputs: $\mathbf{e}_k = \gamma \sum_j s_j \mathbf{h}_k^j$. This was the precursor to BERT.
   </div>
   <aside class="notes">
-    Time: ~3 min. "ELMo was the bridge between static embeddings and transformers. It showed that contextual representations massively outperform static ones. But it used LSTMs, which we had not discussed yet. Let us fix that in Section D."
+    Time: ~3 min. "ELMo was the bridge between static embeddings and transformers. It showed that contextual representations massively outperform static ones. But it used LSTMs, which we had not discussed yet. Let us fix that in lesson 8.4."
   </aside>
 </section>
 
@@ -1450,6 +1455,37 @@ print(result.metrics)</code></pre>
 </section>
 
 <section>
+  <h2>Drawing Embeddings in 2D: t-SNE</h2>
+  <span class="marker marker-foundations">FOUNDATIONS</span>
+  <p>A word vector has 50 to 300 numbers. A picture has two. <strong>t-SNE</strong> gives each word a point and tries to keep close neighbours close.</p>
+  <div class="columns">
+    <div class="col">
+      <h3>You may read</h3>
+      <ul style="font-size:0.85em;">
+        <li>Which words are direct neighbours</li>
+        <li>Which words form a group</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3>Do not read</h3>
+      <ul style="font-size:0.85em;">
+        <li>The distance between two groups</li>
+        <li>The size of a group</li>
+        <li>The two axes: they have no meaning</li>
+      </ul>
+    </div>
+  </div>
+  <pre><code class="language-python">reduced = DimReductionEngine().reduce(
+    embedding_table, algorithm="tsne", n_components=2, seed=42)</code></pre>
+  <div class="callout callout-warning">
+    <strong>Another seed gives another picture.</strong> To compare two words, use the cosine similarity of the original vectors.
+  </div>
+  <aside class="notes">
+    Time: ~2 min. "Exercise 8.3 ends with this picture. Look at the neighbours of a word, not at the map as a whole. ModelVisualizer draws the points; DimReductionEngine calculates them."
+  </aside>
+</section>
+
+<section>
   <h2>Pre-trained Embeddings: When and How</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <table>
@@ -1459,7 +1495,7 @@ print(result.metrics)</code></pre>
       <tr><td>Small dataset, specialised domain</td><td>Fine-tune pre-trained embeddings on domain text</td></tr>
       <tr><td>Large dataset</td><td>Train from scratch or fine-tune</td></tr>
       <tr><td>Multilingual</td><td>FastText (covers 157 languages)</td></tr>
-      <tr><td>Need contextual meaning</td><td>Use BERT/GPT embeddings (Section G)</td></tr>
+      <tr><td>Need contextual meaning</td><td>Use BERT/GPT embeddings (lesson 8.7)</td></tr>
     </tbody>
   </table>
   <div class="callout callout-foundations">
@@ -1471,7 +1507,7 @@ print(result.metrics)</code></pre>
 </section>
 
 <section>
-  <h2>Section C: Key Takeaways</h2>
+  <h2>8.3 Key Takeaways</h2>
   <span class="marker marker-theory">THEORY</span>
   <ul>
     <li><strong>Distributional hypothesis:</strong> meaning comes from context</li>
@@ -1484,16 +1520,13 @@ print(result.metrics)</code></pre>
   </ul>
   <p>Next: How do we process <em>sequences</em> of embeddings? We need architectures that understand order.</p>
   <aside class="notes">
-    Time: ~1 min. Transition to Section D. "We can now represent words as meaningful vectors. But language is a sequence, and the order matters. RNNs are the first architecture designed to process sequences."
+    Time: ~1 min. Transition to lesson 8.4. "We can now represent words as meaningful vectors. But language is a sequence, and the order matters. RNNs are the first architecture designed to process sequences."
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     SECTION D — RNNs (30 slides)
-     ══════════════════════════════════════════════════════════ -->
+<!-- LESSON 8.4 Sequence Models -->
 <section>
-  <h2>D. Recurrent Neural Networks</h2>
+  <h2>8.4 Sequence Models</h2>
   <span class="marker marker-theory">THEORY</span>
   <p class="provocation" style="text-align:left;font-size:1em;">"To understand a sentence, you must remember the beginning while reading the end."</p>
   <p>RNNs process sequences one element at a time, maintaining a <strong>hidden state</strong> that carries information forward.</p>
@@ -1659,7 +1692,7 @@ print(result.metrics)</code></pre>
   <div class="step-row"><span class="step-number">1</span><span><span style="color:#F43F5E;font-weight:700;">Forget:</span> $\mathbf{f}_t \odot \mathbf{c}_{t-1}$ &mdash; selectively erase old information</span></div>
   <div class="step-row"><span class="step-number">2</span><span><span style="color:#22C55E;font-weight:700;">Add:</span> $\mathbf{i}_t \odot \tilde{\mathbf{c}}_t$ &mdash; selectively write new information</span></div>
   <div class="callout callout-theory">
-    <strong>This is the magic.</strong> The cell state update is <strong>additive</strong>. Compare with the vanilla RNN where $\mathbf{h}_t = \tanh(\mathbf{W}\mathbf{h}_{t-1} + \ldots)$ is <em>multiplicative</em>. Addition preserves gradients &mdash; the gradient of $c_t$ w.r.t. $c_{t-1}$ is simply $f_t$, not a product of many small numbers.
+    <strong>This is the magic.</strong> The cell state update is <strong>additive</strong>. Compare with the vanilla RNN where $\mathbf{h}_t = \tanh(\mathbf{W}\mathbf{h}_{t-1} + \ldots)$ is <em>multiplicative</em>. Addition preserves gradients &mdash; the gradient of $c_t$ w.r.t. $c_{t-1}$ is simply $f_t$, which the network can keep close to 1.
   </div>
   <aside class="notes">
     Time: ~3 min. "This is the single most important equation in the LSTM. It is addition, not matrix multiplication. That is why gradients can flow across hundreds of time steps without vanishing. The forget gate controls how much old information to keep."
@@ -1701,6 +1734,29 @@ print(result.metrics)</code></pre>
   </div>
   <aside class="notes">
     Time: ~2 min. "All six equations on one slide for reference. Students should be able to trace the flow: input and previous hidden state go through four parallel transformations, which then interact to update the cell state and produce the output."
+  </aside>
+</section>
+
+<section>
+  <h2>How Long Does an LSTM Remember?</h2>
+  <span class="marker marker-theory">THEORY</span>
+  <p>In every step, the forget gate multiplies the old cell state. After $k$ steps the gates have multiplied each other:</p>
+  <div class="equation-box">
+    $$\text{share of the old state that is left} = f^{\,k}$$
+    <div class="annotation">if the forget gate has the same value $f$ in every step</div>
+  </div>
+  <table>
+    <thead><tr><th>Forget gate</th><th>After 1 step</th><th>After 10 steps</th><th>After 50 steps</th></tr></thead>
+    <tbody>
+      <tr><td>0.9</td><td>90%</td><td>35%</td><td>0.5%</td></tr>
+      <tr><td>0.99</td><td>99%</td><td>90%</td><td>61%</td></tr>
+    </tbody>
+  </table>
+  <div class="callout callout-theory">
+    <strong>An LSTM can remember, but it must learn to.</strong> A gate near 1 keeps the memory. That is why many people start the forget gate with a positive bias $\mathbf{b}_f$: the gate is then mostly open at the beginning of training.
+  </div>
+  <aside class="notes">
+    Time: ~2 min. "A gate of 0.9 sounds high. After 50 steps almost nothing is left. The LSTM does not remove the vanishing gradient by magic: it gives the network a gate that it can hold open. Exercise 8.4 compares a new LSTM with one whose gate is nearly open."
   </aside>
 </section>
 
@@ -1885,7 +1941,7 @@ print(result.metrics)</code></pre>
 </section>
 
 <section>
-  <h2>Section D: Key Takeaways</h2>
+  <h2>8.4 Key Takeaways</h2>
   <span class="marker marker-theory">THEORY</span>
   <ul>
     <li><strong>RNNs</strong> process sequences with a hidden state that carries memory forward</li>
@@ -1897,16 +1953,13 @@ print(result.metrics)</code></pre>
   </ul>
   <p>Next: How do we let the decoder <em>look back</em> at the entire input?</p>
   <aside class="notes">
-    Time: ~1 min. Transition to Section E. "The context bottleneck is the direct motivation for attention. Instead of compressing everything into one vector, let the decoder attend to any part of the input at each step."
+    Time: ~1 min. Transition to lesson 8.5. "The context bottleneck is the direct motivation for attention. Instead of compressing everything into one vector, let the decoder attend to any part of the input at each step."
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     SECTION E — ATTENTION (30 slides)
-     ══════════════════════════════════════════════════════════ -->
+<!-- LESSON 8.5 Attention Mechanisms -->
 <section>
-  <h2>E. Attention Mechanisms</h2>
+  <h2>8.5 Attention Mechanisms</h2>
   <span class="marker marker-theory">THEORY</span>
   <p class="provocation" style="text-align:left;font-size:1em;">"Instead of compressing everything into one vector, let the model look where it needs to."</p>
   <p>Attention is the single most important idea in modern NLP.</p>
@@ -1915,7 +1968,7 @@ print(result.metrics)</code></pre>
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>Bahdanau Attention (2015)</h2>
   <span class="marker marker-theory">THEORY</span>
   <p>Instead of using just the final encoder state, the decoder can <strong>attend to all encoder states</strong>.</p>
@@ -2093,91 +2146,6 @@ print(result.metrics)</code></pre>
 <section>
   <h2>Self-Attention: Worked Example</h2>
   <span class="marker marker-theory">THEORY</span>
-  <div class="svg-diagram">
-    <svg width="1080" height="240" viewBox="0 0 1080 240">
-      <defs>
-        <marker id="m8-attn-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
-        </marker>
-      </defs>
-      <!-- Title -->
-      <text x="220" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Attention weights for "The cat sat on mat"</text>
-      <text x="780" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Output for "sat" = Σ wᵢ · vᵢ</text>
-      <!-- Heatmap: 5x5 attention matrix -->
-      <!-- Cell size 50, start at (90,40) -->
-      <!-- Column headers (keys) -->
-      <text x="115" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">The</text>
-      <text x="165" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">cat</text>
-      <text x="215" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">sat</text>
-      <text x="265" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">on</text>
-      <text x="315" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">mat</text>
-      <text x="60" y="32" font-size="9" fill="#64748B">query ↓</text>
-      <text x="200" y="195" text-anchor="middle" font-size="9" fill="#64748B">key →</text>
-      <!-- Row 1: The -->
-      <text x="80" y="68" text-anchor="end" font-size="10" font-weight="700" fill="#334155">The</text>
-      <rect x="90"  y="48" width="50" height="32" fill="#CCFBF1" stroke="#0D9488"/><text x="115" y="68" text-anchor="middle" font-size="10" fill="#0F766E">0.10</text>
-      <rect x="140" y="48" width="50" height="32" fill="#5EEAD4" stroke="#0D9488"/><text x="165" y="68" text-anchor="middle" font-size="10" fill="#0F766E">0.45</text>
-      <rect x="190" y="48" width="50" height="32" fill="#5EEAD4" stroke="#0D9488"/><text x="215" y="68" text-anchor="middle" font-size="10" fill="#0F766E">0.30</text>
-      <rect x="240" y="48" width="50" height="32" fill="#CCFBF1" stroke="#0D9488"/><text x="265" y="68" text-anchor="middle" font-size="10" fill="#0F766E">0.10</text>
-      <rect x="290" y="48" width="50" height="32" fill="#F0FDFA" stroke="#0D9488"/><text x="315" y="68" text-anchor="middle" font-size="10" fill="#0F766E">0.05</text>
-      <!-- Row 2: cat -->
-      <text x="80" y="100" text-anchor="end" font-size="10" font-weight="700" fill="#334155">cat</text>
-      <rect x="90"  y="80" width="50" height="32" fill="#CCFBF1" stroke="#0D9488"/><text x="115" y="100" text-anchor="middle" font-size="10" fill="#0F766E">0.20</text>
-      <rect x="140" y="80" width="50" height="32" fill="#CCFBF1" stroke="#0D9488"/><text x="165" y="100" text-anchor="middle" font-size="10" fill="#0F766E">0.15</text>
-      <rect x="190" y="80" width="50" height="32" fill="#0D9488"/><text x="215" y="100" text-anchor="middle" font-size="10" fill="#FFFFFF">0.55</text>
-      <rect x="240" y="80" width="50" height="32" fill="#F0FDFA" stroke="#0D9488"/><text x="265" y="100" text-anchor="middle" font-size="10" fill="#0F766E">0.05</text>
-      <rect x="290" y="80" width="50" height="32" fill="#F0FDFA" stroke="#0D9488"/><text x="315" y="100" text-anchor="middle" font-size="10" fill="#0F766E">0.05</text>
-      <!-- Row 3: sat (highlighted) -->
-      <text x="80" y="132" text-anchor="end" font-size="10" font-weight="700" fill="#DC2626">sat</text>
-      <rect x="90"  y="112" width="50" height="32" fill="#CCFBF1" stroke="#DC2626" stroke-width="2"/><text x="115" y="132" text-anchor="middle" font-size="10" fill="#0F766E">0.15</text>
-      <rect x="140" y="112" width="50" height="32" fill="#0D9488" stroke="#DC2626" stroke-width="2"/><text x="165" y="132" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF">0.55</text>
-      <rect x="190" y="112" width="50" height="32" fill="#CCFBF1" stroke="#DC2626" stroke-width="2"/><text x="215" y="132" text-anchor="middle" font-size="10" fill="#0F766E">0.10</text>
-      <rect x="240" y="112" width="50" height="32" fill="#5EEAD4" stroke="#DC2626" stroke-width="2"/><text x="265" y="132" text-anchor="middle" font-size="10" fill="#0F766E">0.10</text>
-      <rect x="290" y="112" width="50" height="32" fill="#5EEAD4" stroke="#DC2626" stroke-width="2"/><text x="315" y="132" text-anchor="middle" font-size="10" fill="#0F766E">0.10</text>
-      <!-- Row 4: on -->
-      <text x="80" y="164" text-anchor="end" font-size="10" font-weight="700" fill="#334155">on</text>
-      <rect x="90"  y="144" width="50" height="32" fill="#F0FDFA" stroke="#0D9488"/><text x="115" y="164" text-anchor="middle" font-size="10" fill="#0F766E">0.05</text>
-      <rect x="140" y="144" width="50" height="32" fill="#CCFBF1" stroke="#0D9488"/><text x="165" y="164" text-anchor="middle" font-size="10" fill="#0F766E">0.10</text>
-      <rect x="190" y="144" width="50" height="32" fill="#5EEAD4" stroke="#0D9488"/><text x="215" y="164" text-anchor="middle" font-size="10" fill="#0F766E">0.30</text>
-      <rect x="240" y="144" width="50" height="32" fill="#CCFBF1" stroke="#0D9488"/><text x="265" y="164" text-anchor="middle" font-size="10" fill="#0F766E">0.10</text>
-      <rect x="290" y="144" width="50" height="32" fill="#5EEAD4" stroke="#0D9488"/><text x="315" y="164" text-anchor="middle" font-size="10" fill="#0F766E">0.45</text>
-      <!-- Row 5: mat -->
-      <text x="80" y="196" text-anchor="end" font-size="10" font-weight="700" fill="#334155">mat</text>
-      <rect x="90"  y="176" width="50" height="32" fill="#F0FDFA" stroke="#0D9488"/><text x="115" y="196" text-anchor="middle" font-size="10" fill="#0F766E">0.05</text>
-      <rect x="140" y="176" width="50" height="32" fill="#5EEAD4" stroke="#0D9488"/><text x="165" y="196" text-anchor="middle" font-size="10" fill="#0F766E">0.30</text>
-      <rect x="190" y="176" width="50" height="32" fill="#CCFBF1" stroke="#0D9488"/><text x="215" y="196" text-anchor="middle" font-size="10" fill="#0F766E">0.15</text>
-      <rect x="240" y="176" width="50" height="32" fill="#CCFBF1" stroke="#0D9488"/><text x="265" y="196" text-anchor="middle" font-size="10" fill="#0F766E">0.10</text>
-      <rect x="290" y="176" width="50" height="32" fill="#5EEAD4" stroke="#0D9488"/><text x="315" y="196" text-anchor="middle" font-size="10" fill="#0F766E">0.40</text>
-      <!-- Right panel: weighted-sum visualization for "sat" row -->
-      <rect x="380" y="40" width="690" height="180" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
-      <text x="725" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Output for "sat" — bars proportional to attention weight × value</text>
-      <!-- Bars (5 value vectors, scaled by attention) -->
-      <rect x="410" y="150" width="60" height="20" fill="#5EEAD4" stroke="#0D9488"/>
-      <text x="440" y="186" text-anchor="middle" font-size="10" fill="#475569">v_The</text>
-      <text x="440" y="200" text-anchor="middle" font-size="9" fill="#0F766E">w=0.15</text>
-      <rect x="490" y="100" width="60" height="70" fill="#0D9488"/>
-      <text x="520" y="186" text-anchor="middle" font-size="10" font-weight="700" fill="#0F766E">v_cat</text>
-      <text x="520" y="200" text-anchor="middle" font-size="9" font-weight="700" fill="#0F766E">w=0.55</text>
-      <rect x="570" y="160" width="60" height="10" fill="#5EEAD4" stroke="#0D9488"/>
-      <text x="600" y="186" text-anchor="middle" font-size="10" fill="#475569">v_sat</text>
-      <text x="600" y="200" text-anchor="middle" font-size="9" fill="#0F766E">w=0.10</text>
-      <rect x="650" y="160" width="60" height="10" fill="#5EEAD4" stroke="#0D9488"/>
-      <text x="680" y="186" text-anchor="middle" font-size="10" fill="#475569">v_on</text>
-      <text x="680" y="200" text-anchor="middle" font-size="9" fill="#0F766E">w=0.10</text>
-      <rect x="730" y="160" width="60" height="10" fill="#5EEAD4" stroke="#0D9488"/>
-      <text x="760" y="186" text-anchor="middle" font-size="10" fill="#475569">v_mat</text>
-      <text x="760" y="200" text-anchor="middle" font-size="9" fill="#0F766E">w=0.10</text>
-      <!-- Sum arrow -->
-      <line x1="810" y1="135" x2="855" y2="135" stroke="#475569" stroke-width="1.5" marker-end="url(#m8-attn-arrow)"/>
-      <text x="832" y="125" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Σ</text>
-      <rect x="860" y="100" width="180" height="70" rx="6" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
-      <text x="950" y="125" text-anchor="middle" font-size="11" font-weight="700" fill="#991B1B">output["sat"]</text>
-      <text x="950" y="142" text-anchor="middle" font-size="9" fill="#475569">≈ 0.55·v_cat + small</text>
-      <text x="950" y="156" text-anchor="middle" font-size="9" fill="#475569">contributions from</text>
-      <text x="950" y="168" text-anchor="middle" font-size="9" fill="#475569">the other tokens</text>
-      <text x="725" y="80" text-anchor="middle" font-size="10" fill="#0D9488">"sat" attends mostly to "cat" → output encodes "sitting agent = cat"</text>
-    </svg>
-  </div>
   <p style="font-size:0.85em;">Sentence: "The cat sat"</p>
   <p style="font-size:0.82em;">After computing $\mathbf{Q}\mathbf{K}^\top / \sqrt{d_k}$ and softmax:</p>
   <table style="font-size:0.8em;">
@@ -2194,6 +2162,112 @@ print(result.metrics)</code></pre>
   </div>
   <aside class="notes">
     Time: ~2 min. "Each row is a probability distribution. The output for each word is a weighted average of all value vectors. 'sat' looks mostly at 'cat' because the cat is the one doing the sitting. This is how context gets injected into every token's representation."
+  </aside>
+</section>
+
+<section>
+  <h2>Self-Attention: The Output as a Weighted Sum</h2>
+  <span class="marker marker-theory">THEORY</span>
+  <p>The same calculation for a longer sentence. Each row of weights adds up to 1.</p>
+  <div class="svg-diagram">
+    <svg width="1180" height="395" viewBox="0 0 1180 395">
+      <defs>
+        <marker id="m8-attn-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+        </marker>
+      </defs>
+      <text x="285" y="20" text-anchor="middle" font-size="18" font-weight="700" fill="#334155">Attention weights for "The cat sat on mat"</text>
+      <text x="121" y="52" text-anchor="middle" font-size="17" font-weight="700" fill="#334155">The</text>
+      <text x="203" y="52" text-anchor="middle" font-size="17" font-weight="700" fill="#334155">cat</text>
+      <text x="285" y="52" text-anchor="middle" font-size="17" font-weight="700" fill="#334155">sat</text>
+      <text x="367" y="52" text-anchor="middle" font-size="17" font-weight="700" fill="#334155">on</text>
+      <text x="449" y="52" text-anchor="middle" font-size="17" font-weight="700" fill="#334155">mat</text>
+      <text x="0" y="52" font-size="16" fill="#64748B">query ↓</text>
+      <text x="285" y="388" text-anchor="middle" font-size="16" fill="#64748B">key →</text>
+      <text x="70" y="98" text-anchor="end" font-size="17" font-weight="700" fill="#334155">The</text>
+      <rect x="80" y="62" width="82" height="60" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="121" y="98" text-anchor="middle" font-size="19" fill="#0F766E">0.10</text>
+      <rect x="162" y="62" width="82" height="60" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="203" y="98" text-anchor="middle" font-size="19" fill="#0F766E">0.45</text>
+      <rect x="244" y="62" width="82" height="60" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="285" y="98" text-anchor="middle" font-size="19" fill="#0F766E">0.30</text>
+      <rect x="326" y="62" width="82" height="60" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="367" y="98" text-anchor="middle" font-size="19" fill="#0F766E">0.10</text>
+      <rect x="408" y="62" width="82" height="60" fill="#F0FDFA" stroke="#0D9488"/>
+      <text x="449" y="98" text-anchor="middle" font-size="19" fill="#0F766E">0.05</text>
+      <text x="70" y="158" text-anchor="end" font-size="17" font-weight="700" fill="#334155">cat</text>
+      <rect x="80" y="122" width="82" height="60" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="121" y="158" text-anchor="middle" font-size="19" fill="#0F766E">0.20</text>
+      <rect x="162" y="122" width="82" height="60" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="203" y="158" text-anchor="middle" font-size="19" fill="#0F766E">0.15</text>
+      <rect x="244" y="122" width="82" height="60" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="285" y="158" text-anchor="middle" font-size="19" fill="#0F766E">0.55</text>
+      <rect x="326" y="122" width="82" height="60" fill="#F0FDFA" stroke="#0D9488"/>
+      <text x="367" y="158" text-anchor="middle" font-size="19" fill="#0F766E">0.05</text>
+      <rect x="408" y="122" width="82" height="60" fill="#F0FDFA" stroke="#0D9488"/>
+      <text x="449" y="158" text-anchor="middle" font-size="19" fill="#0F766E">0.05</text>
+      <text x="70" y="218" text-anchor="end" font-size="17" font-weight="700" fill="#991B1B">sat</text>
+      <rect x="80" y="182" width="82" height="60" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="121" y="218" text-anchor="middle" font-size="19" fill="#991B1B">0.15</text>
+      <rect x="162" y="182" width="82" height="60" fill="#FCA5A5" stroke="#DC2626"/>
+      <text x="203" y="218" text-anchor="middle" font-size="19" font-weight="700" fill="#991B1B">0.55</text>
+      <rect x="244" y="182" width="82" height="60" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="285" y="218" text-anchor="middle" font-size="19" fill="#991B1B">0.10</text>
+      <rect x="326" y="182" width="82" height="60" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="367" y="218" text-anchor="middle" font-size="19" fill="#991B1B">0.10</text>
+      <rect x="408" y="182" width="82" height="60" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="449" y="218" text-anchor="middle" font-size="19" fill="#991B1B">0.10</text>
+      <text x="70" y="278" text-anchor="end" font-size="17" font-weight="700" fill="#334155">on</text>
+      <rect x="80" y="242" width="82" height="60" fill="#F0FDFA" stroke="#0D9488"/>
+      <text x="121" y="278" text-anchor="middle" font-size="19" fill="#0F766E">0.05</text>
+      <rect x="162" y="242" width="82" height="60" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="203" y="278" text-anchor="middle" font-size="19" fill="#0F766E">0.10</text>
+      <rect x="244" y="242" width="82" height="60" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="285" y="278" text-anchor="middle" font-size="19" fill="#0F766E">0.30</text>
+      <rect x="326" y="242" width="82" height="60" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="367" y="278" text-anchor="middle" font-size="19" fill="#0F766E">0.10</text>
+      <rect x="408" y="242" width="82" height="60" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="449" y="278" text-anchor="middle" font-size="19" fill="#0F766E">0.45</text>
+      <text x="70" y="338" text-anchor="end" font-size="17" font-weight="700" fill="#334155">mat</text>
+      <rect x="80" y="302" width="82" height="60" fill="#F0FDFA" stroke="#0D9488"/>
+      <text x="121" y="338" text-anchor="middle" font-size="19" fill="#0F766E">0.05</text>
+      <rect x="162" y="302" width="82" height="60" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="203" y="338" text-anchor="middle" font-size="19" fill="#0F766E">0.30</text>
+      <rect x="244" y="302" width="82" height="60" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="285" y="338" text-anchor="middle" font-size="19" fill="#0F766E">0.15</text>
+      <rect x="326" y="302" width="82" height="60" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="367" y="338" text-anchor="middle" font-size="19" fill="#0F766E">0.10</text>
+      <rect x="408" y="302" width="82" height="60" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="449" y="338" text-anchor="middle" font-size="19" fill="#0F766E">0.40</text>
+      <rect x="530" y="34" width="650" height="356" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+      <text x="855" y="64" text-anchor="middle" font-size="18" font-weight="700" fill="#334155">Output for "sat": the height of a bar is its attention weight</text>
+      <text x="855" y="92" text-anchor="middle" font-size="17" fill="#0D9488">"sat" attends mostly to "cat" → output encodes "sitting agent = cat"</text>
+      <rect x="550" y="267" width="58" height="51" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="579" y="342" text-anchor="middle" font-size="17" fill="#475569">v_The</text>
+      <text x="579" y="366" text-anchor="middle" font-size="15" fill="#0F766E">w=0.15</text>
+      <rect x="622" y="131" width="58" height="187" fill="#0D9488" stroke="#0D9488"/>
+      <text x="651" y="342" text-anchor="middle" font-size="17" font-weight="700" fill="#0F766E">v_cat</text>
+      <text x="651" y="366" text-anchor="middle" font-size="15" font-weight="700" fill="#0F766E">w=0.55</text>
+      <rect x="694" y="284" width="58" height="34" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="723" y="342" text-anchor="middle" font-size="17" fill="#475569">v_sat</text>
+      <text x="723" y="366" text-anchor="middle" font-size="15" fill="#0F766E">w=0.10</text>
+      <rect x="766" y="284" width="58" height="34" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="795" y="342" text-anchor="middle" font-size="17" fill="#475569">v_on</text>
+      <text x="795" y="366" text-anchor="middle" font-size="15" fill="#0F766E">w=0.10</text>
+      <rect x="838" y="284" width="58" height="34" fill="#5EEAD4" stroke="#0D9488"/>
+      <text x="867" y="342" text-anchor="middle" font-size="17" fill="#475569">v_mat</text>
+      <text x="867" y="366" text-anchor="middle" font-size="15" fill="#0F766E">w=0.10</text>
+      <line x1="912" y1="235" x2="950" y2="235" stroke="#475569" stroke-width="1.5" marker-end="url(#m8-attn-arrow)"/>
+      <text x="931" y="222" text-anchor="middle" font-size="19" font-weight="700" fill="#334155">Σ</text>
+      <rect x="955" y="170" width="212" height="130" rx="6" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+      <text x="1061" y="200" text-anchor="middle" font-size="18" font-weight="700" fill="#991B1B">output["sat"]</text>
+      <text x="1061" y="228" text-anchor="middle" font-size="16" fill="#475569">≈ 0.55·v_cat + small</text>
+      <text x="1061" y="251" text-anchor="middle" font-size="16" fill="#475569">contributions from</text>
+      <text x="1061" y="274" text-anchor="middle" font-size="16" fill="#475569">the other tokens</text>
+    </svg>
+  </div>
+  <aside class="notes">
+    Time: ~1 min. "Read the red row from left to right: these are the weights of 'sat'. The bars on the right show the same five weights. The output for 'sat' is mostly the value of 'cat', with a little of every other word."
   </aside>
 </section>
 
@@ -2263,13 +2337,21 @@ print(result.metrics)</code></pre>
       <text x="865" y="80" font-size="9" fill="#475569">Each head has its own Q/K/V</text>
       <text x="865" y="94" font-size="9" fill="#475569">projection — they see the same</text>
       <text x="865" y="108" font-size="9" fill="#475569">x through different lenses.</text>
-      <text x="865" y="128" font-size="9" fill="#475569">Cheaper than one d_model-wide</text>
+      <text x="865" y="128" font-size="9" fill="#475569">Same cost as one d_model-wide</text>
       <text x="865" y="142" font-size="9" fill="#475569">head: each works in d_model/h</text>
       <text x="865" y="156" font-size="9" fill="#475569">dimensions (64 in BERT-base).</text>
       <text x="865" y="176" font-size="9" fill="#0D9488">Concat + Wᴼ mixes head</text>
       <text x="865" y="190" font-size="9" fill="#0D9488">outputs back into d_model.</text>
     </svg>
   </div>
+  <aside class="notes">
+    Time: ~2 min. "Each head has its own W_Q, W_K, W_V projections. They attend to different things. One head might focus on syntax, another on semantics. The outputs are concatenated and projected. This is why transformers are so expressive."
+  </aside>
+</section>
+
+<section>
+  <h2>Multi-Head Attention: Roles and Sizes</h2>
+  <span class="marker marker-theory">THEORY</span>
   <div class="columns">
     <div class="col">
       <h3>What heads learn</h3>
@@ -2293,7 +2375,7 @@ print(result.metrics)</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. "Each head has its own W_Q, W_K, W_V projections. They attend to different things. One head might focus on syntax, another on semantics. The outputs are concatenated and projected. This is why transformers are so expressive."
+    Time: ~1 min. "The roles on the left are examples. Nobody assigns them: training produces them, and not every head has a clear role. The table shows typical sizes. The number of heads times d_k gives the model dimension, for example 12 times 64 = 768 for BERT-base."
   </aside>
 </section>
 
@@ -2310,7 +2392,7 @@ print(result.metrics)</code></pre>
     </tbody>
   </table>
   <div class="callout callout-theory">
-    <strong>The trade-off:</strong> Self-attention is $O(n^2)$ in sequence length (vs $O(n)$ for RNNs). For short sequences (&lt;2K tokens), this is fine. For long sequences, it becomes expensive &mdash; motivating sparse attention and Flash Attention (Section F).
+    <strong>The trade-off:</strong> Self-attention is $O(n^2)$ in sequence length (vs $O(n)$ for RNNs). For short sequences (&lt;2K tokens), this is fine. For long sequences, it becomes expensive &mdash; motivating sparse attention and Flash Attention (lesson 8.6).
   </div>
   <aside class="notes">
     Time: ~2 min. "Attention connects any two positions in one step, while RNNs need n steps for information to flow from position 1 to position n. This is why attention handles long-range dependencies so much better. But the n-squared cost is the Achilles heel."
@@ -2393,80 +2475,6 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
 <section>
   <h2>Attention Complexity Analysis</h2>
   <span class="marker marker-theory">THEORY</span>
-  <div class="svg-diagram">
-    <svg width="1080" height="250" viewBox="0 0 1080 250">
-      <defs>
-        <marker id="m8-cmp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
-        </marker>
-      </defs>
-      <!-- Title -->
-      <text x="540" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Memory cost vs sequence length — full attention vs efficient variants</text>
-      <!-- Plot area -->
-      <rect x="60" y="40" width="640" height="180" fill="#FFFFFF" stroke="#CBD5E1"/>
-      <!-- y-axis -->
-      <line x1="60" y1="220" x2="60" y2="40" stroke="#475569" stroke-width="1.2" marker-end="url(#m8-cmp-arrow)"/>
-      <!-- x-axis -->
-      <line x1="60" y1="220" x2="700" y2="220" stroke="#475569" stroke-width="1.2" marker-end="url(#m8-cmp-arrow)"/>
-      <text x="46" y="46" text-anchor="end" font-size="9" fill="#475569">memory</text>
-      <text x="710" y="224" font-size="9" fill="#475569">n</text>
-      <!-- x ticks (n = 512, 2k, 8k, 32k, 128k) -->
-      <g font-size="9" fill="#64748B">
-        <line x1="120" y1="220" x2="120" y2="224" stroke="#64748B"/><text x="120" y="236" text-anchor="middle">512</text>
-        <line x1="240" y1="220" x2="240" y2="224" stroke="#64748B"/><text x="240" y="236" text-anchor="middle">2K</text>
-        <line x1="360" y1="220" x2="360" y2="224" stroke="#64748B"/><text x="360" y="236" text-anchor="middle">8K</text>
-        <line x1="480" y1="220" x2="480" y2="224" stroke="#64748B"/><text x="480" y="236" text-anchor="middle">32K</text>
-        <line x1="600" y1="220" x2="600" y2="224" stroke="#64748B"/><text x="600" y="236" text-anchor="middle">128K</text>
-      </g>
-      <!-- y ticks (log) -->
-      <g font-size="9" fill="#64748B">
-        <line x1="56" y1="200" x2="60" y2="200" stroke="#64748B"/><text x="52" y="204" text-anchor="end">1×</text>
-        <line x1="56" y1="160" x2="60" y2="160" stroke="#64748B"/><text x="52" y="164" text-anchor="end">10²</text>
-        <line x1="56" y1="120" x2="60" y2="120" stroke="#64748B"/><text x="52" y="124" text-anchor="end">10⁴</text>
-        <line x1="56" y1="80"  x2="60" y2="80" stroke="#64748B"/><text x="52" y="84" text-anchor="end">10⁶</text>
-        <line x1="56" y1="50"  x2="60" y2="50" stroke="#64748B"/><text x="52" y="54" text-anchor="end">10⁸</text>
-      </g>
-      <!-- O(n²) — full attention (red) -->
-      <path d="M 120 195 Q 240 178 360 145 T 600 50" fill="none" stroke="#DC2626" stroke-width="3"/>
-      <circle cx="120" cy="195" r="3" fill="#DC2626"/>
-      <circle cx="240" cy="178" r="3" fill="#DC2626"/>
-      <circle cx="360" cy="145" r="3" fill="#DC2626"/>
-      <circle cx="480" cy="100" r="3" fill="#DC2626"/>
-      <circle cx="600" cy="50" r="3" fill="#DC2626"/>
-      <text x="610" y="50" font-size="10" font-weight="700" fill="#DC2626">O(n²) full attention</text>
-      <!-- O(n √n) — sparse / longformer (amber) -->
-      <path d="M 120 200 Q 240 190 360 173 T 600 130" fill="none" stroke="#D97706" stroke-width="2.5"/>
-      <circle cx="120" cy="200" r="3" fill="#D97706"/>
-      <circle cx="600" cy="130" r="3" fill="#D97706"/>
-      <text x="610" y="132" font-size="10" font-weight="700" fill="#D97706">O(n√n) sparse / sliding</text>
-      <!-- O(n log n) — reformer (blue) -->
-      <path d="M 120 205 Q 240 200 360 188 T 600 165" fill="none" stroke="#2563EB" stroke-width="2.5"/>
-      <circle cx="120" cy="205" r="3" fill="#2563EB"/>
-      <circle cx="600" cy="165" r="3" fill="#2563EB"/>
-      <text x="610" y="167" font-size="10" font-weight="700" fill="#2563EB">O(n log n) Reformer</text>
-      <!-- O(n) — linear / flash (teal) -->
-      <line x1="120" y1="208" x2="600" y2="190" stroke="#0D9488" stroke-width="2.5"/>
-      <circle cx="120" cy="208" r="3" fill="#0D9488"/>
-      <circle cx="600" cy="190" r="3" fill="#0D9488"/>
-      <text x="610" y="192" font-size="10" font-weight="700" fill="#0D9488">O(n) Linear / Flash</text>
-      <!-- Side panel: 128K snapshot -->
-      <rect x="870" y="40" width="200" height="180" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
-      <text x="970" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">At n = 128K (FP16)</text>
-      <rect x="880" y="74" width="14" height="12" fill="#DC2626"/>
-      <text x="900" y="84" font-size="9" fill="#475569">Full attention: 31 GB</text>
-      <rect x="880" y="92" width="14" height="12" fill="#D97706"/>
-      <text x="900" y="102" font-size="9" fill="#475569">Sparse: ~280 MB</text>
-      <rect x="880" y="110" width="14" height="12" fill="#2563EB"/>
-      <text x="900" y="120" font-size="9" fill="#475569">Reformer: ~70 MB</text>
-      <rect x="880" y="128" width="14" height="12" fill="#0D9488"/>
-      <text x="900" y="138" font-size="9" fill="#475569">FlashAttention: ~16 MB</text>
-      <text x="880" y="160" font-size="9" fill="#475569">Flash keeps O(n²) compute</text>
-      <text x="880" y="172" font-size="9" fill="#475569">but reduces HBM I/O via</text>
-      <text x="880" y="184" font-size="9" fill="#475569">tiled SRAM kernels.</text>
-      <text x="880" y="206" font-size="9" font-weight="700" fill="#0D9488">Same outputs, much</text>
-      <text x="880" y="218" font-size="9" font-weight="700" fill="#0D9488">faster wall clock.</text>
-    </svg>
-  </div>
   <div class="equation-box">
     $$\text{Self-Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}): \quad O(n^2 \cdot d)$$
     <div class="annotation">$n$ = sequence length, $d$ = model dimension</div>
@@ -2477,19 +2485,91 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
       <tr><td>512 (BERT)</td><td>262K entries</td><td>0.5 MB</td></tr>
       <tr><td>2,048 (GPT-3)</td><td>4.2M entries</td><td>8 MB</td></tr>
       <tr><td>8,192</td><td>67M entries</td><td>128 MB</td></tr>
-      <tr><td>128,000 (GPT-4)</td><td>16.4B entries</td><td>31 GB</td></tr>
+      <tr><td>128,000 (GPT-4 Turbo)</td><td>16.4B entries</td><td>31 GB</td></tr>
     </tbody>
   </table>
-  <div class="callout callout-warning">
-    <strong>The quadratic wall:</strong> At 128K tokens, the attention matrix alone consumes 31 GB per layer per head. This is why Flash Attention (Section F) and KV caching are essential for long-context models.
-  </div>
   <aside class="notes">
-    Time: ~2 min. "The n-squared scaling is the Achilles heel of transformers. Doubling the sequence length quadruples the memory and compute. This is why context length was limited to 512-2048 tokens for years, and why Flash Attention was transformative."
+    Time: ~1 min. "The n-squared scaling is the Achilles heel of transformers. Doubling the sequence length quadruples the memory and compute. This is why context length was limited to 512-2048 tokens for years."
   </aside>
 </section>
 
 <section>
-  <h2>Section E: Key Takeaways</h2>
+  <h2>Memory Growth: Full Attention and Its Alternatives</h2>
+  <span class="marker marker-theory">THEORY</span>
+  <div class="svg-diagram">
+    <svg width="1180" height="390" viewBox="0 0 1180 390">
+      <defs>
+        <marker id="m8-cmp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+        </marker>
+      </defs>
+      <text x="590" y="20" text-anchor="middle" font-size="17" font-weight="700" fill="#334155">Growth of memory from n = 512 (both axes logarithmic): full attention vs efficient variants</text>
+      <rect x="70" y="36" width="740" height="314" fill="#FFFFFF" stroke="#CBD5E1"/>
+      <line x1="70" y1="350" x2="70" y2="36" stroke="#475569" stroke-width="1.5" marker-end="url(#m8-cmp-arrow)"/>
+      <line x1="70" y1="350" x2="810" y2="350" stroke="#475569" stroke-width="1.5" marker-end="url(#m8-cmp-arrow)"/>
+      <text x="80" y="54" font-size="16" fill="#475569">memory</text>
+      <text x="790" y="372" font-size="16" fill="#475569">n</text>
+      <line x1="125" y1="350" x2="125" y2="356" stroke="#64748B" stroke-width="1"/>
+      <text x="125" y="374" text-anchor="middle" font-size="16" fill="#64748B">512</text>
+      <line x1="243" y1="350" x2="243" y2="356" stroke="#64748B" stroke-width="1"/>
+      <text x="243" y="374" text-anchor="middle" font-size="16" fill="#64748B">2K</text>
+      <line x1="361" y1="350" x2="361" y2="356" stroke="#64748B" stroke-width="1"/>
+      <text x="361" y="374" text-anchor="middle" font-size="16" fill="#64748B">8K</text>
+      <line x1="479" y1="350" x2="479" y2="356" stroke="#64748B" stroke-width="1"/>
+      <text x="479" y="374" text-anchor="middle" font-size="16" fill="#64748B">32K</text>
+      <line x1="597" y1="350" x2="597" y2="356" stroke="#64748B" stroke-width="1"/>
+      <text x="597" y="374" text-anchor="middle" font-size="16" fill="#64748B">128K</text>
+      <line x1="64" y1="336" x2="70" y2="336" stroke="#64748B" stroke-width="1"/>
+      <text x="58" y="341" text-anchor="end" font-size="16" fill="#64748B">1×</text>
+      <line x1="64" y1="279" x2="70" y2="279" stroke="#64748B" stroke-width="1"/>
+      <text x="58" y="284" text-anchor="end" font-size="16" fill="#64748B">10×</text>
+      <line x1="64" y1="222" x2="70" y2="222" stroke="#64748B" stroke-width="1"/>
+      <text x="58" y="227" text-anchor="end" font-size="16" fill="#64748B">10²</text>
+      <line x1="64" y1="165" x2="70" y2="165" stroke="#64748B" stroke-width="1"/>
+      <text x="58" y="170" text-anchor="end" font-size="16" fill="#64748B">10³</text>
+      <line x1="64" y1="108" x2="70" y2="108" stroke="#64748B" stroke-width="1"/>
+      <text x="58" y="113" text-anchor="end" font-size="16" fill="#64748B">10⁴</text>
+      <line x1="125" y1="336" x2="597" y2="62.6" stroke="#DC2626" stroke-width="3"/>
+      <circle cx="597" cy="62.6" r="4" fill="#DC2626"/>
+      <text x="609" y="67.6" font-size="16" font-weight="700" fill="#DC2626">O(n²) full attention</text>
+      <line x1="125" y1="336" x2="597" y2="131" stroke="#D97706" stroke-width="3"/>
+      <circle cx="597" cy="131" r="4" fill="#D97706"/>
+      <text x="609" y="136" font-size="16" font-weight="700" fill="#D97706">O(n√n) sparse</text>
+      <line x1="125" y1="336" x2="597" y2="183.6" stroke="#2563EB" stroke-width="3"/>
+      <circle cx="597" cy="183.6" r="4" fill="#2563EB"/>
+      <text x="609" y="183.6" font-size="16" font-weight="700" fill="#2563EB">O(n log n) Reformer</text>
+      <line x1="125" y1="336" x2="597" y2="199.3" stroke="#0D9488" stroke-width="3"/>
+      <circle cx="597" cy="199.3" r="4" fill="#0D9488"/>
+      <text x="609" y="211.3" font-size="16" font-weight="700" fill="#0D9488">O(n) Linear / Flash</text>
+      <circle cx="125" cy="336" r="4" fill="#475569"/>
+      <rect x="830" y="36" width="350" height="348" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+      <text x="1005" y="66" text-anchor="middle" font-size="18" font-weight="700" fill="#334155">n = 128K, 2 bytes per entry</text>
+      <rect x="848" y="86" width="18" height="16" fill="#DC2626"/>
+      <text x="876" y="100" font-size="17" fill="#475569">n² (full): 31 GB</text>
+      <rect x="848" y="116" width="18" height="16" fill="#D97706"/>
+      <text x="876" y="130" font-size="17" fill="#475569">n√n (sparse): ~90 MB</text>
+      <rect x="848" y="146" width="18" height="16" fill="#2563EB"/>
+      <text x="876" y="160" font-size="17" fill="#475569">n log n (Reformer): ~4 MB</text>
+      <rect x="848" y="176" width="18" height="16" fill="#0D9488"/>
+      <text x="876" y="190" font-size="17" fill="#475569">n (Flash): ~0.25 MB</text>
+      <text x="848" y="218" font-size="16" fill="#64748B">Constant factors left out.</text>
+      <text x="848" y="250" font-size="17" fill="#475569">Flash keeps O(n²) compute but</text>
+      <text x="848" y="273" font-size="17" fill="#475569">reduces HBM I/O via tiled SRAM</text>
+      <text x="848" y="296" font-size="17" fill="#475569">kernels.</text>
+      <text x="848" y="328" font-size="17" font-weight="700" fill="#0D9488">Same outputs, much faster</text>
+      <text x="848" y="351" font-size="17" font-weight="700" fill="#0D9488">wall clock.</text>
+    </svg>
+  </div>
+  <div class="callout callout-warning">
+    <strong>The quadratic wall:</strong> At 128K tokens, the attention matrix alone consumes 31 GB per layer per head. This is why Flash Attention (lesson 8.6) and KV caching are essential for long-context models.
+  </div>
+  <aside class="notes">
+    Time: ~1 min. "Both axes are logarithmic, so each method is a straight line, and only the slope counts. Full attention has the steepest line. The other methods store less. Flash Attention gives exactly the same result as full attention, which is why it was transformative."
+  </aside>
+</section>
+
+<section>
+  <h2>8.5 Key Takeaways</h2>
   <span class="marker marker-theory">THEORY</span>
   <ul>
     <li><strong>Bahdanau attention</strong> solved the seq2seq bottleneck by attending to all encoder states</li>
@@ -2501,16 +2581,13 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
   </ul>
   <p>Next: Combine attention with everything else to build the full Transformer.</p>
   <aside class="notes">
-    Time: ~1 min. Transition to Section F. "You now understand attention. The transformer is just attention plus a few other components: positional encoding, feed-forward networks, residual connections, and layer normalisation. Let us build it."
+    Time: ~1 min. Transition to lesson 8.6. "You now understand attention. The transformer is just attention plus a few other components: positional encoding, feed-forward networks, residual connections, and layer normalisation. Let us build it."
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     SECTION F — THE TRANSFORMER (40 slides)
-     ══════════════════════════════════════════════════════════ -->
+<!-- LESSON 8.6 Transformer Architecture -->
 <section>
-  <h2>F. The Transformer</h2>
+  <h2>8.6 Transformer Architecture</h2>
   <span class="marker marker-theory">THEORY</span>
   <p class="provocation" style="text-align:left;font-size:1em;">"Attention Is All You Need" &mdash; Vaswani et al., 2017</p>
   <p>The architecture that replaced RNNs, CNNs, and everything else. The foundation of all modern language models.</p>
@@ -2519,7 +2596,7 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>Transformer: High-Level Architecture</h2>
   <span class="marker marker-theory">THEORY</span>
   <div class="columns">
@@ -2559,67 +2636,67 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
   <h2>Encoder Block: Detailed</h2>
   <span class="marker marker-theory">THEORY</span>
   <div class="svg-diagram">
-    <svg width="1080" height="260" viewBox="0 0 1080 260">
+    <svg width="1180" height="485" viewBox="0 0 1180 485">
       <defs>
         <marker id="enc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
           <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
         </marker>
       </defs>
-      <!-- Input -->
-      <rect x="20" y="110" width="90" height="50" rx="6" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
-      <text x="65" y="135" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">x</text>
-      <text x="65" y="150" text-anchor="middle" font-size="9" fill="#64748B">n × d_model</text>
-      <line x1="110" y1="135" x2="150" y2="135" stroke="#475569" stroke-width="1.5" marker-end="url(#enc-arrow)"/>
-      <!-- Self-attention sublayer -->
-      <rect x="155" y="85" width="150" height="100" rx="8" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
-      <text x="230" y="108" text-anchor="middle" font-size="12" font-weight="700" fill="#991B1B">Multi-Head</text>
-      <text x="230" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="#991B1B">Self-Attention</text>
-      <text x="230" y="142" text-anchor="middle" font-size="9" fill="#475569">MultiHead(x, x, x)</text>
-      <text x="230" y="158" text-anchor="middle" font-size="9" fill="#475569">h heads in parallel</text>
-      <text x="230" y="174" text-anchor="middle" font-size="9" fill="#475569">→ z</text>
-      <!-- Residual skip over attention -->
-      <path d="M 110 135 Q 110 55 320 55 Q 330 55 330 75" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#enc-arrow)"/>
-      <text x="215" y="48" text-anchor="middle" font-size="9" fill="#0D9488" font-weight="700">residual (x)</text>
-      <!-- Add & Norm 1 -->
-      <rect x="315" y="110" width="80" height="50" rx="6" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"/>
-      <text x="355" y="130" text-anchor="middle" font-size="10" font-weight="700" fill="#0D9488">Add &amp;</text>
-      <text x="355" y="145" text-anchor="middle" font-size="10" font-weight="700" fill="#0D9488">LayerNorm</text>
-      <line x1="395" y1="135" x2="430" y2="135" stroke="#475569" stroke-width="1.5" marker-end="url(#enc-arrow)"/>
-      <text x="412" y="128" text-anchor="middle" font-size="9" fill="#475569">x'</text>
-      <!-- FFN sublayer -->
-      <rect x="435" y="85" width="160" height="100" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
-      <text x="515" y="108" text-anchor="middle" font-size="12" font-weight="700" fill="#1E3A8A">Feed-Forward</text>
-      <text x="515" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="#1E3A8A">Network</text>
-      <text x="515" y="142" text-anchor="middle" font-size="9" fill="#475569">W₁ · x' + b₁</text>
-      <text x="515" y="156" text-anchor="middle" font-size="9" fill="#475569">→ ReLU → W₂ · _ + b₂</text>
-      <text x="515" y="172" text-anchor="middle" font-size="9" fill="#475569">position-wise</text>
-      <!-- Residual skip over FFN -->
-      <path d="M 395 135 Q 395 55 610 55 Q 620 55 620 75" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#enc-arrow)"/>
-      <text x="505" y="48" text-anchor="middle" font-size="9" fill="#0D9488" font-weight="700">residual (x')</text>
-      <!-- Add & Norm 2 -->
-      <rect x="605" y="110" width="80" height="50" rx="6" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"/>
-      <text x="645" y="130" text-anchor="middle" font-size="10" font-weight="700" fill="#0D9488">Add &amp;</text>
-      <text x="645" y="145" text-anchor="middle" font-size="10" font-weight="700" fill="#0D9488">LayerNorm</text>
-      <line x1="685" y1="135" x2="720" y2="135" stroke="#475569" stroke-width="1.5" marker-end="url(#enc-arrow)"/>
-      <!-- Output -->
-      <rect x="725" y="105" width="100" height="60" rx="6" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
-      <text x="775" y="130" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">block output</text>
-      <text x="775" y="148" text-anchor="middle" font-size="9" fill="#64748B">→ next block</text>
-      <!-- × N indicator -->
-      <text x="775" y="195" text-anchor="middle" font-size="10" fill="#475569">stacked × N layers</text>
-      <!-- Legend card -->
-      <rect x="845" y="80" width="225" height="160" rx="6" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
-      <text x="957" y="100" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">Why this structure works</text>
-      <text x="855" y="120" font-size="9" fill="#475569">• Self-attention = global mix</text>
-      <text x="855" y="134" font-size="9" fill="#475569">  (every position ↔ every position)</text>
-      <text x="855" y="152" font-size="9" fill="#475569">• FFN = per-position transform</text>
-      <text x="855" y="166" font-size="9" fill="#475569">  (parallel across tokens)</text>
-      <text x="855" y="184" font-size="9" fill="#475569">• Residuals = gradient highway</text>
-      <text x="855" y="198" font-size="9" fill="#475569">  (deep stacks stay trainable)</text>
-      <text x="855" y="216" font-size="9" fill="#0D9488">• LayerNorm = stable activations</text>
-      <text x="855" y="230" font-size="9" fill="#0D9488">  at any depth</text>
+      <rect x="4" y="122" width="112" height="76" rx="6" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
+      <text x="60" y="156" text-anchor="middle" font-size="20" font-weight="700" fill="#334155">x</text>
+      <text x="60" y="180" text-anchor="middle" font-size="15" fill="#64748B">n × d_model</text>
+      <line x1="116" y1="160" x2="166" y2="160" stroke="#475569" stroke-width="1.5" marker-end="url(#enc-arrow)"/>
+      <rect x="170" y="85" width="205" height="150" rx="8" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+      <text x="272" y="118" text-anchor="middle" font-size="20" font-weight="700" fill="#991B1B">Multi-Head</text>
+      <text x="272" y="143" text-anchor="middle" font-size="20" font-weight="700" fill="#991B1B">Self-Attention</text>
+      <text x="272" y="172" text-anchor="middle" font-size="17" fill="#475569">MultiHead(x, x, x)</text>
+      <text x="272" y="196" text-anchor="middle" font-size="17" fill="#475569">h heads in parallel</text>
+      <text x="272" y="220" text-anchor="middle" font-size="17" fill="#475569">→ z</text>
+      <line x1="375" y1="160" x2="401" y2="160" stroke="#475569" stroke-width="1.5" marker-end="url(#enc-arrow)"/>
+      <path d="M 140 160 V 58 Q 140 46 152 46 H 449 Q 461 46 461 58 V 118" fill="none" stroke="#0D9488" stroke-width="2.2" stroke-dasharray="6,4" marker-end="url(#enc-arrow)"/>
+      <text x="300" y="34" text-anchor="middle" font-size="17" font-weight="700" fill="#0D9488">residual (x)</text>
+      <rect x="405" y="122" width="112" height="76" rx="6" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"/>
+      <text x="461" y="154" text-anchor="middle" font-size="16.5" font-weight="700" fill="#0D9488">Add &amp;</text>
+      <text x="461" y="178" text-anchor="middle" font-size="16.5" font-weight="700" fill="#0D9488">LayerNorm</text>
+      <line x1="517" y1="160" x2="566" y2="160" stroke="#475569" stroke-width="1.5" marker-end="url(#enc-arrow)"/>
+      <text x="554" y="148" text-anchor="middle" font-size="18" fill="#475569">x'</text>
+      <rect x="570" y="85" width="235" height="150" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+      <text x="687" y="118" text-anchor="middle" font-size="20" font-weight="700" fill="#1E3A8A">Feed-Forward</text>
+      <text x="687" y="143" text-anchor="middle" font-size="20" font-weight="700" fill="#1E3A8A">Network</text>
+      <text x="687" y="172" text-anchor="middle" font-size="17" fill="#475569">W₁ · x' + b₁</text>
+      <text x="687" y="196" text-anchor="middle" font-size="17" fill="#475569">→ ReLU → W₂ · _ + b₂</text>
+      <text x="687" y="220" text-anchor="middle" font-size="17" fill="#475569">position-wise</text>
+      <line x1="805" y1="160" x2="831" y2="160" stroke="#475569" stroke-width="1.5" marker-end="url(#enc-arrow)"/>
+      <path d="M 538 160 V 58 Q 538 46 550 46 H 879 Q 891 46 891 58 V 118" fill="none" stroke="#0D9488" stroke-width="2.2" stroke-dasharray="6,4" marker-end="url(#enc-arrow)"/>
+      <text x="714" y="34" text-anchor="middle" font-size="17" font-weight="700" fill="#0D9488">residual (x')</text>
+      <rect x="835" y="122" width="112" height="76" rx="6" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"/>
+      <text x="891" y="154" text-anchor="middle" font-size="16.5" font-weight="700" fill="#0D9488">Add &amp;</text>
+      <text x="891" y="178" text-anchor="middle" font-size="16.5" font-weight="700" fill="#0D9488">LayerNorm</text>
+      <line x1="947" y1="160" x2="994" y2="160" stroke="#475569" stroke-width="1.5" marker-end="url(#enc-arrow)"/>
+      <rect x="998" y="118" width="178" height="84" rx="6" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
+      <text x="1087" y="154" text-anchor="middle" font-size="20" font-weight="700" fill="#334155">block output</text>
+      <text x="1087" y="180" text-anchor="middle" font-size="17" fill="#64748B">→ next block</text>
+      <text x="1087" y="232" text-anchor="middle" font-size="17" fill="#475569">stacked × N layers</text>
+      <rect x="4" y="265" width="1172" height="215" rx="6" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+      <text x="590" y="300" text-anchor="middle" font-size="22" font-weight="700" fill="#334155">Why this structure works</text>
+      <text x="30" y="344" font-size="21" font-weight="700" fill="#475569">• Self-attention = global mix</text>
+      <text x="47" y="373" font-size="20" fill="#475569">(every position ↔ every position)</text>
+      <text x="610" y="344" font-size="21" font-weight="700" fill="#475569">• FFN = per-position transform</text>
+      <text x="627" y="373" font-size="20" fill="#475569">(parallel across tokens)</text>
+      <text x="30" y="420" font-size="21" font-weight="700" fill="#475569">• Residuals = gradient highway</text>
+      <text x="47" y="449" font-size="20" fill="#475569">(deep stacks stay trainable)</text>
+      <text x="610" y="420" font-size="21" font-weight="700" fill="#0D9488">• LayerNorm = stable activations</text>
+      <text x="627" y="449" font-size="20" fill="#0D9488">at any depth</text>
     </svg>
   </div>
+  <aside class="notes">
+    Time: ~1 min. "Follow the picture from left to right. Self-attention mixes information across positions. The FFN processes each position independently. The dashed lines are the residual connections: they allow gradient flow. LayerNorm stabilises training."
+  </aside>
+</section>
+
+<section class="tight">
+  <h2>Encoder Block: The Four Steps</h2>
+  <span class="marker marker-theory">THEORY</span>
   <div class="step-row"><span class="step-number">1</span><span><strong>Multi-Head Self-Attention:</strong> Each token attends to all other tokens</span></div>
   <div class="equation-box" style="font-size:0.9em;">
     $$\mathbf{z} = \text{MultiHead}(\mathbf{x}, \mathbf{x}, \mathbf{x})$$
@@ -2637,7 +2714,7 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
     $$\text{output} = \text{LayerNorm}(\mathbf{x}' + \text{FFN}(\mathbf{x}'))$$
   </div>
   <aside class="notes">
-    Time: ~3 min. "Four steps per encoder block. Self-attention mixes information across positions. The FFN processes each position independently. Residual connections allow gradient flow. LayerNorm stabilises training. Simple, but the combination is incredibly powerful."
+    Time: ~2 min. "Four steps per encoder block, now as formulas. Each line uses the result of the line before. Simple, but the combination is incredibly powerful."
   </aside>
 </section>
 
@@ -2697,386 +2774,246 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
 </section>
 
 <section>
+  <h2>From Word Vectors to One Document Vector</h2>
+  <span class="marker marker-foundations">FOUNDATIONS</span>
+  <p>The encoder returns <strong>one vector per token</strong>. A classifier needs <strong>one vector per document</strong>.</p>
+  <div class="columns">
+    <div class="col">
+      <h3>Average the token vectors</h3>
+      <div class="equation-box">
+        $$\mathbf{d} = \frac{1}{n}\sum_{i=1}^{n} \mathbf{h}_i$$
+      </div>
+      <p style="font-size:0.82em;">Simple, no extra token. Every token counts the same.</p>
+    </div>
+    <div class="col">
+      <h3>Use a special token</h3>
+      <div class="equation-box">
+        $$\mathbf{d} = \mathbf{h}_{\text{[CLS]}}$$
+      </div>
+      <p style="font-size:0.82em;">BERT puts [CLS] in front of the text. Training teaches this token to stand for the whole text.</p>
+    </div>
+  </div>
+  <div class="callout callout-foundations">
+    <strong>In Exercise 8.6</strong> you average. The encoder there has random weights, so its document vector does not mean anything yet.
+  </div>
+  <aside class="notes">
+    Time: ~1 min. "One vector per word is too much for a classifier that expects one row per document. The simplest answer is the average. BERT has a special token for this job. We meet it again in lesson 8.7."
+  </aside>
+</section>
+
+<section class="tight">
   <h2>Decoder Block: Masked Self-Attention</h2>
   <span class="marker marker-theory">THEORY</span>
   <div class="svg-diagram">
-    <svg width="1080" height="240" viewBox="0 0 1080 240">
+    <svg width="1180" height="306" viewBox="0 0 1180 306">
       <defs>
         <marker id="m8-mask-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
           <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
         </marker>
       </defs>
-      <!-- Title -->
-      <text x="180" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Mask M (added pre-softmax)</text>
-      <text x="500" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Q Kᵀ + M</text>
-      <text x="820" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">softmax(...) — lower-triangular</text>
-      <!-- Mask matrix (left) -->
-      <!-- 6x6 grid, cell 36, start (50,40) -->
-      <g font-size="9" fill="#334155">
-        <!-- col headers -->
-        <text x="68" y="36" text-anchor="middle">k1</text>
-        <text x="104" y="36" text-anchor="middle">k2</text>
-        <text x="140" y="36" text-anchor="middle">k3</text>
-        <text x="176" y="36" text-anchor="middle">k4</text>
-        <text x="212" y="36" text-anchor="middle">k5</text>
-        <text x="248" y="36" text-anchor="middle">k6</text>
-        <!-- row labels -->
-        <text x="44" y="60" text-anchor="end">q1</text>
-        <text x="44" y="96" text-anchor="end">q2</text>
-        <text x="44" y="132" text-anchor="end">q3</text>
-        <text x="44" y="168" text-anchor="end">q4</text>
-        <text x="44" y="204" text-anchor="end">q5</text>
-        <text x="44" y="240" text-anchor="end">q6</text>
-      </g>
-      <!-- Mask cells: 0 on diag and below, -inf above -->
-      <g font-size="9">
-        <!-- row 1 -->
-        <rect x="50"  y="44" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="68"  y="66" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="86"  y="44" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="104" y="66" text-anchor="middle" fill="#991B1B">−∞</text>
-        <rect x="122" y="44" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="140" y="66" text-anchor="middle" fill="#991B1B">−∞</text>
-        <rect x="158" y="44" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="176" y="66" text-anchor="middle" fill="#991B1B">−∞</text>
-        <rect x="194" y="44" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="212" y="66" text-anchor="middle" fill="#991B1B">−∞</text>
-        <rect x="230" y="44" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="248" y="66" text-anchor="middle" fill="#991B1B">−∞</text>
-        <!-- row 2 -->
-        <rect x="50"  y="80" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="68"  y="102" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="86"  y="80" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="104" y="102" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="122" y="80" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="140" y="102" text-anchor="middle" fill="#991B1B">−∞</text>
-        <rect x="158" y="80" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="176" y="102" text-anchor="middle" fill="#991B1B">−∞</text>
-        <rect x="194" y="80" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="212" y="102" text-anchor="middle" fill="#991B1B">−∞</text>
-        <rect x="230" y="80" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="248" y="102" text-anchor="middle" fill="#991B1B">−∞</text>
-        <!-- row 3 -->
-        <rect x="50"  y="116" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="68"  y="138" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="86"  y="116" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="104" y="138" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="122" y="116" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="140" y="138" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="158" y="116" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="176" y="138" text-anchor="middle" fill="#991B1B">−∞</text>
-        <rect x="194" y="116" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="212" y="138" text-anchor="middle" fill="#991B1B">−∞</text>
-        <rect x="230" y="116" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="248" y="138" text-anchor="middle" fill="#991B1B">−∞</text>
-        <!-- row 4 -->
-        <rect x="50"  y="152" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="68"  y="174" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="86"  y="152" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="104" y="174" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="122" y="152" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="140" y="174" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="158" y="152" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="176" y="174" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="194" y="152" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="212" y="174" text-anchor="middle" fill="#991B1B">−∞</text>
-        <rect x="230" y="152" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="248" y="174" text-anchor="middle" fill="#991B1B">−∞</text>
-        <!-- row 5 -->
-        <rect x="50"  y="188" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="68"  y="210" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="86"  y="188" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="104" y="210" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="122" y="188" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="140" y="210" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="158" y="188" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="176" y="210" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="194" y="188" width="36" height="36" fill="#CCFBF1" stroke="#0D9488"/><text x="212" y="210" text-anchor="middle" fill="#0F766E">0</text>
-        <rect x="230" y="188" width="36" height="36" fill="#FEE2E2" stroke="#DC2626"/><text x="248" y="210" text-anchor="middle" fill="#991B1B">−∞</text>
-      </g>
-      <!-- Plus arrow -->
-      <line x1="290" y1="135" x2="335" y2="135" stroke="#475569" stroke-width="1.5" marker-end="url(#m8-mask-arrow)"/>
-      <text x="312" y="125" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">+</text>
-      <!-- Middle: scores Q Kᵀ before mask add -->
-      <rect x="345" y="44" width="220" height="180" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
-      <text x="455" y="60" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">QKᵀ / √dₖ</text>
-      <text x="455" y="80" text-anchor="middle" font-size="9" fill="#475569">raw scores (any sign)</text>
-      <!-- raw mini grid -->
-      <g font-size="8" fill="#475569">
-        <rect x="370" y="92" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="388" y="107" text-anchor="middle">0.4</text>
-        <rect x="406" y="92" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="424" y="107" text-anchor="middle">1.2</text>
-        <rect x="442" y="92" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="460" y="107" text-anchor="middle">0.8</text>
-        <rect x="478" y="92" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="496" y="107" text-anchor="middle">−0.3</text>
-        <rect x="514" y="92" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="532" y="107" text-anchor="middle">0.1</text>
-        <rect x="370" y="116" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="388" y="131" text-anchor="middle">0.7</text>
-        <rect x="406" y="116" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="424" y="131" text-anchor="middle">0.5</text>
-        <rect x="442" y="116" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="460" y="131" text-anchor="middle">0.9</text>
-        <rect x="478" y="116" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="496" y="131" text-anchor="middle">0.2</text>
-        <rect x="514" y="116" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="532" y="131" text-anchor="middle">0.4</text>
-        <rect x="370" y="140" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="388" y="155" text-anchor="middle">1.1</text>
-        <rect x="406" y="140" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="424" y="155" text-anchor="middle">0.6</text>
-        <rect x="442" y="140" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="460" y="155" text-anchor="middle">0.3</text>
-        <rect x="478" y="140" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="496" y="155" text-anchor="middle">0.7</text>
-        <rect x="514" y="140" width="36" height="22" fill="#E2E8F0" stroke="#94A3B8"/><text x="532" y="155" text-anchor="middle">0.1</text>
-      </g>
-      <!-- Equals arrow -->
-      <line x1="575" y1="135" x2="620" y2="135" stroke="#475569" stroke-width="1.5" marker-end="url(#m8-mask-arrow)"/>
-      <text x="598" y="125" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">=</text>
-      <!-- Right: lower-triangular result after softmax -->
-      <g font-size="9">
-        <!-- row 1 -->
-        <rect x="630" y="44" width="36" height="36" fill="#0D9488"/><text x="648" y="66" text-anchor="middle" fill="#FFFFFF">1.0</text>
-        <rect x="666" y="44" width="36" height="36" fill="#F1F5F9"/><text x="684" y="66" text-anchor="middle" fill="#94A3B8">0</text>
-        <rect x="702" y="44" width="36" height="36" fill="#F1F5F9"/><text x="720" y="66" text-anchor="middle" fill="#94A3B8">0</text>
-        <rect x="738" y="44" width="36" height="36" fill="#F1F5F9"/><text x="756" y="66" text-anchor="middle" fill="#94A3B8">0</text>
-        <rect x="774" y="44" width="36" height="36" fill="#F1F5F9"/><text x="792" y="66" text-anchor="middle" fill="#94A3B8">0</text>
-        <rect x="810" y="44" width="36" height="36" fill="#F1F5F9"/><text x="828" y="66" text-anchor="middle" fill="#94A3B8">0</text>
-        <!-- row 2 -->
-        <rect x="630" y="80" width="36" height="36" fill="#5EEAD4"/><text x="648" y="102" text-anchor="middle" fill="#0F766E">.43</text>
-        <rect x="666" y="80" width="36" height="36" fill="#0D9488"/><text x="684" y="102" text-anchor="middle" fill="#FFFFFF">.57</text>
-        <rect x="702" y="80" width="36" height="36" fill="#F1F5F9"/><text x="720" y="102" text-anchor="middle" fill="#94A3B8">0</text>
-        <rect x="738" y="80" width="36" height="36" fill="#F1F5F9"/><text x="756" y="102" text-anchor="middle" fill="#94A3B8">0</text>
-        <rect x="774" y="80" width="36" height="36" fill="#F1F5F9"/><text x="792" y="102" text-anchor="middle" fill="#94A3B8">0</text>
-        <rect x="810" y="80" width="36" height="36" fill="#F1F5F9"/><text x="828" y="102" text-anchor="middle" fill="#94A3B8">0</text>
-        <!-- row 3 -->
-        <rect x="630" y="116" width="36" height="36" fill="#99F6E4"/><text x="648" y="138" text-anchor="middle" fill="#0F766E">.31</text>
-        <rect x="666" y="116" width="36" height="36" fill="#5EEAD4"/><text x="684" y="138" text-anchor="middle" fill="#0F766E">.28</text>
-        <rect x="702" y="116" width="36" height="36" fill="#0D9488"/><text x="720" y="138" text-anchor="middle" fill="#FFFFFF">.41</text>
-        <rect x="738" y="116" width="36" height="36" fill="#F1F5F9"/><text x="756" y="138" text-anchor="middle" fill="#94A3B8">0</text>
-        <rect x="774" y="116" width="36" height="36" fill="#F1F5F9"/><text x="792" y="138" text-anchor="middle" fill="#94A3B8">0</text>
-        <rect x="810" y="116" width="36" height="36" fill="#F1F5F9"/><text x="828" y="138" text-anchor="middle" fill="#94A3B8">0</text>
-        <!-- row 4 -->
-        <rect x="630" y="152" width="36" height="36" fill="#CCFBF1"/><text x="648" y="174" text-anchor="middle" fill="#0F766E">.18</text>
-        <rect x="666" y="152" width="36" height="36" fill="#99F6E4"/><text x="684" y="174" text-anchor="middle" fill="#0F766E">.22</text>
-        <rect x="702" y="152" width="36" height="36" fill="#5EEAD4"/><text x="720" y="174" text-anchor="middle" fill="#0F766E">.25</text>
-        <rect x="738" y="152" width="36" height="36" fill="#0D9488"/><text x="756" y="174" text-anchor="middle" fill="#FFFFFF">.35</text>
-        <rect x="774" y="152" width="36" height="36" fill="#F1F5F9"/><text x="792" y="174" text-anchor="middle" fill="#94A3B8">0</text>
-        <rect x="810" y="152" width="36" height="36" fill="#F1F5F9"/><text x="828" y="174" text-anchor="middle" fill="#94A3B8">0</text>
-        <!-- row 5 -->
-        <rect x="630" y="188" width="36" height="36" fill="#CCFBF1"/><text x="648" y="210" text-anchor="middle" fill="#0F766E">.14</text>
-        <rect x="666" y="188" width="36" height="36" fill="#CCFBF1"/><text x="684" y="210" text-anchor="middle" fill="#0F766E">.18</text>
-        <rect x="702" y="188" width="36" height="36" fill="#99F6E4"/><text x="720" y="210" text-anchor="middle" fill="#0F766E">.20</text>
-        <rect x="738" y="188" width="36" height="36" fill="#5EEAD4"/><text x="756" y="210" text-anchor="middle" fill="#0F766E">.22</text>
-        <rect x="774" y="188" width="36" height="36" fill="#0D9488"/><text x="792" y="210" text-anchor="middle" fill="#FFFFFF">.26</text>
-        <rect x="810" y="188" width="36" height="36" fill="#F1F5F9"/><text x="828" y="210" text-anchor="middle" fill="#94A3B8">0</text>
-      </g>
-      <!-- Right side note -->
-      <rect x="870" y="44" width="200" height="180" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
-      <text x="970" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Why −∞ before softmax?</text>
-      <text x="880" y="84" font-size="9" fill="#475569">exp(−∞) = 0, so masked</text>
-      <text x="880" y="98" font-size="9" fill="#475569">positions get zero weight</text>
-      <text x="880" y="112" font-size="9" fill="#475569">and the remaining row</text>
-      <text x="880" y="126" font-size="9" fill="#475569">renormalises to sum 1.</text>
-      <text x="880" y="150" font-size="9" font-weight="700" fill="#0D9488">Token at position t</text>
-      <text x="880" y="164" font-size="9" font-weight="700" fill="#0D9488">only sees positions 1..t</text>
-      <text x="880" y="184" font-size="9" fill="#475569">Same kernel as encoder;</text>
-      <text x="880" y="198" font-size="9" fill="#475569">only the additive mask</text>
-      <text x="880" y="212" font-size="9" fill="#475569">differs (causal vs none).</text>
+      <text x="152" y="18" text-anchor="middle" font-size="17" font-weight="700" fill="#334155">Mask M (added pre-softmax)</text>
+      <text x="440" y="18" text-anchor="middle" font-size="17" font-weight="700" fill="#334155">Raw scores QKᵀ/√dₖ</text>
+      <text x="725" y="18" text-anchor="middle" font-size="17" font-weight="700" fill="#334155">softmax(scores + M)</text>
+      <text x="56" y="44" text-anchor="middle" font-size="15" fill="#334155">k1</text>
+      <text x="104" y="44" text-anchor="middle" font-size="15" fill="#334155">k2</text>
+      <text x="152" y="44" text-anchor="middle" font-size="15" fill="#334155">k3</text>
+      <text x="200" y="44" text-anchor="middle" font-size="15" fill="#334155">k4</text>
+      <text x="248" y="44" text-anchor="middle" font-size="15" fill="#334155">k5</text>
+      <text x="344" y="44" text-anchor="middle" font-size="15" fill="#334155">k1</text>
+      <text x="392" y="44" text-anchor="middle" font-size="15" fill="#334155">k2</text>
+      <text x="440" y="44" text-anchor="middle" font-size="15" fill="#334155">k3</text>
+      <text x="488" y="44" text-anchor="middle" font-size="15" fill="#334155">k4</text>
+      <text x="536" y="44" text-anchor="middle" font-size="15" fill="#334155">k5</text>
+      <text x="629" y="44" text-anchor="middle" font-size="15" fill="#334155">k1</text>
+      <text x="677" y="44" text-anchor="middle" font-size="15" fill="#334155">k2</text>
+      <text x="725" y="44" text-anchor="middle" font-size="15" fill="#334155">k3</text>
+      <text x="773" y="44" text-anchor="middle" font-size="15" fill="#334155">k4</text>
+      <text x="821" y="44" text-anchor="middle" font-size="15" fill="#334155">k5</text>
+      <text x="26" y="80" text-anchor="end" font-size="15" fill="#334155">q1</text>
+      <text x="26" y="124" text-anchor="end" font-size="15" fill="#334155">q2</text>
+      <text x="26" y="168" text-anchor="end" font-size="15" fill="#334155">q3</text>
+      <text x="26" y="212" text-anchor="end" font-size="15" fill="#334155">q4</text>
+      <text x="26" y="256" text-anchor="end" font-size="15" fill="#334155">q5</text>
+      <rect x="32" y="52" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="56" y="80" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="320" y="52" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="344" y="80" text-anchor="middle" font-size="17" fill="#334155">0.4</text>
+      <rect x="605" y="52" width="48" height="44" fill="#0D9488" stroke="#FFFFFF"/>
+      <text x="629" y="80" text-anchor="middle" font-size="17" fill="#FFFFFF">1.0</text>
+      <rect x="80" y="52" width="48" height="44" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="104" y="80" text-anchor="middle" font-size="17" fill="#991B1B">−∞</text>
+      <rect x="368" y="52" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="392" y="80" text-anchor="middle" font-size="17" fill="#334155">1.2</text>
+      <rect x="653" y="52" width="48" height="44" fill="#F1F5F9" stroke="#FFFFFF"/>
+      <text x="677" y="80" text-anchor="middle" font-size="17" fill="#94A3B8">0</text>
+      <rect x="128" y="52" width="48" height="44" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="152" y="80" text-anchor="middle" font-size="17" fill="#991B1B">−∞</text>
+      <rect x="416" y="52" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="440" y="80" text-anchor="middle" font-size="17" fill="#334155">0.8</text>
+      <rect x="701" y="52" width="48" height="44" fill="#F1F5F9" stroke="#FFFFFF"/>
+      <text x="725" y="80" text-anchor="middle" font-size="17" fill="#94A3B8">0</text>
+      <rect x="176" y="52" width="48" height="44" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="200" y="80" text-anchor="middle" font-size="17" fill="#991B1B">−∞</text>
+      <rect x="464" y="52" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="488" y="80" text-anchor="middle" font-size="17" fill="#334155">−0.3</text>
+      <rect x="749" y="52" width="48" height="44" fill="#F1F5F9" stroke="#FFFFFF"/>
+      <text x="773" y="80" text-anchor="middle" font-size="17" fill="#94A3B8">0</text>
+      <rect x="224" y="52" width="48" height="44" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="248" y="80" text-anchor="middle" font-size="17" fill="#991B1B">−∞</text>
+      <rect x="512" y="52" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="536" y="80" text-anchor="middle" font-size="17" fill="#334155">0.1</text>
+      <rect x="797" y="52" width="48" height="44" fill="#F1F5F9" stroke="#FFFFFF"/>
+      <text x="821" y="80" text-anchor="middle" font-size="17" fill="#94A3B8">0</text>
+      <rect x="32" y="96" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="56" y="124" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="320" y="96" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="344" y="124" text-anchor="middle" font-size="17" fill="#334155">0.7</text>
+      <rect x="605" y="96" width="48" height="44" fill="#0D9488" stroke="#FFFFFF"/>
+      <text x="629" y="124" text-anchor="middle" font-size="17" fill="#FFFFFF">.55</text>
+      <rect x="80" y="96" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="104" y="124" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="368" y="96" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="392" y="124" text-anchor="middle" font-size="17" fill="#334155">0.5</text>
+      <rect x="653" y="96" width="48" height="44" fill="#5EEAD4" stroke="#FFFFFF"/>
+      <text x="677" y="124" text-anchor="middle" font-size="17" fill="#0F766E">.45</text>
+      <rect x="128" y="96" width="48" height="44" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="152" y="124" text-anchor="middle" font-size="17" fill="#991B1B">−∞</text>
+      <rect x="416" y="96" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="440" y="124" text-anchor="middle" font-size="17" fill="#334155">0.9</text>
+      <rect x="701" y="96" width="48" height="44" fill="#F1F5F9" stroke="#FFFFFF"/>
+      <text x="725" y="124" text-anchor="middle" font-size="17" fill="#94A3B8">0</text>
+      <rect x="176" y="96" width="48" height="44" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="200" y="124" text-anchor="middle" font-size="17" fill="#991B1B">−∞</text>
+      <rect x="464" y="96" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="488" y="124" text-anchor="middle" font-size="17" fill="#334155">0.2</text>
+      <rect x="749" y="96" width="48" height="44" fill="#F1F5F9" stroke="#FFFFFF"/>
+      <text x="773" y="124" text-anchor="middle" font-size="17" fill="#94A3B8">0</text>
+      <rect x="224" y="96" width="48" height="44" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="248" y="124" text-anchor="middle" font-size="17" fill="#991B1B">−∞</text>
+      <rect x="512" y="96" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="536" y="124" text-anchor="middle" font-size="17" fill="#334155">0.4</text>
+      <rect x="797" y="96" width="48" height="44" fill="#F1F5F9" stroke="#FFFFFF"/>
+      <text x="821" y="124" text-anchor="middle" font-size="17" fill="#94A3B8">0</text>
+      <rect x="32" y="140" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="56" y="168" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="320" y="140" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="344" y="168" text-anchor="middle" font-size="17" fill="#334155">1.0</text>
+      <rect x="605" y="140" width="48" height="44" fill="#5EEAD4" stroke="#FFFFFF"/>
+      <text x="629" y="168" text-anchor="middle" font-size="17" fill="#0F766E">.46</text>
+      <rect x="80" y="140" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="104" y="168" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="368" y="140" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="392" y="168" text-anchor="middle" font-size="17" fill="#334155">0.6</text>
+      <rect x="653" y="140" width="48" height="44" fill="#5EEAD4" stroke="#FFFFFF"/>
+      <text x="677" y="168" text-anchor="middle" font-size="17" fill="#0F766E">.31</text>
+      <rect x="128" y="140" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="152" y="168" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="416" y="140" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="440" y="168" text-anchor="middle" font-size="17" fill="#334155">0.3</text>
+      <rect x="701" y="140" width="48" height="44" fill="#99F6E4" stroke="#FFFFFF"/>
+      <text x="725" y="168" text-anchor="middle" font-size="17" fill="#0F766E">.23</text>
+      <rect x="176" y="140" width="48" height="44" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="200" y="168" text-anchor="middle" font-size="17" fill="#991B1B">−∞</text>
+      <rect x="464" y="140" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="488" y="168" text-anchor="middle" font-size="17" fill="#334155">0.7</text>
+      <rect x="749" y="140" width="48" height="44" fill="#F1F5F9" stroke="#FFFFFF"/>
+      <text x="773" y="168" text-anchor="middle" font-size="17" fill="#94A3B8">0</text>
+      <rect x="224" y="140" width="48" height="44" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="248" y="168" text-anchor="middle" font-size="17" fill="#991B1B">−∞</text>
+      <rect x="512" y="140" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="536" y="168" text-anchor="middle" font-size="17" fill="#334155">0.1</text>
+      <rect x="797" y="140" width="48" height="44" fill="#F1F5F9" stroke="#FFFFFF"/>
+      <text x="821" y="168" text-anchor="middle" font-size="17" fill="#94A3B8">0</text>
+      <rect x="32" y="184" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="56" y="212" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="320" y="184" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="344" y="212" text-anchor="middle" font-size="17" fill="#334155">0.2</text>
+      <rect x="605" y="184" width="48" height="44" fill="#CCFBF1" stroke="#FFFFFF"/>
+      <text x="629" y="212" text-anchor="middle" font-size="17" fill="#0F766E">.16</text>
+      <rect x="80" y="184" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="104" y="212" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="368" y="184" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="392" y="212" text-anchor="middle" font-size="17" fill="#334155">0.9</text>
+      <rect x="653" y="184" width="48" height="44" fill="#5EEAD4" stroke="#FFFFFF"/>
+      <text x="677" y="212" text-anchor="middle" font-size="17" fill="#0F766E">.33</text>
+      <rect x="128" y="184" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="152" y="212" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="416" y="184" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="440" y="212" text-anchor="middle" font-size="17" fill="#334155">0.5</text>
+      <rect x="701" y="184" width="48" height="44" fill="#99F6E4" stroke="#FFFFFF"/>
+      <text x="725" y="212" text-anchor="middle" font-size="17" fill="#0F766E">.22</text>
+      <rect x="176" y="184" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="200" y="212" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="464" y="184" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="488" y="212" text-anchor="middle" font-size="17" fill="#334155">0.8</text>
+      <rect x="749" y="184" width="48" height="44" fill="#99F6E4" stroke="#FFFFFF"/>
+      <text x="773" y="212" text-anchor="middle" font-size="17" fill="#0F766E">.29</text>
+      <rect x="224" y="184" width="48" height="44" fill="#FEE2E2" stroke="#DC2626"/>
+      <text x="248" y="212" text-anchor="middle" font-size="17" fill="#991B1B">−∞</text>
+      <rect x="512" y="184" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="536" y="212" text-anchor="middle" font-size="17" fill="#334155">−0.1</text>
+      <rect x="797" y="184" width="48" height="44" fill="#F1F5F9" stroke="#FFFFFF"/>
+      <text x="821" y="212" text-anchor="middle" font-size="17" fill="#94A3B8">0</text>
+      <rect x="32" y="228" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="56" y="256" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="320" y="228" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="344" y="256" text-anchor="middle" font-size="17" fill="#334155">0.6</text>
+      <rect x="605" y="228" width="48" height="44" fill="#99F6E4" stroke="#FFFFFF"/>
+      <text x="629" y="256" text-anchor="middle" font-size="17" fill="#0F766E">.21</text>
+      <rect x="80" y="228" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="104" y="256" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="368" y="228" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="392" y="256" text-anchor="middle" font-size="17" fill="#334155">0.1</text>
+      <rect x="653" y="228" width="48" height="44" fill="#CCFBF1" stroke="#FFFFFF"/>
+      <text x="677" y="256" text-anchor="middle" font-size="17" fill="#0F766E">.13</text>
+      <rect x="128" y="228" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="152" y="256" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="416" y="228" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="440" y="256" text-anchor="middle" font-size="17" fill="#334155">0.7</text>
+      <rect x="701" y="228" width="48" height="44" fill="#99F6E4" stroke="#FFFFFF"/>
+      <text x="725" y="256" text-anchor="middle" font-size="17" fill="#0F766E">.23</text>
+      <rect x="176" y="228" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="200" y="256" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="464" y="228" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="488" y="256" text-anchor="middle" font-size="17" fill="#334155">0.3</text>
+      <rect x="749" y="228" width="48" height="44" fill="#CCFBF1" stroke="#FFFFFF"/>
+      <text x="773" y="256" text-anchor="middle" font-size="17" fill="#0F766E">.15</text>
+      <rect x="224" y="228" width="48" height="44" fill="#CCFBF1" stroke="#0D9488"/>
+      <text x="248" y="256" text-anchor="middle" font-size="17" fill="#0F766E">0</text>
+      <rect x="512" y="228" width="48" height="44" fill="#E2E8F0" stroke="#94A3B8"/>
+      <text x="536" y="256" text-anchor="middle" font-size="17" fill="#334155">0.9</text>
+      <rect x="797" y="228" width="48" height="44" fill="#99F6E4" stroke="#FFFFFF"/>
+      <text x="821" y="256" text-anchor="middle" font-size="17" fill="#0F766E">.28</text>
+      <text x="440" y="298" text-anchor="middle" font-size="16" fill="#64748B">any sign</text>
+      <text x="725" y="298" text-anchor="middle" font-size="16" fill="#64748B">lower-triangular</text>
+      <text x="296" y="169" text-anchor="middle" font-size="24" font-weight="700" fill="#334155">+</text>
+      <line x1="566" y1="162" x2="599" y2="162" stroke="#475569" stroke-width="2" marker-end="url(#m8-mask-arrow)"/>
+      <rect x="866" y="52" width="314" height="220" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+      <text x="1023" y="80" text-anchor="middle" font-size="18" font-weight="700" fill="#334155">Why −∞ before softmax?</text>
+      <text x="880" y="108" font-size="16" fill="#475569">exp(−∞) = 0, so masked positions</text>
+      <text x="880" y="130" font-size="16" fill="#475569">get zero weight and the remaining</text>
+      <text x="880" y="152" font-size="16" fill="#475569">row renormalises to sum 1.</text>
+      <text x="880" y="182" font-size="16" font-weight="700" fill="#0D9488">Token at position t</text>
+      <text x="880" y="204" font-size="16" font-weight="700" fill="#0D9488">only sees positions 1..t</text>
+      <text x="880" y="234" font-size="16" fill="#475569">Same kernel as encoder; only the</text>
+      <text x="880" y="256" font-size="16" fill="#475569">additive mask differs.</text>
     </svg>
   </div>
   <p>The decoder must not see future tokens during training (that would be cheating!).</p>
   <div class="equation-box">
     $$\text{Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \text{softmax}\left(\frac{\mathbf{Q}\mathbf{K}^\top}{\sqrt{d_k}} + \mathbf{M}\right)\mathbf{V}$$
   </div>
-  <p>Mask matrix $\mathbf{M}$:</p>
-  <table style="font-size:0.78em;">
-    <thead><tr><th></th><th>pos 1</th><th>pos 2</th><th>pos 3</th><th>pos 4</th></tr></thead>
-    <tbody>
-      <tr><td><strong>pos 1</strong></td><td>0</td><td>$-\infty$</td><td>$-\infty$</td><td>$-\infty$</td></tr>
-      <tr><td><strong>pos 2</strong></td><td>0</td><td>0</td><td>$-\infty$</td><td>$-\infty$</td></tr>
-      <tr><td><strong>pos 3</strong></td><td>0</td><td>0</td><td>0</td><td>$-\infty$</td></tr>
-      <tr><td><strong>pos 4</strong></td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-    </tbody>
-  </table>
-  <p style="font-size:0.82em;">$-\infty$ before softmax &rarr; 0 after softmax. Position 3 can attend to positions 1, 2, 3 but not 4.</p>
+  <p style="font-size:0.82em;">$\mathbf{M}$ is the matrix on the left. $-\infty$ before softmax &rarr; 0 after softmax. Position 3 can attend to positions 1, 2, 3 but not 4.</p>
   <aside class="notes">
-    Time: ~3 min. "The causal mask is crucial. During training, we process all positions in parallel, but each position must only attend to previous positions. Adding negative infinity before softmax ensures those positions get zero attention weight."
+    Time: ~3 min. "The causal mask is crucial. During training, we process all positions in parallel, but each position must only attend to itself and previous positions. Adding negative infinity before softmax ensures those positions get zero attention weight."
   </aside>
 </section>
 
 <section>
   <h2>Positional Encoding: Why We Need It</h2>
   <span class="marker marker-theory">THEORY</span>
-  <div class="svg-diagram">
-    <svg width="1080" height="250" viewBox="0 0 1080 250">
-      <defs>
-        <marker id="m8-pe-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
-        </marker>
-      </defs>
-      <!-- Title labels -->
-      <text x="180" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Sinusoidal PE values: rows = position, cols = dimension</text>
-      <text x="780" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Frequency vs dimension index</text>
-      <!-- Axis labels for heatmap -->
-      <text x="40" y="40" font-size="9" fill="#64748B">pos ↓</text>
-      <text x="60" y="220" font-size="9" fill="#64748B">dim 0</text>
-      <text x="290" y="220" font-size="9" fill="#64748B">dim 15</text>
-      <!-- Heatmap: 8 rows (positions) x 16 cols (dims) -->
-      <!-- Cell size 14x18; start at (60, 40) -->
-      <!-- Row 0 (pos=0): sin(0)=0, cos(0)=1 alternating; values in [-1,1] mapped to teal/red -->
-      <g font-size="0">
-        <!-- pos 0 -->
-        <rect x="60"  y="40" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="74"  y="40" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="88"  y="40" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="102" y="40" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="116" y="40" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="130" y="40" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="144" y="40" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="158" y="40" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="172" y="40" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="186" y="40" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="200" y="40" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="214" y="40" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="228" y="40" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="242" y="40" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="256" y="40" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="270" y="40" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <!-- pos 1 -->
-        <rect x="60"  y="58" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="74"  y="58" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="88"  y="58" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="102" y="58" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="116" y="58" width="14" height="18" fill="#CCFBF1" stroke="#E2E8F0"/>
-        <rect x="130" y="58" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="144" y="58" width="14" height="18" fill="#F0FDFA" stroke="#E2E8F0"/>
-        <rect x="158" y="58" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="172" y="58" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="186" y="58" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="200" y="58" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="214" y="58" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="228" y="58" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="242" y="58" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="256" y="58" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="270" y="58" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <!-- pos 2 -->
-        <rect x="60"  y="76" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="74"  y="76" width="14" height="18" fill="#FCA5A5" stroke="#E2E8F0"/>
-        <rect x="88"  y="76" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="102" y="76" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="116" y="76" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="130" y="76" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="144" y="76" width="14" height="18" fill="#CCFBF1" stroke="#E2E8F0"/>
-        <rect x="158" y="76" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="172" y="76" width="14" height="18" fill="#F0FDFA" stroke="#E2E8F0"/>
-        <rect x="186" y="76" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="200" y="76" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="214" y="76" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="228" y="76" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="242" y="76" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="256" y="76" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="270" y="76" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <!-- pos 3 -->
-        <rect x="60"  y="94" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="74"  y="94" width="14" height="18" fill="#FECACA" stroke="#E2E8F0"/>
-        <rect x="88"  y="94" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="102" y="94" width="14" height="18" fill="#FECACA" stroke="#E2E8F0"/>
-        <rect x="116" y="94" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="130" y="94" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="144" y="94" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="158" y="94" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="172" y="94" width="14" height="18" fill="#CCFBF1" stroke="#E2E8F0"/>
-        <rect x="186" y="94" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="200" y="94" width="14" height="18" fill="#F0FDFA" stroke="#E2E8F0"/>
-        <rect x="214" y="94" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="228" y="94" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="242" y="94" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="256" y="94" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="270" y="94" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <!-- pos 4 -->
-        <rect x="60"  y="112" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="74"  y="112" width="14" height="18" fill="#DC2626" stroke="#E2E8F0"/>
-        <rect x="88"  y="112" width="14" height="18" fill="#FECACA" stroke="#E2E8F0"/>
-        <rect x="102" y="112" width="14" height="18" fill="#FCA5A5" stroke="#E2E8F0"/>
-        <rect x="116" y="112" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="130" y="112" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="144" y="112" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="158" y="112" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="172" y="112" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="186" y="112" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="200" y="112" width="14" height="18" fill="#CCFBF1" stroke="#E2E8F0"/>
-        <rect x="214" y="112" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="228" y="112" width="14" height="18" fill="#F0FDFA" stroke="#E2E8F0"/>
-        <rect x="242" y="112" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="256" y="112" width="14" height="18" fill="#F8FAFC" stroke="#E2E8F0"/>
-        <rect x="270" y="112" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <!-- pos 5 -->
-        <rect x="60"  y="130" width="14" height="18" fill="#FCA5A5" stroke="#E2E8F0"/>
-        <rect x="74"  y="130" width="14" height="18" fill="#FECACA" stroke="#E2E8F0"/>
-        <rect x="88"  y="130" width="14" height="18" fill="#FCA5A5" stroke="#E2E8F0"/>
-        <rect x="102" y="130" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="116" y="130" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="130" y="130" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="144" y="130" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="158" y="130" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="172" y="130" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="186" y="130" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="200" y="130" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="214" y="130" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="228" y="130" width="14" height="18" fill="#CCFBF1" stroke="#E2E8F0"/>
-        <rect x="242" y="130" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="256" y="130" width="14" height="18" fill="#F0FDFA" stroke="#E2E8F0"/>
-        <rect x="270" y="130" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <!-- pos 6 -->
-        <rect x="60"  y="148" width="14" height="18" fill="#FECACA" stroke="#E2E8F0"/>
-        <rect x="74"  y="148" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="88"  y="148" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="102" y="148" width="14" height="18" fill="#FECACA" stroke="#E2E8F0"/>
-        <rect x="116" y="148" width="14" height="18" fill="#FECACA" stroke="#E2E8F0"/>
-        <rect x="130" y="148" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="144" y="148" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="158" y="148" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="172" y="148" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="186" y="148" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="200" y="148" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="214" y="148" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="228" y="148" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="242" y="148" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="256" y="148" width="14" height="18" fill="#CCFBF1" stroke="#E2E8F0"/>
-        <rect x="270" y="148" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <!-- pos 7 -->
-        <rect x="60"  y="166" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="74"  y="166" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="88"  y="166" width="14" height="18" fill="#FECACA" stroke="#E2E8F0"/>
-        <rect x="102" y="166" width="14" height="18" fill="#FCA5A5" stroke="#E2E8F0"/>
-        <rect x="116" y="166" width="14" height="18" fill="#FECACA" stroke="#E2E8F0"/>
-        <rect x="130" y="166" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="144" y="166" width="14" height="18" fill="#FECACA" stroke="#E2E8F0"/>
-        <rect x="158" y="166" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="172" y="166" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="186" y="166" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="200" y="166" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="214" y="166" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="228" y="166" width="14" height="18" fill="#5EEAD4" stroke="#E2E8F0"/>
-        <rect x="242" y="166" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-        <rect x="256" y="166" width="14" height="18" fill="#99F6E4" stroke="#E2E8F0"/>
-        <rect x="270" y="166" width="14" height="18" fill="#0D9488" stroke="#E2E8F0"/>
-      </g>
-      <!-- pos labels -->
-      <text x="50" y="53" text-anchor="end" font-size="9" fill="#64748B">0</text>
-      <text x="50" y="71" text-anchor="end" font-size="9" fill="#64748B">1</text>
-      <text x="50" y="89" text-anchor="end" font-size="9" fill="#64748B">2</text>
-      <text x="50" y="107" text-anchor="end" font-size="9" fill="#64748B">3</text>
-      <text x="50" y="125" text-anchor="end" font-size="9" fill="#64748B">4</text>
-      <text x="50" y="143" text-anchor="end" font-size="9" fill="#64748B">5</text>
-      <text x="50" y="161" text-anchor="end" font-size="9" fill="#64748B">6</text>
-      <text x="50" y="179" text-anchor="end" font-size="9" fill="#64748B">7</text>
-      <!-- Color legend -->
-      <text x="60" y="205" font-size="9" fill="#64748B">value:</text>
-      <rect x="100" y="197" width="14" height="10" fill="#DC2626" stroke="#CBD5E1"/>
-      <text x="118" y="206" font-size="9" fill="#475569">−1</text>
-      <rect x="138" y="197" width="14" height="10" fill="#FECACA" stroke="#CBD5E1"/>
-      <rect x="154" y="197" width="14" height="10" fill="#F8FAFC" stroke="#CBD5E1"/>
-      <text x="172" y="206" font-size="9" fill="#475569">0</text>
-      <rect x="184" y="197" width="14" height="10" fill="#5EEAD4" stroke="#CBD5E1"/>
-      <rect x="200" y="197" width="14" height="10" fill="#0D9488" stroke="#CBD5E1"/>
-      <text x="220" y="206" font-size="9" fill="#475569">+1</text>
-      <text x="60" y="232" font-size="9" fill="#0D9488">low dims (0-3): high freq, oscillate fast across positions</text>
-      <text x="60" y="244" font-size="9" fill="#0D9488">high dims (12-15): low freq, change slowly with position</text>
-      <!-- Right panel: frequency curve sketch -->
-      <rect x="430" y="32" width="420" height="170" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
-      <!-- axes -->
-      <line x1="460" y1="180" x2="830" y2="180" stroke="#475569" stroke-width="1.2" marker-end="url(#m8-pe-arrow)"/>
-      <line x1="460" y1="180" x2="460" y2="50" stroke="#475569" stroke-width="1.2" marker-end="url(#m8-pe-arrow)"/>
-      <text x="835" y="184" font-size="9" fill="#475569">dim i</text>
-      <text x="450" y="48" text-anchor="end" font-size="9" fill="#475569">freq</text>
-      <!-- frequency curve: omega_i = 1 / 10000^(2i/d), decays exponentially -->
-      <path d="M 462 60 Q 510 100 560 140 T 690 172 T 820 178" fill="none" stroke="#0D9488" stroke-width="2.2"/>
-      <circle cx="462" cy="60" r="3" fill="#0D9488"/>
-      <text x="468" y="58" font-size="9" fill="#0D9488">i=0: ω = 1 (fastest)</text>
-      <circle cx="560" cy="140" r="3" fill="#D97706"/>
-      <text x="566" y="138" font-size="9" fill="#D97706">i=d/4: medium</text>
-      <circle cx="820" cy="178" r="3" fill="#DC2626"/>
-      <text x="688" y="170" font-size="9" fill="#DC2626">i=d/2: ω ≈ 1/10000 (slowest)</text>
-      <text x="640" y="200" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">ω_i = 1 / 10000^(2i/d_model)</text>
-      <!-- Right-most panel: position signature -->
-      <rect x="870" y="32" width="200" height="170" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
-      <text x="970" y="50" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">Each row = unique</text>
-      <text x="970" y="64" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">position signature</text>
-      <text x="880" y="86" font-size="9" fill="#475569">Like a binary counter</text>
-      <text x="880" y="100" font-size="9" fill="#475569">where each bit oscillates</text>
-      <text x="880" y="114" font-size="9" fill="#475569">at a different rate, but</text>
-      <text x="880" y="128" font-size="9" fill="#475569">continuous instead of</text>
-      <text x="880" y="142" font-size="9" fill="#475569">{0,1}.</text>
-      <text x="880" y="166" font-size="9" fill="#0D9488">Added (not concatenated)</text>
-      <text x="880" y="180" font-size="9" fill="#0D9488">to token embeddings.</text>
-      <text x="880" y="194" font-size="9" fill="#0D9488">Same shape: n × d_model.</text>
-    </svg>
-  </div>
   <div class="callout callout-warning">
-    <strong>Problem:</strong> Self-attention is permutation-invariant. Without position information, "dog bites man" and "man bites dog" produce identical attention patterns. We must inject position information.
+    <strong>Problem:</strong> Self-attention has no sense of word order. Without position information, "dog bites man" and "man bites dog" produce identical attention patterns. We must inject position information.
   </div>
   <p><strong>Sinusoidal positional encoding</strong> (Vaswani et al., 2017):</p>
   <div class="equation-box">
@@ -3085,7 +3022,196 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
   </div>
   <p style="font-size:0.82em;">Each dimension oscillates at a different frequency. Even dimensions use sin, odd dimensions use cos.</p>
   <aside class="notes">
-    Time: ~3 min. "Without positional encoding, the transformer sees a bag of tokens &mdash; just like BoW but fancier. The sinusoidal encoding creates unique position signatures and has a beautiful property: relative positions can be represented as linear transformations."
+    Time: ~2 min. "Without positional encoding, the transformer sees a bag of tokens &mdash; just like BoW but fancier. The sinusoidal encoding creates unique position signatures and has a beautiful property: relative positions can be represented as linear transformations."
+  </aside>
+</section>
+
+<section>
+  <h2>Positional Encoding: What the Pattern Looks Like</h2>
+  <span class="marker marker-theory">THEORY</span>
+  <div class="svg-diagram">
+    <svg width="1180" height="504" viewBox="0 0 1180 504">
+      <defs>
+        <marker id="m8-pe-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+        </marker>
+      </defs>
+      <text x="290" y="20" text-anchor="middle" font-size="18" font-weight="700" fill="#334155">Sinusoidal PE values: rows = position, cols = dimension</text>
+      <text x="890" y="20" text-anchor="middle" font-size="18" font-weight="700" fill="#334155">Frequency vs dimension index (logarithmic axis)</text>
+      <text x="0" y="44" font-size="16" fill="#64748B">pos ↓</text>
+      <text x="40" y="72" text-anchor="end" font-size="16" fill="#64748B">0</text>
+      <rect x="50" y="52" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="81" y="52" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="112" y="52" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="143" y="52" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="174" y="52" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="205" y="52" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="236" y="52" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="267" y="52" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="298" y="52" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="329" y="52" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="360" y="52" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="391" y="52" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="422" y="52" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="453" y="52" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="484" y="52" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="515" y="52" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <text x="40" y="101" text-anchor="end" font-size="16" fill="#64748B">1</text>
+      <rect x="50" y="81" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="81" y="81" width="31" height="29" fill="#5EEAD4" stroke="#E2E8F0"/>
+      <rect x="112" y="81" width="31" height="29" fill="#99F6E4" stroke="#E2E8F0"/>
+      <rect x="143" y="81" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="174" y="81" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="205" y="81" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="236" y="81" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="267" y="81" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="298" y="81" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="329" y="81" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="360" y="81" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="391" y="81" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="422" y="81" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="453" y="81" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="484" y="81" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="515" y="81" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <text x="40" y="130" text-anchor="end" font-size="16" fill="#64748B">2</text>
+      <rect x="50" y="110" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="81" y="110" width="31" height="29" fill="#FCA5A5" stroke="#E2E8F0"/>
+      <rect x="112" y="110" width="31" height="29" fill="#5EEAD4" stroke="#E2E8F0"/>
+      <rect x="143" y="110" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="174" y="110" width="31" height="29" fill="#CCFBF1" stroke="#E2E8F0"/>
+      <rect x="205" y="110" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="236" y="110" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="267" y="110" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="298" y="110" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="329" y="110" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="360" y="110" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="391" y="110" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="422" y="110" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="453" y="110" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="484" y="110" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="515" y="110" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <text x="40" y="159" text-anchor="end" font-size="16" fill="#64748B">3</text>
+      <rect x="50" y="139" width="31" height="29" fill="#CCFBF1" stroke="#E2E8F0"/>
+      <rect x="81" y="139" width="31" height="29" fill="#DC2626" stroke="#E2E8F0"/>
+      <rect x="112" y="139" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="143" y="139" width="31" height="29" fill="#5EEAD4" stroke="#E2E8F0"/>
+      <rect x="174" y="139" width="31" height="29" fill="#99F6E4" stroke="#E2E8F0"/>
+      <rect x="205" y="139" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="236" y="139" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="267" y="139" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="298" y="139" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="329" y="139" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="360" y="139" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="391" y="139" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="422" y="139" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="453" y="139" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="484" y="139" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="515" y="139" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <text x="40" y="188" text-anchor="end" font-size="16" fill="#64748B">4</text>
+      <rect x="50" y="168" width="31" height="29" fill="#DC2626" stroke="#E2E8F0"/>
+      <rect x="81" y="168" width="31" height="29" fill="#FCA5A5" stroke="#E2E8F0"/>
+      <rect x="112" y="168" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="143" y="168" width="31" height="29" fill="#99F6E4" stroke="#E2E8F0"/>
+      <rect x="174" y="168" width="31" height="29" fill="#99F6E4" stroke="#E2E8F0"/>
+      <rect x="205" y="168" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="236" y="168" width="31" height="29" fill="#CCFBF1" stroke="#E2E8F0"/>
+      <rect x="267" y="168" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="298" y="168" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="329" y="168" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="360" y="168" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="391" y="168" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="422" y="168" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="453" y="168" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="484" y="168" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="515" y="168" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <text x="40" y="217" text-anchor="end" font-size="16" fill="#64748B">5</text>
+      <rect x="50" y="197" width="31" height="29" fill="#DC2626" stroke="#E2E8F0"/>
+      <rect x="81" y="197" width="31" height="29" fill="#99F6E4" stroke="#E2E8F0"/>
+      <rect x="112" y="197" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="143" y="197" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="174" y="197" width="31" height="29" fill="#99F6E4" stroke="#E2E8F0"/>
+      <rect x="205" y="197" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="236" y="197" width="31" height="29" fill="#CCFBF1" stroke="#E2E8F0"/>
+      <rect x="267" y="197" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="298" y="197" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="329" y="197" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="360" y="197" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="391" y="197" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="422" y="197" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="453" y="197" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="484" y="197" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="515" y="197" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <text x="40" y="246" text-anchor="end" font-size="16" fill="#64748B">6</text>
+      <rect x="50" y="226" width="31" height="29" fill="#FECACA" stroke="#E2E8F0"/>
+      <rect x="81" y="226" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="112" y="226" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="143" y="226" width="31" height="29" fill="#FECACA" stroke="#E2E8F0"/>
+      <rect x="174" y="226" width="31" height="29" fill="#5EEAD4" stroke="#E2E8F0"/>
+      <rect x="205" y="226" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="236" y="226" width="31" height="29" fill="#CCFBF1" stroke="#E2E8F0"/>
+      <rect x="267" y="226" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="298" y="226" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="329" y="226" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="360" y="226" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="391" y="226" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="422" y="226" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="453" y="226" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="484" y="226" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="515" y="226" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <text x="40" y="275" text-anchor="end" font-size="16" fill="#64748B">7</text>
+      <rect x="50" y="255" width="31" height="29" fill="#5EEAD4" stroke="#E2E8F0"/>
+      <rect x="81" y="255" width="31" height="29" fill="#5EEAD4" stroke="#E2E8F0"/>
+      <rect x="112" y="255" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="143" y="255" width="31" height="29" fill="#FCA5A5" stroke="#E2E8F0"/>
+      <rect x="174" y="255" width="31" height="29" fill="#5EEAD4" stroke="#E2E8F0"/>
+      <rect x="205" y="255" width="31" height="29" fill="#5EEAD4" stroke="#E2E8F0"/>
+      <rect x="236" y="255" width="31" height="29" fill="#CCFBF1" stroke="#E2E8F0"/>
+      <rect x="267" y="255" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="298" y="255" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="329" y="255" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="360" y="255" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="391" y="255" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="422" y="255" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="453" y="255" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <rect x="484" y="255" width="31" height="29" fill="#F8FAFC" stroke="#E2E8F0"/>
+      <rect x="515" y="255" width="31" height="29" fill="#0D9488" stroke="#E2E8F0"/>
+      <text x="50" y="306" font-size="16" fill="#64748B">dim 0</text>
+      <text x="546" y="306" text-anchor="end" font-size="16" fill="#64748B">dim 15</text>
+      <text x="150" y="306" font-size="16" fill="#64748B">value:</text>
+      <text x="202" y="306" font-size="16" fill="#475569">−1</text>
+      <rect x="228" y="292" width="24" height="17" fill="#DC2626" stroke="#CBD5E1"/>
+      <rect x="252" y="292" width="24" height="17" fill="#FCA5A5" stroke="#CBD5E1"/>
+      <rect x="276" y="292" width="24" height="17" fill="#FECACA" stroke="#CBD5E1"/>
+      <rect x="300" y="292" width="24" height="17" fill="#F8FAFC" stroke="#CBD5E1"/>
+      <rect x="324" y="292" width="24" height="17" fill="#CCFBF1" stroke="#CBD5E1"/>
+      <rect x="348" y="292" width="24" height="17" fill="#99F6E4" stroke="#CBD5E1"/>
+      <rect x="372" y="292" width="24" height="17" fill="#5EEAD4" stroke="#CBD5E1"/>
+      <rect x="396" y="292" width="24" height="17" fill="#0D9488" stroke="#CBD5E1"/>
+      <text x="426" y="306" font-size="16" fill="#475569">+1</text>
+      <text x="50" y="340" font-size="17" fill="#0D9488">low dims (0-3): high freq, oscillate fast across positions</text>
+      <text x="50" y="366" font-size="17" fill="#0D9488">high dims (12-15): low freq, change slowly with position</text>
+      <line x1="640" y1="284" x2="1130" y2="284" stroke="#475569" stroke-width="1.5" marker-end="url(#m8-pe-arrow)"/>
+      <line x1="640" y1="284" x2="640" y2="40" stroke="#475569" stroke-width="1.5" marker-end="url(#m8-pe-arrow)"/>
+      <text x="1136" y="289" font-size="16" fill="#475569">dim i</text>
+      <text x="632" y="52" text-anchor="end" font-size="16" fill="#475569">freq</text>
+      <line x1="642" y1="62" x2="1110" y2="268" stroke="#0D9488" stroke-width="3"/>
+      <circle cx="642" cy="62" r="5" fill="#0D9488"/>
+      <text x="658" y="63" font-size="17" fill="#0D9488">i=0: ω = 1 (fastest)</text>
+      <circle cx="876" cy="165" r="5" fill="#D97706"/>
+      <text x="890" y="161" font-size="17" fill="#B45309">i=d/4: ω = 1/100 (medium)</text>
+      <circle cx="1110" cy="268" r="5" fill="#DC2626"/>
+      <text x="1040" y="264" text-anchor="end" font-size="17" fill="#DC2626">i=d/2: ω ≈ 1/10000 (slowest)</text>
+      <text x="890" y="340" text-anchor="middle" font-size="19" font-weight="700" fill="#334155">ω_i = 1 / 10000^(2i/d_model)</text>
+      <rect x="4" y="388" width="1172" height="112" rx="6" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+      <text x="590" y="418" text-anchor="middle" font-size="19" font-weight="700" fill="#334155">Each row = unique position signature</text>
+      <text x="24" y="450" font-size="18" fill="#475569">Like a binary counter where each bit oscillates</text>
+      <text x="24" y="476" font-size="18" fill="#475569">at a different rate, but continuous instead of {0,1}.</text>
+      <text x="640" y="450" font-size="18" fill="#0D9488">Added (not concatenated) to token embeddings.</text>
+      <text x="640" y="476" font-size="18" fill="#0D9488">Same shape: n × d_model.</text>
+    </svg>
+  </div>
+  <aside class="notes">
+    Time: ~1 min. "Each row on the left is the code of one position. The left columns change quickly from row to row, the right columns hardly at all. Together they make every row different. The code is added to the token embedding."
   </aside>
 </section>
 
@@ -3461,7 +3587,7 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
 </section>
 
 <section>
-  <h2>Section F: Key Takeaways</h2>
+  <h2>8.6 Key Takeaways</h2>
   <span class="marker marker-theory">THEORY</span>
   <ul>
     <li><strong>Encoder:</strong> self-attention + FFN + residual + LayerNorm, repeated N times</li>
@@ -3474,21 +3600,20 @@ result = 0.9 * v_cat + 0.1 * v_dog</code></pre>
   </ul>
   <p>Next: How do you train a transformer on massive data before seeing any task?</p>
   <aside class="notes">
-    Time: ~1 min. Transition to Section G. "You now understand the full transformer architecture. Section G is about what you do with it: pre-train on enormous corpora, then fine-tune for specific tasks."
+    Time: ~1 min. Transition to lesson 8.7. "You now understand the full transformer architecture. Lesson 8.7 first shows what others do with it: pre-train on enormous corpora, then fine-tune for specific tasks. Then you build the simple baseline that such a model must beat."
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     SECTION G — PRE-TRAINING (25 slides)
-     ══════════════════════════════════════════════════════════ -->
+<!-- LESSON 8.7 TF-IDF Baseline + AutoMLEngine Search -->
 <section>
-  <h2>G. Pre-training Paradigms</h2>
+  <h2>8.7 TF-IDF Baseline + AutoMLEngine Search</h2>
   <span class="marker marker-theory">THEORY</span>
   <p class="provocation" style="text-align:left;font-size:1em;">"Train once on everything, then fine-tune for anything."</p>
   <p>Pre-training on massive unlabelled text creates <strong>foundation models</strong> that can be adapted to any downstream task.</p>
+  <p>The first part of this lesson explains how pre-trained transformers would do the same job as the exercise: classify reviews.</p>
+  <p>Then you build the fair opponent: a TF-IDF baseline and an <code>AutoMLEngine</code> search. A large pre-trained model is worth its cost only if it beats them.</p>
   <aside class="notes">
-    Time: ~1 min. Section opener. "Pre-training is what makes modern NLP practical. Instead of training a model from scratch for every task, you train one massive model and then adapt it. This is the most important paradigm shift in ML."
+    Time: ~1 min. Section opener. The lesson has the name of what students run in Exercise 8.7. The slides on pre-training come first, because they show the alternative. "Pre-training is what makes modern NLP practical. Instead of training a model from scratch for every task, you train one massive model and then adapt it. This is the most important paradigm shift in ML."
   </aside>
 </section>
 
@@ -3757,7 +3882,7 @@ Review: "The laksa was amazing but wait was long." ->"""
   <div class="step-row"><span class="step-number">1</span><span><strong>Supervised Fine-Tuning (SFT):</strong> Train on (instruction, response) pairs written by humans</span></div>
   <div class="step-row"><span class="step-number">2</span><span><strong>RLHF:</strong> Train a reward model from human preferences, then optimise the LLM with reinforcement learning</span></div>
   <div class="callout callout-theory">
-    <strong>Base model vs Chat model:</strong> A base GPT model completes text ("The president of France is..."). A chat model (ChatGPT) follows instructions ("Who is the president of France? Explain briefly."). SFT + RLHF bridge the gap. This is covered in M6, and in depth in M9 (Alignment).
+    <strong>Base model vs Chat model:</strong> A base GPT model completes text ("The president of France is..."). A chat model (ChatGPT) follows instructions ("Who is the president of France? Explain briefly."). SFT + RLHF bridge the gap. You set this up in M6; M9 derives it in depth.
   </div>
   <aside class="notes">
     Time: ~2 min. "Pre-training gives the model knowledge. SFT teaches it to follow instructions. RLHF aligns it with human preferences. These three stages &mdash; pre-train, SFT, RLHF &mdash; are the standard pipeline for building useful language models. Module 6 introduces alignment and Module 9 covers it in depth."
@@ -3782,7 +3907,7 @@ Review: "The laksa was amazing but wait was long." ->"""
 </section>
 
 <section>
-  <h2>Section G: Key Takeaways</h2>
+  <h2>8.7 Key Takeaways: Pre-training</h2>
   <span class="marker marker-theory">THEORY</span>
   <ul>
     <li><strong>BERT (encoder):</strong> MLM pre-training, bidirectional, great for understanding tasks</li>
@@ -3794,21 +3919,17 @@ Review: "The laksa was amazing but wait was long." ->"""
   </ul>
   <p>Next: How do we actually use these models for NLP tasks?</p>
   <aside class="notes">
-    Time: ~1 min. Transition to Section H. "You now understand how transformers are built and trained. Section H covers the practical side: what tasks they solve and how you decode their outputs."
+    Time: ~1 min. "You now understand how transformers are built and trained. The next part of lesson 8.7 covers the practical side: what tasks they solve and how you decode their outputs. The baseline and the AutoMLEngine search come after that."
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     SECTION H — NLP TASKS (15 slides)
-     ══════════════════════════════════════════════════════════ -->
 <section>
-  <h2>H. NLP Tasks &amp; Decoding</h2>
+  <h2>NLP Tasks &amp; Decoding</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <p class="provocation" style="text-align:left;font-size:1em;">"A model that cannot generate useful output is just an expensive heater."</p>
   <p>Understanding the task taxonomy and decoding strategies that turn model outputs into useful text.</p>
   <aside class="notes">
-    Time: ~1 min. Section opener. "We have spent the module building up to transformer architecture. Now let us see what they actually do. This section covers tasks and the art of decoding."
+    Time: ~1 min. Still lesson 8.7. "We have spent the module building up to transformer architecture. Now let us see what they actually do. This part covers tasks and the art of decoding."
   </aside>
 </section>
 
@@ -4070,7 +4191,7 @@ Review: "The laksa was amazing but wait was long." ->"""
 </section>
 
 <section>
-  <h2>Section H: Key Takeaways</h2>
+  <h2>8.7 Key Takeaways: Tasks and Decoding</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <ul>
     <li><strong>NLP tasks</strong> span classification, NER, QA, translation, summarisation, generation</li>
@@ -4079,22 +4200,9 @@ Review: "The laksa was amazing but wait was long." ->"""
     <li><strong>BLEU/ROUGE</strong> measure surface overlap; <strong>BERTScore</strong> measures semantics</li>
     <li><strong>Perplexity</strong> measures how surprised the model is &mdash; lower is better</li>
   </ul>
-  <p>Next: Bringing it all together with Kailash and looking ahead.</p>
+  <p>Next: How do you classify text with Kailash?</p>
   <aside class="notes">
-    Time: ~1 min. Transition to Section I. "You now have the complete NLP toolkit: from preprocessing to transformers to evaluation. Let us connect it all to the Kailash platform and see the bigger picture."
-  </aside>
-</section>
-
-
-<!-- ══════════════════════════════════════════════════════════
-     SECTION I — KAILASH + SYNTHESIS (10 slides)
-     ══════════════════════════════════════════════════════════ -->
-<section>
-  <h2>I. Kailash &amp; Synthesis</h2>
-  <span class="marker marker-foundations">FOUNDATIONS</span>
-  <p class="provocation" style="text-align:left;font-size:1em;">"From counting words to understanding language &mdash; and all of it orchestrated."</p>
-  <aside class="notes">
-    Time: ~1 min. Section opener. "We have covered the entire journey of NLP. Now let us see how Kailash engines make this practical, and synthesise everything we have learned."
+    Time: ~1 min. "You now have the complete NLP toolkit: from preprocessing to transformers to evaluation. Let us connect it all to the Kailash platform and see the bigger picture."
   </aside>
 </section>
 
@@ -4128,29 +4236,54 @@ Review: "The laksa was amazing but wait was long." ->"""
 </section>
 
 <section>
-  <h2>ModelVisualizer for Text</h2>
+  <h2>From Reviews to a TF-IDF Table</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
-  <pre><code class="language-python">from kailash_ml import DimReductionEngine, ModelVisualizer
-import polars as pl
-
-viz = ModelVisualizer()
-
-# Word embeddings: reduce to 2D (t-SNE), then draw
-reduced = DimReductionEngine().reduce(
-    embedding_table, algorithm="tsne", n_components=2, seed=42)
-points = pl.DataFrame(reduced.transformed, schema=["x", "y"], orient="row")
-fig = viz.scatter(points, x="x", y="y", title="Word Embedding Space")
-fig.write_html("embeddings.html")
-
-# Attention weights: one line per head
-fig = viz.training_history(
-    metrics=first_word_attention,   # {"Head 1": [0.1, ...], ...}
-    x_label="Word position", y_label="Attention weight")
-
-# Classifier results
-fig = viz.confusion_matrix(y_true, y_pred, labels=["0", "1"])</code></pre>
+  <p>Exercise 8.7 starts with product reviews and star ratings. Four steps turn them into numbers:</p>
+  <table style="font-size:0.78em;">
+    <thead><tr><th style="width:20%;">Step</th><th style="width:55%;">What you do</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><strong>1. Label</strong></td><td>4 or 5 stars &rarr; 1, 1 or 2 stars &rarr; 0, drop 3 stars</td><td>Two clear classes</td></tr>
+      <tr><td><strong>2. Hold back</strong></td><td>Shuffle, then put 20% of the reviews aside</td><td>Rows for the final test</td></tr>
+      <tr><td><strong>3. Choose words</strong></td><td>In the training reviews, find the 200 words that occur in the most reviews, and compute their IDF</td><td>200 columns</td></tr>
+      <tr><td><strong>4. Fill the table</strong></td><td>TF &times; IDF for each review and each word</td><td>One row per review</td></tr>
+    </tbody>
+  </table>
+  <pre><code class="language-text">review_id | tfidf_0 | tfidf_1 | ... | tfidf_199 | sentiment</code></pre>
+  <div class="callout callout-kailash">
+    <strong>Your part:</strong> Kailash does not turn text into TF-IDF. You write these four steps. From this table on, the engines do the work.
+  </div>
   <aside class="notes">
-    Time: ~2 min. "Three NLP charts: embedding spaces (do similar words cluster?), attention patterns (what is the model looking at?), and the confusion matrix (which classes does the model mix up?). ModelVisualizer draws the numbers you give it, so you reduce the embeddings to 2D first. It has no topic plot or attention heatmap in this version."
+    Time: ~2 min. "Now we come to what you run in Exercise 8.7. The formula is the one from lesson 8.2. The new part is the order of the steps: first put the test reviews aside, then look at the words." Point at the last line: one ID column, 200 numbers, one label.
+  </aside>
+</section>
+
+<section>
+  <h2>The Baseline with TrainingPipeline</h2>
+  <span class="marker marker-foundations">FOUNDATIONS</span>
+  <pre><code class="language-python" style="max-height: none;">from kailash_ml import TrainingPipeline
+from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec
+from kailash_ml.types import FeatureField, FeatureSchema
+
+schema = FeatureSchema(          # which columns are features?
+    name="sg_review_tfidf",
+    features=[FeatureField(name=c, dtype="float64") for c in feature_cols],
+    entity_id_column="review_id")
+spec = ModelSpec(                # which model?
+    model_class="sklearn.linear_model.LogisticRegression",
+    hyperparameters={"max_iter": 500, "C": 1.0}, framework="sklearn")
+eval_spec = EvalSpec(            # how is it scored?
+    metrics=["accuracy", "f1"], split_strategy="holdout", test_size=0.2)
+
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+result = await pipeline.train(
+    data=train_data, schema=schema, model_spec=spec,
+    eval_spec=eval_spec, experiment_name="sg_review_baseline_lr")
+print(result.metrics)</code></pre>
+  <div class="callout callout-kailash">
+    <strong>Why a baseline?</strong> It trains in seconds, and its score is the number that every larger model must beat.
+  </div>
+  <aside class="notes">
+    Time: ~2 min. "Three small objects answer three questions: which columns, which model, how is it scored. Then one call splits the training data, trains, scores and registers the model. The schema does not list sentiment, so sentiment is the target."
   </aside>
 </section>
 
@@ -4180,7 +4313,107 @@ print(result.best_metrics)</code></pre>
     <strong>Under the hood:</strong> AutoMLEngine trains a random forest, gradient boosting and logistic regression on the numeric columns you give it, ranks them, then tunes the best one.
   </div>
   <aside class="notes">
-    Time: ~2 min. "AutoMLEngine does not read text. You build the TF-IDF columns first, as in Exercise 7. It then compares three scikit-learn models and tunes the winner. It does not try embeddings, BERT or an SVM. For many text classification tasks, TF-IDF with one of these models is a strong baseline."
+    Time: ~2 min. "AutoMLEngine does not read text. You build the TF-IDF columns first, as in Exercise 8.7. It then compares three scikit-learn models and tunes the winner. It does not try embeddings, BERT or an SVM. For many text classification tasks, TF-IDF with one of these models is a strong baseline."
+  </aside>
+</section>
+
+<section>
+  <h2>ModelVisualizer for Text</h2>
+  <span class="marker marker-foundations">FOUNDATIONS</span>
+  <pre><code class="language-python">from kailash_ml import DimReductionEngine, ModelVisualizer
+import polars as pl
+
+viz = ModelVisualizer()
+
+# Word embeddings: reduce to 2D (t-SNE), then draw
+reduced = DimReductionEngine().reduce(
+    embedding_table, algorithm="tsne", n_components=2, seed=42)
+points = pl.DataFrame(reduced.transformed, schema=["x", "y"], orient="row")
+fig = viz.scatter(points, x="x", y="y", title="Word Embedding Space")
+fig.write_html("embeddings.html")
+
+# Attention weights: one line per head
+fig = viz.training_history(
+    metrics=first_word_attention,   # {"Head 1": [0.1, ...], ...}
+    x_label="Word position", y_label="Attention weight")
+
+# Classifier results
+fig = viz.confusion_matrix(y_true, y_pred, labels=["0", "1"])</code></pre>
+  <aside class="notes">
+    Time: ~2 min. "Three NLP charts: embedding spaces (do similar words cluster?), attention patterns (what is the model looking at?), and the confusion matrix (which classes does the model mix up?). ModelVisualizer draws the numbers you give it, so you reduce the embeddings to 2D first. It has no topic plot or attention heatmap in this version."
+  </aside>
+</section>
+
+<section>
+  <h2>8.7 Key Takeaways: TF-IDF Baseline + AutoMLEngine Search</h2>
+  <span class="marker marker-foundations">FOUNDATIONS</span>
+  <ul>
+    <li><strong>TF-IDF table:</strong> each review becomes 200 numbers and one label</li>
+    <li><strong>TrainingPipeline</strong> trains the one model that you name: this is your baseline</li>
+    <li><strong>AutoMLEngine</strong> compares a random forest, gradient boosting and logistic regression, then tunes the best</li>
+    <li><strong>Held-back reviews</strong> and a confusion matrix show how the model does on text it has never seen</li>
+    <li><strong>A pre-trained transformer</strong> would do the same job. It is worth its cost only if it beats these scores</li>
+  </ul>
+  <p>Next: the capstone puts everything into one pipeline.</p>
+  <aside class="notes">
+    Time: ~1 min. "You can now say how a transformer would classify these reviews, and you have the simple score that it must beat. Always build the simple model first."
+  </aside>
+</section>
+
+<!-- LESSON 8.8 NLP Pipeline Capstone -->
+<section>
+  <h2>8.8 NLP Pipeline Capstone</h2>
+  <span class="marker marker-foundations">FOUNDATIONS</span>
+  <p class="provocation" style="text-align:left;font-size:1em;">"From counting words to understanding language &mdash; and all of it orchestrated."</p>
+  <aside class="notes">
+    Time: ~1 min. Lesson opener. "We have covered the entire journey of NLP. Now one pipeline takes an article from raw text to an exported model. After that we put everything we have learned together."
+  </aside>
+</section>
+
+<section>
+  <h2>The Capstone in Six Steps</h2>
+  <span class="marker marker-foundations">FOUNDATIONS</span>
+  <p>Exercise 8.8 reads a Singapore news article and names its category.</p>
+  <div class="step-row"><span class="step-number">1</span><span><strong>Clean:</strong> lower case, no web addresses, no punctuation, then split into words</span></div>
+  <div class="step-row"><span class="step-number">2</span><span><strong>TF-IDF table:</strong> one row per article, one column per word; words and weights come from the training articles only</span></div>
+  <div class="step-row"><span class="step-number">3</span><span><strong>Train:</strong> <code>TrainingPipeline</code> splits, trains, scores and registers</span></div>
+  <div class="step-row"><span class="step-number">4</span><span><strong>Promote:</strong> <code>ModelRegistry</code> moves the version to the next stage</span></div>
+  <div class="step-row"><span class="step-number">5</span><span><strong>Export:</strong> <code>OnnxBridge</code> writes the model as an ONNX file</span></div>
+  <div class="step-row"><span class="step-number">6</span><span><strong>Test:</strong> use articles that were held back from the start</span></div>
+  <div class="callout callout-warning">
+    <strong>Beat the simple guess.</strong> Always naming the most common category needs no model at all. Report its score next to yours.
+  </div>
+  <aside class="notes">
+    Time: ~2 min. "Steps 1 and 2 are lessons 8.1 and 8.2. Steps 3 to 5 use the Kailash engines. Step 6 is the one that people forget. The articles for the test leave the room before anything else happens."
+  </aside>
+</section>
+
+<section>
+  <h2>Kailash: Promote and Export</h2>
+  <span class="marker marker-foundations">FOUNDATIONS</span>
+  <pre><code class="language-python">import pickle
+from pathlib import Path
+from kailash_ml import OnnxBridge
+
+# TrainingPipeline has already registered the model
+versions = await registry.get_model_versions("news-categories")
+latest = versions[0]              # the newest version comes first
+
+await registry.promote_model(
+    name="news-categories", version=latest.version,
+    target_stage="production")
+
+artifact = await registry.load_artifact(
+    name="news-categories", version=latest.version)
+result = OnnxBridge().export(
+    model=pickle.loads(artifact), framework="sklearn",
+    n_features=200, output_path=Path("news.onnx"))
+print(result.success, result.onnx_status)</code></pre>
+  <div class="callout callout-kailash">
+    <strong>Look at the result:</strong> <code>export()</code> can end without an exported file. Check <code>success</code> before you use it. <code>n_features</code> is the number of TF-IDF columns.
+  </div>
+  <aside class="notes">
+    Time: ~2 min. "You know these calls from Modules 3, 4 and 7. New is only the content: the model reads TF-IDF columns. The number of features must be the number of columns that you trained with."
   </aside>
 </section>
 
@@ -4211,37 +4444,37 @@ print(result.best_metrics)</code></pre>
     <h3>All Engines Encountered (M1-M8)</h3>
     <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:0.78em;">
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>DataExplorer</strong><br/>M1
+        <strong>DataExplorer</strong><br/>M1, M2, M5, M7, M8
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>PreprocessingPipeline</strong><br/>M1
+        <strong>PreprocessingPipeline</strong><br/>M1, M3, M4
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>ModelVisualizer</strong><br/>M1, M8
+        <strong>ModelVisualizer</strong><br/>M1&ndash;M4, M6&ndash;M8
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
         <strong>FeatureStore</strong><br/>M2
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>FeatureEngineer</strong><br/>M3
+        <strong>FeatureEngineer</strong><br/>M2
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>ExperimentTracker</strong><br/>M2, M3
+        <strong>ExperimentTracker</strong><br/>M2, M3, M6
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>TrainingPipeline</strong><br/>M3, M7, M8
+        <strong>TrainingPipeline</strong><br/>M3&ndash;M5, M7, M8
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>ModelRegistry</strong><br/>M3, M7, M8
+        <strong>ModelRegistry</strong><br/>M3&ndash;M8
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
         <strong>AutoMLEngine</strong><br/>M8
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>DriftMonitor</strong><br/>M4
+        <strong>DriftMonitor</strong><br/>M4, M5
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
-        <strong>InferenceServer</strong><br/>M4, M7
+        <strong>InferenceServer</strong><br/>M4&ndash;M7
       </div>
       <div style="background:white;border-radius:8px;padding:8px 14px;border:1px solid #E2E8F0;">
         <strong>OnnxBridge</strong><br/>M4, M7, M8
@@ -4272,7 +4505,7 @@ print(result.best_metrics)</code></pre>
       <ul>
         <li>LoRA: fine-tuning with few parameters</li>
         <li>Preference alignment: DPO and GRPO</li>
-        <li>Constitutional AI and red-teaming</li>
+        <li>Constitutional AI, reward hacking and red-teaming</li>
         <li>Quantisation and faster inference</li>
       </ul>
     </div>
@@ -4285,10 +4518,6 @@ print(result.best_metrics)</code></pre>
   </aside>
 </section>
 
-
-<!-- ══════════════════════════════════════════════════════════
-     CLOSING SLIDE
-     ══════════════════════════════════════════════════════════ -->
 <section class="title-slide">
   <h1>Module 8 Complete</h1>
   <h2 style="border:none;">NLP &amp; Transformers</h2>

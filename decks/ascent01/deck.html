@@ -38,7 +38,7 @@
       <ul>
         <li><strong>Write Python</strong> from scratch &mdash; variables, functions, loops</li>
         <li><strong>Load and explore data</strong> with Polars (not pandas, not Excel)</li>
-        <li><strong>Filter, join, and aggregate</strong> millions of rows in seconds</li>
+        <li><strong>Filter, join, and aggregate</strong> 150,750 rows in under a second</li>
         <li><strong>Visualise patterns</strong> with Plotly and ModelVisualizer</li>
         <li><strong>Profile data automatically</strong> with DataExplorer</li>
         <li><strong>Clean messy data</strong> with PreprocessingPipeline</li>
@@ -125,25 +125,26 @@
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════
-     SLIDES 6-8: OPENING CASE — HDB FLASH CRASH
+     SLIDES 6-8: OPENING CASE — FLASH CRASH (INVENTED STORY)
      ═══════════════════════════════════════════════════════════════ -->
 <section>
   <h2>The Story That Starts Everything</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
-  <h3>Singapore HDB Resale Flash Crash &mdash; Q4 2023</h3>
+  <h3>A Resale Flash Crash</h3>
+  <p><strong>An invented story, but the mistake in it is common.</strong> All its numbers are examples.</p>
   <div class="columns">
     <div class="col">
       <ul>
-        <li>October 2023: HDB resale prices had risen 10 consecutive quarters</li>
-        <li>Then a <strong>sudden anomaly</strong> &mdash; median prices in three mature estates dropped 8-12% in a single month</li>
-        <li>Property portals and dashboards showed <em>nothing unusual</em></li>
+        <li>In a large city, resale prices of flats had risen 10 consecutive quarters</li>
+        <li>Then a <strong>sudden anomaly</strong> &mdash; median prices in three towns dropped 8-12% in a single month</li>
+        <li>The city's price dashboards showed <em>nothing unusual</em></li>
         <li>The anomaly was only caught by a data analyst who ran exploratory analysis on raw transaction data</li>
       </ul>
     </div>
     <div class="col">
       <div class="callout callout-warning">
         <strong>The Dashboard Said Everything Was Fine.</strong><br>
-        Aggregated dashboards masked the signal. Monthly medians smoothed out the crash. Only row-level EDA on the 15 million transaction dataset revealed the pattern.
+        Aggregated dashboards masked the signal. City-wide monthly medians smoothed out the crash. Only row-level EDA on the transaction records revealed the pattern.
       </div>
     </div>
   </div>
@@ -156,7 +157,7 @@
     <div class="col">
       <h3>Dashboard Blindness</h3>
       <ul>
-        <li><strong>Aggregation hides outliers</strong> &mdash; a mean over 50,000 transactions masks 200 anomalous ones</li>
+        <li><strong>Aggregation hides outliers</strong> &mdash; in the story, a mean over 50,000 transactions masks 200 anomalous ones</li>
         <li><strong>Pre-built charts answer yesterday's questions</strong> &mdash; they cannot ask new ones</li>
         <li><strong>No distribution view</strong> &mdash; the dashboard showed a single number, not a histogram</li>
       </ul>
@@ -164,7 +165,7 @@
     <div class="col">
       <h3>What EDA Would Have Caught</h3>
       <ul>
-        <li>A <strong>bimodal distribution</strong> in the price column for those estates</li>
+        <li>A <strong>bimodal distribution</strong> in the price column for those towns</li>
         <li><strong>Temporal clustering</strong> &mdash; the low-price transactions all occurred in a 2-week window</li>
         <li><strong>Correlation with flat type</strong> &mdash; only 3-room and 4-room flats were affected</li>
       </ul>
@@ -176,26 +177,26 @@
 </section>
 
 <section>
-  <h2>This Affected YOUR Property Value</h2>
+  <h2>This Could Affect YOUR Property Value</h2>
   <span class="marker marker-foundations">FOUNDATIONS</span>
   <div class="columns">
     <div class="col-wide">
       <ul>
-        <li>If you own an HDB flat in Queenstown, Toa Payoh, or Ang Mo Kio &mdash; your valuation was affected</li>
-        <li>Banks used dashboard-reported medians for mortgage valuations</li>
-        <li>Some homeowners were <strong>denied refinancing</strong> because their property appeared to have lost value</li>
-        <li>The root cause? A batch of <strong>subsidised transfers</strong> entered the public dataset without proper classification</li>
+        <li>Imagine that you own a flat in one of the three towns &mdash; your valuation is affected</li>
+        <li>In the story, lenders use the median price of each town for mortgage valuations</li>
+        <li>Some homeowners are <strong>denied refinancing</strong> because their property appears to have lost value</li>
+        <li>The root cause? A batch of <strong>subsidised transfers</strong> entered the dataset without proper classification</li>
       </ul>
       <div class="callout callout-kailash" style="margin-top:12px;">
-        <strong>By the end of today</strong>, you will be able to load this exact dataset, filter for those estates, plot the distribution, and identify the anomaly yourself.
+        <strong>By the end of today</strong>, you will be able to load an HDB dataset, filter for one town, and plot the distribution yourself. Our dataset is synthetic: it was made for this course, and it does not contain this crash.
       </div>
     </div>
     <div class="col-narrow">
       <div class="equation-box" style="text-align:left; font-size:0.85em;">
         <strong>The Fix:</strong><br>
-        <code>df.filter(pl.col("town") == "QUEENSTOWN")</code><br>
+        <code>(df.filter(pl.col("town") == "QUEENSTOWN")</code><br>
         <code>&nbsp;&nbsp;.group_by("month")</code><br>
-        <code>&nbsp;&nbsp;.agg(pl.col("resale_price").median())</code><br>
+        <code>&nbsp;&nbsp;.agg(pl.col("resale_price").median()))</code><br>
         <div class="annotation">3 lines of Polars. That is all it took.</div>
       </div>
     </div>
@@ -213,7 +214,7 @@
       <h3>Data = Recorded Observations</h3>
       <p>Every time someone buys an HDB flat, a record is created: price, town, flat type, floor area, month of sale.</p>
       <p>That record is <strong>one row</strong> in a table. The properties (price, town, etc.) are <strong>columns</strong>.</p>
-      <p>15 million rows = 15 million transactions since 1990.</p>
+      <p>Our HDB file has 150,750 rows = 150,750 synthetic transactions, dated 2017 to 2024.</p>
     </div>
     <div class="col">
       <h3>Four Types of Data</h3>
@@ -256,7 +257,7 @@ print(f"{name} has {population:,} people")</code></pre>
         <tbody>
           <tr><td>Max rows</td><td>1,048,576</td><td>Unlimited (RAM)</td></tr>
           <tr><td>Reproducible?</td><td>Click trail</td><td>Script = recipe</td></tr>
-          <tr><td>HDB dataset</td><td>Cannot open</td><td>~2 seconds</td></tr>
+          <tr><td>Our HDB file (.parquet)</td><td>Needs an import step</td><td>Under a second</td></tr>
           <tr><td>Automation</td><td>Manual</td><td>Run anytime</td></tr>
         </tbody>
       </table>
@@ -312,12 +313,12 @@ print(f"{change:.1f}% increase")  # 7.1% increase</code></pre>
       </ul>
       <pre><code class="language-python">import polars as pl
 
-# Load a CSV file into a DataFrame
-df = pl.read_csv("hdb_resale.csv")
+# Load a data file into a DataFrame
+df = pl.read_parquet("hdb_resale.parquet")
 
 # What do we have?
-print(df.shape)     # (15_234_567, 11)
-print(df.columns)   # ['month', 'town', 'flat_type', ...]
+print(df.shape)     # (150750, 8)
+print(df.columns)   # ['month', 'town', ...]
 print(df.head(5))   # First 5 rows</code></pre>
     </div>
     <div class="col">
@@ -416,11 +417,11 @@ print(df.describe())</code></pre>
         <tbody>
           <tr><td><strong>Bell curve</strong></td><td>Adult heights</td><td>Most values near the centre</td></tr>
           <tr><td><strong>Right-skewed</strong></td><td>HDB prices</td><td>Long tail of expensive flats</td></tr>
-          <tr><td><strong>Bimodal</strong></td><td>HDB crash data</td><td>Two distinct groups</td></tr>
+          <tr><td><strong>Bimodal</strong></td><td>Flash crash story</td><td>Two distinct groups</td></tr>
         </tbody>
       </table>
       <div class="callout callout-warning" style="margin-top:12px;">
-        The HDB flash crash created a <strong>bimodal distribution</strong>. The mean looked normal; the histogram screamed.
+        In our invented story, the flash crash created a <strong>bimodal distribution</strong>. The mean looked normal; the histogram screamed.
       </div>
     </div>
   </div>
@@ -443,9 +444,11 @@ print(df.describe())</code></pre>
     </div>
     <div class="col">
       <h3>When Each Fails</h3>
-      <pre><code class="language-python">prices = [350_000, 360_000, 370_000, 380_000, 2_500_000]
+      <pre><code class="language-python">prices = [350_000, 360_000, 370_000,
+          380_000, 2_500_000]
 
-mean   = sum(prices) / len(prices)  # $772,000 (misleading!)
+mean = sum(prices) / len(prices)
+# The mean is $792,000 (misleading!)
 # The median is $370,000 — much more representative
 
 # In Polars:
@@ -546,22 +549,32 @@ df.select(
         <li><strong>Negative correlation</strong>: older lease = lower price</li>
         <li><strong>No correlation</strong>: block number tells you nothing about price</li>
       </ul>
+    </div>
+    <div class="col">
       <div class="callout callout-warning" style="margin-top:12px;">
         <strong>Correlation is not causation.</strong> Ice cream sales and drowning deaths are correlated. Neither causes the other &mdash; hot weather causes both.
       </div>
     </div>
+  </div>
+</section>
+
+<section>
+  <h2>Scatter Plot: The Visual Test</h2>
+  <span class="marker marker-foundations">FOUNDATIONS</span>
+  <div class="columns">
     <div class="col">
-      <h3>Scatter Plot: The Visual Test</h3>
       <pre><code class="language-python">import plotly.express as px
 
 fig = px.scatter(
-    df.to_pandas(),  # Plotly needs pandas for px
+    df,
     x="floor_area_sqm",
     y="resale_price",
     opacity=0.1,
     title="Floor Area vs Resale Price"
 )
 fig.show()</code></pre>
+    </div>
+    <div class="col">
       <div class="callout callout-foundations">
         If the dots trend upward: positive correlation.<br>
         If they form a cloud: no correlation.<br>
@@ -650,31 +663,34 @@ print(result.head())</code></pre>
       <h3>Adding New Columns</h3>
       <pre><code class="language-python"># Price per square metre
 df = df.with_columns(
-    (pl.col("resale_price") / pl.col("floor_area_sqm"))
-    .alias("price_per_sqm")
+    (
+        pl.col("resale_price")
+        / pl.col("floor_area_sqm")
+    ).alias("price_per_sqm")
 )
 
-# Remaining lease in years (from months)
+# Floor area in square feet (from square metres)
 df = df.with_columns(
-    (pl.col("remaining_lease_months") / 12)
+    (pl.col("floor_area_sqm") * 10.764)
     .round(1)
-    .alias("remaining_lease_years")
+    .alias("floor_area_sqft")
 )</code></pre>
     </div>
     <div class="col">
       <h3>Method Chaining</h3>
       <pre><code class="language-python"># Read, filter, transform, sort — one chain
 result = (
-    pl.read_csv("hdb_resale.csv")
+    pl.read_parquet("hdb_resale.parquet")
     .filter(pl.col("town") == "QUEENSTOWN")
     .with_columns(
-        (pl.col("resale_price") / pl.col("floor_area_sqm"))
-        .alias("price_per_sqm")
+        (
+            pl.col("resale_price")
+            / pl.col("floor_area_sqm")
+        ).alias("price_per_sqm")
     )
     .sort("price_per_sqm", descending=True)
     .head(10)
-)
-</code></pre>
+)</code></pre>
       <div class="callout callout-foundations">
         <strong>Method chaining</strong> reads like a sentence: "Take HDB data, keep Queenstown, compute price per sqm, sort by it, show top 10."
       </div>
@@ -692,13 +708,13 @@ result = (
       <pre><code class="language-python">def price_stats(df: pl.DataFrame, town: str) -> dict:
     """Compute price statistics for a given town."""
     filtered = df.filter(pl.col("town") == town)
+    price = filtered["resale_price"]
+    area = filtered["floor_area_sqm"]
     return {
         "town": town,
         "count": len(filtered),
-        "median_price": filtered["resale_price"].median(),
-        "mean_psm": (
-            filtered["resale_price"] / filtered["floor_area_sqm"]
-        ).mean(),
+        "median_price": price.median(),
+        "mean_psm": (price / area).mean(),
     }
 
 # Use it
@@ -736,9 +752,12 @@ print(stats)</code></pre>
 town_stats = (
     df.group_by("town")
     .agg(
-        pl.col("resale_price").median().alias("median_price"),
-        pl.col("resale_price").count().alias("n_transactions"),
-        pl.col("floor_area_sqm").mean().alias("avg_area"),
+        pl.col("resale_price").median()
+        .alias("median_price"),
+        pl.col("resale_price").count()
+        .alias("n_transactions"),
+        pl.col("floor_area_sqm").mean()
+        .alias("avg_area"),
     )
     .sort("median_price", descending=True)
 )
@@ -768,12 +787,13 @@ print(town_stats.head(10))</code></pre>
   <div class="columns">
     <div class="col">
       <h3>Why Join?</h3>
-      <p>HDB prices live in one table. MRT station distances live in another. Schools live in a third. To ask <em>"Do flats near MRT stations cost more?"</em>, you must <strong>join</strong> these tables.</p>
+      <p>HDB prices live in one table. MRT stations live in another. Schools live in a third. To ask <em>"Do flats cost more in towns where MRT stations are close together?"</em>, you must <strong>join</strong> these tables.</p>
       <pre><code class="language-python"># Left join — keep ALL HDB rows,
-# attach MRT distance where available
+# attach MRT data where available
+# mrt_by_town: one row per town (Exercise 4)
 df_with_mrt = df.join(
-    mrt_distances,
-    on="postal_code",
+    mrt_by_town,
+    on="town",
     how="left"
 )</code></pre>
     </div>
@@ -782,8 +802,8 @@ df_with_mrt = df.join(
       <table>
         <thead><tr><th>Type</th><th>Keeps</th><th>Use When</th></tr></thead>
         <tbody>
-          <tr><td><strong>Left</strong></td><td>All rows from left table</td><td>Not every flat has an MRT nearby</td></tr>
-          <tr><td><strong>Inner</strong></td><td>Only matching rows</td><td>You only want flats with MRT data</td></tr>
+          <tr><td><strong>Left</strong></td><td>All rows from left table</td><td>Some towns may have no MRT data</td></tr>
+          <tr><td><strong>Inner</strong></td><td>Only matching rows</td><td>You only want flats in towns with MRT data</td></tr>
         </tbody>
       </table>
       <div class="callout callout-foundations" style="margin-top:12px;">
@@ -812,7 +832,10 @@ df = df.with_columns(
       <h3>Key Window Operations</h3>
       <pre><code class="language-python"># Year-on-year change
 df = df.with_columns(
-    (pl.col("resale_price") - pl.col("resale_price").shift(12))
+    (
+        pl.col("resale_price")
+        - pl.col("resale_price").shift(12)
+    )
     .over("town")
     .alias("yoy_change")
 )
@@ -865,7 +888,7 @@ df = df.with_columns(
       <h3>The Bell Curve</h3>
       <p>The most important distribution in statistics. Many natural phenomena cluster around a central value with symmetric tails.</p>
       <div class="equation-box">
-        \[ f(x) = \frac{1}{\sqrt{2\pi} \cdot \color{#D97706}{\sigma}} \exp\left(-\frac{(x - \color{#DC2626}{\mu})^2}{2\color{#D97706}{\sigma}^2}\right) \]
+        \[ f(x) = \frac{1}{\sqrt{2\pi} \cdot \textcolor{#D97706}{\sigma}} \exp\left(-\frac{(x - \textcolor{#DC2626}{\mu})^2}{2\textcolor{#D97706}{\sigma}^2}\right) \]
         <div class="annotation">
           <span class="term-bias">&mu;</span> = mean (centre), <span class="term-param">&sigma;</span> = standard deviation (spread)
         </div>
@@ -881,7 +904,7 @@ df = df.with_columns(
         <li>99.7% falls within &plusmn;3&sigma;</li>
       </ul>
       <div class="callout callout-foundations" style="margin-top:12px;">
-        <strong>HDB context:</strong> If resale prices were normally distributed with &mu; = $500K and &sigma; = $80K, then 95% of prices would fall between $340K and $660K.
+        <strong>HDB context:</strong> If resale prices were normally distributed with &mu; = <span>$</span>500K and &sigma; = <span>$</span>80K, then 95% of prices would fall between <span>$</span>340K and <span>$</span>660K.
       </div>
     </div>
   </div>
@@ -895,7 +918,7 @@ df = df.with_columns(
       <h3>Poisson: Counting Events</h3>
       <p>"How many HDB transactions happen per day?"</p>
       <div class="equation-box">
-        \[ P(X = k) = \frac{\color{#D97706}{\lambda}^k e^{-\color{#D97706}{\lambda}}}{k!} \]
+        \[ P(X = k) = \frac{\textcolor{#D97706}{\lambda}^k e^{-\textcolor{#D97706}{\lambda}}}{k!} \]
         <div class="annotation">
           <span class="term-param">&lambda;</span> = average rate (e.g., 45 transactions per day).<br>
           <em>k</em> = the specific count you are asking about.
@@ -911,7 +934,7 @@ df = df.with_columns(
       <h3>Exponential: Time Between Events</h3>
       <p>"How long until the next transaction?"</p>
       <div class="equation-box">
-        \[ f(x) = \color{#D97706}{\lambda} e^{-\color{#D97706}{\lambda} x}, \quad x \geq 0 \]
+        \[ f(x) = \textcolor{#D97706}{\lambda} e^{-\textcolor{#D97706}{\lambda} x}, \quad x \geq 0 \]
         <div class="annotation">
           <span class="term-param">&lambda;</span> = rate. Mean waiting time = 1/<span class="term-param">&lambda;</span>.
         </div>
@@ -932,7 +955,7 @@ df = df.with_columns(
       <h3>One Formula to Rule Them All</h3>
       <p>Normal, Poisson, Exponential, Bernoulli, Gamma, Beta &mdash; all are members of the <strong>exponential family</strong>.</p>
       <div class="equation-box">
-        \[ f(x \mid \color{#D97706}{\theta}) = h(x) \cdot \exp\!\Big(\color{#D97706}{\eta(\theta)}^\top \color{#0D9488}{T(x)} - A(\color{#D97706}{\theta})\Big) \]
+        \[ f(x \mid \textcolor{#D97706}{\theta}) = h(x) \cdot \exp\!\Big(\textcolor{#D97706}{\eta(\theta)}^\top \textcolor{#0D9488}{T(x)} - A(\textcolor{#D97706}{\theta})\Big) \]
         <div class="annotation">
           <span class="term-param">&eta;(&theta;)</span> = natural parameter,
           <span class="term-input">T(x)</span> = sufficient statistic,
@@ -962,7 +985,7 @@ df = df.with_columns(
       <h3>What Does "Sufficient" Mean?</h3>
       <p>A statistic <span class="term-input">T(x)</span> is <strong>sufficient</strong> for <span class="term-param">&theta;</span> if, once you know T(x), the data tells you nothing more about &theta;.</p>
       <div class="equation-box">
-        \[ P(X \mid \color{#0D9488}{T(X)} = t) \text{ does not depend on } \color{#D97706}{\theta} \]
+        \[ P(X \mid \textcolor{#0D9488}{T(X)} = t) \text{ does not depend on } \textcolor{#D97706}{\theta} \]
         <div class="annotation">Given the sufficient statistic, the conditional distribution of the data is parameter-free.</div>
       </div>
     </div>
@@ -992,7 +1015,7 @@ df = df.with_columns(
       </div>
       <p style="margin-top:12px;">The <strong>likelihood function</strong> is the probability of observing your data, viewed as a function of the parameters:</p>
       <div class="equation-box">
-        \[ \mathcal{L}(\color{#D97706}{\theta} \mid x_1, \ldots, x_n) = \prod_{i=1}^n f(x_i \mid \color{#D97706}{\theta}) \]
+        \[ \mathcal{L}(\textcolor{#D97706}{\theta} \mid x_1, \ldots, x_n) = \prod_{i=1}^n f(x_i \mid \textcolor{#D97706}{\theta}) \]
         <div class="annotation">Multiply the probability of each observation. <span class="term-param">&theta;</span> that maximises this is the MLE.</div>
       </div>
     </div>
@@ -1000,7 +1023,7 @@ df = df.with_columns(
       <h3>Why the Log?</h3>
       <p>Products of thousands of tiny probabilities cause <strong>numerical underflow</strong>. Taking the log turns products into sums:</p>
       <div class="equation-box">
-        \[ \ell(\color{#D97706}{\theta}) = \sum_{i=1}^n \log f(x_i \mid \color{#D97706}{\theta}) \]
+        \[ \ell(\textcolor{#D97706}{\theta}) = \sum_{i=1}^n \log f(x_i \mid \textcolor{#D97706}{\theta}) \]
         <div class="annotation">The log-likelihood. Maximising &ell;(&theta;) is equivalent to maximising L(&theta;).</div>
       </div>
     </div>
@@ -1013,12 +1036,12 @@ df = df.with_columns(
   <h3>Deriving the Estimators</h3>
   <p><strong>Step 1:</strong> Write the log-likelihood for \(X_i \sim \mathcal{N}(\mu, \sigma^2)\):</p>
   <div class="equation-box">
-    \[ \ell(\color{#DC2626}{\mu}, \color{#D97706}{\sigma^2}) = -\frac{n}{2}\log(2\pi) - \frac{n}{2}\log(\color{#D97706}{\sigma^2}) - \frac{1}{2\color{#D97706}{\sigma^2}} \sum_{i=1}^n (x_i - \color{#DC2626}{\mu})^2 \]
+    \[ \ell(\textcolor{#DC2626}{\mu}, \textcolor{#D97706}{\sigma^2}) = -\frac{n}{2}\log(2\pi) - \frac{n}{2}\log(\textcolor{#D97706}{\sigma^2}) - \frac{1}{2\textcolor{#D97706}{\sigma^2}} \sum_{i=1}^n (x_i - \textcolor{#DC2626}{\mu})^2 \]
     <div class="annotation">Each term has a job: constant, spread penalty, fit penalty.</div>
   </div>
   <p><strong>Step 2:</strong> Differentiate with respect to <span class="term-bias">&mu;</span> and set to zero:</p>
   <div class="equation-box">
-    \[ \frac{\partial \ell}{\partial \color{#DC2626}{\mu}} = \frac{1}{\color{#D97706}{\sigma^2}} \sum_{i=1}^n (x_i - \color{#DC2626}{\mu}) = 0 \implies \hat{\color{#DC2626}{\mu}}_{\text{MLE}} = \bar{x} = \frac{1}{n}\sum_{i=1}^n x_i \]
+    \[ \frac{\partial \ell}{\partial \textcolor{#DC2626}{\mu}} = \frac{1}{\textcolor{#D97706}{\sigma^2}} \sum_{i=1}^n (x_i - \textcolor{#DC2626}{\mu}) = 0 \implies \hat{\textcolor{#DC2626}{\mu}}_{\text{MLE}} = \bar{x} = \frac{1}{n}\sum_{i=1}^n x_i \]
     <div class="annotation">The MLE of the mean is the sample mean. Intuitive and exact.</div>
   </div>
 </section>
@@ -1028,8 +1051,8 @@ df = df.with_columns(
   <span class="marker marker-theory">THEORY</span>
   <p><strong>Step 3:</strong> Differentiate with respect to <span class="term-param">&sigma;&sup2;</span> and set to zero:</p>
   <div class="equation-box">
-    \[ \frac{\partial \ell}{\partial \color{#D97706}{\sigma^2}} = -\frac{n}{2\color{#D97706}{\sigma^2}} + \frac{1}{2(\color{#D97706}{\sigma^2})^2} \sum_{i=1}^n (x_i - \color{#DC2626}{\mu})^2 = 0 \]
-    \[ \implies \hat{\color{#D97706}{\sigma^2}}_{\text{MLE}} = \frac{1}{n}\sum_{i=1}^n (x_i - \bar{x})^2 \]
+    \[ \frac{\partial \ell}{\partial \textcolor{#D97706}{\sigma^2}} = -\frac{n}{2\textcolor{#D97706}{\sigma^2}} + \frac{1}{2(\textcolor{#D97706}{\sigma^2})^2} \sum_{i=1}^n (x_i - \textcolor{#DC2626}{\mu})^2 = 0 \]
+    \[ \implies \hat{\textcolor{#D97706}{\sigma^2}}_{\text{MLE}} = \frac{1}{n}\sum_{i=1}^n (x_i - \bar{x})^2 \]
     <div class="annotation">Note: MLE uses <em>n</em>, not <em>n</em>&minus;1. The MLE is <strong>biased</strong> &mdash; it slightly underestimates the true variance.</div>
   </div>
   <div class="columns" style="margin-top:16px;">
@@ -1059,7 +1082,7 @@ mle_var = df["resale_price"].var() * (n - 1) / n</code></pre>
         <strong>Plain English:</strong> Fisher Information measures how "sharp" the likelihood peak is. A sharp peak = the data strongly points to one parameter value. A flat peak = the data is ambiguous.
       </div>
       <div class="equation-box">
-        \[ \mathcal{I}(\color{#D97706}{\theta}) = -E\!\left[\frac{\partial^2 \ell}{\partial \color{#D97706}{\theta}^2}\right] = E\!\left[\left(\frac{\partial \ell}{\partial \color{#D97706}{\theta}}\right)^2\right] \]
+        \[ \mathcal{I}(\textcolor{#D97706}{\theta}) = -E\!\left[\frac{\partial^2 \ell}{\partial \textcolor{#D97706}{\theta}^2}\right] = E\!\left[\left(\frac{\partial \ell}{\partial \textcolor{#D97706}{\theta}}\right)^2\right] \]
         <div class="annotation">The expected curvature of the log-likelihood at <span class="term-param">&theta;</span>.</div>
       </div>
     </div>
@@ -1127,7 +1150,7 @@ mle_var = df["resale_price"].var() * (n - 1) / n</code></pre>
       <ul>
         <li>The "natural" distance between distributions is not Euclidean &mdash; moving from &sigma;=1 to &sigma;=2 is a bigger change than from &sigma;=100 to &sigma;=101</li>
         <li>Natural gradient descent (used in modern RL and deep learning) follows the Fisher metric, not the Euclidean gradient</li>
-        <li>KL divergence is the local quadratic approximation of this Riemannian distance</li>
+        <li>For nearby distributions, KL divergence is half the square of this Riemannian distance</li>
       </ul>
       <div class="callout callout-advanced">
         <strong>Connection to Module 6:</strong> PPO and TRPO (reinforcement learning) use KL divergence constraints &mdash; they are implicitly doing information geometry on the policy manifold.
@@ -1148,7 +1171,7 @@ mle_var = df["resale_price"].var() * (n - 1) / n</code></pre>
         <strong>Plain English:</strong> You have a belief about HDB prices before looking at data (the prior). You observe data. Your updated belief is the posterior. Bayesian inference is the principled way to update beliefs with evidence.
       </div>
       <div class="equation-box">
-        \[ \underbrace{P(\color{#D97706}{\theta} \mid \color{#0D9488}{X})}_{\text{posterior}} = \frac{\overbrace{P(\color{#0D9488}{X} \mid \color{#D97706}{\theta})}^{\text{likelihood}} \cdot \overbrace{P(\color{#D97706}{\theta})}^{\text{prior}}}{\underbrace{P(\color{#0D9488}{X})}_{\text{evidence}}} \]
+        \[ \underbrace{P(\textcolor{#D97706}{\theta} \mid \textcolor{#0D9488}{X})}_{\text{posterior}} = \frac{\overbrace{P(\textcolor{#0D9488}{X} \mid \textcolor{#D97706}{\theta})}^{\text{likelihood}} \cdot \overbrace{P(\textcolor{#D97706}{\theta})}^{\text{prior}}}{\underbrace{P(\textcolor{#0D9488}{X})}_{\text{evidence}}} \]
         <div class="annotation">
           <span class="term-param">&theta;</span> = parameter, <span class="term-input">X</span> = observed data. Evidence is a normalising constant.
         </div>
@@ -1157,7 +1180,7 @@ mle_var = df["resale_price"].var() * (n - 1) / n</code></pre>
     <div class="col">
       <h3>The Three Ingredients</h3>
       <ul>
-        <li><strong>Prior P(&theta;)</strong> &mdash; what you believed before seeing data. "HDB prices are probably between $300K and $800K"</li>
+        <li><strong>Prior P(&theta;)</strong> &mdash; what you believed before seeing data. "HDB prices are probably between <span>$</span>300K and <span>$</span>800K"</li>
         <li><strong>Likelihood P(X|&theta;)</strong> &mdash; how probable is this data given a particular parameter value?</li>
         <li><strong>Posterior P(&theta;|X)</strong> &mdash; your updated belief after seeing the data</li>
       </ul>
@@ -1241,7 +1264,7 @@ mle_var = df["resale_price"].var() * (n - 1) / n</code></pre>
       <h3>Why This Matters</h3>
       <ul>
         <li>MLE says: "The next HDB price will be $450K"</li>
-        <li>Bayesian says: "The next HDB price will be $450K &plusmn; $35K (with 95% probability)"</li>
+        <li>Bayesian says: "The next HDB price will be <span>$</span>450K &plusmn; <span>$</span>35K (with 95% probability)"</li>
         <li>The predictive distribution captures <strong>parameter uncertainty</strong> &mdash; how unsure you are about &mu; and &sigma;</li>
       </ul>
       <div class="callout callout-advanced" style="margin-top:12px;">
@@ -1346,9 +1369,10 @@ z_beta  = 0.84   # 80% power
 delta   = 20_000  # $20K difference
 sigma   = 80_000  # price std dev
 
-n = ((z_alpha + z_beta) / (delta / sigma)) ** 2 * 2  # two-sample: multiply by 2
+# Two-sample test: multiply by 2
+n = ((z_alpha + z_beta) / (delta / sigma)) ** 2 * 2
 print(f"Need {math.ceil(n)} transactions per group")
-# Need ~252 transactions per group (two-sample test)</code></pre>
+# Need 251 transactions per group</code></pre>
       <div class="callout callout-theory">
         <strong>FDR correction:</strong> Testing many towns at once? Bonferroni divides &alpha; by the number of tests. Benjamini-Hochberg controls the false discovery rate &mdash; less conservative, more powerful.
       </div>
@@ -1378,10 +1402,15 @@ n_qt = len(qt_prices)
 perm_diffs = []
 for _ in range(10_000):
     np.random.shuffle(combined)
-    perm_diff = combined[:n_qt].mean() - combined[n_qt:].mean()
+    perm_diff = (
+        combined[:n_qt].mean()
+        - combined[n_qt:].mean()
+    )
     perm_diffs.append(perm_diff)
 
-p_value = np.mean(np.abs(perm_diffs) >= np.abs(observed_diff))
+p_value = np.mean(
+    np.abs(perm_diffs) >= np.abs(observed_diff)
+)
 print(f"Permutation p-value: {p_value:.4f}")</code></pre>
       <div class="callout callout-advanced" style="margin-top:8px;">
         Permutation tests are <strong>exact</strong> &mdash; no distributional assumptions. But they only test the null of exchangeability, not a specific alternative.
@@ -1408,8 +1437,9 @@ n_boot = 10_000
 boot_medians = []
 
 for _ in range(n_boot):
-    resample = np.random.choice(prices, size=len(prices),
-                                replace=True)
+    resample = np.random.choice(
+        prices, size=len(prices), replace=True
+    )
     boot_medians.append(np.median(resample))
 
 # 95% confidence interval
@@ -1493,7 +1523,7 @@ print(f"95% CI: ${ci_low:,.0f} to ${ci_high:,.0f}")</code></pre>
 
 # Distribution of resale prices
 fig = px.histogram(
-    df.to_pandas(),
+    df,
     x="resale_price",
     nbins=50,
     title="Distribution of HDB Resale Prices",
@@ -1506,7 +1536,7 @@ fig.show()  # Interactive! Hover for details</code></pre>
       <h3>Scatter + Trendline</h3>
       <pre><code class="language-python"># Floor area vs price, coloured by town
 fig = px.scatter(
-    df.sample(n=5000).to_pandas(),  # Plotly Express requires pandas — use ModelVisualizer in exercises
+    df.sample(n=5000),
     x="floor_area_sqm",
     y="resale_price",
     color="town",
@@ -1536,7 +1566,7 @@ monthly = (
 )
 
 fig = px.line(
-    monthly.to_pandas(),
+    monthly,
     x="month", y="resale_price",
     color="town",
     title="HDB Price Trends by Town"
@@ -1547,11 +1577,12 @@ fig.show()</code></pre>
       <h3>Correlation Heatmap</h3>
       <pre><code class="language-python"># Compute correlation matrix with Polars
 numeric_cols = ["resale_price", "floor_area_sqm",
-                "remaining_lease_months"]
-corr = df.select(numeric_cols).pearson_corr()
+                "price_per_sqm"]
+corr = df.select(numeric_cols).drop_nulls().corr()
 
 fig = px.imshow(
-    corr.to_pandas(),
+    corr,
+    y=numeric_cols,  # row labels
     text_auto=".2f",
     color_continuous_scale="RdBu_r",
     title="Correlation Matrix"
@@ -1583,11 +1614,13 @@ fig.show()</code></pre>
     <div class="col">
       <pre><code class="language-python"># Lazy: build the query, then execute
 result = (
-    pl.scan_csv("hdb_resale.csv")  # lazy!
+    pl.scan_parquet("hdb_resale.parquet")  # lazy!
     .filter(pl.col("town") == "QUEENSTOWN")
     .with_columns(
-        (pl.col("resale_price") / pl.col("floor_area_sqm"))
-        .alias("price_per_sqm")
+        (
+            pl.col("resale_price")
+            / pl.col("floor_area_sqm")
+        ).alias("price_per_sqm")
     )
     .group_by("flat_type")
     .agg(pl.col("price_per_sqm").median())
@@ -1595,7 +1628,7 @@ result = (
 )
 print(result)</code></pre>
       <div class="callout callout-theory" style="margin-top:8px;">
-        Polars optimises the query plan: predicate pushdown, projection pushdown, common subexpression elimination. The 15M-row HDB dataset processes in seconds.
+        Polars optimises the query plan: predicate pushdown, projection pushdown, common subexpression elimination. The HDB dataset (150,750 rows) processes in under a second.
       </div>
     </div>
   </div>
@@ -1773,10 +1806,10 @@ df = df.filter(
 
 explorer = DataExplorer(
     alert_config=AlertConfig(
-        missing_threshold=0.05,
-        outlier_method="iqr",
-        correlation_threshold=0.9,
-        imbalance_threshold=0.8,
+        high_null_pct_threshold=0.05,
+        high_correlation_threshold=0.9,
+        skewness_threshold=2.0,
+        imbalance_ratio_threshold=0.1,
     )
 )
 
@@ -1784,10 +1817,10 @@ explorer = DataExplorer(
 profile = await explorer.profile(df)
 
 # What did it find?
-print(profile.summary)
-print(profile.alerts)      # 8 alert types
-print(profile.correlations) # Full matrix
-print(profile.distributions) # Per-column stats</code></pre>
+print(profile.n_rows, profile.n_columns)
+print(profile.alerts)              # 8 alert types
+print(profile.correlation_matrix)  # Full matrix
+print(profile.columns)             # Per-column stats</code></pre>
     </div>
     <div class="col">
       <h3>8 Alert Types</h3>
@@ -1795,17 +1828,17 @@ print(profile.distributions) # Per-column stats</code></pre>
         <thead><tr><th>Alert</th><th>Triggers When</th></tr></thead>
         <tbody>
           <tr><td>Missing data</td><td>&gt; threshold % null</td></tr>
-          <tr><td>Outliers</td><td>IQR or z-score exceeded</td></tr>
-          <tr><td>High correlation</td><td>r &gt; threshold</td></tr>
-          <tr><td>Low variance</td><td>Near-constant column</td></tr>
-          <tr><td>Class imbalance</td><td>Majority class &gt; threshold</td></tr>
+          <tr><td>Many zeros</td><td>&gt; threshold % zero</td></tr>
+          <tr><td>High correlation</td><td>|r| &gt; threshold</td></tr>
+          <tr><td>Constant column</td><td>Only one value</td></tr>
+          <tr><td>Class imbalance</td><td>Smallest class &lt; threshold</td></tr>
           <tr><td>Duplicate rows</td><td>Exact duplicates found</td></tr>
-          <tr><td>Type mismatch</td><td>Numbers stored as strings</td></tr>
+          <tr><td>High cardinality</td><td>Nearly every value differs</td></tr>
           <tr><td>Skewness</td><td>|skew| &gt; 2</td></tr>
         </tbody>
       </table>
       <div class="callout callout-kailash" style="margin-top:8px;">
-        DataExplorer implements everything from the profiling section &mdash; distributions, correlations, outliers, missing data &mdash; in a single call.
+        DataExplorer computes distributions, correlations, outlier counts and missing data in a single call.
       </div>
     </div>
   </div>
@@ -1817,21 +1850,19 @@ print(profile.distributions) # Per-column stats</code></pre>
   <div class="columns">
     <div class="col">
       <h3>Before/After Comparison</h3>
-      <pre><code class="language-python"># Profile before cleaning
-profile_before = await explorer.profile(df_raw)
-
-# Clean the data (manual or pipeline)
+      <pre><code class="language-python"># Clean the data (manual or pipeline)
 df_clean = clean(df_raw)
 
-# Profile after cleaning
-profile_after = await explorer.profile(df_clean)
-
-# Compare the two profiles
+# Profile both versions and compare them
 comparison = await explorer.compare(
-    profile_before, profile_after
+    df_raw, df_clean
 )
-print(comparison.changes)
-# Shows: what improved, what regressed</code></pre>
+
+# Rows and columns, before and after
+print(comparison["shape_comparison"])
+
+# What changed in each column
+print(comparison["column_deltas"])</code></pre>
     </div>
     <div class="col">
       <h3>Why Compare?</h3>
@@ -1857,33 +1888,33 @@ print(comparison.changes)
 
 pipeline = PreprocessingPipeline()
 
-# Auto-detect and transform
-result = pipeline.fit_transform(df)
+# Auto-detect, transform, split
+result = pipeline.setup(
+    df, target="resale_price"
+)
 
 # What happened?
-print(result.transformations)
-# [
-#   "floor_area_sqm: StandardScaler",
-#   "town: OneHotEncoder (26 categories)",
-#   "remaining_lease: filled 42 nulls (median)",
-#   "resale_price: outliers clipped (IQR)",
-# ]</code></pre>
+print(result.summary)
+print(result.numeric_columns)
+print(result.categorical_columns)
+print(result.train_data.shape)
+print(result.test_data.shape)</code></pre>
     </div>
     <div class="col">
       <h3>What It Auto-Detects</h3>
       <table>
         <thead><tr><th>Data Type</th><th>Transformation</th></tr></thead>
         <tbody>
-          <tr><td>Numeric</td><td>Scale (Standard or MinMax)</td></tr>
+          <tr><td>Numeric</td><td>Scale (z-score; min-max is an option)</td></tr>
           <tr><td>Categorical (low card.)</td><td>One-hot encoding</td></tr>
-          <tr><td>Categorical (high card.)</td><td>Target encoding</td></tr>
-          <tr><td>Temporal</td><td>Extract year, month, day</td></tr>
-          <tr><td>Missing numeric</td><td>Median imputation</td></tr>
+          <tr><td>Categorical (over 50 values)</td><td>Ordinal encoding</td></tr>
+          <tr><td>Temporal</td><td>Left as it is: extract year and month yourself</td></tr>
+          <tr><td>Missing numeric</td><td>Mean imputation (median is an option)</td></tr>
           <tr><td>Missing categorical</td><td>Mode imputation</td></tr>
         </tbody>
       </table>
       <div class="callout callout-kailash" style="margin-top:8px;">
-        PreprocessingPipeline maps directly to the cleaning theory: type detection &rarr; encoding &rarr; scaling &rarr; imputation. The decisions are the same; the code is 3 lines instead of 30.
+        PreprocessingPipeline maps directly to the cleaning theory: type detection &rarr; imputation &rarr; encoding &rarr; scaling. The decisions are the same; the code is 3 lines instead of 30.
       </div>
     </div>
   </div>
@@ -1938,25 +1969,24 @@ px.bar(town_stats, x="town",
   <div class="columns">
     <div class="col">
       <h3>First Introduction</h3>
-      <p>Every time you run a DataExplorer profile or a PreprocessingPipeline transformation, the results need to go somewhere.</p>
-      <pre><code class="language-python">from kailash import ConnectionManager
+      <p>DataExplorer and PreprocessingPipeline return their results to your program. To keep results after the program ends, you need a database.</p>
+      <pre><code class="language-python">from kailash.db.connection import ConnectionManager
 
 # Configure where results are stored
-cm = ConnectionManager(
-    database_url="sqlite:///ascent01_results.db"
+conn = ConnectionManager(
+    "sqlite:///ascent01_results.db"
 )
+await conn.initialize()
 
-# DataExplorer and PreprocessingPipeline
-# use this connection automatically
-explorer = DataExplorer(connection_manager=cm)
-profile = await explorer.profile(df)
-# Profile is now persisted in the database</code></pre>
+# Engines that store results take this
+# connection, for example in Module 2:
+tracker = ExperimentTracker(conn)</code></pre>
     </div>
     <div class="col">
       <h3>Why Persist?</h3>
       <ul>
-        <li><strong>Reproducibility</strong> &mdash; rerun next week, get the same profile back</li>
-        <li><strong>Comparison</strong> &mdash; compare today's profile with last month's</li>
+        <li><strong>Reproducibility</strong> &mdash; look up next week what you found today</li>
+        <li><strong>Comparison</strong> &mdash; compare today's results with last month's</li>
         <li><strong>Audit trail</strong> &mdash; who ran what, when, with what parameters</li>
       </ul>
       <div class="callout callout-kailash" style="margin-top:12px;">
@@ -2001,7 +2031,7 @@ profile = await explorer.profile(df)
         <strong>Plain English:</strong> The mean tells you where the centre is. Variance tells you how <em>spread out</em> the data is around that centre.
       </div>
       <div class="equation-box">
-        \[ \text{Var}(X) = \color{#D97706}{\sigma^2} = E\!\left[(X - \color{#DC2626}{\mu})^2\right] = E[X^2] - (E[X])^2 \]
+        \[ \begin{aligned} \text{Var}(X) = \textcolor{#D97706}{\sigma^2} &amp;= E\!\left[(X - \textcolor{#DC2626}{\mu})^2\right] \\ &amp;= E[X^2] - (E[X])^2 \end{aligned} \]
         <div class="annotation">
           Average of squared deviations from the <span class="term-bias">mean</span>. <span class="term-param">&sigma;</span> (the square root) is the <strong>standard deviation</strong>.
         </div>
@@ -2017,8 +2047,10 @@ std = df["resale_price"].std()
 town_spread = (
     df.group_by("town")
     .agg(
-        pl.col("resale_price").std().alias("price_std"),
-        pl.col("resale_price").mean().alias("price_mean"),
+        pl.col("resale_price").std()
+        .alias("price_std"),
+        pl.col("resale_price").mean()
+        .alias("price_mean"),
     )
     .with_columns(
         (pl.col("price_std") / pl.col("price_mean"))
@@ -2047,7 +2079,7 @@ town_spread = (
         </div>
       </div>
       <ul>
-        <li>HDB resale prices are <strong>right-skewed</strong>: most are $300K&ndash;$600K, but a few reach $1.5M+</li>
+        <li>HDB resale prices are <strong>right-skewed</strong>: most are <span>$</span>300K&ndash;<span>$</span>600K, but a few reach <span>$</span>1.5M+</li>
         <li>The mean is pulled toward the tail; the median stays put</li>
       </ul>
     </div>
@@ -2094,11 +2126,14 @@ town_spread = (
       </table>
       <pre><code class="language-python"># Spearman in Polars (rank first, then Pearson)
 rank_corr = (
-    df.select(
-        pl.col("resale_price").rank().alias("price_rank"),
-        pl.col("floor_area_sqm").rank().alias("area_rank"),
+    df.drop_nulls("floor_area_sqm")
+    .select(
+        pl.col("resale_price").rank()
+        .alias("price_rank"),
+        pl.col("floor_area_sqm").rank()
+        .alias("area_rank"),
     )
-    .pearson_corr()
+    .corr()
 )</code></pre>
     </div>
   </div>
@@ -2140,42 +2175,42 @@ rank_corr = (
         <style>.bx-label{font-family:Inter,system-ui,sans-serif;font-size:13px;fill:#334155;font-weight:600;text-anchor:middle}.bx-tag{font-family:Inter,system-ui,sans-serif;font-size:11px;fill:#475569;text-anchor:middle}.bx-num{font-family:Inter,system-ui,sans-serif;font-size:10px;fill:#64748B;text-anchor:middle}</style>
       </defs>
       <!-- Axis -->
-      <line x1="80" y1="170" x2="1020" y2="170" stroke="#94A3B8" stroke-width="1.5"/>
-      <text x="80" y="195" class="bx-num">$200k</text>
+      <line x1="60" y1="170" x2="1020" y2="170" stroke="#94A3B8" stroke-width="1.5"/>
+      <text x="60" y="195" class="bx-num">$200k</text>
       <text x="280" y="195" class="bx-num">$400k</text>
       <text x="500" y="195" class="bx-num">$600k</text>
       <text x="720" y="195" class="bx-num">$800k</text>
       <text x="940" y="195" class="bx-num">$1.0M</text>
       <!-- Lower whisker -->
-      <line x1="180" y1="80" x2="280" y2="80" stroke="#0D9488" stroke-width="2"/>
-      <line x1="180" y1="60" x2="180" y2="100" stroke="#0D9488" stroke-width="2"/>
+      <line x1="140" y1="80" x2="380" y2="80" stroke="#0D9488" stroke-width="2"/>
+      <line x1="140" y1="60" x2="140" y2="100" stroke="#0D9488" stroke-width="2"/>
       <!-- Box (Q1 to Q3) -->
-      <rect x="280" y="50" width="320" height="60" fill="#CCFBF1" stroke="#0D9488" stroke-width="2"/>
+      <rect x="380" y="50" width="160" height="60" fill="#CCFBF1" stroke="#0D9488" stroke-width="2"/>
       <!-- Median (Q2) -->
-      <line x1="420" y1="50" x2="420" y2="110" stroke="#0F766E" stroke-width="3"/>
+      <line x1="450" y1="50" x2="450" y2="110" stroke="#0F766E" stroke-width="3"/>
       <!-- Upper whisker -->
-      <line x1="600" y1="80" x2="780" y2="80" stroke="#0D9488" stroke-width="2"/>
+      <line x1="540" y1="80" x2="780" y2="80" stroke="#0D9488" stroke-width="2"/>
       <line x1="780" y1="60" x2="780" y2="100" stroke="#0D9488" stroke-width="2"/>
       <!-- Outliers -->
       <circle cx="850" cy="80" r="5" fill="#DC2626"/>
       <circle cx="900" cy="80" r="5" fill="#DC2626"/>
       <circle cx="970" cy="80" r="5" fill="#DC2626"/>
-      <circle cx="120" cy="80" r="5" fill="#DC2626"/>
+      <circle cx="100" cy="80" r="5" fill="#DC2626"/>
       <!-- Annotations -->
-      <line x1="180" y1="40" x2="180" y2="55" stroke="#475569" stroke-width="1"/>
-      <text x="180" y="32" class="bx-tag">Q1 - 1.5&middot;IQR</text>
-      <line x1="280" y1="40" x2="280" y2="48" stroke="#475569" stroke-width="1"/>
-      <text x="280" y="32" class="bx-tag">Q1 (25%)</text>
-      <line x1="420" y1="35" x2="420" y2="48" stroke="#0F766E" stroke-width="1"/>
-      <text x="420" y="27" class="bx-label" fill="#0F766E">median (50%)</text>
-      <line x1="600" y1="40" x2="600" y2="48" stroke="#475569" stroke-width="1"/>
-      <text x="600" y="32" class="bx-tag">Q3 (75%)</text>
+      <line x1="140" y1="40" x2="140" y2="55" stroke="#475569" stroke-width="1"/>
+      <text x="140" y="32" class="bx-tag">Q1 - 1.5&middot;IQR</text>
+      <line x1="380" y1="40" x2="380" y2="48" stroke="#475569" stroke-width="1"/>
+      <text x="368" y="32" class="bx-tag">Q1 (25%)</text>
+      <line x1="450" y1="35" x2="450" y2="48" stroke="#0F766E" stroke-width="1"/>
+      <text x="450" y="27" class="bx-label" fill="#0F766E">median (50%)</text>
+      <line x1="540" y1="40" x2="540" y2="48" stroke="#475569" stroke-width="1"/>
+      <text x="540" y="32" class="bx-tag">Q3 (75%)</text>
       <line x1="780" y1="40" x2="780" y2="55" stroke="#475569" stroke-width="1"/>
       <text x="780" y="32" class="bx-tag">Q3 + 1.5&middot;IQR</text>
       <line x1="900" y1="100" x2="900" y2="135" stroke="#DC2626" stroke-width="1"/>
       <text x="900" y="150" class="bx-tag" fill="#DC2626">outliers (beyond whiskers)</text>
-      <line x1="120" y1="100" x2="120" y2="135" stroke="#DC2626" stroke-width="1"/>
-      <text x="130" y="150" class="bx-tag" fill="#DC2626">low outlier</text>
+      <line x1="100" y1="100" x2="100" y2="135" stroke="#DC2626" stroke-width="1"/>
+      <text x="100" y="150" class="bx-tag" fill="#DC2626">low outlier</text>
     </svg>
   </div>
   <div class="columns">
@@ -2186,26 +2221,37 @@ rank_corr = (
         <li><strong>Q2</strong> (median, 50th): the middle value</li>
         <li><strong>Q3</strong> (75th percentile): 75% falls below</li>
         <li><strong>IQR</strong> = Q3 &minus; Q1: the middle 50% spread</li>
-        <li><strong>Whiskers</strong>: extend to Q1 &minus; 1.5&middot;IQR and Q3 + 1.5&middot;IQR</li>
+        <li><strong>Whiskers</strong>: extend to the last data points within Q1 &minus; 1.5&middot;IQR and Q3 + 1.5&middot;IQR</li>
         <li><strong>Dots beyond whiskers</strong>: outliers</li>
       </ul>
     </div>
+  </div>
+</section>
+
+<section>
+  <h2>Box Plots and Quartiles in Python</h2>
+  <span class="marker marker-theory">THEORY</span>
+  <div class="columns">
     <div class="col">
       <pre><code class="language-python"># Box plot by flat type
 fig = px.box(
-    df.to_pandas(),
+    df,
     x="flat_type",
     y="resale_price",
     title="Price Distribution by Flat Type",
     color="flat_type",
 )
-fig.show()
-
-# Compute quartiles in Polars
+fig.show()</code></pre>
+    </div>
+    <div class="col">
+      <pre><code class="language-python"># Compute quartiles in Polars
 quartiles = df.select(
-    pl.col("resale_price").quantile(0.25).alias("Q1"),
-    pl.col("resale_price").quantile(0.50).alias("Q2"),
-    pl.col("resale_price").quantile(0.75).alias("Q3"),
+    pl.col("resale_price").quantile(0.25)
+    .alias("Q1"),
+    pl.col("resale_price").quantile(0.50)
+    .alias("Q2"),
+    pl.col("resale_price").quantile(0.75)
+    .alias("Q3"),
 )
 print(quartiles)</code></pre>
     </div>
@@ -2335,7 +2381,9 @@ print(quartiles)</code></pre>
       </ol>
       <pre><code class="language-python"># BH correction in NumPy
 import numpy as np
-p_values = np.array([0.001, 0.013, 0.029, 0.043, 0.15])
+p_values = np.array(
+    [0.001, 0.013, 0.029, 0.043, 0.15]
+)
 m = len(p_values)
 q = 0.05  # FDR level
 
@@ -2386,11 +2434,17 @@ thresholds = q * np.arange(1, m + 1) / m
     <div class="col">
       <h3>A Trend That Reverses When You Split by Group</h3>
       <div class="callout callout-foundations">
-        <strong>HDB example:</strong> Overall, HDB prices appear to be <em>falling</em> this quarter. But when you split by town, every single town shows prices <em>rising</em>. How? The mix shifted &mdash; more transactions in cheaper towns this quarter.
+        <strong>Invented example:</strong> Overall, HDB prices appear to be <em>falling</em> this quarter. But when you split by town, every single town shows prices <em>rising</em>. How? The mix shifted &mdash; more transactions in cheaper towns this quarter.
       </div>
     </div>
     <div class="col">
-      <pre><code class="language-python"># Overall trend: looks like decline
+      <pre><code class="language-python"># Quarter from "2023-10" format
+df = df.with_columns(
+    pl.col("month").str.to_date("%Y-%m")
+    .dt.truncate("1q").alias("quarter")
+)
+
+# Overall trend: looks like decline
 overall = df.group_by("quarter").agg(
     pl.col("resale_price").mean()
 )
@@ -2469,9 +2523,12 @@ df = df.with_columns(
 summary = (
     df.group_by("year")
     .agg(
-        pl.col("resale_price").median().alias("median_price"),
-        pl.col("resale_price").std().alias("price_std"),
-        pl.col("resale_price").count().alias("n"),
+        pl.col("resale_price").median()
+        .alias("median_price"),
+        pl.col("resale_price").std()
+        .alias("price_std"),
+        pl.col("resale_price").count()
+        .alias("n"),
     )
 )</code></pre>
     </div>
@@ -2486,16 +2543,16 @@ summary = (
       <h3>Complex Data Types</h3>
       <pre><code class="language-python"># List column — multiple values per row
 df = df.with_columns(
-    pl.col("nearby_schools")
-    .str.split(",")
-    .alias("schools_list")
+    pl.col("street_name")
+    .str.split(" ")
+    .alias("street_words")
 )
 
-# Count schools per flat
+# Count words per street name
 df = df.with_columns(
-    pl.col("schools_list")
+    pl.col("street_words")
     .list.len()
-    .alias("n_schools")
+    .alias("n_words")
 )</code></pre>
     </div>
     <div class="col">
@@ -2511,6 +2568,7 @@ price_stats = [
 # Use in any context
 by_town = df.group_by("town").agg(price_stats)
 by_type = df.group_by("flat_type").agg(price_stats)
+# "year": made on the previous slide
 by_year = df.group_by("year").agg(price_stats)</code></pre>
       <div class="callout callout-foundations" style="margin-top:8px;">
         Polars expressions are composable. Define once, use everywhere.
@@ -2530,7 +2588,7 @@ by_year = df.group_by("year").agg(price_stats)</code></pre>
 loader = ASCENTDataLoader()
 
 # Load any module's dataset
-df = loader.load("ascent01", "hdb_resale.csv")
+df = loader.load("ascent01", "hdb_resale.parquet")
 weather = loader.load("ascent01", "sg_weather.csv")
 
 # Works in local, Jupyter, and Colab
@@ -2540,16 +2598,18 @@ weather = loader.load("ascent01", "sg_weather.csv")
     <div class="col">
       <h3>Available Datasets for M1</h3>
       <table>
-        <thead><tr><th>File</th><th>Size</th><th>Used In</th></tr></thead>
+        <thead><tr><th style="width:46%;">File</th><th>Size</th><th>Used In</th></tr></thead>
         <tbody>
-          <tr><td>sg_weather.csv</td><td>~1K rows</td><td>L1.1&ndash;1.3</td></tr>
-          <tr><td>hdb_resale.csv</td><td>~15M rows</td><td>L1.4&ndash;1.6</td></tr>
-          <tr><td>economic_indicators.csv</td><td>~5K rows</td><td>L1.7</td></tr>
-          <tr><td>taxi_trips.csv</td><td>~500K rows</td><td>L1.8</td></tr>
+          <tr><td>sg_weather.csv</td><td>1,004 rows</td><td>Ex 1.1</td></tr>
+          <tr><td>hdb_resale.parquet</td><td>150,750 rows</td><td>Ex 1.2&ndash;1.6</td></tr>
+          <tr><td>sg_cpi.csv</td><td>180 rows</td><td>Ex 1.7</td></tr>
+          <tr><td>sg_employment.csv</td><td>60 rows</td><td>Ex 1.7</td></tr>
+          <tr><td>sg_fx_rates.csv</td><td>3,912 rows</td><td>Ex 1.7</td></tr>
+          <tr><td>sg_taxi_trips.parquet</td><td>50,000 rows</td><td>Ex 1.8</td></tr>
         </tbody>
       </table>
       <div class="callout callout-foundations" style="margin-top:12px;">
-        Never hardcode file paths. <code>ASCENTDataLoader</code> resolves the correct path for your environment automatically.
+        All these files are <strong>synthetic</strong>: made for this course, not real records. Never hardcode file paths. <code>ASCENTDataLoader</code> resolves the correct path for your environment automatically.
       </div>
     </div>
   </div>
@@ -2585,22 +2645,22 @@ weather = loader.load("ascent01", "sg_weather.csv")
       <h3>What You Will Do</h3>
       <ol>
         <li>Write your first Python variables and f-strings</li>
-        <li>Load Singapore weather data with <code>pl.read_csv()</code></li>
+        <li>Load synthetic Singapore weather data with <code>loader.load()</code></li>
         <li>Inspect shape, columns, head, describe</li>
-        <li>Answer: "What was the hottest day in Singapore last year?"</li>
+        <li>Answer: "Which day in the data was the hottest?"</li>
       </ol>
     </div>
     <div class="col">
       <h3>Open Your Exercise</h3>
       <pre><code class="language-bash"># Local
 cd modules/ascent01/local/
-python ex_1_1.py
+python ex_1.py
 
 # Jupyter
-jupyter lab modules/ascent01/notebooks/ex_1_1.ipynb
+jupyter lab modules/ascent01/notebooks/ex_1.ipynb
 
 # Colab
-# Open modules/ascent01/colab/ex_1_1.ipynb</code></pre>
+# Open modules/ascent01/colab/ex_1.ipynb</code></pre>
       <div class="callout callout-foundations" style="margin-top:8px;">
         The exercise is pre-filled. You fill in the <code># TODO:</code> blanks. Solutions are in <code>modules/ascent01/solutions/</code>.
       </div>
@@ -2701,7 +2761,7 @@ profile = await explorer.profile(df)
   <div class="columns">
     <div class="col">
       <h3>Scenario 5: The Flash Crash Revisited</h3>
-      <p>Your manager says: "Just check the dashboard. It shows everything is fine." But you remember the HDB flash crash story.</p>
+      <p>Your manager says: "Just check the dashboard. It shows everything is fine." But you remember the invented flash crash story.</p>
       <ul>
         <li>What specific Polars commands would you run to investigate?</li>
         <li>What visualisation would reveal the anomaly fastest?</li>
@@ -2739,7 +2799,7 @@ profile = await explorer.profile(df)
           <li>A distribution shows the shape of your data &mdash; always plot it</li>
           <li>Mean vs median: use median when data is skewed</li>
           <li>Correlation is not causation</li>
-          <li>Polars loads 15M rows in seconds; Excel cannot</li>
+          <li>Polars handles millions of rows in seconds; an Excel sheet stops at 1,048,576</li>
           <li><code>filter()</code>, <code>group_by().agg()</code>, <code>join()</code>, <code>.over()</code> &mdash; four patterns that handle 90% of data tasks</li>
         </ul>
       </div>
@@ -2766,7 +2826,7 @@ profile = await explorer.profile(df)
       <div class="callout callout-advanced">
         <h3>For the Experts</h3>
         <ul>
-          <li>The Fisher metric defines a Riemannian geometry on the distribution manifold &mdash; KL divergence is its local approximation</li>
+          <li>The Fisher metric defines a Riemannian geometry on the distribution manifold &mdash; for nearby distributions, KL divergence is half the squared distance</li>
           <li>BIC approximates log-evidence; LOO-CV is more robust to misspecification</li>
           <li>Permutation tests require only exchangeability, not distributional assumptions</li>
           <li>Wild bootstrap preserves heteroscedastic structure where standard bootstrap fails</li>
