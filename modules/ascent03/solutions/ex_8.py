@@ -54,6 +54,12 @@ setup_environment()
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
+
 # Subsample for fast end-to-end execution; full dataset would take 5+ min
 credit = credit.sample(n=20000, seed=42) if len(credit) > 20000 else credit
 
@@ -79,7 +85,7 @@ feature_names = col_info["feature_columns"]
 # TASK 1: Train final production model
 # ══════════════════════════════════════════════════════════════════════
 
-# Best hyperparameters from Exercise 5 (Bayesian optimization)
+# Reasonable hyperparameters for this data (Exercise 7 shows how to search for better ones)
 model = lgb.LGBMClassifier(
     n_estimators=150,
     learning_rate=0.05,
@@ -137,11 +143,10 @@ model_card = f"""
 - **Out of scope**: Regulatory capital calculation, cross-border lending
 
 ## Training Data
-- **Source**: Synthetic Singapore credit applications (data.gov.sg characteristics)
+- **Source**: Synthetic Singapore credit applications (made up for this course)
 - **Size**: {X_train.shape[0]:,} training samples
 - **Features**: {X_train.shape[1]} features (financial, behavioral, demographic)
-- **Target**: Binary default (12% positive rate)
-- **Time range**: 2020-2024
+- **Target**: Binary default ({y_train.mean():.1%} positive rate)
 
 ## Evaluation
 - **Test set**: {X_test.shape[0]:,} samples (holdout, same distribution)
@@ -151,8 +156,9 @@ model_card = f"""
 - **Log Loss**: {metrics['log_loss']:.4f}
 
 ## Ethical Considerations
-- Protected attributes (age, gender, ethnicity) were analysed with SHAP
-- Disparate impact testing performed (see Exercise 3 results)
+- Protected attributes (age, gender, race, nationality, marital status) are model
+  inputs. Exercise 4 looks at how much they matter, using SHAP
+- Disparate impact testing has NOT been done yet. It is needed before deployment
 - Model should be monitored for drift in protected group performance
 
 ## Limitations
@@ -255,8 +261,10 @@ print(f"\n=== Bias-Variance Analysis ===")
 print(f"{'Model':<25} {'CV Mean':>10} {'CV Std':>10} {'Train':>10} {'Gap':>10}")
 print("─" * 70)
 
+cv_means = {}
 for name, m in complexities:
     cv_scores = cross_val_score(m, X_train, y_train, cv=3, scoring="average_precision")
+    cv_means[name] = cv_scores.mean()
     m.fit(X_train, y_train)
     train_score = average_precision_score(y_train, m.predict_proba(X_train)[:, 1])
     gap = train_score - cv_scores.mean()
@@ -267,7 +275,7 @@ for name, m in complexities:
 print("\nInterpretation:")
 print("  Small gap + low score → high bias (underfitting)")
 print("  Large gap + high train score → high variance (overfitting)")
-print("  The 'Medium' model typically offers the best bias-variance trade-off")
+print(f"  Best cross-validated score here: {max(cv_means, key=cv_means.get)}")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -302,17 +310,19 @@ async def persist_final():
         name="credit_default_production",
         version=model_version.version,
         target_stage="production",
-        reason=f"Passed all quality gates: AUC-PR={metrics['auc_pr']:.4f}, "
+        reason=f"Final model of Module 3: AUC-PR={metrics['auc_pr']:.4f}, "
         f"Brier={metrics['brier']:.4f}, Coverage={coverage:.4f}",
     )
     model_id = model_version.version
 
     # Log to experiment tracker
-    exp_id = await tracker.create_experiment(
+    await tracker.create_experiment(
         name="ascent03_e2e_pipeline",
         description="End-to-end supervised ML pipeline",
     )
-    async with tracker.run(exp_id, run_name="production_model_v1") as run:
+    async with tracker.run(
+        "ascent03_e2e_pipeline", run_name="production_model_v1"
+    ) as run:
         await run.log_param("model", "lgbm_calibrated_conformal")
         await run.log_metrics({**metrics, "conformal_coverage": coverage})
         await run.set_tag("stage", "production")

@@ -37,7 +37,7 @@ df = loader.load("ascent01", "sg_weather.csv")
 
 city = "Singapore"  # str: a piece of text, always in quotes
 country = "Singapore"  # another string
-years_of_data = 30  # int: a whole number
+years_of_data = 3  # int: a whole number (the data covers 2022 to 2024)
 latitude = 1.35  # float: a decimal number
 
 # f-strings let you embed variables directly in text.
@@ -163,7 +163,7 @@ print(f"\n{separator}")
 print(f"  SINGAPORE WEATHER SUMMARY")
 print(f"{separator}")
 print(f"  Total records:   {rows:>6,}")
-print(f"  Date columns:    {cols:>6}")
+print(f"  Columns:         {cols:>6}")
 print(f"")
 print(f"  Temperature (°C)")
 print(f"    Mean: {mean_temp:>8.2f}")

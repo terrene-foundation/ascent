@@ -1,6 +1,6 @@
 # Module 5: LLMs, AI Agents & RAG Systems
 
-**Kailash**: Kaizen (Delegate, BaseAgent, Signature), kailash-ml (6 ML agents) | **Scaffolding**: 30%
+**Kailash**: Kaizen (Delegate, BaseAgent, Signature), kailash-ml (6 ML agents), kailash-mcp, Nexus | **Scaffolding**: 30%
 
 ## Lecture (3h)
 
@@ -10,14 +10,14 @@
 
 ## Lab (3h) — 8 Exercises
 
-1. LLM fundamentals: Delegate + SimpleQAAgent with Signature contracts
-2. Chain-of-thought reasoning on clustering results from M4
-3. ReAct agents with tools (DataExplorer, FeatureEngineer, ModelVisualizer)
-4. RAG systems over SDK + Singapore regulatory docs with RAGAS evaluation
+1. LLM fundamentals: Delegate with a budget, agents with your own Signature
+2. Chain-of-thought reasoning on customer clusters
+3. A ReAct agent with four data tools
+4. RAG over short SDK + Singapore regulatory texts: chunking, retrieval, rough RAGAS-style scores
 5. MCP servers and tool integration for agent-driven ML
-6. ML Agent Pipeline: 6 specialized agents (DataScientist → ModelSelector)
-7. Multi-agent orchestration: supervisor-worker, sequential, parallel
-8. Production deployment with Nexus (API + CLI + MCP)
+6. ML agents: advice from six agents (DataScientist → RetrainingDecision)
+7. Multi-agent orchestration: supervisor-worker, sequential, parallel, handoff
+8. Production deployment with Nexus: a protected web API with drift checks, plus an MCP tool and a session
 
 ## Datasets
 

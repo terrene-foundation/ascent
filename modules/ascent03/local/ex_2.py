@@ -10,7 +10,7 @@
 # TASKS:
 #   1. Load and prepare credit scoring data with kailash_ml.interop
 #   2. Train XGBoost, LightGBM, CatBoost with default params
-#   3. Compare learning curves and convergence
+#   3. Compare learning curves (score against amount of training data)
 #   4. Hyperparameter sensitivity analysis (learning rate, depth, regularisation)
 #   5. Evaluate with proper metrics (AUC-PR, calibration, log loss)
 #   6. Visualise with ModelVisualizer
@@ -42,6 +42,12 @@ from shared import ASCENTDataLoader
 
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
+
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
 
 print(f"=== Singapore Credit Data ===")
 print(f"Shape: {credit.shape}")
@@ -85,24 +91,16 @@ print(f"Features: {len(feature_names)}")
 #   "LightGBM": lgb.LGBMClassifier(n_estimators=500, learning_rate=0.1, max_depth=6,
 #                                  num_leaves=31, random_state=42, verbose=-1)
 #   "CatBoost": cb.CatBoostClassifier(iterations=500, learning_rate=0.1, depth=6,
-#                                     early_stopping_rounds=50, random_seed=42, verbose=0)
+#                                     random_seed=42, verbose=0)
 models = ____
 
 results = {}
 for name, model in models.items():
     print(f"\nTraining {name}...")
 
-    if name == "XGBoost":
-        model.fit(
-            X_train,
-            y_train,
-            eval_set=[(X_test, y_test)],
-            verbose=False,
-        )
-    elif name == "CatBoost":
-        model.fit(X_train, y_train, eval_set=(X_test, y_test))
-    else:
-        model.fit(X_train, y_train, eval_set=[(X_test, y_test)])
+    # All three train on the training data only. The test data must not choose
+    # when training stops, or the final scores would look better than they are.
+    model.fit(X_train, y_train)
 
     y_pred = model.predict(X_test)
     y_proba = model.predict_proba(X_test)[:, 1]
@@ -161,7 +159,7 @@ for lr in learning_rates:
     # TODO: Build xgb.XGBClassifier with n_estimators=500, learning_rate=lr,
     #       max_depth=6, eval_metric="logloss", random_state=42, verbosity=0
     xgb_model = ____
-    xgb_model.fit(X_train, y_train, eval_set=[(X_test, y_test)], verbose=False)
+    xgb_model.fit(X_train, y_train)
     y_proba = xgb_model.predict_proba(X_test)[:, 1]
     lr_results["XGBoost"][lr] = roc_auc_score(y_test, y_proba)
 
@@ -169,7 +167,7 @@ for lr in learning_rates:
     # TODO: Build lgb.LGBMClassifier with n_estimators=500, learning_rate=lr,
     #       max_depth=6, random_state=42, verbose=-1
     lgb_model = ____
-    lgb_model.fit(X_train, y_train, eval_set=[(X_test, y_test)])
+    lgb_model.fit(X_train, y_train)
     y_proba = lgb_model.predict_proba(X_test)[:, 1]
     lr_results["LightGBM"][lr] = roc_auc_score(y_test, y_proba)
 
@@ -185,7 +183,7 @@ for lr in learning_rates:
 # ══════════════════════════════════════════════════════════════════════
 # TASK 4: Comprehensive evaluation — AUC-PR vs AUC-ROC
 # ══════════════════════════════════════════════════════════════════════
-# With 12% default rate, AUC-ROC can be misleading.
+# With a default rate of about 13%, AUC-ROC can be misleading.
 # AUC-PR is more informative for imbalanced classification.
 
 print(f"\n=== Model Comparison ===")

@@ -15,12 +15,12 @@ _Clustering, dimensionality reduction, anomaly detection, NLP intro, and product
 
 On completing M4 a student can:
 
-1. Run K-means, spectral clustering, HDBSCAN and select `k` via gap statistic using `AutoMLEngine`
+1. Run K-means, spectral clustering, HDBSCAN and select `k` with `ClusteringEngine.sweep_k`
 2. Apply the EM algorithm via GMM with BIC model selection and soft assignments
 3. Reduce dimensionality with PCA, t-SNE, UMAP and interpret explained variance / perplexity
 4. Build an anomaly detection ensemble combining IsolationForest + LOF via `EnsembleEngine` (`blend`, `stack`, `bag`, `boost`)
 5. Apply NLP basics (TF-IDF, BM25, Word2Vec, BERTopic) with NPMI coherence evaluation
-6. Deploy a model with `DriftMonitor`, `DriftSpec`, and detect PSI / KS drift in production
+6. Watch a model's data with `DriftMonitor` and detect PSI / KS drift in production
 7. Understand DL foundations (backprop, gradient flow, CNN, ResBlock, BatchNorm) and export to ONNX
 8. Ship an `InferenceServer` via `Nexus` multi-channel capstone (API + CLI + MCP)
 
@@ -28,14 +28,14 @@ On completing M4 a student can:
 
 | #   | Lesson                        | Theory                                             | Kailash SDK                                                 | Exercise                                 |
 | --- | ----------------------------- | -------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------- |
-| 4.1 | Clustering                    | K-means, spectral, HDBSCAN, gap statistic          | `AutoMLEngine`, `AutoMLConfig`, `ModelVisualizer`           | Clustering comparison on customer data   |
-| 4.2 | EM & Gaussian Mixture Models  | EM algorithm, GMM, BIC selection, soft assignments | `ModelVisualizer`, `AutoMLEngine`                           | GMM on e-commerce customer segmentation  |
+| 4.1 | Clustering                    | K-means, spectral, HDBSCAN, gap statistic          | `ClusteringEngine`, `ModelVisualizer`                       | Clustering comparison on customer data   |
+| 4.2 | EM & Gaussian Mixture Models  | EM algorithm, GMM, BIC selection, soft assignments | `ModelVisualizer`, `ClusteringEngine`                       | GMM on e-commerce customer segmentation  |
 | 4.3 | Dimensionality Reduction      | PCA, t-SNE, UMAP, explained variance, perplexity   | `ModelVisualizer` for embeddings                            | PCA / t-SNE / UMAP comparison            |
 | 4.4 | Anomaly Detection & Ensembles | IsolationForest, LOF, score blending, ensembles    | `EnsembleEngine` (`blend()`, `stack()`, `bag()`, `boost()`) | Anomaly detection with ensemble scoring  |
 | 4.5 | NLP: Text to Topics           | TF-IDF, BM25, Word2Vec, BERTopic, NPMI coherence   | `ModelVisualizer` for topics                                | BERTopic on Singapore news corpus        |
-| 4.6 | Drift Monitoring              | PSI, KS test, performance degradation, monitoring  | `DriftMonitor`, `DriftSpec`, `ConnectionManager`            | Deploy model, simulate drift, detect     |
-| 4.7 | Deep Learning Foundations     | Backprop, gradient flow, CNN, ResBlock, BatchNorm  | `ModelVisualizer.training_history()`, `OnnxBridge`          | CNN on chest X-ray with ONNX export      |
-| 4.8 | Capstone: Inference + Nexus   | ONNX export, `InferenceServer`, multi-channel      | `OnnxBridge`, `InferenceServer`, `Nexus`                    | InferenceServer + Nexus: API + CLI + MCP |
+| 4.6 | Drift Monitoring              | PSI, KS test, performance degradation, monitoring  | `DriftMonitor`, `ConnectionManager`                         | Simulate drift in credit data, detect it |
+| 4.7 | Deep Learning Foundations     | Backprop, gradient flow, CNN, ResBlock, BatchNorm  | `ModelVisualizer.training_history()`; `OnnxBridge` check    | CNN with ONNX export through PyTorch     |
+| 4.8 | Capstone: Inference + Nexus   | Model serving, `InferenceServer`, multi-channel    | `ModelRegistry`, `InferenceServer`, `Nexus`                 | InferenceServer + Nexus: API + CLI + MCP |
 
 ## Datasets
 
@@ -46,16 +46,16 @@ On completing M4 a student can:
 
 ## Kailash Surface Area
 
-| Package         | Floor     | Used for                                                                          |
-| --------------- | --------- | --------------------------------------------------------------------------------- |
-| `kailash`       | `>=2.8.5` | `ConnectionManager` for drift persistence                                         |
-| `kailash-ml`    | `>=0.9.0` | `AutoMLEngine`, `EnsembleEngine`, `DriftMonitor`, `InferenceServer`, `OnnxBridge` |
-| `kailash-nexus` | `>=2.0.1` | `Nexus` multi-channel deployment capstone                                         |
+| Package         | Floor     | Used for                                                                              |
+| --------------- | --------- | ------------------------------------------------------------------------------------- |
+| `kailash`       | `>=2.8.5` | `ConnectionManager` for drift persistence                                             |
+| `kailash-ml`    | `>=0.9.0` | `ClusteringEngine`, `EnsembleEngine`, `DriftMonitor`, `InferenceServer`, `OnnxBridge` |
+| `kailash-nexus` | `>=2.0.1` | `Nexus` multi-channel deployment capstone                                             |
 
 ## Pedagogy Notes
 
-- **Feature Engineering Spectrum: Automated stage.** M4 is where automated feature engineering via `AutoMLEngine` becomes the teaching focus. Students explicitly compare their manual M2-M3 feature-engineering work to the automated discovery in 4.1-4.2.
-- **DriftMonitor is the production mindset flip.** 4.6 is the first lesson where "running in production" becomes a concept students handle — they deploy, then simulate drift, then detect. This mindset carries forward.
+- **Feature Engineering Spectrum: Automated stage.** After the manual features of M2-M3, M4 lets the algorithm find structure in the data: clusters, components and topics. `ClusteringEngine` compares clustering settings in one call. `AutoMLEngine` is not used here: it supports only classification and regression.
+- **DriftMonitor is the production mindset flip.** 4.6 is the first lesson where "running in production" becomes a concept students handle — they simulate drift in the data that a model receives, then detect it. This mindset carries forward.
 - **Capstone = API + CLI + MCP from one registration.** 4.8 is the first exposure to Nexus's multi-channel promise. Students register a workflow once and see it become three channels.
 
 ## Active Deferrals

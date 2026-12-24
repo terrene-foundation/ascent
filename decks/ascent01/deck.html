@@ -88,7 +88,7 @@
     <div class="col">
       <div class="kailash-bridge">
         <h3>ModelVisualizer</h3>
-        <p>Histograms, scatter plots, bar charts, heatmaps &mdash; EDA charts only in M1.</p>
+        <p>Histograms, scatter plots, box plots, line charts &mdash; EDA charts only in M1.</p>
       </div>
       <div class="kailash-bridge" style="margin-top:12px;">
         <h3>ConnectionManager</h3>
@@ -1751,7 +1751,7 @@ df = df.filter(
     </div>
     <div class="theory-to-engine" style="margin-top:12px;">
       <div>
-        <strong>Histograms, scatter, heatmaps</strong><br>
+        <strong>Histograms, scatter, box plots</strong><br>
         Manual: Plotly boilerplate per chart
       </div>
       <div class="arrow">&rarr;</div>
@@ -1895,7 +1895,8 @@ print(result.transformations)
   <div class="columns">
     <div class="col">
       <h3>EDA Charts in Module 1</h3>
-      <pre><code class="language-python">from kailash_ml import ModelVisualizer
+      <pre><code class="language-python">import plotly.express as px
+from kailash_ml import ModelVisualizer
 
 viz = ModelVisualizer()
 
@@ -1908,20 +1909,20 @@ viz.scatter(df, x="floor_area_sqm",
             y="resale_price",
             color="town")
 
-# Correlation heatmap
-viz.heatmap(df, columns=numeric_cols,
-            title="Correlation Matrix")
+# Box plot, one box per town
+viz.box_plot(df, column="resale_price",
+             group_by="town")
 
-# Bar chart
-viz.bar(town_stats, x="town",
-        y="median_price")</code></pre>
+# Bar charts and heatmaps: use Plotly
+px.bar(town_stats, x="town",
+       y="median_price")</code></pre>
     </div>
     <div class="col">
       <h3>Why ModelVisualizer over Raw Plotly?</h3>
       <ul>
         <li><strong>Consistent theming</strong> across all charts in the course</li>
         <li><strong>Polars-native</strong> &mdash; no <code>.to_pandas()</code> conversion</li>
-        <li><strong>One API</strong> for histograms, scatter, bar, heatmap, line, box, violin</li>
+        <li><strong>One API</strong> for histograms, scatter and box plots</li>
         <li><strong>Later modules</strong> add ML-specific charts: ROC curves, SHAP plots, calibration curves, confusion matrices</li>
       </ul>
       <div class="callout callout-foundations" style="margin-top:12px;">
@@ -2781,7 +2782,7 @@ profile = await explorer.profile(df)
           <tbody>
             <tr><td>DataExplorer</td><td>Distributions, correlation, outlier detection, profiling</td></tr>
             <tr><td>PreprocessingPipeline</td><td>Type detection, encoding, scaling, imputation</td></tr>
-            <tr><td>ModelVisualizer</td><td>Histogram, scatter, heatmap, box plot</td></tr>
+            <tr><td>ModelVisualizer</td><td>Histogram, scatter, box plot</td></tr>
             <tr><td>ConnectionManager</td><td>Persistence, reproducibility, audit</td></tr>
           </tbody>
         </table>

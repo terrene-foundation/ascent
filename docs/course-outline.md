@@ -27,7 +27,7 @@ This is not an intro course. Students are working professionals who need to oper
 | **1**  | Statistics, Probability & Data Fluency  | Bayesian estimation, MLE, hypothesis testing, bootstrapping (BCa), polars                   | DataExplorer, PreprocessingPipeline, ModelVisualizer                             |
 | **2**  | Feature Engineering & Experiment Design | Feature selection theory, causal inference (Rubin/Pearl), A/B testing, CUPED, Double ML     | FeatureStore, FeatureEngineer, ExperimentTracker                                 |
 | **3**  | Supervised ML — Theory to Production    | Bias-variance, regularization geometry, gradient boosting internals, SHAP/LIME, calibration | TrainingPipeline, HyperparameterSearch, ModelRegistry, WorkflowBuilder, DataFlow |
-| **4**  | Unsupervised ML, NLP & Deep Learning    | Spectral clustering, EM/GMM, UMAP, BERTopic, attention mechanism, CNN/LSTM internals        | AutoMLEngine, DriftMonitor, InferenceServer, Nexus                               |
+| **4**  | Unsupervised ML, NLP & Deep Learning    | Spectral clustering, EM/GMM, UMAP, BERTopic, attention mechanism, CNN/LSTM internals        | ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer, Nexus           |
 | **5**  | LLMs, AI Agents & RAG Systems           | Transformer internals, tokenization, RAG evaluation, agent architecture, multi-agent A2A    | Kaizen Delegate, ReActAgent, RAGResearchAgent, 6 ML agents                       |
 | **6**  | Alignment, Governance, RL & Deployment  | LoRA/DPO theory, EU AI Act, PACT D/T/R, Bellman equations, PPO                              | AlignmentPipeline, GovernanceEngine, PactGovernedAgent, RLTrainer, Nexus         |
 
@@ -39,7 +39,7 @@ This is not an intro course. Students are working professionals who need to oper
 Module 1: kailash-ml (3 engines: DataExplorer, PreprocessingPipeline, ModelVisualizer)
 Module 2: kailash-ml (+3 engines: FeatureStore, FeatureEngineer, ExperimentTracker)
 Module 3: Core SDK + DataFlow + kailash-ml (+3: TrainingPipeline, HyperparameterSearch, ModelRegistry)
-Module 4: kailash-ml (+4 engines: AutoMLEngine, EnsembleEngine, DriftMonitor, InferenceServer) + Nexus
+Module 4: kailash-ml (+4 engines: ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer) + Nexus
 Module 5: Kaizen (agents) + kailash-ml (6 ML agents)
 Module 6: Align + PACT + kailash-ml (RLTrainer) + Nexus (full platform)
 ```

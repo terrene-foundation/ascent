@@ -13,7 +13,7 @@
 #   2. Derive and optimize the log-likelihood for GDP growth rate
 #   3. Add a prior (MAP estimation) and compare to MLE
 #   4. Diagnose MLE failure cases: small n, multimodal, misspecification
-#   5. Visualise likelihood surfaces and posterior contours
+#   5. Visualise the likelihood curve, MLE vs MAP, and the model fits
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -123,9 +123,14 @@ print(f"\n95% CI for μ: [{mle_mu_ci[0]:.3f}%, {mle_mu_ci[1]:.3f}%]")
 
 # Likelihood ratio interval (profile likelihood — more accurate for small n)
 lr_threshold = stats.chi2.ppf(0.95, df=1) / 2
-profile_loglik = lambda mu: -neg_log_likelihood_normal(
-    [mu, np.log(mle_sigma_numeric)], gdp_growth
-)
+# "Profile" means: for each μ we try, use the σ that fits best for THAT μ
+
+
+def profile_loglik(mu: float) -> float:
+    best_sigma = np.sqrt(np.mean((gdp_growth - mu) ** 2))
+    return -neg_log_likelihood_normal([mu, np.log(best_sigma)], gdp_growth)
+
+
 loglik_at_mle = -result_mle.fun
 
 mu_grid = np.linspace(
@@ -217,14 +222,14 @@ print(f"\n=== MLE Failure Case 1: Small n ===")
 small_n = 3
 samples_3 = gdp_growth[:small_n]
 mle_mu_3 = samples_3.mean()
-# TODO: Compute MLE sigma (biased, ddof=0) and unbiased sigma (ddof=1)
+# TODO: Compute MLE sigma (biased, ddof=0) and corrected sigma (ddof=1)
 mle_sigma_3 = ____  # Hint: samples_3.std(ddof=0)
 unbiased_sigma_3 = ____  # Hint: samples_3.std(ddof=1)
 print(f"n=3 sample: {samples_3}")
 print(f"MLE σ (ddof=0): {mle_sigma_3:.4f}% (biased)")
-print(f"Unbiased σ (ddof=1): {unbiased_sigma_3:.4f}%")
-print(f"Bias = {mle_sigma_3 - gdp_growth.std():.4f}%")
-print(f"Remedy: Use MAP (Bayesian shrinkage) or unbiased estimator for small n")
+print(f"Corrected σ (ddof=1): {unbiased_sigma_3:.4f}%")
+print(f"σ from all {n_gdp} quarters: {gdp_growth.std():.4f}% (3 values are far too few)")
+print(f"Remedy: Collect more data, or use MAP with a prior, which matters most for small n")
 
 print(f"\n=== MLE Failure Case 2: Multimodal Data ===")
 # Create a synthetic bimodal dataset (pre/post-COVID economic regimes)
@@ -255,7 +260,7 @@ print(f"Remedy: Gaussian mixture model or regime-switching model")
 
 print(f"\n=== MLE Failure Case 3: Misspecified likelihood ===")
 rng_t = np.random.default_rng(seed=77)
-shock_data = rng_t.standard_t(df=3, size=100) * 2.0 + 2.5
+shock_data = rng_t.standard_t(df=3, size=2_000) * 2.0 + 2.5
 
 # Fit Normal MLE
 normal_mle_mu = shock_data.mean()
@@ -282,16 +287,16 @@ t_df, t_mu, t_scale = result_t.x
 # Compare 99th percentile (tail risk)
 normal_99 = stats.norm.ppf(0.99, loc=normal_mle_mu, scale=normal_mle_sigma)
 t_99 = stats.t.ppf(0.99, df=t_df, loc=t_mu, scale=t_scale)
-actual_99 = np.percentile(shock_data, 99)
+true_99 = stats.t.ppf(0.99, df=3, loc=2.5, scale=2.0)
 
 print(
     f"Simulated shock data: mean={shock_data.mean():.2f}%, std={shock_data.std():.2f}%"
 )
-print(f"Normal MLE 99th pct: {normal_99:.2f}% (underestimates tail risk)")
-print(f"t-dist MLE 99th pct: {t_99:.2f}% (better tail estimate)")
-print(f"Empirical 99th pct:  {actual_99:.2f}%")
+print(f"Normal MLE 99th pct: {normal_99:.2f}% (too low: underestimates tail risk)")
+print(f"t-dist MLE 99th pct: {t_99:.2f}% (closer to the truth)")
+print(f"True 99th pct:       {true_99:.2f}%")
 print(f"t-distribution df = {t_df:.1f} (lower → heavier tails)")
-print(f"Remedy: Likelihood ratio test to select between Normal and t")
+print(f"Remedy: Fit both and compare them with AIC, as below")
 
 # AIC comparison: Normal vs t (t has one extra parameter)
 ll_normal = np.sum(stats.norm.logpdf(shock_data, normal_mle_mu, normal_mle_sigma))
@@ -313,40 +318,22 @@ print(
 viz = ModelVisualizer()
 
 # -- Plot 1: Profile log-likelihood for GDP growth mean --
-ll_values = np.array(
-    [
-        -neg_log_likelihood_normal([mu, np.log(mle_sigma_numeric)], gdp_growth)
-        for mu in mu_grid
-    ]
-)
-map_ll_values = np.array(
-    [-neg_map_objective([mu, np.log(map_sigma)], gdp_growth) for mu in mu_grid]
-)
+ll_values = np.array([profile_loglik(mu) for mu in mu_grid])
 
 ll_profile = {"Profile log-likelihood": ll_values.tolist()}
 fig_ll = viz.training_history(ll_profile, x_label="mu (GDP growth %)")
+fig_ll.update_traces(x=mu_grid.tolist(), mode="lines")  # real μ values, not 1, 2, 3…
 fig_ll.update_layout(title="Profile Log-Likelihood: GDP Growth Rate")
 fig_ll.write_html("ex2_profile_loglikelihood.html")
 print("\nSaved: ex2_profile_loglikelihood.html")
 
 # -- Plot 2: MLE vs MAP — effect of sample size --
-sample_sizes = [3, 5, 10, 15, 20, 30, 50, n_gdp]
+sample_sizes = [3, 5, 10, 15, 20, 30, n_gdp]
 mle_estimates = []
 map_estimates = []
 
 for n_s in sample_sizes:
     sample = gdp_growth[:n_s]
-    if len(sample) < 2:
-        mle_estimates.append(sample.mean())
-        map_estimates.append(
-            (
-                mu_prior_mean / mu_prior_std**2
-                + n_s * sample.mean() / sample.std(ddof=0) ** 2
-            )
-            / (1 / mu_prior_std**2 + n_s / sample.std(ddof=0) ** 2)
-        )
-        continue
-
     r_mle = minimize(
         neg_log_likelihood_normal,
         [sample.mean(), np.log(sample.std() + 1e-6)],
@@ -363,11 +350,14 @@ for n_s in sample_sizes:
     map_estimates.append(r_map.x[0])
 
 comparison_metrics = {
-    "MLE": {"mu_estimate": mle_estimates[-1], "converges_to_truth": mle_mu_analytic},
-    "MAP": {"mu_estimate": map_estimates[-1], "converges_to_truth": map_mu},
-    "Prior": {"mu_estimate": mu_prior_mean, "converges_to_truth": mu_prior_mean},
+    "MLE": mle_estimates,
+    "MAP": map_estimates,
+    "Prior mean": [mu_prior_mean] * len(sample_sizes),
 }
-fig_compare = viz.metric_comparison(comparison_metrics)
+fig_compare = viz.training_history(
+    comparison_metrics, x_label="Number of quarters used (n)", y_label="Estimated μ (%)"
+)
+fig_compare.update_traces(x=[str(n_s) for n_s in sample_sizes])
 fig_compare.update_layout(title="MLE vs MAP Estimation: GDP Growth Rate")
 fig_compare.write_html("ex2_mle_vs_map.html")
 print("Saved: ex2_mle_vs_map.html")

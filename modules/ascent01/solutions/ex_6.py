@@ -49,6 +49,7 @@ print(f"Shape: {hdb.shape}")
 
 # Plotly Express (px) is a general-purpose charting library.
 # It covers every chart type: histograms, scatter, bar, heatmap, line, etc.
+# It reads Polars DataFrames directly: name the columns for x and y.
 # Every method returns a Figure object that you can:
 #   - Display inline in Jupyter: fig.show()
 #   - Save as standalone HTML:   fig.write_html("filename.html")
@@ -59,8 +60,11 @@ print(f"Shape: {hdb.shape}")
 #   viz.metric_comparison()  — grouped bar chart for model comparisons
 #   viz.confusion_matrix()   — heatmap for classification results
 #   viz.feature_importance() — bar chart of model feature importances
+# It also has three quick charts for exploring data:
+#   viz.histogram(), viz.scatter() and viz.box_plot()
 #
-# Rule of thumb: Plotly for EDA, ModelVisualizer for ML evaluation.
+# Rule of thumb: ModelVisualizer for ML evaluation and for a quick look at the data,
+# Plotly when you want to choose the labels, colours and layout yourself.
 
 viz = ModelVisualizer()
 
@@ -75,7 +79,7 @@ viz = ModelVisualizer()
 # - Are there multiple peaks? (different market segments)
 
 fig_hist = px.histogram(
-    hdb.to_pandas(),  # Framework boundary: Plotly Express requires pandas — not student code
+    hdb,
     x="resale_price",
     nbins=80,
     title="HDB Resale Price Distribution",
@@ -87,9 +91,7 @@ print("Saved: ex6_price_histogram.html")
 
 # Also show price per sqm distribution — normalises for flat size
 fig_sqm = px.histogram(
-    hdb.drop_nulls(
-        "price_per_sqm"
-    ).to_pandas(),  # Framework boundary: Plotly Express requires pandas — not student code
+    hdb.drop_nulls("price_per_sqm"),
     x="price_per_sqm",
     nbins=80,
     title="HDB Price per sqm Distribution",
@@ -111,7 +113,7 @@ print("Saved: ex6_price_per_sqm_histogram.html")
 hdb_sample = hdb.sample(n=min(5_000, hdb.height), seed=42)
 
 fig_scatter = px.scatter(
-    hdb_sample.to_pandas(),  # Framework boundary: Plotly Express requires pandas — not student code
+    hdb_sample,
     x="floor_area_sqm",
     y="resale_price",
     title="HDB Resale Price vs Floor Area",
@@ -140,7 +142,7 @@ district_prices = (
 )
 
 fig_bar = px.bar(
-    district_prices.to_pandas(),  # Framework boundary: Plotly Express requires pandas — not student code
+    district_prices,
     x="median_price",
     y="town",
     orientation="h",
@@ -153,9 +155,7 @@ print("Saved: ex6_median_price_by_town.html")
 
 # Also chart transaction volume — a different story from price
 fig_volume = px.bar(
-    district_prices.sort(
-        "transaction_count", descending=True
-    ).to_pandas(),  # Framework boundary: Plotly Express requires pandas — not student code
+    district_prices,
     x="transaction_count",
     y="town",
     orientation="h",
@@ -221,7 +221,9 @@ for col_a, row in zip(numeric_cols, corr_data):
 # ══════════════════════════════════════════════════════════════════════
 
 # ModelVisualizer.training_history() is designed for ML training curves
-# but works perfectly for any time series: pass a dict of {series_name: [values]}.
+# but works for any time series: pass a dict of {series_name: [values]}.
+# It numbers the points 1, 2, 3… along the x-axis, so we then replace those
+# numbers with the real years using update_traces(x=years).
 
 # Annual median price for the top 5 most-transacted towns
 top_5_towns = (
@@ -238,19 +240,20 @@ annual_prices = (
 # training_history() expects a dict of {series_name: [values]}
 years = sorted(annual_prices["year"].unique().to_list())
 
-price_series: dict[str, list[float]] = {}
+price_series: dict[str, list[float | None]] = {}
 for town in top_5_towns:
     town_data = annual_prices.filter(pl.col("town") == town).sort("year")
-    # Align to full year range — fill missing years with 0
+    # Align to full year range — a year with no sales stays empty (None)
     town_prices_by_year = dict(
         zip(town_data["year"].to_list(), town_data["median_price"].to_list())
     )
-    price_series[town] = [town_prices_by_year.get(y, 0.0) for y in years]
+    price_series[town] = [town_prices_by_year.get(y) for y in years]
 
 fig_line = viz.training_history(
     metrics=price_series,
     x_label="Year",
 )
+fig_line.update_traces(x=years)  # real years instead of 1, 2, 3…
 fig_line.update_layout(
     title="Annual Median HDB Price — Top 5 Towns",
     yaxis_title="Median Resale Price (S$)",
@@ -275,6 +278,7 @@ fig_national = viz.training_history(
     metrics=national_series,
     x_label="Year",
 )
+fig_national.update_traces(x=national_annual["year"].to_list())
 fig_national.update_layout(
     title="Singapore HDB National Price Trend",
     yaxis_title="Median Resale Price (S$)",

@@ -37,7 +37,7 @@ try:
     UMAP_AVAILABLE = True
 except ImportError:
     UMAP_AVAILABLE = False
-    print("umap-learn not installed — UMAP tasks will use PCA fallback")
+    print("umap-learn not installed — Task 6 will use PCA instead")
 
 
 # ── Data Loading ──────────────────────────────────────────────────────
@@ -128,7 +128,7 @@ print(f"\n=== Variance Thresholds ===")
 print(f"Components for 80% variance: {n_80}")
 print(f"Components for 90% variance: {n_90}")
 print(f"Components for 95% variance: {n_95}")
-print(f"  (Original: {n_features} features → {n_95}x compression for 95% retention)")
+print(f"  (95% of the variance needs {n_95} components instead of {n_features} features)")
 
 # Kaiser criterion: retain components with eigenvalue > 1
 n_kaiser = (explained_variance > 1.0).sum()
@@ -282,23 +282,23 @@ if UMAP_AVAILABLE:
         # TODO: Build umap_lib.UMAP with n_components=2, the cfg's n_neighbors and
         #       min_dist, random_state=42, metric="euclidean"
         reducer = ____
-        # TODO: Fit on X_pca[idx_tsne], then transform full X_pca
-        # Hint: reducer.fit(X_pca[idx_tsne]); embedding_full = reducer.transform(X_pca)
+        # TODO: Fit on X_pca[idx_tsne], then transform X_pca[:10_000]: this places rows that
+        #       UMAP has not seen on the same map. All 100,000 rows would take minutes.
         ____
-        embedding_full = ____
+        embedding_new = ____
         elapsed = time.time() - t0
 
         km_labels = KMeans(n_clusters=4, random_state=42, n_init=5).fit_predict(
-            embedding_full
+            embedding_new
         )
         sil = (
-            silhouette_score(embedding_full, km_labels)
+            silhouette_score(embedding_new, km_labels)
             if len(set(km_labels)) > 1
             else -1.0
         )
 
         umap_results[cfg["label"]] = {
-            "embedding": embedding_full,
+            "embedding": embedding_new,
             "silhouette": sil,
             "time": elapsed,
         }
@@ -317,14 +317,18 @@ else:
     km_labels = KMeans(n_clusters=4, random_state=42, n_init=5).fit_predict(
         embedding_2d
     )
-    sil = silhouette_score(embedding_2d, km_labels) if len(set(km_labels)) > 1 else -1.0
+    sil = (
+        silhouette_score(embedding_2d, km_labels, sample_size=10_000, random_state=42)
+        if len(set(km_labels)) > 1
+        else -1.0
+    )
     print(f"  PCA 2D fallback: silhouette={sil:.4f}")
 
     umap_results = {
         "PCA 2D": {"embedding": embedding_2d, "silhouette": sil, "time": 0.0}
     }
 
-    print("\nInstall umap-learn to run UMAP: pip install umap-learn")
+    print("\nUMAP was skipped. To run it: uv pip install umap-learn, then run this file again")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -353,12 +357,12 @@ Practical Recommendations:
 pca_2d_final = PCA(n_components=2, random_state=42)
 X_pca_2d = pca_2d_final.fit_transform(X)
 
-fig_pca2d = viz.training_history(
-    {"PC2 vs PC1": X_pca_2d[:, 1].tolist()},
-    x_label="PC1 Score",
-)
-fig_pca2d.update_layout(
-    title=f"PCA 2D Projection ({explained_variance_ratio[:2].sum():.1%} variance)"
+# One dot per customer (the 3,000 customers also used for t-SNE, to keep the file small)
+fig_pca2d = viz.scatter(
+    pl.DataFrame(X_pca_2d[idx_tsne], schema=["PC1", "PC2"], orient="row"),
+    x="PC1",
+    y="PC2",
+    title=f"PCA 2D Projection ({explained_variance_ratio[:2].sum():.1%} variance)",
 )
 fig_pca2d.write_html("ex3_pca_2d.html")
 
@@ -370,11 +374,12 @@ for perp, res in tsne_results.items():
     }
 
 for label, res in umap_results.items():
-    method_silhouettes[f"UMAP {label}"] = {"Silhouette": res["silhouette"]}
+    method = f"UMAP {label}" if UMAP_AVAILABLE else label
+    method_silhouettes[method] = {"Silhouette": res["silhouette"]}
 
 km_pca_labels = KMeans(n_clusters=4, random_state=42, n_init=5).fit_predict(X_pca)
 method_silhouettes[f"PCA {n_for_embedding}d"] = {
-    "Silhouette": silhouette_score(X_pca, km_pca_labels)
+    "Silhouette": silhouette_score(X_pca, km_pca_labels, sample_size=10_000, random_state=42)
 }
 
 fig_methods = viz.metric_comparison(method_silhouettes)
@@ -385,4 +390,4 @@ fig_methods.write_html("ex3_method_comparison.html")
 print("Saved: ex3_scree_plot.html, ex3_reconstruction_error.html")
 print("Saved: ex3_pca_2d.html, ex3_method_comparison.html")
 
-print("\n✓ Exercise 3 complete — PCA via SVD + t-SNE + UMAP")
+print("\n✓ Exercise 3 complete — PCA via SVD, t-SNE and UMAP")

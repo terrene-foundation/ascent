@@ -1,9 +1,9 @@
 # Copyright 2026 Terrene Foundation
 # SPDX-License-Identifier: Apache-2.0
 """
-# ════════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 # ASCENT02 — Exercise 3: Hypothesis Testing
-# ════════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Apply the Neyman-Pearson framework with power analysis,
 #   multiple testing corrections, and permutation tests.
 #
@@ -21,7 +21,7 @@
 #   - SRM: χ² test on observed vs expected sample sizes
 #   - Bonferroni: α_adj = α/m (controls FWER)
 #   - BH-FDR: rank p-values, reject if p(k) ≤ (k/m)α (controls FDR)
-# ════════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ else:
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 2: Power analysis — minimum detectable effect (MDE)
-# ══════════════════════════════════════════════════════��═══════════════
+# ══════════════════════════════════════════════════════════════════════
 # Given our sample size, what's the smallest effect we can detect
 # at α=0.05 with 80% power?
 #
@@ -331,7 +331,7 @@ print(f"Parametric p-value:  {p_value_conversion:.6f}")
 print(f"Agreement: {'YES' if (perm_p_value < alpha) == (p_value_conversion < alpha) else 'NO'}")
 
 
-# ══════════════════════════════════════════════════════���═══════════════
+# ══════════════════════════════════════════════════════════════════════
 # Visualise results with ModelVisualizer
 # ══════════════════════════════════════════════════════════════════════
 

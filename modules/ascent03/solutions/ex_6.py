@@ -14,7 +14,7 @@
 #   3. Persist all results with db.express.create
 #   4. Query, filter, and compare runs with db.express.list
 #   5. Update records: mark the best model as production candidate
-#   6. Explore async patterns: async with, context managers, connection lifecycle
+#   6. Explore async patterns: opening, using and closing, connection lifecycle
 # ════════════════════════════════════════════════════════════════════════
 """
 import asyncio
@@ -49,6 +49,12 @@ setup_environment()
 
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
+
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
 
 pipeline = PreprocessingPipeline()
 result = pipeline.setup(
@@ -87,6 +93,11 @@ print(f"Default rate (train): {y_train.mean():.2%}")
 
 _db_path = os.path.join(tempfile.gettempdir(), "ascent03_ex6_results.db")
 DB_URL = f"sqlite:///{_db_path}"
+# Start from an empty database, so old results from an earlier run are not mixed in
+for _ending in ("", "-shm", "-wal", "-journal"):
+    if os.path.exists(_db_path + _ending):
+        os.remove(_db_path + _ending)
+
 db = DataFlow(DB_URL)
 
 
@@ -228,7 +239,7 @@ for config in model_configs:
 # ══════════════════════════════════════════════════════════════════════
 # db.express is the zero-config CRUD layer.
 # await db.express.create("ModelName", {field: value}) inserts a row
-# and returns a dict with all fields including the auto-generated id.
+# To find the id the database gave the new row, we list it again afterwards.
 #
 # Pattern: always await db.initialize() before first use.
 # Pattern: call db.close() when done.
@@ -402,15 +413,15 @@ asyncio.run(promote_best())
 # 4. await db.express.read(...)     — retrieve by primary key
 # 5. await db.express.update(...)  — partial update
 # 6. await db.express.delete(...)  — delete by primary key
-# 7. await db.close()              — release connection pool
+# 7. db.close()                    — release connection pool (no await)
 #
-# The async with pattern gives you automatic cleanup:
-# async with db.connect() as conn:
-#     ...  # conn.close() called automatically
+# A "with" block cleans up for you when it ends:
+# with DataFlow(DB_URL) as db:
+#     ...  # cleaned up automatically, even after an error
 
 
 async def demonstrate_async_context():
-    """Show async context manager pattern for connection management."""
+    """Show the steps of a database connection: open, use, close."""
     await db.initialize()  # Re-init for new event loop
 
     # Pattern: explicit lifecycle
@@ -419,10 +430,9 @@ async def demonstrate_async_context():
     print("2. db.express.*     — use CRUD operations")
     print("3. db.close()       — release pool (done at shutdown)")
 
-    # Pattern: async with (auto-cleanup)
-    print("\nPattern: async with db.connect() as conn:")
-    print("  # conn is the underlying connection object")
-    print("  # automatically released when block exits")
+    # Pattern: with (auto-cleanup)
+    print("\nPattern: with DataFlow(DB_URL) as db:")
+    print("  # cleaned up automatically when the block ends")
     print("  # even on exception — guaranteed cleanup")
 
     # Feature importance retrieval — demonstrate join pattern
@@ -471,6 +481,6 @@ print("\nSaved: ex6_run_comparison.html")
 print("\n✓ Exercise 6 complete — DataFlow persistence for ML experiments")
 print("  Patterns learned:")
 print("  • @db.model = declarative schema → auto CRUD")
-print("  • db.express.create/list/get/update = zero-boilerplate operations")
-print("  • async/await = non-blocking I/O for concurrent ML pipelines")
+print("  • db.express.create/list/read/update = zero-boilerplate operations")
+print("  • async/await = the program can do other work while it waits for the database")
 print("  • Persistence = reproducible experiments + governance audit trail")

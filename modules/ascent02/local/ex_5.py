@@ -10,7 +10,7 @@
 #
 # TASKS:
 #   1. Load experiment data with pre-experiment covariates
-#   2. SRM check and power analysis (recap from Exercise 3, deeper)
+#   2. SRM check (recap from Exercise 3) and standard analysis
 #   3. CUPED variance reduction — derive and apply
 #   4. Bayesian A/B testing — posterior probability of improvement
 #   5. Sequential testing with always-valid p-values
@@ -170,7 +170,8 @@ z_ratio = -lift_adj / se_lift
 expected_loss_treatment = se_lift * stats.norm.pdf(z_ratio) - lift_adj * stats.norm.cdf(
     z_ratio
 )
-expected_loss_control = se_lift * stats.norm.pdf(-z_ratio) - lift_adj * stats.norm.cdf(
+# Expected loss from choosing control: E[max(treatment - control, 0)]
+expected_loss_control = se_lift * stats.norm.pdf(-z_ratio) + lift_adj * stats.norm.cdf(
     -z_ratio
 )
 
@@ -268,7 +269,8 @@ early_sig = sum(1 for r in sequential_results if r["p_fixed"] < 0.05)
 early_sig_seq = sum(1 for r in sequential_results if r["p_sequential"] < 0.05)
 print(f"\nDays with p < 0.05 (fixed):      {early_sig}/{len(sequential_results)}")
 print(f"Days with p < 0.05 (sequential): {early_sig_seq}/{len(sequential_results)}")
-print("→ Fixed p-values cross significance more often (inflated Type I error)")
+print("→ The fixed p-value is never larger than the sequential one, so it crosses 0.05")
+print("  at least as often. Checking it every day inflates the Type I error.")
 
 
 # ══════════════════════════════════════════════════════════════════════

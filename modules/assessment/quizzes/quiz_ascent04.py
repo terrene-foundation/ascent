@@ -49,34 +49,31 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student tries to use AutoMLEngine for clustering but gets an error "
-                "about a missing parameter. What is wrong?"
+                "A student runs K-means on customer data. The four clusters differ only in "
+                "total_revenue; satisfaction_score is the same in all of them. What is wrong?"
             ),
             "code": (
-                "from kailash_ml import AutoMLEngine\n"
-                "engine = AutoMLEngine()\n"
-                "# Student calls without the required safety opt-in\n"
-                "result = await engine.run(\n"
-                "    data=customer_features,\n"
-                "    task='clustering',\n"
-                "    max_trials=20,\n"
-                ")"
+                "from kailash_ml import ClusteringEngine\n"
+                "\n"
+                "# total_revenue: 0 to 10,000 dollars; satisfaction_score: 1 to 5\n"
+                "data = customers.select('total_revenue', 'satisfaction_score')\n"
+                "result = ClusteringEngine().fit(data, algorithm='kmeans', n_clusters=4)"
             ),
             "options": [
-                "A) task='clustering' is not supported; use task='unsupervised'",
-                "B) AutoMLEngine cannot be awaited; use engine.run_sync() instead",
-                "C) AutoMLEngine requires agent=True as an explicit opt-in when using the autonomous search mode — without it, the engine raises a configuration error to prevent accidental unattended LLM-driven trials",
-                "D) data must be a numpy array, not a Polars DataFrame",
+                "A) K-means needs a target column to separate the clusters",
+                "B) n_clusters must equal the number of features, so it should be 2",
+                "C) The features are not scaled. K-means uses distances, so a feature measured in thousands outweighs one measured from 1 to 5. Scale first, for example with StandardScaler",
+                "D) random_state=42 forces the same clusters for every feature",
             ],
             "answer": "C",
             "explanation": (
-                "AutoMLEngine's autonomous mode (which uses an LLM to guide trial selection) "
-                "requires explicit opt-in via agent=True. "
-                "This is a deliberate safety mechanism — running autonomous model searches has cost "
-                "and compute implications that must be acknowledged. "
-                "Correct: await engine.run(data=customer_features, task='clustering', max_trials=20, agent=True)"
+                "K-means assigns each point to the nearest centre, and the distance adds up the "
+                "squared differences of all features. A difference of 1,000 dollars counts a million, "
+                "and a difference of 4 points in satisfaction counts only 16. "
+                "StandardScaler gives every feature mean 0 and standard deviation 1, so each one "
+                "can influence the clusters. Exercise 1 scales the data before it clusters."
             ),
-            "learning_outcome": "Use AutoMLEngine with the required agent=True opt-in for autonomous search",
+            "learning_outcome": "Scale features before distance-based clustering",
         },
         # ── Lesson 2: EM and GMM ──────────────────────────────────────────
         {
@@ -252,7 +249,7 @@ QUIZ = {
             ),
             "options": [
                 "A) No action needed; PSI < 0.5 is within normal range",
-                "B) Increase the PSI threshold in DriftSpec to 0.5 to suppress the alert",
+                "B) Increase psi_threshold to 0.5 to suppress the alert",
                 "C) PSI = 0.42 indicates severe drift (>0.25 is the critical threshold). Immediately shadow the production model with a retrained version on 2026 data. Under MAS model risk management, a drift alert at this severity triggers mandatory model revalidation — continued use without revalidation exposes the bank to regulatory sanction",
                 "D) PSI measures concept drift only; feature drift does not require retraining",
             ],
@@ -321,7 +318,7 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "In Exercise 7, you train a CNN with cosine annealing LR schedule. "
+                "You train a CNN with cosine annealing with warm restarts, which raises the LR again after each cycle. "
                 "The training loss curve shows:\n\n"
                 "  Epoch 1-5:   loss drops from 0.82 to 0.41 (fast descent)\n"
                 "  Epoch 6-20:  loss oscillates between 0.38 and 0.44 (rising LR phases)\n"
@@ -351,37 +348,35 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "advanced",
             "question": (
-                "A student exports a model using OnnxBridge but gets mismatched predictions "
-                "when comparing ONNX vs PyTorch outputs. What is the likely cause and how "
-                "should Exercise 7's validation step detect this?"
+                "A student exports a CNN to ONNX and checks the result as shown below. "
+                "In production the ONNX model gives different predictions from the PyTorch model. "
+                "What is missing from the check?"
             ),
+            # Reason for using torch directly: the student exports a PyTorch model here, and
+            # OnnxBridge in this version of kailash-ml cannot export one.
             "code": (
-                "from kailash_ml.bridge.onnx_bridge import OnnxBridge\n"
-                "\n"
-                "bridge = OnnxBridge()\n"
-                "bridge.export(\n"
-                "    model=cnn_model,\n"
-                "    path='credit_cnn.onnx',\n"
-                "    input_shape=(1, 4, 32, 32),  # wrong shape for a tabular model\n"
-                ")\n"
-                "# Validation: only checks that the file was created\n"
                 "import os\n"
-                "assert os.path.exists('credit_cnn.onnx')"
+                "import torch\n"
+                "\n"
+                "cnn_model.eval()\n"
+                "example = torch.randn(1, 1, 64, 64)\n"
+                "torch.onnx.export(cnn_model, example, 'cnn.onnx', dynamo=False)\n"
+                "\n"
+                "# Validation: only checks that the file was created\n"
+                "assert os.path.exists('cnn.onnx')"
             ),
             "options": [
-                "A) OnnxBridge does not support CNN models; only linear models can be exported",
-                "B) OnnxBridge export requires opset_version=11 explicitly; the default produces wrong outputs",
-                "C) The file existence check is sufficient; ONNX format guarantees bit-identical outputs",
-                "D) input_shape=(1, 4, 32, 32) is a 4D image shape but the tabular credit model takes 1D feature vectors — the wrong shape causes the ONNX graph to reshape/pad incorrectly. The validation must compare actual numerical outputs: run the same batch through both PyTorch and ONNX, then assert np.allclose(pytorch_out, onnx_out, atol=1e-5)",
+                "A) Nothing; the ONNX format guarantees identical outputs",
+                "B) The check should also confirm that the file is larger than 1 MB",
+                "C) CNN models cannot be exported to ONNX; only linear models can",
+                "D) The outputs were never compared. Run the same batch through PyTorch and through ONNX Runtime, then check that the numbers agree within a small tolerance, for example with np.allclose(pytorch_out, onnx_out, atol=1e-4)",
             ],
             "answer": "D",
             "explanation": (
-                "input_shape tells OnnxBridge how to trace the model's computation graph. "
-                "An incorrect shape means the traced graph has the wrong tensor reshape operations. "
-                "The validation in Exercise 7 explicitly runs a sample batch through both "
-                "the PyTorch model (model(x_test)) and the ONNX runtime (ort_session.run(...)) "
-                "and asserts np.allclose() with atol=1e-5. "
-                "File existence is not a functional validation — a corrupt ONNX file still exists."
+                "A file that exists can still hold a wrong model. "
+                "Exercise 7 runs the same images through the PyTorch model and through "
+                "onnxruntime.InferenceSession and compares the outputs. "
+                "Small differences in the last decimals are normal, so use a tolerance."
             ),
             "learning_outcome": "Validate ONNX export correctness by comparing numerical outputs, not file existence",
         },
@@ -400,18 +395,18 @@ QUIZ = {
             ),
             "options": [
                 "A) TrainingPipeline (serves inference) + AutoMLEngine (detects drift); TrainingPipeline has batch_size, AutoMLEngine has max_trials",
-                "B) InferenceServer (serves inference, config: cache_predictions=True for repeated inputs) + DriftMonitor (monitors production data, config: DriftSpec(psi_threshold=0.2)); they share the same ConnectionManager for coordinated alerting",
+                "B) InferenceServer (serves inference, config: cache_size=5, the number of models kept in memory) + DriftMonitor (monitors production data, config: psi_threshold=0.2)",
                 "C) ModelRegistry (serves inference) + ExperimentTracker (monitors drift)",
                 "D) Nexus (serves inference) + FeatureStore (monitors drift via feature retrieval counts)",
             ],
             "answer": "B",
             "explanation": (
-                "InferenceServer wraps a trained model (including ONNX models via OnnxBridge) "
-                "and exposes it as a callable with optional prediction caching. "
+                "InferenceServer loads a trained model from the ModelRegistry, keeps it in memory "
+                "and returns predictions for single rows or batches. "
                 "DriftMonitor compares incoming production feature distributions against "
                 "the reference (training) distribution using PSI and KS tests. "
-                "Sharing a ConnectionManager lets DriftMonitor store alert records "
-                "alongside inference logs in the same database, enabling correlation analysis."
+                "DriftMonitor does not watch requests by itself: your code must give it each "
+                "new batch with check_drift()."
             ),
             "learning_outcome": "Identify InferenceServer and DriftMonitor as the production serving pair",
         },
@@ -533,7 +528,7 @@ QUIZ = {
                 "you retrain the credit model on 2026 data. "
                 "Before deploying the new model, you run DriftMonitor with the 2026 training data "
                 "as the new reference. PSI drops to 0.04. "
-                "What does this tell you and what should be the new DriftSpec.psi_threshold "
+                "What does this tell you and what should be the new psi_threshold "
                 "for monitoring going forward?"
             ),
             "options": [
@@ -750,7 +745,7 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "Your DriftMonitor is configured with DriftSpec(psi_threshold=0.25, ks_alpha=0.05). "
+                "Your DriftMonitor is configured with psi_threshold=0.25 and ks_threshold=0.05. "
                 "In production, PSI=0.18 and KS p-value=0.02 for the same feature. "
                 "PSI says no severe drift (0.18 < 0.25); KS test says significant drift (p < 0.05). "
                 "Which test should you trust more for a continuous feature, and why might they disagree?"

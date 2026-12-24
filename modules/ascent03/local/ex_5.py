@@ -9,7 +9,7 @@
 #   runtime.execute(workflow.build()) pattern.
 #
 # TASKS:
-#   1. Build a Kailash workflow for the ML pipeline
+#   1. Build a Kailash workflow with one node per pipeline step
 #   2. Define @db.model for evaluation results (DataFlow)
 #   3. Execute the workflow with LocalRuntime
 #   4. Persist results with db.express
@@ -26,6 +26,7 @@ from dotenv import load_dotenv
 
 from kailash.workflow.builder import WorkflowBuilder
 from kailash.runtime import LocalRuntime
+from kailash.security import SecurityConfig, set_security_config
 from dataflow import DataFlow
 from kailash_ml import PreprocessingPipeline, ModelVisualizer
 from kailash_ml.interop import to_sklearn_input
@@ -42,18 +43,32 @@ setup_environment()
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
+
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 1: Build a Kailash ML workflow
 # ══════════════════════════════════════════════════════════════════════
 # WorkflowBuilder: nodes, connections, runtime.execute(workflow.build())
+# To keep it short, each node only returns a small dict describing its step.
+# The real training happens in Task 3.
 
-# TODO: Create a WorkflowBuilder named "credit_scoring_pipeline"
+# PythonCodeNode limits the memory of the WHOLE program to 512 MB from its first run
+# on Linux, also in Colab. That is too little for the libraries of this exercise, so
+# switch the limit off. 0 means "no limit".
+set_security_config(SecurityConfig(memory_limit=0))
+
+# TODO: Create an empty WorkflowBuilder (it takes no arguments here)
 workflow = ____
 
 # Node 1: Data preprocessing (PythonCodeNode executes arbitrary Python)
-# TODO: Add a PythonCodeNode with id "preprocess" containing code that builds
-#       a result dict with target/train_size/seed/status keys
+# TODO: Write the node's code as text, between triple quotes. It must create a dict
+#       called result with: "target": "default", "train_size": 0.8, "seed": 42,
+#       "status": "preprocessed"   (the "train" node below shows the style)
 workflow.add_node(
     "PythonCodeNode",
     "preprocess",
@@ -63,8 +78,6 @@ workflow.add_node(
 )
 
 # Node 2: Model training step
-# TODO: Add a PythonCodeNode "train" with code building result dict
-#       (model_class, n_estimators, learning_rate, status) and connections=["preprocess"]
 workflow.add_node(
     "PythonCodeNode",
     "train",
@@ -78,7 +91,6 @@ result = {
 }
 """,
     },
-    connections=["preprocess"],
 )
 
 # Node 3: Evaluation step
@@ -93,13 +105,20 @@ result = {
 }
 """,
     },
-    connections=["train"],
 )
+
+# Connect the nodes. add_connection(from, output, to, input) sends one node's output to
+# the next, so a node runs only after the one before it. "result" is the dictionary
+# that a node's code creates; the next node receives it under the name "previous".
+# TODO: Send the "result" of "preprocess" to "train", as "previous"
+workflow.add_connection(____, ____, ____, ____)
+workflow.add_connection("train", "result", "evaluate", "previous")
 
 # Build and execute
 runtime = LocalRuntime()
 print("=== Executing Workflow ===")
-# TODO: Execute via runtime.execute(workflow.build())  — MUST call .build()
+# TODO: Execute with runtime.execute(). MUST call .build() on the workflow; give it
+#       name="credit_scoring_pipeline", so that you can recognise the workflow
 results, run_id = ____
 
 print(f"Run ID: {run_id}")
@@ -110,7 +129,12 @@ print(f"Node results: {list(results.keys())}")
 # TASK 2: Define @db.model for evaluation results
 # ══════════════════════════════════════════════════════════════════════
 
-_db_path = os.path.join(tempfile.gettempdir(), "ascent03_models.db")
+_db_path = os.path.join(tempfile.gettempdir(), "ascent03_ex5_results.db")
+# Start from an empty database, so old results from an earlier run are not mixed in
+for _ending in ("", "-shm", "-wal", "-journal"):
+    if os.path.exists(_db_path + _ending):
+        os.remove(_db_path + _ending)
+
 # TODO: Create the DataFlow instance pointing at sqlite:///{_db_path}
 db = ____
 
@@ -216,9 +240,9 @@ async def persist_results():
         {
             "model_name": "lgbm_credit_v1",
             "version": 1,
-            "artifact_path": "models/lgbm_credit_v1.pkl",
+            "artifact_path": "models/lgbm_credit_v1.pkl",  # example path, no file is saved
             "is_production": False,
-            "created_by": "ascent03_ex4",
+            "created_by": "ascent03_ex5",
         },
     )
     artifacts = await db.express.list("ModelArtifact", {"model_name": "lgbm_credit_v1"})
@@ -252,7 +276,7 @@ print(f"Input features: {len(signature.input_schema.features)}")
 print(f"Output: {signature.output_columns}")
 print(f"Model type: {signature.model_type}")
 print(f"\nModelSignature is the contract between model and deployment.")
-print("InferenceServer (M4) validates inputs against this signature.")
+print("InferenceServer (M4) reads the expected feature names from this signature.")
 
 
 # ══════════════════════════════════════════════════════════════════════

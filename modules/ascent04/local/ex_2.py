@@ -6,20 +6,18 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Derive the EM algorithm from first principles, implement
 #   the E-step and M-step manually on 2D synthetic data, then compare
-#   with sklearn GMM and AutoMLEngine on real e-commerce customer data.
+#   with sklearn GMM and ClusteringEngine on e-commerce customer data.
 #
 # TASKS:
 #   1. Derive EM intuitively — soft assignments and parameter updates
 #   2. Implement E-step (posterior responsibilities)
 #   3. Implement M-step (update means, covariances, weights)
 #   4. Run EM loop and visualise convergence
-#   5. Compare manual EM with sklearn GMM on real data
-#   6. AutoMLEngine for automated GMM comparison
+#   5. Use sklearn's GMM on e-commerce data and choose K with BIC
+#   6. ClusteringEngine: compare GMMs in one call
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
-
-import asyncio
 
 import numpy as np
 import polars as pl
@@ -28,7 +26,7 @@ from sklearn.mixture import GaussianMixture
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import silhouette_score
 
-from kailash_ml import ModelVisualizer
+from kailash_ml import ClusteringEngine, ModelVisualizer
 from kailash_ml.interop import to_sklearn_input
 
 from shared import ASCENTDataLoader
@@ -114,7 +112,7 @@ def e_step(
     E-step: compute responsibility matrix R.
 
     R[i, k] = P(z_i = k | x_i, θ)
-             = π_k N(x_i | μ_k, Σ_k) / Σ_j π_j N(x_j | μ_j, Σ_j)
+             = π_k N(x_i | μ_k, Σ_k) / Σ_j π_j N(x_i | μ_j, Σ_j)
     """
     n_samples = X.shape[0]
     n_components = len(weights)
@@ -311,7 +309,7 @@ print("Saved: ex2_em_convergence.html")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Compare manual EM with sklearn GMM on real data
+# TASK 5: sklearn's GMM on e-commerce customers
 # ══════════════════════════════════════════════════════════════════════
 
 loader = ASCENTDataLoader()
@@ -332,7 +330,7 @@ X_real, _, _ = to_sklearn_input(
 scaler = ____
 X_real_scaled = ____
 
-print(f"\n=== Real Data: E-commerce Customers ===")
+print(f"\n=== E-commerce Customers ===")
 print(f"Shape: {X_real_scaled.shape}")
 
 print(f"\n=== GMM Model Selection (BIC/AIC) ===")
@@ -353,7 +351,12 @@ for k in range(2, 9):
     aic = ____  # Hint: gmm.aic(X_real_scaled)
     ll = gmm.score(X_real_scaled) * X_real_scaled.shape[0]
 
-    sil = silhouette_score(X_real_scaled, labels) if len(set(labels)) > 1 else -1.0
+    # Score a random 10,000 rows: comparing all 100,000 with each other is very slow
+    sil = (
+        silhouette_score(X_real_scaled, labels, sample_size=10_000, random_state=42)
+        if len(set(labels)) > 1
+        else -1.0
+    )
     bic_scores[k] = {"bic": bic, "aic": aic, "ll": ll, "silhouette": sil, "gmm": gmm}
 
     print(f"{k:>4} {bic:>12.0f} {aic:>12.0f} {ll:>12.0f} {sil:>12.4f}")
@@ -395,38 +398,26 @@ for k in range(k_final):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 6: AutoMLEngine for automated comparison
+# TASK 6: ClusteringEngine — compare GMMs in one call
 # ══════════════════════════════════════════════════════════════════════
+# ClusteringEngine.sweep_k does what your loop in Task 5 did: it fits one model
+# per K and returns every result. It picks the best K by silhouette, and each
+# result also carries its BIC. We use 10,000 rows to keep it quick, so the
+# numbers differ a little from Task 5.
 
-from kailash_ml.engines.automl_engine import AutoMLEngine, AutoMLConfig
+cluster_df = pl.DataFrame(X_real_scaled[:10_000], schema=feature_cols, orient="row")
 
+# TODO: Call ClusteringEngine().sweep_k on cluster_df with k_range=range(2, 7),
+#       algorithm="gmm" and criterion="silhouette"
+sweep = ____
 
-async def automl_gmm():
-    """Use AutoMLEngine to automate GMM hyperparameter search."""
-    # TODO: Build AutoMLConfig
-    # task_type="clustering", metric_to_optimize="bic", direction="minimize"
-    # search_strategy="random", search_n_trials=15
-    # agent=False (double opt-in), max_llm_cost_usd=0.5
-    config = ____
-
-    print(f"\n=== AutoMLEngine Config ===")
-    print(f"Task: {config.task_type}")
-    print(f"Optimising: {config.metric_to_optimize} ({config.direction})")
+print(f"\n=== ClusteringEngine: GMM for K = 2 to 6 (10,000 rows) ===")
+for r in sweep.results:
     print(
-        f"Search strategy: {config.search_strategy} ({config.search_n_trials} trials)"
+        f"  K={r.n_clusters}: silhouette={r.silhouette_score:.4f}, "
+        f"BIC={r.metrics['bic']:.0f}"
     )
-    print(f"Agent LLM guidance: {config.agent} (double opt-in)")
-
-    print("\nAutoMLEngine would search:")
-    print("  n_components: 2..10")
-    print("  covariance_type: full, tied, diag, spherical")
-    print("  init_params: kmeans, k-means++, random")
-    print("  → Selects configuration minimising BIC across CV folds")
-
-    return config
-
-
-asyncio.run(automl_gmm())
+print(f"Best K by {sweep.criterion}: {sweep.optimal_k}")
 
 # Summary comparison
 comparison = {

@@ -1,26 +1,26 @@
 # Copyright 2026 Terrene Foundation
 # SPDX-License-Identifier: Apache-2.0
 """
-# ════════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 # ASCENT02 — Exercise 1: Probability and Bayesian Thinking
-# ════════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Apply Bayesian inference with conjugate priors, compute
 #   posteriors analytically, and compare credible vs confidence intervals.
-#   Visualise posteriors using ModelVisualizer.
+#   Compare the intervals in charts made with ModelVisualizer.
 #
 # TASKS:
 #   1. Compute MLE for HDB resale price parameters (Normal distribution)
-#   2. Specify conjugate priors (Normal-Normal for mean, Gamma for precision)
+#   2. Specify a conjugate prior for the mean (Normal-Normal, with σ treated as known)
 #   3. Derive and compute posterior distributions analytically
 #   4. Compare Bayesian credible intervals with bootstrap confidence intervals
-#   5. Visualise posteriors and bootstrap distributions using ModelVisualizer
+#   5. Compare the intervals and bootstrap results using ModelVisualizer
 #
 # THEORY:
 #   Normal-Normal conjugate: prior μ ~ N(μ₀, σ₀²), likelihood x ~ N(μ, σ²)
 #   Posterior: μ|x ~ N(μₙ, σₙ²) where:
 #     μₙ = (μ₀/σ₀² + n*x̄/σ²) / (1/σ₀² + n/σ²)
 #     σₙ² = 1 / (1/σ₀² + n/σ²)
-# ════════════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from scipy import stats
 from shared import ASCENTDataLoader
 
 
-# ── Data Loading ───────────────────────────────���──────────────────────
+# ── Data Loading ──────────────────────────────────────────────────────
 
 loader = ASCENTDataLoader()
 hdb = loader.load("ascent01", "hdb_resale.parquet")
@@ -50,10 +50,10 @@ print(f"Sample mean: ${prices.mean():,.0f}")
 print(f"Sample std:  ${prices.std():,.0f}")
 
 
-# ════════════════════════════════════════���═════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 # TASK 1: Maximum Likelihood Estimation (MLE)
 # ══════════════════════════════════════════════════════════════════════
-# For X ~ N(��, σ²): MLE gives μ̂ = x̄, σ̂² = (1/n)Σ(xᵢ - x̄)²
+# For X ~ N(μ, σ²): MLE gives μ̂ = x̄, σ̂² = (1/n)Σ(xᵢ - x̄)²
 # MLE is asymptotically efficient (achieves Cramér-Rao lower bound)
 
 n = len(prices)
@@ -69,14 +69,14 @@ mle_se = np.sqrt(cramer_rao_bound)
 print(f"\n=== MLE Estimates ===")
 print(f"μ̂ = ${mle_mean:,.0f}")
 print(f"σ̂ = ${mle_std:,.0f}")
-print(f"Fisher information I(μ) = {fisher_info:.4f}")
+print(f"Fisher information I(μ) = {fisher_info:.3e}")
 print(f"Cramér-Rao lower bound: Var(μ̂) ≥ {cramer_rao_bound:.2f}")
 print(f"MLE standard error: ${mle_se:,.2f}")
 
 
-# ═══════════════════════════════════════════════���══════════════════════
+# ══════════════════════════════════════════════════════════════════════
 # TASK 2: Specify conjugate priors
-# ═════════════���═══════════════════════════════���════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 # Prior belief: Singapore 4-room HDB prices centre around $500K
 # with moderate uncertainty (σ₀ = $100K)
 #
@@ -95,19 +95,19 @@ sigma_0 = 100_000.0  # Prior std: moderate uncertainty
 sigma_known = mle_std
 
 print(f"\n=== Prior Specification ===")
-print(f"Prior: μ ~ N(μ₀={mu_0:,.0f}, σ��={sigma_0:,.0f})")
+print(f"Prior: μ ~ N(μ₀={mu_0:,.0f}, σ₀={sigma_0:,.0f})")
 print(f"Likelihood: X|μ ~ N(μ, σ²) with σ={sigma_known:,.0f} (plug-in)")
 
 
-# ═════════════════��═════════════════���═════════════════════════════��════
+# ══════════════════════════════════════════════════════════════════════
 # TASK 3: Compute posterior analytically
-# ═════════════════════════════��══════════════════════════════��═════════
+# ══════════════════════════════════════════════════════════════════════
 # Posterior: μ|x ~ N(μₙ, σₙ²)
 #   precision_0 = 1/σ₀²     (prior precision)
 #   precision_data = n/σ²    (data precision)
 #   σₙ² = 1 / (precision_0 + precision_data)
 #   μₙ = σₙ² * (μ₀ * precision_0 + n * x̄ * precision_data / n)
-#      = σ��² * (μ₀/σ₀² + n*x̄/σ²)
+#      = σₙ² * (μ₀/σ₀² + n*x̄/σ²)
 
 precision_prior = 1.0 / sigma_0**2
 precision_data = n / sigma_known**2
@@ -134,9 +134,9 @@ ci_95_upper = mu_n + 1.96 * sigma_n
 print(f"\n95% Bayesian credible interval: [${ci_95_lower:,.2f}, ${ci_95_upper:,.2f}]")
 
 
-# ══════════════════════════════��═══════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 # TASK 4: Bootstrap confidence intervals for comparison
-# ═══════════════════════════��═══════════════════════════════���══════════
+# ══════════════════════════════════════════════════════════════════════
 # Non-parametric bootstrap: resample with replacement, compute statistic
 # BCa (bias-corrected accelerated) is the gold standard but we'll also
 # compute percentile CIs for comparison.
@@ -159,6 +159,7 @@ bca_result = stats.bootstrap(
     (prices,),
     statistic=np.mean,
     n_resamples=n_bootstrap,
+    batch=100,  # work on 100 resamples at a time; all at once needs several GB of memory
     confidence_level=0.95,
     method="BCa",
     random_state=42,
@@ -184,21 +185,13 @@ print(f"because the standard error of the mean is ${mle_se:,.2f}.")
 print(f"The Bayesian posterior is almost identical to the MLE — data dominates.")
 
 
-# ════���══════════════════════════════��══════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 # TASK 5: Visualise with ModelVisualizer
-# ══════════════��═══════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 
 viz = ModelVisualizer()
 
-# -- Plot 1: Prior vs Posterior distributions --
-# We'll use training_history as a line plot utility
-x_range = np.linspace(mu_0 - 3 * sigma_0, mu_0 + 3 * sigma_0, 500)
-prior_pdf = stats.norm.pdf(x_range, mu_0, sigma_0)
-
-# Posterior has much smaller variance — zoom in
-x_posterior = np.linspace(mu_n - 5 * sigma_n, mu_n + 5 * sigma_n, 500)
-posterior_pdf = stats.norm.pdf(x_posterior, mu_n, sigma_n)
-
+# -- Plot 1: Interval comparison --
 # Use metric_comparison to show interval widths
 interval_results = {
     "Normal Theory": {
@@ -228,7 +221,7 @@ fig_intervals.update_layout(title="95% Interval Comparison (4-Room HDB Prices)")
 fig_intervals.write_html("ex1_interval_comparison.html")
 print("\nSaved: ex1_interval_comparison.html")
 
-# -- Plot 2: Bootstrap distribution as histogram --
+# -- Plot 2: Bootstrap convergence --
 # Use training_history to show convergence of bootstrap mean estimate
 # Compute running mean of bootstrap means to show convergence
 running_means = np.cumsum(bootstrap_means) / np.arange(1, n_bootstrap + 1)
@@ -243,7 +236,7 @@ print("Saved: ex1_bootstrap_convergence.html")
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 5b: Bayesian estimation across flat types
-# ══════════════════════════��═══════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════
 # Apply the same Normal-Normal conjugate to each flat type
 # to see how prior vs data balance differs with sample size
 

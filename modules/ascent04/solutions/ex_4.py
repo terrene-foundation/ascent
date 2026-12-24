@@ -65,7 +65,7 @@ X_scaled = scaler.fit_transform(X)
 # TASK 1: Dimensionality reduction with UMAP
 # ══════════════════════════════════════════════════════════════════════
 
-# Sample for visualisation (UMAP on full 284K is slow)
+# Sample for visualisation (UMAP on all 50,000 rows is slow)
 rng = np.random.default_rng(42)
 sample_size = min(20_000, len(y))
 idx = rng.choice(len(y), sample_size, replace=False)
@@ -90,12 +90,12 @@ else:
 from sklearn.manifold import TSNE
 
 tsne = TSNE(n_components=2, perplexity=30, random_state=42)
-embedding_tsne = tsne.fit_transform(X_sample[:5000])  # t-SNE is O(n²)
+embedding_tsne = tsne.fit_transform(X_sample[:5000])  # t-SNE is slow on many rows
 
 print(f"t-SNE embedding: {embedding_tsne.shape}")
 print("\nUMAP vs t-SNE:")
 print("  UMAP: preserves global structure, faster, supports transform()")
-print("  t-SNE: better local structure, O(n²), no out-of-sample transform")
+print("  t-SNE: better local structure, slower, no out-of-sample transform")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -106,7 +106,7 @@ print("  t-SNE: better local structure, O(n²), no out-of-sample transform")
 
 iso_forest = IsolationForest(
     n_estimators=200,
-    contamination=0.002,  # Expected fraud rate
+    contamination=0.005,  # Expected share of fraud: 0.5% of rows here
     random_state=42,
     n_jobs=-1,
 )
@@ -129,7 +129,7 @@ print(f"True frauds: {y.sum():.0f}")
 # TASK 4: Local Outlier Factor
 # ══════════════════════════════════════════════════════════════════════
 
-lof = LocalOutlierFactor(n_neighbors=20, contamination=0.002, novelty=False)
+lof = LocalOutlierFactor(n_neighbors=20, contamination=0.005, novelty=False)
 lof_labels = lof.fit_predict(X_scaled)
 lof_scores = -lof.negative_outlier_factor_  # Higher = more anomalous
 
@@ -191,7 +191,8 @@ class AnomalyScorer(BaseEstimator, ClassifierMixin):
         return self
 
     def predict_proba(self, X):
-        # For blending we return precomputed scores as class-1 probability
+        # We return the scores computed earlier, row by row. So this only works
+        # when X is the whole table in its original order, as it is below.
         norm = normalise_scores(self.scores[: len(X)])
         return np.column_stack([1 - norm, norm])
 
@@ -239,7 +240,7 @@ print("\nEnsembleEngine methods:")
 print("  blend()  — weighted average of predictions (soft voting)")
 print("  stack()  — meta-learner trained on base model outputs")
 print("  bag()    — bootstrap aggregation (bagging)")
-print("  boost()  — sequential boosting on residuals")
+print("  boost()  — models trained in turn, each focusing on earlier mistakes")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -271,7 +272,8 @@ print("\nSaved: ex2_anomaly_comparison.html")
 
 # Precision-recall at different thresholds
 precision, recall, thresholds = precision_recall_curve(y, ensemble_scores)
-idx_80 = min(np.searchsorted(-recall[::-1], -0.80), len(precision) - 1)
+# recall falls as the threshold rises, so take the LAST position still at 0.80 or more
+idx_80 = np.where(recall >= 0.80)[0][-1]
 print(f"\nAt recall=0.80: precision={precision[idx_80]:.4f}")
 
 print("\n✓ Exercise 4 complete — UMAP + anomaly detection ensemble")

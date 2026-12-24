@@ -4,15 +4,15 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT05 — Exercise 3: ReAct Agents with Tools
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Build a ReActAgent with custom tools for autonomous data
-#   exploration. Observe reasoning-action traces and tool selection.
+# OBJECTIVE: Build an agent that follows the ReAct pattern (reason, act, observe,
+#   repeat). It chooses among four data tools that you write, and you read the
+#   trace of the tools it called.
 #
 # TASKS:
-#   1. Define custom tools (DataExplorer, FeatureEngineer, ModelVisualizer)
-#   2. Build ReActAgent with tool access
-#   3. Run autonomous data exploration
-#   4. Observe and analyse reasoning-action trace
-#   5. Safety: what happens without cost budgets?
+#   1. Write four tools and register them so that the model can call them
+#   2. Run a Delegate with these tools and a cost budget
+#   3. Read the trace: which tools were called, and in what order
+#   4. Safety: what limits an agent that can call tools?
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -23,8 +23,15 @@ import os
 import polars as pl
 from dotenv import load_dotenv
 
-from kaizen import Signature, InputField, OutputField
-from kaizen_agents.agents.specialized.react import ReActAgent
+from kaizen_agents import Delegate
+from kaizen_agents.delegate import (
+    BudgetExhausted,
+    ErrorEvent,
+    TextDelta,
+    ToolCallEnd,
+    ToolCallStart,
+)
+from kaizen_agents.delegate.loop import ToolRegistry
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
@@ -42,13 +49,19 @@ if not model or not os.environ.get("OPENAI_API_KEY"):
 loader = ASCENTDataLoader()
 credit = loader.load("ascent03", "sg_credit_scoring.parquet")
 
+# Two columns must not be used as inputs:
+#   customer_id only names the row
+#   future_default_indicator is known only AFTER a customer has defaulted, so a
+#   model that sees it is reading the answer. This mistake is called leakage.
+credit = credit.drop("customer_id", "future_default_indicator")
+
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 1: Define tools for the ReActAgent
+# TASK 1: Define tools for the agent
 # ══════════════════════════════════════════════════════════════════════
 
 
-# Tools are functions the agent can call during reasoning
+# Tools are async functions that take simple values and return text for the model
 async def tool_profile_data(dataset_name: str) -> str:
     """Profile a dataset using DataExplorer and return summary."""
     from kailash_ml import DataExplorer
@@ -62,7 +75,7 @@ async def tool_profile_data(dataset_name: str) -> str:
         f"Rows: {profile.n_rows}, Columns: {profile.n_columns}\n"
         f"Alerts: {len(profile.alerts)}\n"
         f"Types: {profile.type_summary}\n"
-        f"Top alerts: {[a['type'] + ':' + str(a.get('column', '')) for a in profile.alerts[:5]]}"
+        f"Top alerts: {[a['type'] + ':' + str(a.get('column') or a.get('columns', '')) for a in profile.alerts[:5]]}"
     )
 
 
@@ -83,6 +96,7 @@ async def tool_check_correlations(threshold: float = 0.8) -> str:
             for col_b, corr in row.items():
                 if (
                     col_a != col_b
+                    and corr is not None
                     and abs(corr) > threshold
                     and (col_b, col_a) not in seen
                 ):
@@ -92,7 +106,7 @@ async def tool_check_correlations(threshold: float = 0.8) -> str:
     return "No correlation matrix available"
 
 
-def tool_describe_column(column_name: str) -> str:
+async def tool_describe_column(column_name: str) -> str:
     """Get statistics for a specific column."""
     if column_name not in credit.columns:
         return f"Column '{column_name}' not found. Available: {credit.columns}"
@@ -105,7 +119,7 @@ def tool_describe_column(column_name: str) -> str:
     return f"{column_name}: unique={col.n_unique()}, nulls={col.null_count()}, top={col.value_counts().head(5)}"
 
 
-def tool_default_rate_by(column_name: str) -> str:
+async def tool_default_rate_by(column_name: str) -> str:
     """Compute default rate grouped by a column."""
     if column_name not in credit.columns:
         return f"Column '{column_name}' not found"
@@ -125,79 +139,113 @@ def tool_default_rate_by(column_name: str) -> str:
     return f"Default rate by {column_name}:\n" + "\n".join(rows)
 
 
-# Tool registry
-tools = {
-    "profile_data": tool_profile_data,
-    "check_correlations": tool_check_correlations,
-    "describe_column": tool_describe_column,
-    "default_rate_by": tool_default_rate_by,
+# Tool registry. The model sees each tool's name, description and parameters
+# (written as JSON Schema) and asks for a call. The Delegate then runs the function.
+tools = ToolRegistry()
+tools.register(
+    name="profile_data",
+    description="Profile the credit dataset: size, column types and quality alerts.",
+    parameters={
+        "type": "object",
+        "properties": {
+            "dataset_name": {"type": "string", "description": "Name for the report"}
+        },
+        "required": ["dataset_name"],
+    },
+    executor=tool_profile_data,
+)
+tools.register(
+    name="check_correlations",
+    description="List pairs of numeric columns whose correlation is above a threshold.",
+    parameters={
+        "type": "object",
+        "properties": {
+            "threshold": {"type": "number", "description": "From 0 to 1, default 0.8"}
+        },
+    },
+    executor=tool_check_correlations,
+)
+column_parameter = {
+    "type": "object",
+    "properties": {
+        "column_name": {"type": "string", "description": "A column of the dataset"}
+    },
+    "required": ["column_name"],
 }
+tools.register(
+    name="describe_column",
+    description="Get statistics for one column.",
+    parameters=column_parameter,
+    executor=tool_describe_column,
+)
+tools.register(
+    name="default_rate_by",
+    description="Compute the default rate for each value of one column.",
+    parameters=column_parameter,
+    executor=tool_default_rate_by,
+)
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 2: Build ReActAgent
+# TASK 2: Run an agent that can call the tools
 # ══════════════════════════════════════════════════════════════════════
 
 
-class DataExplorationResult(Signature):
-    """Autonomous data exploration result."""
+async def run_react_agent():
+    delegate = Delegate(
+        model=model,
+        tools=tools,
+        budget_usd=2.0,
+        max_turns=15,  # The most model calls it may make in one run
+    )
 
-    task: str = InputField(description="Data exploration task")
-
-    findings: list[str] = OutputField(description="Key findings from exploration")
-    tools_used: list[str] = OutputField(description="Tools invoked during exploration")
-    recommendation: str = OutputField(description="Recommendation based on findings")
-
-
-def run_react_agent():
-    agent = ReActAgent(model=model)
-
-    task = (
-        "Explore the Singapore credit scoring dataset. "
+    prompt = (
+        "Explore the Singapore credit scoring dataset with your tools. "
         "Profile the data, check for high correlations, "
-        "find which features most strongly predict default, "
-        "and recommend preprocessing steps for a classification model."
+        "find which columns go with a higher default rate, "
+        "and recommend preprocessing steps for a classification model.\n\n"
+        f"The dataset has {credit.height:,} rows and these columns: {credit.columns}"
     )
 
-    # Build context from the available tool functions so the agent
-    # knows what data operations are available
-    tool_descriptions = "\n".join(
-        f"  {name}: {func.__doc__ or 'no description'}" for name, func in tools.items()
-    )
-    context = (
-        f"Available analysis functions:\n{tool_descriptions}\n\n"
-        f"Dataset: sg_credit_scoring.parquet with {credit.height:,} rows "
-        f"and columns: {credit.columns}"
-    )
+    print(f"\n=== ReAct Exploration ===")
+    print(f"Available tools: {tools.tool_names}")
+    print(f"Budget: ${delegate.budget_usd:.2f}\n")
 
-    print(f"\n=== ReActAgent Exploration ===")
-    print(f"Task: {task}")
-    print(f"Available tools: {list(tools.keys())}")
-    print(f"Budget: governed by Delegate-level budget_usd\n")
+    answer = ""
+    trace = []
+    async for event in delegate.run(prompt):
+        if isinstance(event, (ErrorEvent, BudgetExhausted)):
+            raise RuntimeError(f"The Delegate stopped: {event}")
+        if isinstance(event, ToolCallStart):
+            print(f"  ACT      {event.name}")
+            trace.append(event.name)
+        elif isinstance(event, ToolCallEnd):
+            print(f"  OBSERVE  {(event.error or event.result)[:150]}")
+        elif isinstance(event, TextDelta):
+            answer += event.text
 
-    result = agent.run(task=task, context=context)
+    print(f"\n=== Answer ===")
+    print(answer)
+    print(f"\nEstimated cost: ${delegate.consumed_usd:.4f}")
 
-    print(f"\n=== Results ===")
-    print(f"Result keys: {list(result.keys())}")
-    for key, value in result.items():
-        print(f"  {key}: {str(value)[:200]}")
-
-    return result
+    return answer, trace
 
 
-react_result = run_react_agent()
+react_answer, react_trace = asyncio.run(run_react_agent())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Analyse reasoning-action trace
+# TASK 3: Read the reasoning-action trace
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n=== Reasoning-Action Trace ===")
 print("ReAct loop: Thought → Action → Observation → Thought → ...")
-print(f"The agent autonomously decided which tools to call and in what order.")
+print(f"Tools called, in order: {react_trace}")
+print(f"The model chose these tools and their order. Your code only offered them.")
+print(f"If the list is empty, the model answered without looking at the data.")
 print(f"This is the key difference from CoT (Exercise 2):")
 print(f"  CoT: reason step-by-step, produce answer")
-print(f"  ReAct: reason, ACT on the world (call tools), observe results, reason again")
+print(f"  ReAct: reason, ACT (call a tool), OBSERVE the result, then reason again")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -207,21 +255,22 @@ print(f"  ReAct: reason, ACT on the world (call tools), observe results, reason 
 print(f"\n=== Safety: Cost Budgets ===")
 print(
     """
-What happens if you REMOVE the cost budget?
+What limits an agent that can call tools?
 
-1. The agent could loop indefinitely (calling tools → reasoning → more tools)
-2. Each LLM call costs money — 100 iterations at $0.05/call = $5.00
-3. What if the agent calls DataExplorer on a 100GB dataset?
-   → Memory exhaustion, cluster costs, timeout failures
+1. max_turns limits the model calls in ONE run. Without a limit, the agent could
+   keep calling tools: 100 calls at $0.05 each would cost $5.00.
+2. budget_usd limits the cost over SEVERAL runs. The Delegate adds the cost when a
+   run ends and refuses the next run once the budget is used up.
+3. Neither limits what a tool does. A tool that profiles a 100 GB dataset could use
+   up the memory, so limit the work inside the tool. Ours profile a sample.
 
-budget_usd is NOT optional. It is a governance requirement.
+Set both limits for every agent that has tools.
 
 In production:
   - Set budgets proportional to task complexity
   - Monitor actual spend vs budget
-  - PACT (Module 6) enforces budgets as operating envelopes
-  - Agents cannot modify their own budget (frozen GovernanceContext)
+  - Module 6 shows how PACT describes such limits as operating envelopes
 """
 )
 
-print("\n✓ Exercise 3 complete — ReActAgent with tools and safety analysis")
+print("\n✓ Exercise 3 complete — a ReAct agent with tools and limits")
