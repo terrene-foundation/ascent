@@ -35,7 +35,7 @@ On completing M6 a student can:
 | 6.5 | AI Governance with PACT    | EU AI Act, Singapore AI Verify, D/T/R grammar   | `GovernanceEngine`, `compile_org()`, `Address`            | Define org in YAML, compile, verify access |
 | 6.6 | Governed Agents            | Monotonic tightening, fail-closed, audit chains | `PactGovernedAgent`, `GovernanceContext`, `RoleEnvelope`  | Allowed and blocked tool calls under PACT  |
 | 6.7 | Agent Governance at Scale  | Clearances, tool restrictions, multi-agent gov  | `GovernanceEngine`, `PactGovernedAgent`                   | Multi-agent governance with an audit trail |
-| 6.8 | Foundation Capstone        | All packages integrated, production readiness   | Core SDK → DataFlow → ML → Kaizen → PACT → Nexus → Align  | Full governed ML platform                  |
+| 6.8 | Foundation Capstone        | Governed ML platform, production readiness      | Core SDK, ML, PACT, Nexus                                 | Full governed ML platform                  |
 
 ## Datasets
 
@@ -48,18 +48,15 @@ All data is synthetic unless noted (see `datasets.md`, "What is committed today"
 
 ## Kailash Surface Area
 
-M6 is the first module where **all 8 Kailash packages** are touched, and the capstone integrates every single one.
+M6 uses five Kailash packages. `kailash-align` and `kailash-pact` are new here. DataFlow, Kaizen and MCP do not appear in the M6 exercises.
 
-| Package            | Floor     | Used in M6                                                   |
-| ------------------ | --------- | ------------------------------------------------------------ |
-| `kailash`          | `>=2.8.5` | Workflow orchestration for the capstone                      |
-| `kailash-ml`       | `>=0.9.0` | `RLTrainer`, `OnnxBridge`                                    |
-| `kailash-dataflow` | `>=2.0.6` | Persistence in the capstone                                  |
-| `kailash-nexus`    | `>=2.0.1` | Multi-channel deployment in the capstone                     |
-| `kailash-kaizen`   | `>=2.7.3` | Agents wrapped by the governance layer                       |
-| `kailash-pact`     | `>=0.8.1` | `GovernanceEngine`, `PactGovernedAgent`, operating envelopes |
-| `kailash-align`    | `>=0.3.1` | `AlignmentPipeline`, `AdapterRegistry`, merge                |
-| `kailash-mcp`      | `>=0.2.3` | Tool registration for governed agents                        |
+| Package         | Floor     | Used in M6                                                                                          |
+| --------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `kailash`       | `>=2.8.5` | `ConnectionManager` (6.3, 6.8); governance settings and the audit log in `kailash.trust`            |
+| `kailash-ml`    | `>=0.9.0` | `RLTrainer`, `ExperimentTracker`, `ModelVisualizer` (6.3); `ModelRegistry`, `InferenceServer` (6.8) |
+| `kailash-align` | `>=0.3.1` | `AlignmentPipeline`, `AdapterRegistry`, `AdapterMerger` (6.1, 6.2, 6.4)                             |
+| `kailash-pact`  | `>=0.8.1` | `GovernanceEngine`, `PactGovernedAgent`, operating envelopes (6.5-6.8)                              |
+| `kailash-nexus` | `>=2.0.1` | `Nexus` in the capstone (6.8)                                                                       |
 
 ## PACT Grammar (Required Knowledge)
 

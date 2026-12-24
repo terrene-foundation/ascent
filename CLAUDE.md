@@ -1,6 +1,6 @@
-# ASCENT — ASCENT — ML Engineering from Foundations to Mastery
+# ASCENT — ML Engineering from Foundations to Mastery
 
-Official Terrene Open Academy programme powered by the Kailash Python SDK, maintained by the Terrene Foundation. Open-source course materials from zero Python to masters-level ML engineering.
+Official Terrene Open Academy programme powered by the Kailash Python SDK, maintained by the Terrene Foundation. Open-source course materials from zero Python to deep learning, language models and AI governance.
 
 ## Absolute Directives
 
@@ -56,7 +56,7 @@ Foundation Certificate (M1-M6) reduces hand-holding progressively. Advanced Cert
 | ASCENT01 | Foundations — Statistics, Probability & Data | kailash-ml: DataExplorer, PreprocessingPipeline, ModelVisualizer                                                  |
 | ASCENT02 | Feature Engineering & Experiment Design      | kailash-ml: FeatureEngineer, FeatureStore, ExperimentTracker, ModelVisualizer                                     |
 | ASCENT03 | Supervised ML — Theory to Production         | Core SDK WorkflowBuilder, DataFlow, kailash-ml: TrainingPipeline, HyperparameterSearch, ModelRegistry             |
-| ASCENT04 | Unsupervised ML, Anomaly Detection & NLP     | kailash-ml: ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer; Nexus                                    |
+| ASCENT04 | Unsupervised ML, Anomaly Detection & NLP     | kailash-ml: ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer; Nexus                                |
 | ASCENT05 | LLMs, AI Agents & RAG Systems                | Kaizen: Delegate, BaseAgent, Signature; kailash-ml agents; MCP                                                    |
 | ASCENT06 | Alignment, Governance, RL & Production       | Align: AlignmentPipeline, AdapterRegistry; kailash-ml: RLTrainer; PACT; Nexus                                     |
 | ASCENT07 | Deep Learning                                | kailash-ml: OnnxBridge, InferenceServer, TrainingPipeline, ModelVisualizer, ModelRegistry                         |
@@ -66,15 +66,15 @@ Foundation Certificate (M1-M6) reduces hand-holding progressively. Advanced Cert
 
 ## Kailash Platform
 
-| Framework | Purpose                                | Install                        |
-| --------- | -------------------------------------- | ------------------------------ |
-| Core SDK  | Workflow orchestration, 140+ nodes     | `pip install kailash`          |
-| DataFlow  | Zero-config database operations        | `pip install kailash-dataflow` |
-| Nexus     | Web API + command line deployment      | `pip install kailash-nexus`    |
-| Kaizen    | AI agent framework                     | `pip install kailash-kaizen`   |
-| PACT      | Organizational governance (D/T/R)      | `pip install kailash-pact`     |
-| ML        | ML lifecycle (13 engines, polars)      | `pip install kailash-ml`       |
-| Align     | LLM fine-tuning & serving              | `pip install kailash-align`    |
+| Framework | Purpose                            | Install                        |
+| --------- | ---------------------------------- | ------------------------------ |
+| Core SDK  | Workflow orchestration, 140+ nodes | `pip install kailash`          |
+| DataFlow  | Zero-config database operations    | `pip install kailash-dataflow` |
+| Nexus     | Web API + command line deployment  | `pip install kailash-nexus`    |
+| Kaizen    | AI agent framework                 | `pip install kailash-kaizen`   |
+| PACT      | Organizational governance (D/T/R)  | `pip install kailash-pact`     |
+| ML        | ML lifecycle (13 engines, polars)  | `pip install kailash-ml`       |
+| Align     | LLM fine-tuning & serving          | `pip install kailash-align`    |
 
 ## Workspace Commands
 

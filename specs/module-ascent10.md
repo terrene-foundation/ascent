@@ -48,10 +48,11 @@ On completing M10 a student can:
 
 | Package            | Floor     | Used for                                                                        |
 | ------------------ | --------- | ------------------------------------------------------------------------------- |
+| `kailash`          | `>=2.8.5` | `ConnectionManager`; governance settings and the audit log in `kailash.trust`   |
 | `kailash-pact`     | `>=0.8.1` | `GovernanceEngine`, `PactGovernedAgent`, `compile_org()`, envelopes, clearances |
 | `kailash-ml`       | `>=0.9.0` | `DriftMonitor`, `ModelRegistry`, `InferenceServer`                              |
 | `kailash-kaizen`   | `>=2.7.3` | `Signature` as the schema of a document or check; no agent runs                 |
-| `kailash-dataflow` | `>=2.0.6` | `@db.model`, `db.express` (10.7)                                                |
+| `kailash-dataflow` | `>=2.0.7` | `@db.model`, `db.express` (10.7)                                                |
 | `kailash-nexus`    | `>=2.0.1` | `register_handler` (10.6, 10.8); the server is not started                      |
 
 ## PACT Grammar (Reinforced)

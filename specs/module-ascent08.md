@@ -49,6 +49,7 @@ All data is synthetic unless noted (see `datasets.md`, "What is committed today"
 
 | Package      | Floor     | Used for                                                                                                      |
 | ------------ | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `kailash`    | `>=2.8.5` | `ConnectionManager` for stored models                                                                         |
 | `kailash-ml` | `>=0.9.0` | `PreprocessingPipeline`, `ModelVisualizer`, `TrainingPipeline`, `AutoMLEngine`, `ModelRegistry`, `OnnxBridge` |
 
 ## 8.7 Title Lock

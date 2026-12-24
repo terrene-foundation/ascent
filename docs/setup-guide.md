@@ -6,7 +6,7 @@ Three ways to run the course materials.
 
 ## Option 1: Local Python (Recommended)
 
-Best performance, full async support, all Kailash features including Nexus deployment.
+You work with Python files in an editor such as VS Code.
 
 ### Requirements
 
@@ -20,16 +20,16 @@ Best performance, full async support, all Kailash features including Nexus deplo
 git clone https://github.com/terrene-foundation/ascent.git
 cd ascent
 
-# Create virtual environment and install dependencies
+# Create virtual environment and install the packages for all modules
 uv venv
-uv sync
-
-# For full course (includes deep learning, RL, agents):
 uv sync --extra full
+
+# macOS only: LightGBM needs OpenMP. Remove the "#" and run this line
+# brew install libomp
 
 # Configure environment
 cp .env.example .env
-# Edit .env with your API keys (OpenAI: Modules 5 and 9. Hugging Face: Module 6)
+# For Module 5 and Lessons 9.2, 9.4 and 9.7: add your OpenAI key to .env
 
 # Verify installation
 uv run python -c "
@@ -40,15 +40,23 @@ print(f'polars {pl.__version__}')
 "
 ```
 
-### Running Exercises
+`uv sync` without `--extra full` installs less. Exercises 3.2, 3.3, 3.4, 5.4 and 6.3 then stop, because a package is missing.
+
+A few exercises have a part that needs one more package. Without it, they skip that part or use another method. To run these parts too:
 
 ```bash
-# Run a local Python exercise
-uv run python modules/ascent01/local/01_polars_fundamentals.py
-
-# Run tests to validate your solutions
-uv run pytest tests/test_module1.py -v
+uv pip install lime umap-learn bertopic   # Exercises 3.4, 4.3, 4.4 and 4.5
 ```
+
+### Running Exercises
+
+Fill in the blanks (`____`) in the file first. Then run it:
+
+```bash
+uv run python modules/ascent01/local/ex_1.py
+```
+
+To compare, look at the complete solution in `modules/ascent01/solutions/ex_1.py`.
 
 ---
 
@@ -59,8 +67,8 @@ Same as local, but interactive notebook environment.
 ### Additional Setup
 
 ```bash
-# Install notebook extras
-uv sync --extra notebooks
+# Jupyter is part of "--extra full"
+uv sync --extra full
 
 # Launch Jupyter
 uv run jupyter notebook
@@ -84,28 +92,24 @@ No local setup required. Runs in browser with free GPU access.
    - The second cell, "Helper files", saves the course's helper files next to the notebook.
    - The exercise then downloads its own data from GitHub. You do not need to sign in to GitHub or connect Google Drive.
 
-3. Module 5 and some notebooks of Module 9 use an OpenAI model. OpenAI charges for this. Their first cell tells you how to add your key as a Colab secret named `OPENAI_API_KEY`.
+3. Module 5 and three notebooks of Module 9 (Exercises 2, 4 and 7) use an OpenAI model. OpenAI charges for this. Their first cell tells you how to add your key as a Colab secret named `OPENAI_API_KEY`.
 
 ### Limitations
 
-- No Nexus deployment (Module 4 exercise 6 is local-only)
-- Colab free tier: CPU only (GPU exercises are bonus)
 - Session timeout after inactivity
 
 ---
 
 ## Environment Variables
 
-Module 5 needs a key. Parts of Module 9 use one:
+Module 5 needs an OpenAI key. Exercises 9.2, 9.4 and 9.7 use one if it is there, and skip that part if not:
 
-| Variable            | Module       | Purpose                  |
-| ------------------- | ------------ | ------------------------ |
-| `OPENAI_API_KEY`    | 5, 9         | Kaizen agents, RAG       |
-| `DEFAULT_LLM_MODEL` | 5, 9         | Model selection          |
-| `HF_TOKEN`          | 6            | Align fine-tuning        |
-| `GROQ_API_KEY`      | 5 (optional) | Alternative LLM provider |
+| Variable            | Module | Purpose                                                       |
+| ------------------- | ------ | ------------------------------------------------------------- |
+| `OPENAI_API_KEY`    | 5, 9   | Your key for the language model                               |
+| `DEFAULT_LLM_MODEL` | 5, 9   | The language model to use. `.env.example` already has a value |
 
-Modules 1-4 require no API keys.
+No other module needs a key. The exercises do not use the other keys in `.env.example`.
 
 ---
 

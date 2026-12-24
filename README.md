@@ -2,149 +2,141 @@
 
 ### ML Engineering from Foundations to Mastery
 
-> _"The question isn't whether AI will transform your industry. The question is: will you be the one leading that transformation?"_
+**10 modules. 80 lessons, each with an exercise. About 320 hours. No Python needed to start.**
 
-**1,333 lecture slides. 10 modules. 320 hours. Zero to masters.**
-
-ASCENT is the open-source ML engineering programme from [Terrene Open Academy](https://terrene.foundation), powered by the [Kailash Python SDK](https://github.com/terrene-foundation/kailash-py). It takes working professionals from their first line of Python to production-grade ML systems with full governance — and every step is backed by rigorous mathematical derivations.
+ASCENT is an open-source programme in machine learning (ML) engineering from [Terrene Open Academy](https://terrene.foundation). It is for working professionals. It starts with your first line of Python and goes on to deep learning, language models, AI agents and AI governance. You learn the mathematics behind the methods and practise with the [Kailash Python SDK](https://github.com/terrene-foundation/kailash-py), an open-source toolkit from the Terrene Foundation.
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-green.svg)](https://python.org)
+[![Python](https://img.shields.io/badge/Python-3.11%20to%203.13-green.svg)](https://python.org)
 [![Data](https://img.shields.io/badge/Data-Polars%20Native-orange.svg)](https://pola.rs)
-[![Slides](https://img.shields.io/badge/Slides-1%2C333-purple.svg)](#lecture-decks)
+[![Slides](https://img.shields.io/badge/Slides-1%2C358-purple.svg)](decks/README.md)
 
 ---
 
 ## The Programme
 
-|             | Foundation Ascent (M1-M5)    | Summit Ascent (M6-M10)         |
-| ----------- | ---------------------------- | ------------------------------ |
-| **Level**   | Zero Python to production ML | Advanced to masters            |
-| **Hours**   | 160h (40 lessons)            | 160h (40 lessons)              |
-| **Outcome** | Deploy governed ML models    | Build aligned AI agent systems |
+|                   | Foundation Certificate (M1-M6)                                                  | Advanced Certificate (M7-M10)                                         |
+| ----------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| **Start level**   | No Python needed                                                                | Foundation Certificate, or the same skills                            |
+| **Length**        | 48 lessons, about 192 hours                                                     | 32 lessons, about 128 hours                                           |
+| **What you do**   | Walk through the whole ML process once, from raw data to a governed ML platform | Go deeper into neural networks, language, alignment and AI governance |
+| **Final project** | Lesson 6.8: a governed ML platform                                              | Lesson 10.8: an AI system for a regulated industry                    |
+
+To earn a certificate, you complete all exercises of its modules, score at least 70% in each module quiz, and pass the final project. The Advanced Certificate also requires the Foundation Certificate. The full rules are in [`specs/assessment.md`](specs/assessment.md).
 
 ### Module Map
 
-| #   | Module                                  | What You Master                                                                                                                                                      | Slides    |
-| --- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| 1   | **Python & Data Fluency**               | Python from scratch, Polars, data profiling, visualization                                                                                                           | 85        |
-| 2   | **Statistical Foundations**             | 20+ distributions, MLE, Bayesian inference, hypothesis testing, bootstrap, information theory                                                                        | 131       |
-| 3   | **Feature Engineering & Experiments**   | CUPED variance reduction, DiD, causal forests, Double ML, 9 encoding methods, Boruta, leakage detection                                                              | 99        |
-| 4   | **Supervised ML**                       | Complete model zoo (linear through CatBoost), XGBoost 2nd-order Taylor, bias-variance decomposition, conformal prediction                                            | 83        |
-| 5   | **ML Engineering & Production**         | SHAP axioms + TreeSHAP, LIME, ALE, fairness (impossibility theorem), workflows, DataFlow, model registry, ensembles                                                  | 150       |
-| 6   | **Unsupervised ML & Pattern Discovery** | K-means through HDBSCAN, EM/GMM (full derivation), PCA-SVD connection, t-SNE, UMAP, LDA, NMF, BERTopic, anomaly detection                                            | 146       |
-| 7   | **Deep Learning**                       | Linear regression as NN, backpropagation (full chain rule), parallelized training (data/model/pipeline/tensor), CNN, ResNet, Adam derivation                         | 100       |
-| 8   | **NLP & Transformers**                  | BPE tokenization, Word2Vec (negative sampling derivation), LSTM gates, self-attention (why divide by sqrt d_k), transformer architecture, BERT, GPT, Flash Attention | 150       |
-| 9   | **LLMs, AI Agents & RAG**               | LLM landscape Q1 2026, 7 RAG architectures, hybrid retrieval, RAGAS evaluation, ReAct/Reflexion agents, multi-agent A2A, MCP protocol, Nexus deployment              | 235       |
-| 10  | **Alignment, RL & Governance**          | LoRA/QLoRA, DPO (5-step derivation from RLHF), GRPO, PPO (clipped objective + GAE), Bellman equations, EU AI Act, PACT D/T/R governance, full platform capstone      | 154       |
-|     |                                         | **Total**                                                                                                                                                            | **1,333** |
+| #   | Module                                          | What You Learn                                                                                                                     | Slides    |
+| --- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 1   | **Foundations: Statistics, Probability & Data** | Python from the start, tables with Polars, charts, automatic data checks, first statistics                                         | 87        |
+| 2   | **Feature Engineering & Experiment Design**     | Probability, hypothesis tests, A/B tests, cause and effect, creating and storing useful input columns (features)                   | 131       |
+| 3   | **Supervised ML: Theory to Production**         | Models that predict a known outcome, gradient boosting, explaining predictions, fairness, workflows, model versions                | 165       |
+| 4   | **Unsupervised ML, Anomaly Detection & NLP**    | Finding groups, unusual records and topics in data without labels; noticing when data changes; a first neural network              | 147       |
+| 5   | **LLMs, AI Agents & RAG Systems**               | Large language models (LLMs), answers based on your documents (RAG), agents that use tools, several agents together                | 146       |
+| 6   | **Alignment, Governance, RL & Production**      | Fine-tuning and preference methods (LoRA, DPO), reinforcement learning (RL), access rules for AI, Foundation project               | 131       |
+| 7   | **Deep Learning**                               | Neural networks built by hand, backpropagation, optimisers, image models, exporting and serving a model                            | 105       |
+| 8   | **NLP & Transformers**                          | Natural language processing (NLP): text preparation, word embeddings, LSTMs, attention and the transformer, built from their parts | 163       |
+| 9   | **Fine-Tuning, Alignment & RL**                 | How LoRA, DPO and GRPO work inside, faster inference, reward hacking, safety tests                                                 | 148       |
+| 10  | **AI Governance, Safety & Enterprise**          | Rules across organisations, privacy, model documentation, attacks and defences, compliance checks, Advanced project                | 135       |
+|     |                                                 | **Total**                                                                                                                          | **1,358** |
 
-### The Organizing Principle: Feature Engineering Spectrum
+The [course outline](docs/course-outline.md) lists all 80 lessons.
 
-Every module builds on a single insight — the evolution of how we create features:
+### The Main Thread: Where Features Come From
 
-```
-M3-M5                    M6                        M7                     M8-M9
-Manual                   USML discovers            DL learns features     Transformers learn
-Human designs            patterns within X         via architecture       semantic features
-features                 n → 1 (clustering)        n → m (embeddings)     from language
-                         n → k (dim reduction)
-                         n → k (topics)
-```
+A feature is a piece of information that a model uses to make a prediction, such as the floor area of a flat. The programme follows one question through the modules: who creates the features?
 
-**Unsupervised ML is automated feature engineering.** Supervised ML discovers combinations of X that predict y. Unsupervised ML discovers patterns _within_ X and represents them as new features. Deep learning uses architecture to _learn_ features through gradient optimization. This progression — manual, algorithmic, architectural, semantic — is the spine of the entire curriculum.
+| Stage                    | Modules | Who creates the features                                                 |
+| ------------------------ | ------- | ------------------------------------------------------------------------ |
+| **Manual**               | M2-M3   | A person designs them from knowledge of the subject                      |
+| **Automated**            | M4      | An algorithm finds groups, components and topics in the data             |
+| **Architecture-driven**  | M7      | A neural network learns them inside its layers                           |
+| **Learned & contextual** | M8      | Attention makes the features of a word depend on the words around it     |
+| **Aligned**              | M9-M10  | Human preferences and governance rules shape what a model may see and do |
 
 ---
 
-## Three Layers Per Concept
+## Three Levels of Depth
 
-Every concept is taught at three depths simultaneously:
+The slides mark three levels, so that people with different backgrounds can use the same deck:
 
-| Layer           | Marker                     | Audience                      | Example (Bias-Variance)                                                                                                                      |
-| --------------- | -------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Intuition**   | :green_circle: FOUNDATIONS | Zero-background professionals | _"Imagine throwing darts at a target. Bias is how far the center of your throws is from the bullseye. Variance is how spread out they are."_ |
-| **Mathematics** | :blue_circle: THEORY       | Intermediate practitioners    | E[(y-y_hat)^2] = Bias^2(y_hat) + Var(y_hat) + sigma^2 — derived step by step, each term color-coded                                          |
-| **Research**    | :purple_circle: ADVANCED   | Masters+ / PhD holders        | Double descent (Belkin et al., 2019): test error _decreases_ past the interpolation threshold in over-parameterized models                   |
-
-A banker and a PhD sit in the same classroom. Both leave having learned something they didn't know.
+| Level           | Marker      | For                                | Example (Bias-Variance)                                                                                                                    |
+| --------------- | ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Intuition**   | FOUNDATIONS | Readers without a background       | _Imagine throwing darts at a target. Bias is how far the centre of your throws is from the bullseye. Variance is how spread out they are._ |
+| **Mathematics** | THEORY      | Readers who want the derivation    | E[(y-y_hat)^2] = Bias^2(y_hat) + Var(y_hat) + sigma^2, derived step by step                                                                |
+| **Research**    | ADVANCED    | Readers who follow research papers | Double descent (Belkin et al., 2019): with very large models, the test error can fall again after it has risen                             |
 
 ---
 
 ## What's In The Box
 
-| Component     | Count         | Details                                                            |
-| ------------- | ------------- | ------------------------------------------------------------------ |
-| Lecture decks | 10            | Reveal.js HTML, three-layer depth, KaTeX math, speaker notes       |
-| Slides        | 1,358         | Every equation derived, every algorithm stepped through            |
-| Speaker notes | 10            | Per-slide timing, beginner tips, expert tangents                   |
-| Exercises     | 80            | Solutions + local + Jupyter + Colab (three-format consistency)     |
-| Datasets      | 41 files      | Nearly all synthetic: HDB 150K, taxi 50K, credit 100K, users 500K  |
-| Quizzes       | 10            | 246 AI-resilient questions (context-specific, not recall)          |
-| SDK Textbook  | 163 tutorials | 83 Python + 80 Rust, basic to advanced, every Kailash engine       |
+| Component     | Count              | Details                                                                                                       |
+| ------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Lecture decks | 10 (1,358 slides)  | Web pages made with Reveal.js, each also as a PDF                                                             |
+| Speaker notes | 10                 | Time and talking points for every slide                                                                       |
+| Exercises     | 80                 | Each one as a Python file, a Jupyter notebook and a Colab notebook, with a complete solution                  |
+| Datasets      | 41 files           | Nearly all synthetic (made by a program), many in a Singapore setting                                         |
+| Quizzes       | 10 (270 questions) | Find bugs, read results, choose a design. Some questions refer to your own exercise results                   |
+| SDK textbook  | 163 tutorials      | 83 for the Kailash Python SDK and 80 for the Kailash Rust SDK. See [`textbook/README.md`](textbook/README.md) |
 
-### Verified Mathematical Content
+**About the data.** The data imitates real situations, such as flat sales, taxi trips, loan applications and hospital records, but the rows are invented. Do not use it to draw conclusions about the real world. The few tables of real places and events are listed in [`specs/datasets.md`](specs/datasets.md).
 
-Every derivation was red-teamed by specialist reviewers:
-
-- Bias-variance decomposition (squared loss)
-- XGBoost 2nd-order Taylor expansion + split gain formula
-- EM algorithm (E-step responsibilities, M-step MLE, convergence)
-- PCA eigendecomposition + SVD connection
-- DPO 5-step derivation (RLHF objective through Z(x) cancellation)
-- PPO clipped objective + Generalized Advantage Estimation
-- Bellman equations (expectation + optimality)
-- SHAP Shapley axioms (efficiency, symmetry, dummy, linearity)
-- LSTM gate equations (all 6)
-- Transformer scaled dot-product attention (why divide by sqrt d_k)
+**What is simulated.** Modules 6 and 9 teach how language models are fine-tuned and aligned, and you build the core calculations yourself. The exercises do not run a full training: the installed versions of two packages do not work together for that. The exercises mark made-up results as made up.
 
 ---
 
-## Not Vendor Lock-in
+## Skills You Can Use Elsewhere
 
-Kailash is a governance and orchestration layer on top of industry standards:
+Kailash works on top of common open-source tools and public standards. You learn those too:
 
-| What You Learn | Industry Standard                             | What Kailash Adds                                        |
-| -------------- | --------------------------------------------- | -------------------------------------------------------- |
-| Data           | **Polars** (Apache Arrow)                     | DataExplorer: automated profiling, 8 alert types         |
-| Classical ML   | **scikit-learn**, XGBoost, LightGBM, CatBoost | TrainingPipeline: orchestrated training + model registry |
-| Deep learning  | **PyTorch**                                   | OnnxBridge: portable ONNX export                         |
-| NLP            | **BERTopic**, sentence-transformers           | ModelVisualizer: interactive Plotly analysis             |
-| LLM agents     | OpenAI / Anthropic / Groq APIs                | Kaizen Delegate: structured output with cost budgets     |
-| Model serving  | ONNX Runtime                                  | InferenceServer: signature validation + caching          |
-| Governance     | EU AI Act / Singapore AI Verify               | PACT: D/T/R accountability with operating envelopes      |
-
-Every concept has a derivation, an industry-standard implementation, _and_ a Kailash engine. If you move to a different stack, you keep the math, the sklearn, the PyTorch, and the architectural patterns.
+| What You Learn | Open-Source Tool or Public Standard           | What Kailash Adds                                               |
+| -------------- | --------------------------------------------- | --------------------------------------------------------------- |
+| Data           | **Polars**                                    | `DataExplorer`: automatic data checks with 8 types of alert     |
+| Classical ML   | **scikit-learn**, XGBoost, LightGBM, CatBoost | `TrainingPipeline` and `ModelRegistry`: training and versions   |
+| Deep learning  | **PyTorch**                                   | `ModelVisualizer`: interactive charts of the training           |
+| Model serving  | **ONNX**, a common file format for models     | `OnnxBridge` and `InferenceServer`: export and serve models     |
+| LLM agents     | **Model Context Protocol (MCP)**              | `Delegate` and `Signature`: cost budgets and structured answers |
+| Governance     | EU AI Act, Singapore AI Verify                | PACT: roles, limits and an audit trail in code                  |
 
 ---
 
 ## Quick Start
 
+You need [uv](https://docs.astral.sh/uv/), a free tool that installs Python packages. The course needs Python 3.11, 3.12 or 3.13. `uv` downloads a suitable version if you do not have one.
+
 ```bash
 git clone https://github.com/terrene-foundation/ascent.git
 cd ascent
-uv venv && uv sync
-cp .env.example .env  # API keys for M9-M10
-
-# Your first exercise
-uv run python modules/ascent01/local/ex_1.py
-
-# View lecture deck
-open decks/ascent01/deck.html
-
-# macOS only — LightGBM needs OpenMP
-brew install libomp
-
-# Advanced modules (DL, agents, alignment)
+uv venv
 uv sync --extra full
+cp .env.example .env
+
+# macOS only: LightGBM needs OpenMP. Remove the "#" and run this line
+# brew install libomp
 ```
+
+Then open `modules/ascent01/local/ex_1.py` in an editor, fill in the blanks (`____`), and run it:
+
+```bash
+uv run python modules/ascent01/local/ex_1.py
+```
+
+To see the slides, open `decks/ascent01/deck.html` in a browser. You need an internet connection for this. The PDF next to it works without one.
+
+- `uv sync` without `--extra full` installs less, but some exercises in Modules 3, 5 and 6 then stop because a package is missing.
+- Module 5 needs an OpenAI API key, and three exercises of Module 9 (9.2, 9.4 and 9.7) use one if it is there. Put the key in the file `.env`. OpenAI charges for its use. All other modules work without a key.
+
+The [setup guide](docs/setup-guide.md) has more detail.
 
 ### Three Delivery Formats
 
-| Format       | Location                            | Best For                     |
-| ------------ | ----------------------------------- | ---------------------------- |
-| Local Python | `modules/ascent*/local/*.py`        | Full async, Nexus deployment |
-| Jupyter      | `modules/ascent*/notebooks/*.ipynb` | Interactive exploration      |
-| Google Colab | `modules/ascent*/colab/*.ipynb`     | Zero-install, GPU access     |
+Each exercise has the same content in all three formats:
+
+| Format       | Location                            | Best For                                    |
+| ------------ | ----------------------------------- | ------------------------------------------- |
+| Local Python | `modules/ascent*/local/*.py`        | Working in an editor such as VS Code        |
+| Jupyter      | `modules/ascent*/notebooks/*.ipynb` | Trying things step by step on your computer |
+| Google Colab | `modules/ascent*/colab/*.ipynb`     | Working in a browser without installing     |
 
 ### Data Loading
 
@@ -165,46 +157,59 @@ Reads the `data/` folder when you work inside this repository. Elsewhere, such a
 ascent/
   modules/
     ascent01-10/        10 modules, each with:
-      solutions/        Complete runnable solutions (instructor reference)
-      local/            Python exercises (fill-in-the-blank)
+      README.md         Lessons, exercises and datasets
+      solutions/        Complete solutions (instructor reference)
+      local/            Python exercises (fill in the blanks)
       notebooks/        Jupyter notebooks
       colab/            Colab notebooks (each one runs alone)
+    assessment/quizzes/ 10 module quizzes
   decks/
-    ascent01-10/        10 Reveal.js lecture decks (1,333 slides)
-    assets/css/         Custom theme (teal/indigo, three-layer markers)
+    ascent01-10/        10 lecture decks (HTML and PDF) with speaker notes
+    assets/css/         Shared slide theme
+  docs/                 Course outline, setup guide, Polars cheatsheet
+    assessment/         Guidelines and rubrics for portfolio and team capstone
   textbook/
-    python/             83 tutorials (all 8 Kailash packages)
-    rust/               80 tutorials (all 9 Kailash packages)
-  data/                 11 Singapore-context datasets (CSV/Parquet)
-  shared/               Data loader, async wrappers, Kailash helpers
-  scripts/              Notebook converter, dataset generator, deck auditor
+    python/             83 Kailash Python SDK tutorials
+    rust/               80 Kailash Rust SDK tutorials
+    markdown/, html/    The Python tutorials as pages to read
+  specs/                The course plan: modules, assessment, datasets
+  data/                 41 data files, by module
+  shared/               Data loader and helper functions
+  scripts/              Notebook converter, dataset generators, deck checker
+  tests/                Checks for exercises, notebooks and data
 ```
 
 ---
 
 ## Kailash Platform
 
-| Package                                                     | Purpose                                  | Install                        |
-| ----------------------------------------------------------- | ---------------------------------------- | ------------------------------ |
-| [kailash](https://github.com/terrene-foundation/kailash-py) | Workflow orchestration, 140+ nodes       | `pip install kailash`          |
-| kailash-ml                                                  | 13 ML engines + RLTrainer, polars-native | `pip install kailash-ml`       |
-| kailash-dataflow                                            | Zero-config database operations          | `pip install kailash-dataflow` |
-| kailash-nexus                                               | Web API + command line deployment        | `pip install kailash-nexus`    |
-| kailash-kaizen                                              | AI agent framework, signatures, A2A      | `pip install kailash-kaizen`   |
-| kailash-pact                                                | D/T/R governance, operating envelopes    | `pip install kailash-pact`     |
-| kailash-align                                               | SFT, DPO, QLoRA, GRPO fine-tuning        | `pip install kailash-align`    |
+`uv sync` installs all of these packages, in the versions listed in `uv.lock`:
+
+| Package                                                     | Version | Purpose                                        | Used in exercises of |
+| ----------------------------------------------------------- | ------- | ---------------------------------------------- | -------------------- |
+| [kailash](https://github.com/terrene-foundation/kailash-py) | 2.8.5   | Core SDK: workflows and database connections   | M2-M10               |
+| kailash-ml                                                  | 0.9.0   | Data checks, training, tracking and monitoring | M1-M10               |
+| kailash-dataflow                                            | 2.0.7   | Database storage                               | M3, M10              |
+| kailash-nexus                                               | 2.0.1   | Web API and command line for your functions    | M4-M6, M10           |
+| kailash-kaizen                                              | 2.7.3   | Structured answers from language models        | M5, M9, M10          |
+| kaizen-agents                                               | 0.9.2   | Ready-made AI agents                           | M5, M9               |
+| kailash-mcp                                                 | 0.2.3   | Tools that AI agents can call                  | M5                   |
+| kailash-pact                                                | 0.8.1   | Governance: roles, limits and access rules     | M6, M10              |
+| kailash-align                                               | 0.3.1   | Setup of fine-tuning and alignment             | M6, M9               |
 
 ---
 
 ## For Instructors
 
-**Solution-first authoring.** Solutions in `modules/ascent*/solutions/` are the source of truth. Exercises are generated by stripping to the appropriate scaffolding level.
+**Solutions come first.** The solutions in `modules/ascent*/solutions/` are the source of truth. The exercises are made from them by removing parts of the code.
 
-**Progressive scaffolding.** M1 provides ~70% of code. M10 provides ~20%. By the end, students write from documentation alone.
+**Less help over time.** Module 1 gives about 70% of the code. This falls to about 20% in Module 6. Modules 7 to 10 give between 20% and 30%. The final projects give more, about 40%, because they join many parts.
 
-**Three-layer delivery.** Green/blue/purple markers let instructors calibrate depth in real time. Beginners follow green. Experts engage with purple. Everyone sees the same deck.
+**Three levels in one deck.** The markers FOUNDATIONS, THEORY and ADVANCED help you choose the depth for your class.
 
-**Speaker notes.** Per-slide timing, common student questions, "if beginners look confused" alternatives, "if experts look bored" tangents.
+**Speaker notes.** Every slide has a time and talking points. Many also have a tip for beginners who look confused or for experts who want more. Each deck is planned for about 3 hours.
+
+**Assessment.** The quizzes are in `modules/assessment/quizzes/`. For a class with grades, `docs/assessment/` has guidelines and rubrics for a portfolio, a team capstone and a peer review.
 
 ---
 
@@ -212,11 +217,9 @@ ascent/
 
 [Terrene Foundation](https://terrene.foundation) is an independent non-profit (Singapore CLG).
 
-**Genuinely open source.** All IP irrevocably transferred under Apache 2.0. No contributor has exclusive rights or structural advantage. The constitution prevents open-washing and commercial capture.
+**Open source.** The Foundation owns the Kailash Python SDK. The SDK and this course are published under Apache 2.0. No contributor has exclusive rights or special access.
 
-**Open specifications.** CARE, EATP, and CO published under CC BY 4.0. Build commercial products on them without restriction.
-
-**Standard dependencies only.** PyPI packages, OSI-approved licenses. No proprietary SDKs required.
+**Open specifications.** CARE, EATP and CO are published under CC BY 4.0. You may build commercial products on them.
 
 ---
 

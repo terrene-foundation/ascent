@@ -4,42 +4,42 @@ ASCENT is powered by the Kailash Python SDK. This spec captures which Kailash pa
 
 ## Package × Module Matrix
 
-| Package              | Floor (pyproject.toml) | Modules             | Key surface area students use                                                                      |
-| -------------------- | ---------------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
-| `kailash` (Core SDK) | `>=2.8.5`              | M2-M9               | `WorkflowBuilder`, `LocalRuntime`, `PythonCodeNode`, `Node`, `@register_node`, `ConnectionManager` |
-| `kailash-ml`         | `>=0.9.0`              | M1-M10              | Engines + 6 ML agents + `RLTrainer` + `OnnxBridge` + `interop`                                     |
-| `kailash-dataflow`   | `>=2.0.7`              | M3                  | `@db.model`, `db.express` CRUD                                                                     |
-| `kailash-nexus`      | `>=2.0.1`              | M4, M5, M6, M9, M10 | `Nexus`, auth (RBAC/JWT), middleware, plugins                                                      |
-| `kailash-kaizen`     | `>=2.7.3`              | M5, M6, M9, M10     | `Signature`, `InputField`, `OutputField`, `BaseAgent`                                            |
-| `kaizen-agents`      | `>=0.9.2`              | M5, M6, M9, M10     | `Delegate`, `ReActAgent`, `Pipeline`, coordination patterns                                        |
-| `kailash-pact`       | `>=0.8.1`              | M6, M10             | `GovernanceEngine`, `PactGovernedAgent`, `Address`, enforcement, costs                             |
-| `kailash-align`      | `>=0.3.1`              | M6, M9, M10         | `AlignmentPipeline`, `AlignmentConfig`, `AdapterRegistry`, merge, `evaluator`                      |
-| `kailash-mcp`        | `>=0.2.3`              | M5, M9              | `MCPServer`, tool registration                                                                     |
+| Package              | Floor (pyproject.toml) | Modules         | Key surface area students use                                                                      |
+| -------------------- | ---------------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| `kailash` (Core SDK) | `>=2.8.5`              | M2-M10          | `WorkflowBuilder`, `LocalRuntime`, `PythonCodeNode`, `Node`, `@register_node`, `ConnectionManager` |
+| `kailash-ml`         | `>=0.9.0`              | M1-M10          | Engines + 6 ML agents + `RLTrainer` + `OnnxBridge` + `interop`                                     |
+| `kailash-dataflow`   | `>=2.0.7`              | M3, M10         | `@db.model`, `db.express` CRUD                                                                     |
+| `kailash-nexus`      | `>=2.0.1`              | M4, M5, M6, M10 | `Nexus`, auth (RBAC/JWT), middleware, plugins                                                      |
+| `kailash-kaizen`     | `>=2.7.3`              | M5, M9, M10     | `Signature`, `InputField`, `OutputField`, `BaseAgent`                                              |
+| `kaizen-agents`      | `>=0.9.2`              | M5, M9          | `Delegate`, `ReActAgent`, `Pipeline`, coordination patterns                                        |
+| `kailash-pact`       | `>=0.8.1`              | M6, M10         | `GovernanceEngine`, `PactGovernedAgent`, `Address`, enforcement, costs                             |
+| `kailash-align`      | `>=0.3.1`              | M6, M9          | `AlignmentPipeline`, `AlignmentConfig`, `AdapterRegistry`, merge, `evaluator`                      |
+| `kailash-mcp`        | `>=0.2.3`              | M5              | `MCPServer`, tool registration                                                                     |
 
-Total: 8 Kailash packages, all exercised across the curriculum.
+Total: 9 Kailash packages, all exercised across the curriculum.
 
 ## kailash-ml Engines
 
 Students use these kailash-ml engines across the programme:
 
-| Engine                  | Introduced in | Used for                                                                                   |
-| ----------------------- | ------------- | ------------------------------------------------------------------------------------------ |
-| `DataExplorer`          | M1            | Automated data profiling, correlation matrices, alert configuration                        |
-| `PreprocessingPipeline` | M1            | Null handling, encoding, scaling, imputation                                               |
-| `ModelVisualizer`       | M1            | Histograms, scatter, box plots, calibration, feature importance, training history          |
-| `FeatureEngineer`       | M2            | Domain-rule feature generation + selection                                                 |
-| `FeatureStore`          | M2            | Point-in-time feature retrieval, versioning, feature versions kept with the data           |
-| `ExperimentTracker`     | M2            | Run lifecycle, metric logging, causal inference logging                                    |
-| `TrainingPipeline`      | M3            | End-to-end training orchestration                                                          |
-| `HyperparameterSearch`  | M3            | Bayesian optimisation with `SearchSpace`                                                   |
-| `ModelRegistry`         | M3            | Versioning, staging → production promotion, `ModelSignature`                               |
-| `AutoMLEngine`          | M8            | Compares and tunes models for classification and regression (no clustering, no text input) |
-| `ClusteringEngine`      | M4            | K-means and other clustering, `sweep_k()` to compare numbers of clusters                   |
-| `EnsembleEngine`        | M4            | `blend()`, `stack()`, `bag()`, `boost()` for anomaly ensembles                             |
-| `DriftMonitor`          | M4            | PSI, KS test, performance degradation, `set_reference_data`, `check_drift`                 |
-| `InferenceServer`       | M4            | Multi-framework model serving                                                              |
+| Engine                  | Introduced in  | Used for                                                                                    |
+| ----------------------- | -------------- | ------------------------------------------------------------------------------------------- |
+| `DataExplorer`          | M1             | Automated data profiling, correlation matrices, alert configuration                         |
+| `PreprocessingPipeline` | M1             | Null handling, encoding, scaling, imputation                                                |
+| `ModelVisualizer`       | M1             | Histograms, scatter, box plots, calibration, feature importance, training history           |
+| `FeatureEngineer`       | M2             | Domain-rule feature generation + selection                                                  |
+| `FeatureStore`          | M2             | Point-in-time feature retrieval, versioning, feature versions kept with the data            |
+| `ExperimentTracker`     | M2             | Run lifecycle, metric logging, causal inference logging                                     |
+| `TrainingPipeline`      | M3             | End-to-end training orchestration                                                           |
+| `HyperparameterSearch`  | M3             | Bayesian optimisation with `SearchSpace`                                                    |
+| `ModelRegistry`         | M3             | Versioning, staging → production promotion, `ModelSignature`                                |
+| `AutoMLEngine`          | M8             | Compares and tunes models for classification and regression (no clustering, no text input)  |
+| `ClusteringEngine`      | M4             | K-means and other clustering, `sweep_k()` to compare numbers of clusters                    |
+| `EnsembleEngine`        | M4             | `blend()`, `stack()`, `bag()`, `boost()` for anomaly ensembles                              |
+| `DriftMonitor`          | M4             | PSI, KS test, performance degradation, `set_reference_data`, `check_drift`                  |
+| `InferenceServer`       | M4             | Multi-framework model serving                                                               |
 | `OnnxBridge`            | M4, M7, M8, M9 | `check_compatibility()`, `export()`, `validate()`; PyTorch models need PyTorch's own export |
-| `RLTrainer`             | M6            | Training with stable-baselines3 algorithms on a registered Gymnasium environment           |
+| `RLTrainer`             | M6             | Training with stable-baselines3 algorithms on a registered Gymnasium environment            |
 
 Plus the 6 ML agents (introduced in M5): `DataScientistAgent`, `FeatureEngineerAgent`, `ModelSelectorAgent`, `ExperimentInterpreterAgent`, `DriftAnalystAgent` and `RetrainingDecisionAgent`, all in `kailash_ml.agents`.
 

@@ -49,6 +49,7 @@ On completing M9 a student can:
 
 | Package          | Floor     | Used for                                                                                   |
 | ---------------- | --------- | ------------------------------------------------------------------------------------------ |
+| `kailash`        | `>=2.8.5` | `ConnectionManager` for stored models                                                      |
 | `kailash-align`  | `>=0.3.1` | `AlignmentPipeline`, `AlignmentConfig`, `LoRAConfig`, `AdapterRegistry`, `reward_registry` |
 | `kailash-ml`     | `>=0.9.0` | `TrainingPipeline`, `ModelRegistry`, `OnnxBridge`, `ModelVisualizer`                       |
 | `kailash-kaizen` | `>=2.7.3` | `Signature`                                                                                |
