@@ -21,4 +21,8 @@
 
 ## Datasets
 
-Same e-commerce + credit datasets (agents reason over familiar data), Kailash SDK docs, Singapore AI Verify corpus
+All data is synthetic, written by a program, unless noted.
+
+- `ascent04/ecommerce_customers` (100,000 customers, 5.1 and 5.5)
+- `ascent03/sg_credit_scoring` (100,000 loan applications, 5.3 and 5.5-5.8)
+- 5.2 and 5.4 write their small examples in the exercise: cluster descriptions, and six short texts about the SDK and AI rules

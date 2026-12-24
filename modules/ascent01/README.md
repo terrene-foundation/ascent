@@ -21,4 +21,10 @@
 
 ## Datasets
 
-Singapore HDB Resale (15M+), MRT Stations, Schools, Economic Indicators (CPI/employment/FX), Singapore Weather
+All data is synthetic, written by a program, unless noted.
+
+- `ascent01/sg_weather` (1,004 days, 1.1)
+- `ascent01/hdb_resale` (150,750 flat sales, 1.2-1.6)
+- `ascent_assessment/mrt_stations` (150) and `schools` (242): small reference tables of real places (1.4)
+- `ascent01/sg_cpi`, `sg_employment` and `sg_fx_rates` (180, 60 and 3,912 rows, 1.7)
+- `ascent01/sg_taxi_trips` (50,000 trips, 1.8)

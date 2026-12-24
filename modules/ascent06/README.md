@@ -21,4 +21,9 @@
 
 ## Datasets
 
-Domain Q&A (SFT, 1000 pairs), Preference pairs (DPO, 500), Singapore Hansard, Gymnasium environments
+All data is synthetic, written by a program, unless noted.
+
+- `ascent06/sg_domain_qa` (1,000 question-answer pairs, 6.1)
+- `ascent06/preference_pairs` (500 rows that repeat 20 pairs, 6.2)
+- `ascent03/sg_credit_scoring` (100,000 loan applications, 6.7)
+- 6.3 simulates its inventory environment and 6.8 its loan data in the exercise; 6.4, 6.5 and 6.6 define their models, organisations and rules there
