@@ -349,8 +349,8 @@ Why MCP matters at scale:
   MCP server pattern:
     - Tools live on the server, agents discover them at runtime
     - Update the server → all agents get the updated tool
-    - Access checks and rate limits can be added on the server. MCPServer applies
-      them only when you also give it a login provider (auth_provider=...)
+    - Access checks belong on the server. Test them before you rely on them:
+      call a tool without a login, and call it too often
     - One server can serve many agents
 
 To use a real MCP server with a Delegate:

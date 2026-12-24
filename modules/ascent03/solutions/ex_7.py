@@ -180,8 +180,8 @@ base_model_spec = ModelSpec(
     framework="sklearn",
 )
 
-# kailash-ml 0.9.0 cuts the rows into five folds, but it trains and scores on the first
-# fold only. So each trial gets one score, not an average of five. That is quick
+# kailash-ml 0.9.0 cuts the rows into five folds, but it trains only once, on four of
+# them, and scores on the fifth. So each trial gets one score, not an average. That is quick
 # enough for a search. Task 4 checks the winner on all five folds.
 eval_spec = EvalSpec(
     metrics=["auc", "f1", "accuracy"],
@@ -216,7 +216,7 @@ async def run_search():
     print(f"Best params:")
     for k, v in search_result.best_params.items():
         print(f"  {k}: {v}")
-    print(f"Best metrics (first fold only): {search_result.best_metrics}")
+    print(f"Best metrics (one fold only): {search_result.best_metrics}")
     print(f"Best trial: #{search_result.best_trial_number}")
     print(f"Total trials: {len(search_result.all_trials)}")
     print(f"Time: {search_result.total_time_seconds:.1f}s")

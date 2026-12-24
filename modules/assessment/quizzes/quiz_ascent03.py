@@ -253,7 +253,7 @@ QUIZ = {
             "code": (
                 "from dataflow import DataFlow\n"
                 "\n"
-                "db = DataFlow('sqlite:///ascent03_results.db')\n"
+                "db = DataFlow(DB_URL)  # an absolute path, as in Exercise 6\n"
                 "\n"
                 "@db.model\n"
                 "class EvalResult:\n"
@@ -652,7 +652,7 @@ QUIZ = {
             ),
             "options": [
                 "A) Nothing: n_splits=5 trains five models and averages their scores",
-                "B) The pipeline cuts the rows into five folds, but it trains and scores on the first fold only. The number is one score on one fifth of the rows. For an average, use cross_val_score(model, X_train, y_train, cv=5, scoring='roc_auc')",
+                "B) The pipeline cuts the rows into five folds, but it trains only once, on four of the folds, and scores on the remaining one. The number is one score on one fifth of the rows. For an average, use cross_val_score(model, X_train, y_train, cv=5, scoring='roc_auc')",
                 "C) AUC cannot be computed with stratified folds; use split_strategy='holdout'",
                 "D) The scores of five folds must be added, not averaged",
             ],
