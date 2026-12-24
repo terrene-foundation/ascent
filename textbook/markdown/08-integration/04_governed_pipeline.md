@@ -27,6 +27,8 @@ GovernedSupervisor    runs the work and tracks the budget
 - **How**: Create the engine, set the role's clearance and envelope, and register each tool with a `PactGovernedAgent`
 - **When**: Every production agent deployment
 
+> **Not a total budget:** the engine looks at one action at a time, and uses the cost that you declare. Many small actions can together cost more than the limit. So keep your own total.
+
 ### Concept 2: GovernanceContext Is Frozen
 
 Agents receive a `GovernanceContext`, **not** a `GovernanceEngine`. The context is a frozen snapshot of the agent's envelope, clearance, and allowed actions. Because it is frozen, agents cannot escalate their own privileges, widen their envelope, or modify organizational structure.
@@ -164,7 +166,7 @@ engine.set_role_envelope(
 
 ### Step 4: Register the Tools
 
-Give each tool its expected cost in USD. The engine compares that cost with the envelope before the tool runs.
+Give each tool its expected cost in USD. The engine compares that cost with the envelope before the tool runs. It does not measure the real cost, and it does not add up the costs of several actions.
 
 > **Set the approval limit below 80% of the spending limit**, as in Step 3. A cost above 80% of `max_spend_usd` is otherwise only `flagged`. The agent then runs the tool, although the engine has not checked the later limits, such as hours and channels.
 

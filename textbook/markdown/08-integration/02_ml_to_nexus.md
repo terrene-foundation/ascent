@@ -22,10 +22,11 @@ TrainingPipeline.train()          # Train, score and register the model
     -> ModelRegistry.promote_model()  # Mark the version as production
     -> InferenceServer.predict()      # Answer with the production version
     -> @app.handler("predict")        # Let Nexus receive the requests
+    -> app.add_plugin(NexusAuthPlugin(...))  # Check who is asking
     -> app.start()                    # Go live
 ```
 
-- **What**: A six-step pipeline from training artifacts to a live HTTP endpoint
+- **What**: A seven-step pipeline from training artifacts to a live HTTP endpoint
 - **Why**: Each step adds a capability -- ONNX for portability, InferenceServer for caching, Nexus for receiving requests
 - **How**: Chain the output of each step into the next
 - **When**: Whenever a model needs to serve live traffic
@@ -213,7 +214,7 @@ async def predict(income: float, debt_ratio: float) -> dict:
 
 The `@app.handler` decorator registers the function with Nexus. After `app.start()`, this handler answers requests sent to `POST /workflows/predict/execute`.
 
-> **No login by default:** Nexus starts without authentication, so anyone who can reach the port can call your model. Turn on authentication before you open it to other people.
+> **No login by default:** Nexus starts without authentication, so anyone who can reach the port can call your model. Before you open the port, install `NexusAuthPlugin`, as in Step 4 of [Presets](../02-nexus/06_presets.md).
 
 ### Send Real Requests
 
@@ -239,7 +240,7 @@ app.close()
 await conn.close()
 ```
 
-`ASGITransport` passes HTTP requests straight to the app, so you can test the endpoint without opening a port. In production, call `app.start()` instead.
+`ASGITransport` passes HTTP requests straight to the app, so you can test the endpoint without opening a port. In production, first install `NexusAuthPlugin`, and then call `app.start()`.
 
 ## Exercises
 
@@ -252,7 +253,7 @@ await conn.close()
 - The deployment pipeline is: Train -> Check ONNX copy -> Promote -> InferenceServer -> Nexus
 - Promote a model only after its ONNX copy passes `validate()`
 - Pass the production version to `predict()`; without it, the newest version is served
-- Nexus has no login by default. Turn on authentication before you go live
+- Nexus has no login by default. Install `NexusAuthPlugin` before you go live
 - InferenceServer handles model loading, caching, and prediction (single + batch)
 - Nexus makes each handler an HTTP endpoint. In this version it does not offer handlers to AI agents as MCP tools
 

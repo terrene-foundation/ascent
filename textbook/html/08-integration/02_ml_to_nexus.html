@@ -55,9 +55,10 @@ Pipeline</h3>
     -&gt; ModelRegistry.promote_model()  # Mark the version as production
     -&gt; InferenceServer.predict()      # Answer with the production version
     -&gt; @app.handler(&quot;predict&quot;)        # Let Nexus receive the requests
+    -&gt; app.add_plugin(NexusAuthPlugin(...))  # Check who is asking
     -&gt; app.start()                    # Go live</code></pre>
 <ul>
-<li><strong>What</strong>: A six-step pipeline from training artifacts
+<li><strong>What</strong>: A seven-step pipeline from training artifacts
 to a live HTTP endpoint</li>
 <li><strong>Why</strong>: Each step adds a capability – ONNX for
 portability, InferenceServer for caching, Nexus for receiving
@@ -309,7 +310,8 @@ sent to <code>POST /workflows/predict/execute</code>.</p>
 <blockquote>
 <p><strong>No login by default:</strong> Nexus starts without
 authentication, so anyone who can reach the port can call your model.
-Turn on authentication before you open it to other people.</p>
+Before you open the port, install <code>NexusAuthPlugin</code>, as in
+Step 4 of <a href="../02-nexus/06_presets.html">Presets</a>.</p>
 </blockquote>
 <h3 id="send-real-requests">Send Real Requests</h3>
 <div class="sourceCode" id="cb8"><pre
@@ -333,8 +335,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a hr
 <span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>app.close()</span>
 <span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> conn.close()</span></code></pre></div>
 <p><code>ASGITransport</code> passes HTTP requests straight to the app,
-so you can test the endpoint without opening a port. In production, call
-<code>app.start()</code> instead.</p>
+so you can test the endpoint without opening a port. In production,
+first install <code>NexusAuthPlugin</code>, and then call
+<code>app.start()</code>.</p>
 <h2 id="exercises">Exercises</h2>
 <ol type="1">
 <li>Create a Nexus app with two handlers: one for single predictions and
@@ -355,8 +358,8 @@ Promote -&gt; InferenceServer -&gt; Nexus</li>
 <code>validate()</code></li>
 <li>Pass the production version to <code>predict()</code>; without it,
 the newest version is served</li>
-<li>Nexus has no login by default. Turn on authentication before you go
-live</li>
+<li>Nexus has no login by default. Install <code>NexusAuthPlugin</code>
+before you go live</li>
 <li>InferenceServer handles model loading, caching, and prediction
 (single + batch)</li>
 <li>Nexus makes each handler an HTTP endpoint. In this version it does

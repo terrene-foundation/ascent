@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "ascent"
 version = "0.1.0"
 description = "ASCENT — ML Engineering from Foundations to Mastery, powered by the Kailash Python SDK"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 license = "Apache-2.0"
 authors = [
     { name = "Terrene Foundation" },

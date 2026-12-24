@@ -2,7 +2,7 @@
 
 ## Overview
 
-AI agents become powerful when they can use ML engines as tools. Instead of hardcoding an analysis pipeline, you give a **Kaizen agent** access to DataExplorer, ModelVisualizer, and TrainingPipeline as callable tools. The agent decides **when** to call each tool based on its reasoning, not your code logic. This chapter teaches the tool wrapping pattern, how to register and test tools, two protocols between agents and engines, and how to run an agent with a budget.
+AI agents become powerful when they can use ML engines as tools. Instead of hardcoding an analysis pipeline, you give a **Kaizen agent** access to ML engines, such as DataExplorer, as callable tools. The agent decides **when** to call each tool based on its reasoning, not your code logic. This chapter teaches the tool wrapping pattern, how to register and test tools, two protocols between agents and engines, and how to run an agent with a budget.
 
 ## Prerequisites
 
@@ -47,7 +47,7 @@ In production, agents need a cost budget. The `Delegate` class accepts `budget_u
 
 > **Not a hard limit:** one run can call the model many times, and the cost is added up only after the whole run. So a single run can cost more than `budget_usd`. The cost is also an estimate. Set a small `max_turns`, and set a spending limit in your account with the model provider. That limit works even if your code does not.
 >
-> **Use a new Delegate for each task.** When you reuse one, every run adds the tokens of all earlier runs again. The estimate becomes too high, and the Delegate may refuse a run too early.
+> **Use a new Delegate for each task.** When you reuse one, every run adds the tokens of all earlier runs again. The estimate becomes too high, and the Delegate may refuse a run too early. But a new Delegate starts at zero, so its budget does not know what earlier tasks cost. Keep your own total, as in [Cost Tracking](../03-kaizen/05_cost_tracking.md).
 
 ### Key API
 
@@ -94,8 +94,8 @@ class DataAnalystSignature(Signature):
     __intent__ = "Analyze datasets and provide actionable insights"
     __guidelines__ = [
         "Always profile data before analysis",
-        "Use DataExplorer for initial profiling",
-        "Use ModelVisualizer for charts",
+        "Use profile_data to look at one dataset",
+        "Use compare_data to find differences between two datasets",
         "Stay within budget",
     ]
 

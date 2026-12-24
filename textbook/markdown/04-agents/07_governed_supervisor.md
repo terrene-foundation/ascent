@@ -134,7 +134,7 @@ assert configured.clearance_level == ConfidentialityLevel.RESTRICTED
 assert len(configured.tools) == 3
 ```
 
-Layer 2 adds operational configuration: which tools are allowed, the clearance level, when to warn about budget consumption, how long a held decision may stay open (`timeout_seconds`), and who is responsible for the policy (`policy_source`).
+Layer 2 adds operational configuration: which tools are allowed, the clearance level, when to warn about budget consumption, a time setting that is stored but not enforced (`timeout_seconds`), and who is responsible for the policy (`policy_source`).
 
 ### Budget Validation
 
@@ -176,7 +176,7 @@ except ValueError:
     pass
 ```
 
-Timeouts must be positive. Zero and negative values are rejected -- but this setting does **not** stop a slow run. It sets how long a held decision may stay open, and the supervisor cuts it to 300 seconds, so 600 becomes 300. To limit a run, put `asyncio.timeout()` around it, as shown below.
+Timeouts must be positive. Zero and negative values are rejected -- but this setting does **not** stop a slow run. In this version the supervisor stores it, and nothing acts on it. To limit a run, put `asyncio.timeout()` around it, as shown below.
 
 ### Data Clearance Levels
 

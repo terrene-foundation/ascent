@@ -67,11 +67,15 @@ that nobody can gain extra authority through delegation.</p>
 <p><strong>Known gaps:</strong> in this version the SDK does not keep
 the rule by itself.</p>
 <ul>
-<li>An empty limit is usually not checked at all.</li>
+<li>An empty or missing limit is usually not checked at all.</li>
 <li><code>validate_tightening()</code> does not compare the action
 limits per hour and per day.</li>
-<li>Two time windows that do not overlap can combine into a window that
-is wider than both.</li>
+<li><code>validate_tightening()</code> accepts hours that run past
+midnight. For example, 16:00-10:00 passes under 09:00-17:00, although it
+allows the whole night.</li>
+<li><code>validate_tightening()</code> treats <code>/engineering</code>
+and <code>/engineering/</code> as the same path. When two envelopes are
+combined, they are different.</li>
 </ul>
 <p>So Step 4 builds one small helper, <code>check_delegation()</code>.
 Use it on every child envelope, before you give the envelope to the
@@ -128,8 +132,11 @@ compared as exact text</li>
 or <code>write_paths</code> list means <strong>no limit</strong>, not
 “nothing allowed”. The paths <code>/engineering</code> and
 <code>/engineering/backend</code> are different texts, so their
-intersection is empty, and the engine then allows every path. Repeat the
-same paths in every envelope. Step 8 adds a check for this.</p>
+intersection is empty, and the combined envelope has no path limit.
+(<code>GovernanceEngine</code> also checks the envelopes of the roles
+above, but they may have no path limit either.) Repeat the same paths in
+every envelope. Step 8 shows when you get an error and when you do
+not.</p>
 </blockquote>
 <ul>
 <li><strong>Confidentiality</strong>: minimum of levels</li>
@@ -225,16 +232,17 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a hr
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    financial<span class="op">=</span>FinancialConstraintConfig(</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        max_spend_usd<span class="op">=</span><span class="fl">5000.0</span>,</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        api_cost_budget_usd<span class="op">=</span><span class="fl">1000.0</span>,</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    operational<span class="op">=</span>OperationalConstraintConfig(</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>, <span class="st">&quot;write&quot;</span>, <span class="st">&quot;deploy&quot;</span>],</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        blocked_actions<span class="op">=</span>[<span class="st">&quot;delete_production&quot;</span>, <span class="st">&quot;approve&quot;</span>],</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    data_access<span class="op">=</span>DataAccessConstraintConfig(</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        read_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>        write_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        requires_approval_above_usd<span class="op">=</span><span class="fl">2000.0</span>,</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    operational<span class="op">=</span>OperationalConstraintConfig(</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>, <span class="st">&quot;write&quot;</span>, <span class="st">&quot;deploy&quot;</span>],</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>        blocked_actions<span class="op">=</span>[<span class="st">&quot;delete_production&quot;</span>, <span class="st">&quot;approve&quot;</span>],</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    data_access<span class="op">=</span>DataAccessConstraintConfig(</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>        read_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>        write_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <h3 id="step-3-intersect-envelopes">Step 3: Intersect Envelopes</h3>
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact <span class="im">import</span> intersect_envelopes</span>
@@ -280,69 +288,103 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a hr
 missing checks around it. This helper is stricter than the SDK. It
 accepts only hours within one day, in one timezone:</p>
 <div class="sourceCode" id="cb5"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact.config <span class="im">import</span> TemporalConstraintConfig</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> time</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check_delegation(parent, child):</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Raise an error unless the child stays inside its parent.&quot;&quot;&quot;</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    RoleEnvelope.validate_tightening(parent_envelope<span class="op">=</span>parent, child_envelope<span class="op">=</span>child)</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># validate_tightening() does not compare the two action limits</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name <span class="kw">in</span> (<span class="st">&quot;max_actions_per_hour&quot;</span>, <span class="st">&quot;max_actions_per_day&quot;</span>):</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>        most <span class="op">=</span> <span class="bu">getattr</span>(parent.operational, name)</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>        asked <span class="op">=</span> <span class="bu">getattr</span>(child.operational, name)</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> most <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="kw">and</span> (asked <span class="kw">is</span> <span class="va">None</span> <span class="kw">or</span> asked <span class="op">&gt;</span> most):</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f&quot;</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss"> must not be above </span><span class="sc">{</span>most<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact.config <span class="im">import</span> TemporalConstraintConfig</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check_hours(hours):</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Raise an error unless the hours start and end on the same day.&quot;&quot;&quot;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    start, end <span class="op">=</span> hours.active_hours_start, hours.active_hours_end</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># The SDK compares times as text, so write &quot;09:00&quot;, not &quot;9:00&quot;.</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># time.fromisoformat() raises ValueError for &quot;9:00&quot;.</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> (start <span class="kw">and</span> end <span class="kw">and</span> time.fromisoformat(start) <span class="op">&lt;</span> time.fromisoformat(end)):</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Active hours need a start before their end&quot;</span>)</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="co"># An empty list means &quot;no limit&quot;, so the child must not drop one</span></span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> part, name <span class="kw">in</span> [</span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;data_access&quot;</span>, <span class="st">&quot;read_paths&quot;</span>),</span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;data_access&quot;</span>, <span class="st">&quot;write_paths&quot;</span>),</span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;communication&quot;</span>, <span class="st">&quot;allowed_channels&quot;</span>),</span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    ]:</span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">getattr</span>(<span class="bu">getattr</span>(parent, part), name) <span class="kw">and</span> <span class="kw">not</span> <span class="bu">getattr</span>(</span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>            <span class="bu">getattr</span>(child, part), name</span>
-<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>        ):</span>
-<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f&quot;The child has no </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">&quot;</span>)</span>
-<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Accept only working hours that start and end on the same day</span></span>
-<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> hours <span class="kw">in</span> (parent.temporal, child.temporal):</span>
-<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>        start, end <span class="op">=</span> hours.active_hours_start, hours.active_hours_end</span>
-<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> (start <span class="kw">or</span> end) <span class="kw">and</span> <span class="kw">not</span> (start <span class="kw">and</span> end <span class="kw">and</span> start <span class="op">&lt;</span> end):</span>
-<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Active hours need a start before their end&quot;</span>)</span>
-<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> parent.temporal.timezone <span class="op">!=</span> child.temporal.timezone:</span>
-<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Use the same timezone in both envelopes&quot;</span>)</span>
-<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> office(actions_per_hour, start, end):</span>
-<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;An envelope with an action limit and working hours.&quot;&quot;&quot;</span></span>
-<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ConstraintEnvelopeConfig(</span>
-<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-office&quot;</span>,</span>
-<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>        operational<span class="op">=</span>OperationalConstraintConfig(</span>
-<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>            allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>], max_actions_per_hour<span class="op">=</span>actions_per_hour</span>
-<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>        ),</span>
-<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>        temporal<span class="op">=</span>TemporalConstraintConfig(</span>
-<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>            active_hours_start<span class="op">=</span>start, active_hours_end<span class="op">=</span>end</span>
-<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>        ),</span>
-<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>check_delegation(cto_envelope, lead_envelope)</span>
-<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>check_delegation(office(<span class="dv">10</span>, <span class="st">&quot;09:00&quot;</span>, <span class="st">&quot;17:00&quot;</span>), office(<span class="dv">5</span>, <span class="st">&quot;10:00&quot;</span>, <span class="st">&quot;12:00&quot;</span>))</span>
-<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> unsafe <span class="kw">in</span> (</span>
-<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>    office(<span class="dv">20</span>, <span class="st">&quot;10:00&quot;</span>, <span class="st">&quot;12:00&quot;</span>),  <span class="co"># More actions than the parent</span></span>
-<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>    office(<span class="dv">5</span>, <span class="st">&quot;18:00&quot;</span>, <span class="st">&quot;20:00&quot;</span>),  <span class="co"># Hours that do not overlap</span></span>
-<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>    office(<span class="dv">5</span>, <span class="st">&quot;16:00&quot;</span>, <span class="st">&quot;10:00&quot;</span>),  <span class="co"># Hours that run past midnight</span></span>
-<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>):</span>
-<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>        check_delegation(office(<span class="dv">10</span>, <span class="st">&quot;09:00&quot;</span>, <span class="st">&quot;17:00&quot;</span>), unsafe)</span>
-<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> (MonotonicTighteningError, <span class="pp">ValueError</span>):</span>
-<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>        <span class="cf">pass</span>  <span class="co"># Expected: refused</span></span>
-<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
-<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;An unsafe envelope was accepted&quot;</span>)</span></code></pre></div>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check_delegation(parent, child):</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Raise an error if the child drops or widens a limit checked here.&quot;&quot;&quot;</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    RoleEnvelope.validate_tightening(parent_envelope<span class="op">=</span>parent, child_envelope<span class="op">=</span>child)</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    <span class="co"># validate_tightening() does not compare the two action limits. It also</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    <span class="co"># accepts a child that leaves out a money limit of its parent.</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> part, name <span class="kw">in</span> [</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;operational&quot;</span>, <span class="st">&quot;max_actions_per_hour&quot;</span>),</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;operational&quot;</span>, <span class="st">&quot;max_actions_per_day&quot;</span>),</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;financial&quot;</span>, <span class="st">&quot;max_spend_usd&quot;</span>),</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;financial&quot;</span>, <span class="st">&quot;api_cost_budget_usd&quot;</span>),</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;financial&quot;</span>, <span class="st">&quot;requires_approval_above_usd&quot;</span>),</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>    ]:</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>        most <span class="op">=</span> <span class="bu">getattr</span>(<span class="bu">getattr</span>(parent, part), name, <span class="va">None</span>)</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>        asked <span class="op">=</span> <span class="bu">getattr</span>(<span class="bu">getattr</span>(child, part), name, <span class="va">None</span>)</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> most <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="kw">and</span> (asked <span class="kw">is</span> <span class="va">None</span> <span class="kw">or</span> asked <span class="op">&gt;</span> most):</span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f&quot;The child needs </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">, and at most </span><span class="sc">{</span>most<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>    <span class="co"># The child may only use entries of its parent, written in the same way:</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>    <span class="co"># &quot;/engineering/&quot; and &quot;/engineering&quot; do not match when envelopes combine</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> part, name <span class="kw">in</span> [</span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;operational&quot;</span>, <span class="st">&quot;allowed_actions&quot;</span>),</span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;data_access&quot;</span>, <span class="st">&quot;read_paths&quot;</span>),</span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;data_access&quot;</span>, <span class="st">&quot;write_paths&quot;</span>),</span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>        (<span class="st">&quot;communication&quot;</span>, <span class="st">&quot;allowed_channels&quot;</span>),</span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>    ]:</span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>        allowed <span class="op">=</span> <span class="bu">getattr</span>(<span class="bu">getattr</span>(parent, part), name)</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>        asked <span class="op">=</span> <span class="bu">getattr</span>(<span class="bu">getattr</span>(child, part), name)</span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> <span class="bu">set</span>(asked) <span class="op">&lt;=</span> <span class="bu">set</span>(allowed):</span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f&quot;</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss"> has an entry that the parent does not have&quot;</span>)</span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>        <span class="co"># No actions means &quot;nothing allowed&quot;. The other empty lists mean</span></span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>        <span class="co"># &quot;no limit&quot;, so the child must not drop one.</span></span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> allowed <span class="kw">and</span> <span class="kw">not</span> asked <span class="kw">and</span> name <span class="op">!=</span> <span class="st">&quot;allowed_actions&quot;</span>:</span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f&quot;The child has no </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Accept only working hours that start and end on the same day</span></span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> hours <span class="kw">in</span> (parent.temporal, child.temporal):</span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> hours.active_hours_start <span class="kw">or</span> hours.active_hours_end:</span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>            check_hours(hours)</span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> parent.temporal.timezone <span class="op">!=</span> child.temporal.timezone:</span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Use the same timezone in both envelopes&quot;</span>)</span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> office(actions_per_hour, start, end):</span>
+<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;An envelope with an action limit and working hours.&quot;&quot;&quot;</span></span>
+<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> ConstraintEnvelopeConfig(</span>
+<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-office&quot;</span>,</span>
+<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>        operational<span class="op">=</span>OperationalConstraintConfig(</span>
+<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>            allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>], max_actions_per_hour<span class="op">=</span>actions_per_hour</span>
+<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a>        temporal<span class="op">=</span>TemporalConstraintConfig(</span>
+<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a>            active_hours_start<span class="op">=</span>start, active_hours_end<span class="op">=</span>end</span>
+<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a>check_delegation(cto_envelope, lead_envelope)</span>
+<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a>office_hours <span class="op">=</span> office(<span class="dv">10</span>, <span class="st">&quot;09:00&quot;</span>, <span class="st">&quot;17:00&quot;</span>)</span>
+<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>check_delegation(office_hours, office(<span class="dv">5</span>, <span class="st">&quot;10:00&quot;</span>, <span class="st">&quot;12:00&quot;</span>))</span>
+<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a>no_money_limit <span class="op">=</span> lead_envelope.model_copy(update<span class="op">=</span>{<span class="st">&quot;financial&quot;</span>: <span class="va">None</span>})</span>
+<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a>nothing_allowed <span class="op">=</span> ConstraintEnvelopeConfig(<span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-nothing&quot;</span>)</span>
+<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> parent, child, error <span class="kw">in</span> (</span>
+<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a>    <span class="co"># validate_tightening() accepts these four. Our own checks refuse them.</span></span>
+<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a>    (office_hours, office(<span class="dv">20</span>, <span class="st">&quot;10:00&quot;</span>, <span class="st">&quot;12:00&quot;</span>), <span class="pp">ValueError</span>),  <span class="co"># More actions</span></span>
+<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a>    (office_hours, office(<span class="dv">5</span>, <span class="st">&quot;16:00&quot;</span>, <span class="st">&quot;10:00&quot;</span>), <span class="pp">ValueError</span>),  <span class="co"># Past midnight</span></span>
+<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a>    (cto_envelope, no_money_limit, <span class="pp">ValueError</span>),</span>
+<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a>    (nothing_allowed, office(<span class="dv">5</span>, <span class="st">&quot;10:00&quot;</span>, <span class="st">&quot;12:00&quot;</span>), <span class="pp">ValueError</span>),</span>
+<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a>    <span class="co"># validate_tightening() refuses this one: the hours do not overlap</span></span>
+<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a>    (office_hours, office(<span class="dv">5</span>, <span class="st">&quot;18:00&quot;</span>, <span class="st">&quot;20:00&quot;</span>), MonotonicTighteningError),</span>
+<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a>):</span>
+<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a>        check_delegation(parent, child)</span>
+<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:  <span class="co"># MonotonicTighteningError is a ValueError too</span></span>
+<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">type</span>(e) <span class="kw">is</span> error</span>
+<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;An unsafe envelope was accepted&quot;</span>)</span></code></pre></div>
 <p>With several layers, check each child against the envelope directly
 above it. A task envelope is a child too: check it against the role’s
-effective envelope.</p>
+effective envelope (Step 6).</p>
+<p>The helper does not compare the blocked actions, the blocked data
+types or the approval rule for external messages. When envelopes are
+combined, the SDK always keeps the stricter side of these.</p>
 <h3 id="step-5-task-envelopes">Step 5: Task Envelopes</h3>
 <p>Task envelopes are ephemeral. They are meant to narrow the standing
 envelope for one task, and they expire automatically:</p>
@@ -356,18 +398,23 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    parent_envelope_id<span class="op">=</span><span class="st">&quot;re-backend-lead&quot;</span>,</span>
 <span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    envelope<span class="op">=</span>ConstraintEnvelopeConfig(</span>
 <span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>        <span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-deploy-task&quot;</span>,</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        financial<span class="op">=</span>FinancialConstraintConfig(max_spend_usd<span class="op">=</span><span class="fl">500.0</span>),</span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>        operational<span class="op">=</span>OperationalConstraintConfig(allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>, <span class="st">&quot;deploy&quot;</span>]),</span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Repeat the role&#39;s paths. Leaving them out would remove the limit.</span></span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>        data_access<span class="op">=</span>DataAccessConstraintConfig(</span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>            read_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
-<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>            write_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
-<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>        ),</span>
-<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>    expires_at<span class="op">=</span>datetime.now(UTC) <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">4</span>),</span>
-<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> task_env.is_expired <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Repeat every money limit that the role has, or a tighter one</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>        financial<span class="op">=</span>FinancialConstraintConfig(</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>            max_spend_usd<span class="op">=</span><span class="fl">500.0</span>,</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>            api_cost_budget_usd<span class="op">=</span><span class="fl">100.0</span>,</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>            requires_approval_above_usd<span class="op">=</span><span class="fl">200.0</span>,</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>        operational<span class="op">=</span>OperationalConstraintConfig(allowed_actions<span class="op">=</span>[<span class="st">&quot;read&quot;</span>, <span class="st">&quot;deploy&quot;</span>]),</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Repeat the role&#39;s paths. Leaving them out would remove the limit.</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>        data_access<span class="op">=</span>DataAccessConstraintConfig(</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>            read_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>            write_paths<span class="op">=</span>[<span class="st">&quot;/engineering&quot;</span>],</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>    expires_at<span class="op">=</span>datetime.now(UTC) <span class="op">+</span> timedelta(hours<span class="op">=</span><span class="dv">4</span>),</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> task_env.is_expired <span class="kw">is</span> <span class="va">False</span></span></code></pre></div>
 <h3 id="step-6-compute-effective-envelope">Step 6: Compute Effective
 Envelope</h3>
 <p>The effective envelope is the intersection of all ancestor
@@ -387,14 +434,21 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a hr
 <span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>    ),</span>
 <span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>effective <span class="op">=</span> compute_effective_envelope(</span>
-<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,</span>
-<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>    role_envelopes<span class="op">=</span>role_envelopes,</span>
-<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>    task_envelope<span class="op">=</span>task_env,</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="co"># A task envelope is a child too, so check it first</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>role_only <span class="op">=</span> compute_effective_envelope(</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>    role_envelopes<span class="op">=</span>role_envelopes,</span>
 <span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> effective.financial.max_spend_usd <span class="op">==</span> <span class="fl">500.0</span>  <span class="co"># min(5000, 500)</span></span>
-<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> effective.data_access.read_paths <span class="op">==</span> [<span class="st">&quot;/engineering&quot;</span>]</span>
-<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> effective.data_access.write_paths <span class="op">==</span> [<span class="st">&quot;/engineering&quot;</span>]</span></code></pre></div>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>check_delegation(role_only, task_env.envelope)</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>effective <span class="op">=</span> compute_effective_envelope(</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>    role_address<span class="op">=</span><span class="st">&quot;D1-R1-T1-R1&quot;</span>,</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>    role_envelopes<span class="op">=</span>role_envelopes,</span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>    task_envelope<span class="op">=</span>task_env,</span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> effective.financial.max_spend_usd <span class="op">==</span> <span class="fl">500.0</span>  <span class="co"># min(5000, 500)</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> effective.data_access.read_paths <span class="op">==</span> [<span class="st">&quot;/engineering&quot;</span>]</span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> effective.data_access.write_paths <span class="op">==</span> [<span class="st">&quot;/engineering&quot;</span>]</span></code></pre></div>
 <p>Expired task envelopes are ignored. No envelopes means maximally
 permissive (returns <code>None</code>).</p>
 <h3 id="step-7-security-invariants">Step 7: Security Invariants</h3>
@@ -472,26 +526,46 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a hr
 <span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a>    <span class="co"># With &quot;**&quot; the role cannot even reach its own files</span></span>
 <span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> checked_level(stars, access, OWN_FILE) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span></code></pre></div>
-<p>Two envelopes with different folders, or a child that leaves out its
-paths, would lose the limit without an error. Both helpers refuse
-this:</p>
+<p>A child envelope can lose a path limit that its parent has:</p>
+<ul>
+<li><strong>A different folder</strong>:
+<code>set_role_envelope()</code> and <code>set_task_envelope()</code>
+raise <code>MonotonicTighteningError</code>, if the engine already has
+the parent envelope. But there is no error when you call
+<code>intersect_envelopes()</code> directly.</li>
+<li><strong>A slash at the end, or no paths at all</strong>: there is no
+error in either case.</li>
+</ul>
+<p><code>check_delegation()</code> refuses all of these.
+<code>checked_level()</code> also checks the combined envelope, just
+before you ask the engine:</p>
 <div class="sourceCode" id="cb10"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A child with no paths, or with a different path text, is refused</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> paths <span class="kw">in</span> ([], [<span class="st">&quot;/engineering/backend&quot;</span>]):</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>        check_delegation(path_envelope([<span class="st">&quot;/engineering&quot;</span>]), path_envelope(paths))</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> (MonotonicTighteningError, <span class="pp">ValueError</span>):</span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">pass</span>  <span class="co"># Expected: refused</span></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;An envelope that loses its paths was accepted&quot;</span>)</span>
-<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co"># checked_level() also refuses an envelope without paths</span></span>
-<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    checked_level(engine_with(path_envelope([])), <span class="st">&quot;read&quot;</span>, OWN_FILE)</span>
-<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
-<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;no path limit&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e)</span>
-<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
-<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;An envelope without a path limit was accepted&quot;</span>)</span></code></pre></div>
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Called directly, intersect_envelopes() gives an empty list and no error</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>combined <span class="op">=</span> intersect_envelopes(</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    path_envelope([<span class="st">&quot;/engineering&quot;</span>]), path_envelope([<span class="st">&quot;/engineering/backend&quot;</span>])</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> combined.data_access.read_paths <span class="op">==</span> []</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co"># A child with no paths, or with a different path text, is refused</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> paths, error <span class="kw">in</span> (</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>    ([], <span class="pp">ValueError</span>),</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    ([<span class="st">&quot;/engineering/&quot;</span>], <span class="pp">ValueError</span>),</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>    ([<span class="st">&quot;/engineering/backend&quot;</span>], MonotonicTighteningError),</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>):</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>        check_delegation(path_envelope([<span class="st">&quot;/engineering&quot;</span>]), path_envelope(paths))</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> <span class="bu">type</span>(e) <span class="kw">is</span> error</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;An envelope that loses its paths was accepted&quot;</span>)</span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a><span class="co"># checked_level() also refuses an envelope without paths</span></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>    checked_level(engine_with(path_envelope([])), <span class="st">&quot;read&quot;</span>, OWN_FILE)</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;no path limit&quot;</span> <span class="kw">in</span> <span class="bu">str</span>(e)</span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="st">&quot;An envelope without a path limit was accepted&quot;</span>)</span></code></pre></div>
 <h3 id="step-9-know-what-an-empty-field-means">Step 9: Know What an
 Empty Field Means</h3>
 <p><code>allowed_actions</code> is the safe one: an empty list means
@@ -546,14 +620,19 @@ exception:</p>
 </tr>
 <tr>
 <td><code>external_requires_approval</code></td>
-<td>External messages wait for a person’s approval</td>
+<td>External messages get the answer <code>held</code></td>
 </tr>
 </tbody>
 </table>
 <p>The engine also checks only the facts that you pass to it. It cannot
 check a cost or a channel that your request leaves out. And it keeps no
 totals: <code>max_spend_usd</code> limits each action, not the sum of
-all actions, and the action limits need the count from you.</p>
+all actions.</p>
+<p>For the action limits, you do the counting. Pass how many actions the
+role has already done, as <code>hourly_calls</code> and
+<code>daily_calls</code>. Without these two facts, the engine does not
+check <code>max_actions_per_hour</code> and
+<code>max_actions_per_day</code>.</p>
 <p>So check two things before you ask: the envelope has every limit, and
 the request has every fact.</p>
 <blockquote>
@@ -567,90 +646,109 @@ not mean that the other limits were checked. Note that
 <div class="sourceCode" id="cb11"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> kailash.trust.pact.config <span class="im">import</span> CommunicationConstraintConfig</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Every limit is set here</span></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>LIMITS <span class="op">=</span> {</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;operational&quot;</span>: OperationalConstraintConfig(allowed_actions<span class="op">=</span>[<span class="st">&quot;send&quot;</span>]),</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;financial&quot;</span>: FinancialConstraintConfig(max_spend_usd<span class="op">=</span><span class="fl">100.0</span>),</span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;communication&quot;</span>: CommunicationConstraintConfig(allowed_channels<span class="op">=</span>[<span class="st">&quot;chat&quot;</span>]),</span>
-<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;temporal&quot;</span>: TemporalConstraintConfig(</span>
-<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>        active_hours_start<span class="op">=</span><span class="st">&quot;00:00&quot;</span>, active_hours_end<span class="op">=</span><span class="st">&quot;23:59&quot;</span></span>
-<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ask(context: <span class="bu">dict</span>, <span class="op">**</span>changes) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
-<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Check the envelope and the request first. Then ask to &quot;send&quot;.</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co"># The limits for sending a message. This action opens no files, so there is</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="co"># no path limit here.</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>LIMITS <span class="op">=</span> {</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;operational&quot;</span>: OperationalConstraintConfig(</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>        allowed_actions<span class="op">=</span>[<span class="st">&quot;send&quot;</span>], max_actions_per_hour<span class="op">=</span><span class="dv">10</span>, max_actions_per_day<span class="op">=</span><span class="dv">50</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;financial&quot;</span>: FinancialConstraintConfig(max_spend_usd<span class="op">=</span><span class="fl">100.0</span>),</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;communication&quot;</span>: CommunicationConstraintConfig(allowed_channels<span class="op">=</span>[<span class="st">&quot;chat&quot;</span>]),</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;temporal&quot;</span>: TemporalConstraintConfig(</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>        active_hours_start<span class="op">=</span><span class="st">&quot;00:00&quot;</span>, active_hours_end<span class="op">=</span><span class="st">&quot;23:59&quot;</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="co">    Go ahead only when the answer is &quot;auto_approved&quot;.</span></span>
-<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a><span class="co">    &quot;&quot;&quot;</span></span>
-<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>    envelope <span class="op">=</span> ConstraintEnvelopeConfig(<span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-send&quot;</span>, <span class="op">**</span>{<span class="op">**</span>LIMITS, <span class="op">**</span>changes})</span>
-<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>    channels <span class="op">=</span> envelope.communication <span class="kw">and</span> envelope.communication.allowed_channels</span>
-<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a>    hours <span class="op">=</span> envelope.temporal</span>
-<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> envelope.financial <span class="kw">is</span> <span class="va">None</span>:</span>
-<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Set a spending limit first&quot;</span>)</span>
-<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> channels:</span>
-<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;List the allowed channels first&quot;</span>)</span>
-<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> hours.active_hours_start <span class="cf">if</span> hours <span class="cf">else</span> <span class="va">None</span></span>
-<span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a>    end <span class="op">=</span> hours.active_hours_end <span class="cf">if</span> hours <span class="cf">else</span> <span class="va">None</span></span>
-<span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> (start <span class="kw">and</span> end <span class="kw">and</span> start <span class="op">&lt;</span> end):</span>
-<span id="cb11-29"><a href="#cb11-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Active hours need a start before their end&quot;</span>)</span>
-<span id="cb11-30"><a href="#cb11-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> fact <span class="kw">in</span> (<span class="st">&quot;channel&quot;</span>, <span class="st">&quot;is_external&quot;</span>, <span class="st">&quot;cost&quot;</span>):</span>
-<span id="cb11-31"><a href="#cb11-31" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> context.get(fact) <span class="kw">is</span> <span class="va">None</span>:</span>
-<span id="cb11-32"><a href="#cb11-32" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f&quot;The request must say its </span><span class="sc">{</span>fact<span class="sc">}</span><span class="ss">&quot;</span>)</span>
-<span id="cb11-33"><a href="#cb11-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> engine_with(envelope).verify_action(<span class="st">&quot;D1-R1&quot;</span>, <span class="st">&quot;send&quot;</span>, context).level</span>
-<span id="cb11-34"><a href="#cb11-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> ask(context: <span class="bu">dict</span>, <span class="op">**</span>changes) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Check the envelope and the request first. Then ask to &quot;send&quot;.</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a><span class="co">    Go ahead only when the answer is &quot;auto_approved&quot;.</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a><span class="co">    &quot;&quot;&quot;</span></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a>    envelope <span class="op">=</span> ConstraintEnvelopeConfig(<span class="bu">id</span><span class="op">=</span><span class="st">&quot;env-send&quot;</span>, <span class="op">**</span>{<span class="op">**</span>LIMITS, <span class="op">**</span>changes})</span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name <span class="kw">in</span> (<span class="st">&quot;max_actions_per_hour&quot;</span>, <span class="st">&quot;max_actions_per_day&quot;</span>):</span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">getattr</span>(envelope.operational, name) <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f&quot;Set </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss"> first&quot;</span>)</span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> envelope.financial <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;Set a spending limit first&quot;</span>)</span>
+<span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> envelope.communication.allowed_channels:</span>
+<span id="cb11-29"><a href="#cb11-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">&quot;List the allowed channels first&quot;</span>)</span>
+<span id="cb11-30"><a href="#cb11-30" aria-hidden="true" tabindex="-1"></a>    check_hours(envelope.temporal)</span>
+<span id="cb11-31"><a href="#cb11-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> fact <span class="kw">in</span> (<span class="st">&quot;channel&quot;</span>, <span class="st">&quot;is_external&quot;</span>, <span class="st">&quot;cost&quot;</span>, <span class="st">&quot;hourly_calls&quot;</span>, <span class="st">&quot;daily_calls&quot;</span>):</span>
+<span id="cb11-32"><a href="#cb11-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> context.get(fact) <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb11-33"><a href="#cb11-33" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f&quot;The request must say its </span><span class="sc">{</span>fact<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb11-34"><a href="#cb11-34" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> engine_with(envelope).verify_action(<span class="st">&quot;D1-R1&quot;</span>, <span class="st">&quot;send&quot;</span>, context).level</span>
 <span id="cb11-35"><a href="#cb11-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-36"><a href="#cb11-36" aria-hidden="true" tabindex="-1"></a><span class="co"># A complete request inside every limit is approved</span></span>
-<span id="cb11-37"><a href="#cb11-37" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> {<span class="st">&quot;channel&quot;</span>: <span class="st">&quot;chat&quot;</span>, <span class="st">&quot;is_external&quot;</span>: <span class="va">False</span>, <span class="st">&quot;cost&quot;</span>: <span class="fl">1.0</span>}</span>
-<span id="cb11-38"><a href="#cb11-38" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(chat) <span class="op">==</span> <span class="st">&quot;auto_approved&quot;</span></span>
-<span id="cb11-39"><a href="#cb11-39" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-40"><a href="#cb11-40" aria-hidden="true" tabindex="-1"></a><span class="co"># The engine stops a request that breaks one limit</span></span>
-<span id="cb11-41"><a href="#cb11-41" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;channel&quot;</span>: <span class="st">&quot;email&quot;</span>}) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
-<span id="cb11-42"><a href="#cb11-42" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;cost&quot;</span>: <span class="fl">500.0</span>}) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
-<span id="cb11-43"><a href="#cb11-43" aria-hidden="true" tabindex="-1"></a>no_actions <span class="op">=</span> OperationalConstraintConfig(allowed_actions<span class="op">=</span>[])</span>
-<span id="cb11-44"><a href="#cb11-44" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(chat, operational<span class="op">=</span>no_actions) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
-<span id="cb11-45"><a href="#cb11-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-46"><a href="#cb11-46" aria-hidden="true" tabindex="-1"></a><span class="co"># One minute at the other end of the day, so it is never the time now</span></span>
-<span id="cb11-47"><a href="#cb11-47" aria-hidden="true" tabindex="-1"></a>morning <span class="op">=</span> datetime.now(UTC).hour <span class="op">&lt;</span> <span class="dv">12</span></span>
-<span id="cb11-48"><a href="#cb11-48" aria-hidden="true" tabindex="-1"></a>closed <span class="op">=</span> TemporalConstraintConfig(</span>
-<span id="cb11-49"><a href="#cb11-49" aria-hidden="true" tabindex="-1"></a>    active_hours_start<span class="op">=</span><span class="st">&quot;23:58&quot;</span> <span class="cf">if</span> morning <span class="cf">else</span> <span class="st">&quot;00:00&quot;</span>,</span>
-<span id="cb11-50"><a href="#cb11-50" aria-hidden="true" tabindex="-1"></a>    active_hours_end<span class="op">=</span><span class="st">&quot;23:59&quot;</span> <span class="cf">if</span> morning <span class="cf">else</span> <span class="st">&quot;00:01&quot;</span>,</span>
-<span id="cb11-51"><a href="#cb11-51" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb11-52"><a href="#cb11-52" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(chat, temporal<span class="op">=</span>closed) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
-<span id="cb11-53"><a href="#cb11-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-54"><a href="#cb11-54" aria-hidden="true" tabindex="-1"></a><span class="co"># External messages need a person&#39;s approval by default. &quot;held&quot; means the</span></span>
-<span id="cb11-55"><a href="#cb11-55" aria-hidden="true" tabindex="-1"></a><span class="co"># action waits for that approval.</span></span>
-<span id="cb11-56"><a href="#cb11-56" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;is_external&quot;</span>: <span class="va">True</span>}) <span class="op">==</span> <span class="st">&quot;held&quot;</span></span>
-<span id="cb11-57"><a href="#cb11-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-58"><a href="#cb11-58" aria-hidden="true" tabindex="-1"></a><span class="co"># A cost near the limit is &quot;flagged&quot;. The engine stops checking there, so</span></span>
-<span id="cb11-59"><a href="#cb11-59" aria-hidden="true" tabindex="-1"></a><span class="co"># this answer does not say that the other limits are met. Do not go ahead.</span></span>
-<span id="cb11-60"><a href="#cb11-60" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;cost&quot;</span>: <span class="fl">90.0</span>}) <span class="op">==</span> <span class="st">&quot;flagged&quot;</span></span>
-<span id="cb11-61"><a href="#cb11-61" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-62"><a href="#cb11-62" aria-hidden="true" tabindex="-1"></a><span class="co"># Our check refuses an envelope with an empty limit</span></span>
-<span id="cb11-63"><a href="#cb11-63" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> empty <span class="kw">in</span> (</span>
-<span id="cb11-64"><a href="#cb11-64" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;financial&quot;</span>: <span class="va">None</span>},</span>
-<span id="cb11-65"><a href="#cb11-65" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;communication&quot;</span>: CommunicationConstraintConfig(allowed_channels<span class="op">=</span>[])},</span>
-<span id="cb11-66"><a href="#cb11-66" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;temporal&quot;</span>: TemporalConstraintConfig(active_hours_start<span class="op">=</span><span class="st">&quot;09:00&quot;</span>)},</span>
-<span id="cb11-67"><a href="#cb11-67" aria-hidden="true" tabindex="-1"></a>):</span>
-<span id="cb11-68"><a href="#cb11-68" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb11-69"><a href="#cb11-69" aria-hidden="true" tabindex="-1"></a>        ask(chat, <span class="op">**</span>empty)</span>
-<span id="cb11-70"><a href="#cb11-70" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span>:</span>
-<span id="cb11-71"><a href="#cb11-71" aria-hidden="true" tabindex="-1"></a>        <span class="cf">pass</span>  <span class="co"># Expected: fill in the limit first</span></span>
-<span id="cb11-72"><a href="#cb11-72" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
-<span id="cb11-73"><a href="#cb11-73" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="ss">f&quot;An empty limit was accepted: </span><span class="sc">{</span>empty<span class="sc">}</span><span class="ss">&quot;</span>)</span>
-<span id="cb11-74"><a href="#cb11-74" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-75"><a href="#cb11-75" aria-hidden="true" tabindex="-1"></a><span class="co"># It also refuses a request that leaves out a fact</span></span>
-<span id="cb11-76"><a href="#cb11-76" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> fact <span class="kw">in</span> chat:</span>
-<span id="cb11-77"><a href="#cb11-77" aria-hidden="true" tabindex="-1"></a>    incomplete <span class="op">=</span> {key: value <span class="cf">for</span> key, value <span class="kw">in</span> chat.items() <span class="cf">if</span> key <span class="op">!=</span> fact}</span>
-<span id="cb11-78"><a href="#cb11-78" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb11-79"><a href="#cb11-79" aria-hidden="true" tabindex="-1"></a>        ask(incomplete)</span>
-<span id="cb11-80"><a href="#cb11-80" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
-<span id="cb11-81"><a href="#cb11-81" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> fact <span class="kw">in</span> <span class="bu">str</span>(e)</span>
-<span id="cb11-82"><a href="#cb11-82" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
-<span id="cb11-83"><a href="#cb11-83" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="ss">f&quot;A request without its </span><span class="sc">{</span>fact<span class="sc">}</span><span class="ss"> was accepted&quot;</span>)</span></code></pre></div>
+<span id="cb11-36"><a href="#cb11-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-37"><a href="#cb11-37" aria-hidden="true" tabindex="-1"></a><span class="co"># A complete request inside every limit is approved</span></span>
+<span id="cb11-38"><a href="#cb11-38" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> {</span>
+<span id="cb11-39"><a href="#cb11-39" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;channel&quot;</span>: <span class="st">&quot;chat&quot;</span>,</span>
+<span id="cb11-40"><a href="#cb11-40" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;is_external&quot;</span>: <span class="va">False</span>,</span>
+<span id="cb11-41"><a href="#cb11-41" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;cost&quot;</span>: <span class="fl">1.0</span>,</span>
+<span id="cb11-42"><a href="#cb11-42" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;hourly_calls&quot;</span>: <span class="dv">0</span>,  <span class="co"># Actions already done this hour, from your own count</span></span>
+<span id="cb11-43"><a href="#cb11-43" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;daily_calls&quot;</span>: <span class="dv">0</span>,  <span class="co"># Actions already done today</span></span>
+<span id="cb11-44"><a href="#cb11-44" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb11-45"><a href="#cb11-45" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(chat) <span class="op">==</span> <span class="st">&quot;auto_approved&quot;</span></span>
+<span id="cb11-46"><a href="#cb11-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-47"><a href="#cb11-47" aria-hidden="true" tabindex="-1"></a><span class="co"># The engine stops a request that breaks one limit</span></span>
+<span id="cb11-48"><a href="#cb11-48" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;channel&quot;</span>: <span class="st">&quot;email&quot;</span>}) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb11-49"><a href="#cb11-49" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;cost&quot;</span>: <span class="fl">500.0</span>}) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb11-50"><a href="#cb11-50" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;hourly_calls&quot;</span>: <span class="dv">10</span>}) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span>  <span class="co"># 10 per hour are used up</span></span>
+<span id="cb11-51"><a href="#cb11-51" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;daily_calls&quot;</span>: <span class="dv">50</span>}) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span>  <span class="co"># 50 per day are used up</span></span>
+<span id="cb11-52"><a href="#cb11-52" aria-hidden="true" tabindex="-1"></a>no_actions <span class="op">=</span> OperationalConstraintConfig(</span>
+<span id="cb11-53"><a href="#cb11-53" aria-hidden="true" tabindex="-1"></a>    allowed_actions<span class="op">=</span>[], max_actions_per_hour<span class="op">=</span><span class="dv">10</span>, max_actions_per_day<span class="op">=</span><span class="dv">50</span></span>
+<span id="cb11-54"><a href="#cb11-54" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb11-55"><a href="#cb11-55" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(chat, operational<span class="op">=</span>no_actions) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb11-56"><a href="#cb11-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-57"><a href="#cb11-57" aria-hidden="true" tabindex="-1"></a><span class="co"># One minute at the other end of the day, so it is never the time now</span></span>
+<span id="cb11-58"><a href="#cb11-58" aria-hidden="true" tabindex="-1"></a>morning <span class="op">=</span> datetime.now(UTC).hour <span class="op">&lt;</span> <span class="dv">12</span></span>
+<span id="cb11-59"><a href="#cb11-59" aria-hidden="true" tabindex="-1"></a>closed <span class="op">=</span> TemporalConstraintConfig(</span>
+<span id="cb11-60"><a href="#cb11-60" aria-hidden="true" tabindex="-1"></a>    active_hours_start<span class="op">=</span><span class="st">&quot;23:58&quot;</span> <span class="cf">if</span> morning <span class="cf">else</span> <span class="st">&quot;00:00&quot;</span>,</span>
+<span id="cb11-61"><a href="#cb11-61" aria-hidden="true" tabindex="-1"></a>    active_hours_end<span class="op">=</span><span class="st">&quot;23:59&quot;</span> <span class="cf">if</span> morning <span class="cf">else</span> <span class="st">&quot;00:01&quot;</span>,</span>
+<span id="cb11-62"><a href="#cb11-62" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb11-63"><a href="#cb11-63" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask(chat, temporal<span class="op">=</span>closed) <span class="op">==</span> <span class="st">&quot;blocked&quot;</span></span>
+<span id="cb11-64"><a href="#cb11-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-65"><a href="#cb11-65" aria-hidden="true" tabindex="-1"></a><span class="co"># External messages need a person&#39;s approval by default. &quot;held&quot; is only an</span></span>
+<span id="cb11-66"><a href="#cb11-66" aria-hidden="true" tabindex="-1"></a><span class="co"># answer: the engine does not ask anyone, and it does not stop your code. Do</span></span>
+<span id="cb11-67"><a href="#cb11-67" aria-hidden="true" tabindex="-1"></a><span class="co"># not run the action until a person has approved it.</span></span>
+<span id="cb11-68"><a href="#cb11-68" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;is_external&quot;</span>: <span class="va">True</span>}) <span class="op">==</span> <span class="st">&quot;held&quot;</span></span>
+<span id="cb11-69"><a href="#cb11-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-70"><a href="#cb11-70" aria-hidden="true" tabindex="-1"></a><span class="co"># A cost near the limit is &quot;flagged&quot;. The engine stops checking there, so</span></span>
+<span id="cb11-71"><a href="#cb11-71" aria-hidden="true" tabindex="-1"></a><span class="co"># this answer does not say that the other limits are met. Do not go ahead.</span></span>
+<span id="cb11-72"><a href="#cb11-72" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> ask({<span class="op">**</span>chat, <span class="st">&quot;cost&quot;</span>: <span class="fl">90.0</span>}) <span class="op">==</span> <span class="st">&quot;flagged&quot;</span></span>
+<span id="cb11-73"><a href="#cb11-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-74"><a href="#cb11-74" aria-hidden="true" tabindex="-1"></a><span class="co"># Our check refuses an envelope with an empty or unclear limit</span></span>
+<span id="cb11-75"><a href="#cb11-75" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> bad <span class="kw">in</span> (</span>
+<span id="cb11-76"><a href="#cb11-76" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;operational&quot;</span>: OperationalConstraintConfig(allowed_actions<span class="op">=</span>[<span class="st">&quot;send&quot;</span>])},</span>
+<span id="cb11-77"><a href="#cb11-77" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;financial&quot;</span>: <span class="va">None</span>},</span>
+<span id="cb11-78"><a href="#cb11-78" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;communication&quot;</span>: CommunicationConstraintConfig(allowed_channels<span class="op">=</span>[])},</span>
+<span id="cb11-79"><a href="#cb11-79" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;temporal&quot;</span>: TemporalConstraintConfig(active_hours_start<span class="op">=</span><span class="st">&quot;09:00&quot;</span>)},</span>
+<span id="cb11-80"><a href="#cb11-80" aria-hidden="true" tabindex="-1"></a>    <span class="co"># As text, &quot;10:00&quot; comes before &quot;9:00&quot;</span></span>
+<span id="cb11-81"><a href="#cb11-81" aria-hidden="true" tabindex="-1"></a>    {</span>
+<span id="cb11-82"><a href="#cb11-82" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;temporal&quot;</span>: TemporalConstraintConfig(</span>
+<span id="cb11-83"><a href="#cb11-83" aria-hidden="true" tabindex="-1"></a>            active_hours_start<span class="op">=</span><span class="st">&quot;10:00&quot;</span>, active_hours_end<span class="op">=</span><span class="st">&quot;9:00&quot;</span></span>
+<span id="cb11-84"><a href="#cb11-84" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb11-85"><a href="#cb11-85" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb11-86"><a href="#cb11-86" aria-hidden="true" tabindex="-1"></a>):</span>
+<span id="cb11-87"><a href="#cb11-87" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb11-88"><a href="#cb11-88" aria-hidden="true" tabindex="-1"></a>        ask(chat, <span class="op">**</span>bad)</span>
+<span id="cb11-89"><a href="#cb11-89" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span>:</span>
+<span id="cb11-90"><a href="#cb11-90" aria-hidden="true" tabindex="-1"></a>        <span class="cf">pass</span>  <span class="co"># Expected: correct the limit first</span></span>
+<span id="cb11-91"><a href="#cb11-91" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb11-92"><a href="#cb11-92" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="ss">f&quot;An unsafe limit was accepted: </span><span class="sc">{</span>bad<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb11-93"><a href="#cb11-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-94"><a href="#cb11-94" aria-hidden="true" tabindex="-1"></a><span class="co"># It also refuses a request that leaves out a fact</span></span>
+<span id="cb11-95"><a href="#cb11-95" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> fact <span class="kw">in</span> chat:</span>
+<span id="cb11-96"><a href="#cb11-96" aria-hidden="true" tabindex="-1"></a>    incomplete <span class="op">=</span> {key: value <span class="cf">for</span> key, value <span class="kw">in</span> chat.items() <span class="cf">if</span> key <span class="op">!=</span> fact}</span>
+<span id="cb11-97"><a href="#cb11-97" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb11-98"><a href="#cb11-98" aria-hidden="true" tabindex="-1"></a>        ask(incomplete)</span>
+<span id="cb11-99"><a href="#cb11-99" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ValueError</span> <span class="im">as</span> e:</span>
+<span id="cb11-100"><a href="#cb11-100" aria-hidden="true" tabindex="-1"></a>        <span class="cf">assert</span> fact <span class="kw">in</span> <span class="bu">str</span>(e)</span>
+<span id="cb11-101"><a href="#cb11-101" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb11-102"><a href="#cb11-102" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">AssertionError</span>(<span class="ss">f&quot;A request without its </span><span class="sc">{</span>fact<span class="sc">}</span><span class="ss"> was accepted&quot;</span>)</span></code></pre></div>
 <p>Write a check like this for every kind of action in your own system.
 Include each fact that a limit needs, such as the path, the channel, the
-data type and the cost.</p>
+data type, the cost and the two action counts.</p>
 <p>The engine does not check the confidentiality level of an envelope
 when a role opens data. To limit what a role may read, set its
 <code>RoleClearance</code> (Chapter 3):</p>
@@ -697,7 +795,7 @@ allowed in ALL layers to be effective.</p></li>
 means no limit. Repeat the same paths in every envelope, and check that
 the effective lists are not empty.</p></li>
 <li><p><strong>Leaving out the context</strong> – The engine cannot
-check a path, channel or cost that you do not pass to
+check a path, channel, cost or action count that you do not pass to
 <code>verify_action()</code>.</p></li>
 </ol>
 <h2 id="exercises">Exercises</h2>
