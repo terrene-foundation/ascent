@@ -1,6 +1,6 @@
 # Module 8: NLP & Transformers
 
-**Kailash**: kailash-ml (ModelVisualizer, AutoMLEngine, TrainingPipeline, ModelRegistry, OnnxBridge) | **Scaffolding**: 30%
+**Kailash**: kailash-ml (ModelVisualizer, DimReductionEngine, AutoMLEngine, TrainingPipeline, ModelRegistry, OnnxBridge) | **Scaffolding**: 30%
 
 ## Lecture (3h)
 
@@ -11,13 +11,13 @@
 ## Lab (3h) — 8 Exercises
 
 1. Text preprocessing pipeline (tokenization, BPE, stemming, lemmatization, n-grams)
-2. Bag of Words and TF-IDF (BoW, TF-IDF formula, BM25, document classification)
+2. Bag of Words and TF-IDF (BoW, TF-IDF formula, BM25, document search)
 3. Word embeddings (Word2Vec skip-gram, analogies, t-SNE visualization)
-4. Sequence models — RNNs and LSTMs (gating mechanisms, sentiment analysis)
-5. Attention mechanisms (scaled dot-product, multi-head, attention visualization)
+4. Sequence models — RNNs and LSTMs (gating mechanisms, vanishing gradients)
+5. Attention mechanisms (scaled dot-product, multi-head, attention charts)
 6. Transformer architecture (positional encoding, encoder layer, LayerNorm)
-7. Transfer learning with AutoMLEngine (transformer fine-tuning, ModelRegistry)
-8. Capstone: full NLP pipeline (preprocessing → embeddings → classifier → OnnxBridge)
+7. TF-IDF baseline and AutoMLEngine search (TrainingPipeline, ModelRegistry)
+8. Capstone: full NLP pipeline (preprocessing → TF-IDF → classifier → OnnxBridge)
 
 ## Datasets
 

@@ -15,27 +15,27 @@ _Fine-tuning, governance, RL, and the Foundation Certificate capstone._
 
 On completing M6 a student can:
 
-1. Run supervised fine-tuning (SFT) with LoRA / QLoRA / DoRA adapter lifecycle using `AlignmentPipeline`
-2. Apply preference alignment (DPO) with Bradley-Terry and LLM-as-judge evaluation
+1. Set up supervised fine-tuning (SFT) with LoRA / QLoRA in `AlignmentPipeline`, count the trained values, and track adapters in `AdapterRegistry`
+2. Set up preference alignment (DPO), explain Bradley-Terry, and plan an LLM-as-judge evaluation
 3. Train an RL policy with PPO using `RLTrainer`, `env_registry`, `policy_registry`
-4. Merge SFT and DPO adapters with linear / SLERP / TIES, quantise, and export to ONNX
+4. Explain how linear merging, TIES and DARE combine adapters, and when to merge one adapter into its base model with `AdapterMerger`
 5. Define an organisation in YAML, compile via PACT `compile_org()`, and verify access with `Address`
-6. Wrap a ReActAgent in a `PactGovernedAgent` with monotonic tightening, fail-closed enforcement, and audit chains
-7. Operate multi-agent governance at scale with budget cascades and tool restrictions
+6. Put agent tools behind a `PactGovernedAgent` with monotonic tightening, fail-closed enforcement, and audit chains
+7. Operate multi-agent governance at scale with clearances and tool restrictions
 8. Ship a full governed ML platform (Foundation Certificate capstone) integrating every Foundation skill
 
 ## Lesson Inventory
 
-| #   | Lesson                     | Theory                                             | Kailash SDK                                                   | Exercise                                    |
-| --- | -------------------------- | -------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------- |
-| 6.1 | SFT Fine-Tuning            | LoRA / QLoRA / DoRA, adapter lifecycle             | `AlignmentPipeline`, `AlignmentConfig`, `AdapterRegistry`     | SFT on small model with adapter tracking    |
-| 6.2 | Preference Alignment       | DPO, Bradley-Terry, LLM-as-judge                   | `AlignmentPipeline` (method="dpo"), `evaluator`               | DPO with LLM-as-judge evaluation            |
-| 6.3 | RL Fundamentals            | Bellman equations, PPO, reward design              | `RLTrainer`, `env_registry`, `policy_registry`                | PPO on inventory management environment     |
-| 6.4 | Model Merging & Evaluation | Linear merge, SLERP, TIES, quantisation            | `AdapterRegistry`, `kailash-align` merge, `OnnxBridge`        | Merge SFT + DPO adapters, evaluate, export  |
-| 6.5 | AI Governance with PACT    | EU AI Act, Singapore AI Verify, D/T/R grammar      | `GovernanceEngine`, `compile_org()`, `Address`                | Define org in YAML, compile, verify access  |
-| 6.6 | Governed Agents            | Monotonic tightening, fail-closed, audit chains    | `PactGovernedAgent`, `GovernanceContext`, `RoleEnvelope`      | Wrap ReActAgent with PACT enforcement       |
-| 6.7 | Agent Governance at Scale  | Budget cascade, tool restrictions, multi-agent gov | `PactGovernedAgent`, `AuditChain`, `kaizen_agents.governance` | Multi-agent governance with budget cascades |
-| 6.8 | Foundation Capstone        | All packages integrated, production readiness      | Core SDK → DataFlow → ML → Kaizen → PACT → Nexus → Align      | Full governed ML platform                   |
+| #   | Lesson                     | Theory                                          | Kailash SDK                                               | Exercise                                   |
+| --- | -------------------------- | ----------------------------------------------- | --------------------------------------------------------- | ------------------------------------------ |
+| 6.1 | SFT Fine-Tuning            | LoRA / QLoRA / DoRA, adapter lifecycle          | `AlignmentPipeline`, `AlignmentConfig`, `AdapterRegistry` | SFT setup with adapter tracking            |
+| 6.2 | Preference Alignment       | DPO, Bradley-Terry, LLM-as-judge                | `AlignmentPipeline` (method="dpo"), `evaluator`           | DPO and QLoRA setup, LLM-as-judge plan     |
+| 6.3 | RL Fundamentals            | Bellman equations, PPO, reward design           | `RLTrainer`, `env_registry`, `policy_registry`            | PPO on inventory management environment    |
+| 6.4 | Model Merging & Evaluation | Linear merge, TIES, DARE, quantisation          | `AdapterRegistry`, `AdapterMerger`                        | Merging concepts and adapter lifecycle     |
+| 6.5 | AI Governance with PACT    | EU AI Act, Singapore AI Verify, D/T/R grammar   | `GovernanceEngine`, `compile_org()`, `Address`            | Define org in YAML, compile, verify access |
+| 6.6 | Governed Agents            | Monotonic tightening, fail-closed, audit chains | `PactGovernedAgent`, `GovernanceContext`, `RoleEnvelope`  | Allowed and blocked tool calls under PACT  |
+| 6.7 | Agent Governance at Scale  | Clearances, tool restrictions, multi-agent gov  | `GovernanceEngine`, `PactGovernedAgent`                   | Multi-agent governance with an audit trail |
+| 6.8 | Foundation Capstone        | All packages integrated, production readiness   | Core SDK → DataFlow → ML → Kaizen → PACT → Nexus → Align  | Full governed ML platform                  |
 
 ## Datasets
 
@@ -62,14 +62,17 @@ M6 is the first module where **all 8 Kailash packages** are touched, and the cap
 
 Per `.claude/rules/terrene-naming.md`, PACT uses the D/T/R accountability grammar:
 
-- **D** — Do (agents that perform actions)
-- **T** — Trust (agents that own decisions)
-- **R** — Review (agents that audit)
+- **D** — Department
+- **T** — Team
+- **R** — Role
+
+An address shows where a role stands. `D1-R1` is the role that heads the first department, and `D1-R1-R1` is the first role that reports to it. The engine follows these addresses to trace every agent back to a person.
 
 Operating envelopes constrain along the canonical five dimensions: **Financial, Operational, Temporal, Data Access, Communication**. Specs and exercises MUST use these exact five names — synonyms and reorderings are BLOCKED.
 
 ## Pedagogy Notes
 
+- **Setup, not training, in 6.1 and 6.2**: `kailash-align` 0.3.1 cannot train with the locked `trl` 1.0.0 (it passes settings that `trl` no longer accepts). The exercises set up the pipelines, show the training call and mark all example losses as made up. Restore real training when the two versions fit again.
 - **Foundation Certificate finale**: 6.8 is the capstone for the entire Foundation Certificate. It MUST integrate skills from M1 through M6 with extra scaffolding (+20%) to keep the integration cognitive load manageable.
 - **Governance is a lens, not a layer**: students should leave M6 thinking of governance as something that wraps existing agents, not as a separate system.
 - **Alignment before production**: the SFT → DPO → merge → serve sequence is the production alignment workflow students will see again in M9 and M10.

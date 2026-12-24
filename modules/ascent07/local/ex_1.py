@@ -134,7 +134,8 @@ norm_df = pl.DataFrame({"x": x_norm, "y": y_norm})
 
 # TODO: Compute cov_xy = mean((x - mean(x)) * (y - mean(y))) via polars select/.item().
 cov_xy = ____
-# TODO: Compute var_x = pl.col("x").var() via polars select/.item().
+# TODO: Compute var_x = pl.col("x").var(ddof=0) via polars select/.item(). ddof=0
+# divides by n, as cov_xy does; the default divides by n - 1.
 var_x = ____
 # TODO: w_ols = cov_xy / var_x.
 w_ols = ____

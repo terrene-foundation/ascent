@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import tempfile
+import uuid
 from pathlib import Path
 
 from kailash.trust import ConfidentialityLevel
@@ -51,11 +52,15 @@ setup_environment()
 #   name (str, required) — human-readable org name
 #   departments (list of {id, name})
 #   teams (list of {id, name})
-#   roles (list of {id, name, reports_to?, is_primary_for_unit?, agent?})
+#   roles (list of {id, name, reports_to?, heads?, agent?})
+#     heads: the id of the department or team this role leads
 #   clearances (list of {role, level, compartments?, nda_signed?})
 #   envelopes (list of {target, defined_by, financial?, operational?})
 #
 # Clearance levels: public, restricted, confidential, secret, top_secret
+#
+# If no role heads a unit, PACT adds an empty ("vacant") head role for it, so the
+# compiled organization can have more nodes than this file lists.
 
 org_yaml = """
 org_id: ascent_credit_bureau
@@ -83,18 +88,18 @@ roles:
   # Data Science department
   - id: senior_data_scientist
     name: "Senior Data Scientist"
-    is_primary_for_unit: data_science
+    heads: data_science
   - id: junior_data_scientist
     name: "Junior Data Scientist"
     reports_to: senior_data_scientist
   - id: ml_engineer
     name: "ML Engineer"
-    is_primary_for_unit: mlops
+    heads: mlops
 
   # Risk department
   - id: model_validator
     name: "Model Validator"
-    is_primary_for_unit: risk
+    heads: risk
   - id: compliance_officer
     name: "Compliance Officer"
     reports_to: model_validator
@@ -102,7 +107,7 @@ roles:
   # Operations department
   - id: sre
     name: "Site Reliability Engineer"
-    is_primary_for_unit: operations
+    heads: operations
   - id: customer_service
     name: "Customer Service Agent"
     reports_to: sre
@@ -229,8 +234,6 @@ envelope_defs = [
 
 for target_id, definer_id, actions in envelope_defs:
     if target_id in role_addr and definer_id in role_addr:
-        import uuid
-
         envelope = RoleEnvelope(
             id=f"env-{uuid.uuid4().hex[:8]}",
             defining_role_address=role_addr[definer_id],
@@ -298,12 +301,10 @@ GovernanceContext is a frozen dataclass:
 
 WHY frozen?
   1. Agents cannot escalate their own privileges
-  2. Context is immutable proof of what was authorized
-  3. Monotonic tightening is guaranteed (child <= parent)
-  4. AuditChain can verify context was not tampered with
+  2. A context keeps saying what was allowed when it was made
 
 Attack prevention:
-  - Agent modifies its clearance: FrozenInstanceError
+  - Agent assigns a new clearance to its context: FrozenInstanceError
   - Agent accesses data outside scope: fail-closed DENY
   - Governance engine error: fail-closed DENY (not ALLOW)
 """

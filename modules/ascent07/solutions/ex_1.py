@@ -163,7 +163,7 @@ norm_df = pl.DataFrame({"x": x_norm, "y": y_norm})
 cov_xy = norm_df.select(
     ((pl.col("x") - pl.col("x").mean()) * (pl.col("y") - pl.col("y").mean())).mean()
 ).item()
-var_x = norm_df.select(pl.col("x").var()).item()
+var_x = norm_df.select(pl.col("x").var(ddof=0)).item()  # ddof=0: divide by n, as above
 
 w_ols = cov_xy / var_x
 b_ols = sum(y_norm) / n - w_ols * (sum(x_norm) / n)

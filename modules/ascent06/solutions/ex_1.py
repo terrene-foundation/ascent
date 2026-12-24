@@ -4,16 +4,18 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT06 — Exercise 1: SFT Fine-Tuning with Kailash Align
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Configure AlignmentConfig and run AlignmentPipeline for
-#   supervised fine-tuning on a small model. Track adapter in
-#   AdapterRegistry. Dataset: Singapore domain Q&A pairs.
+# OBJECTIVE: Configure AlignmentConfig and AlignmentPipeline for supervised
+#   fine-tuning (SFT) of a small model. Track an adapter in AdapterRegistry.
+#   Dataset: Singapore domain Q&A pairs. The installed kailash-align (0.3.1) cannot
+#   train with the installed trl (1.0.0), the library that does the training, so
+#   this exercise sets everything up and shows the training call, but does not train.
 #
 # TASKS:
 #   1. Load SFT dataset (instruction-response pairs)
 #   2. Configure AlignmentConfig for SFT
-#   3. Run AlignmentPipeline
+#   3. Create the AlignmentPipeline
 #   4. Register adapter in AdapterRegistry
-#   5. Evaluate fine-tuned vs base model
+#   5. Plan the evaluation, and count the LoRA parameters
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -92,14 +94,14 @@ print(f"Training: {config.sft.num_train_epochs} epochs, lr={config.sft.learning_
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Run AlignmentPipeline
+# TASK 3: Create the AlignmentPipeline
 # ══════════════════════════════════════════════════════════════════════
 
 
 def demonstrate_pipeline():
     """Demonstrate AlignmentPipeline API.
 
-    In production (with GPU), training runs as:
+    This is the training call. It does not run with the installed versions:
         pipeline = AlignmentPipeline(config, adapter_registry=registry)
         result = await pipeline.train(dataset=hf_dataset, adapter_name="sg_domain_sft_v1")
 
@@ -117,7 +119,7 @@ def demonstrate_pipeline():
     print(f"Pipeline created with config.method={config.method}")
     print(f"Adapter registry attached: {registry is not None}")
     print()
-    print(f"Production usage (requires GPU):")
+    print(f"The training call (it does not run with the installed versions):")
     print(
         f'  result = await pipeline.train(dataset=hf_dataset, adapter_name="sg_domain_sft_v1")'
     )
@@ -151,6 +153,7 @@ async def register_adapter():
         name="sg_domain_sft_v1",
         adapter_path="./sft_output/sg_domain_sft_v1",
         signature=sig,
+        # Made-up example losses: we did not train
         training_metrics={"train_loss": 0.42, "eval_loss": 0.51},
         tags=["singapore", "domain-qa", "lora-r16"],
     )
@@ -178,12 +181,12 @@ sft_adapter = asyncio.run(register_adapter())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Evaluate fine-tuned vs base
+# TASK 5: Plan the evaluation, and count the LoRA parameters
 # ══════════════════════════════════════════════════════════════════════
 
 
 def evaluate():
-    print(f"\n=== Evaluation Notes ===")
+    print(f"\n=== Evaluation Plan ===")
 
     eval_questions = [
         "What is the HDB resale flat procedure in Singapore?",
@@ -195,26 +198,25 @@ def evaluate():
     for i, q in enumerate(eval_questions, 1):
         print(f"  {i}. {q}")
 
-    # In production, evaluation requires GPU inference — here we note the pattern:
-    # result = await pipeline.generate(prompt)  # Not available in stub mode
-    # LLM-as-judge or RAGAS-style metrics compare base vs fine-tuned outputs
+    print(
+        f"\nAfter a real training run, ask the base model and the fine-tuned model the"
+    )
+    print(f"same questions, and have a person or a stronger model compare the answers.")
 
-    print(f"\nKey observations:")
+    print(f"\nWhy LoRA is cheap:")
     lora_rank = config.lora.rank
-    target_mods = config.lora.target_modules
-    print(f"  - Fine-tuned model should show better Singapore domain knowledge")
-    # LoRA adds B∈ℝ^{d×r} and A∈ℝ^{r×d} per target module → 2 * d_model * rank params each
-    # For TinyLlama (d_model=2048), rank=16, 2 modules: 2 * 2048 * 16 * 2 = 131,072 per layer
-    d_model = 2048  # TinyLlama hidden dimension
-    lora_params_per_layer = 2 * d_model * lora_rank * len(target_mods)
-    print(
-        f"  - LoRA adds ~{lora_params_per_layer:,} parameters per layer (vs millions for full fine-tuning)"
+    # Each adapted module gets A (rank x inputs) and B (outputs x rank)
+    module_shapes = {"q_proj": (2048, 2048), "v_proj": (2048, 256)}  # TinyLlama
+    lora_params_per_layer = sum(
+        lora_rank * (n_in + n_out) for n_in, n_out in module_shapes.values()
     )
-    print(
-        f"  - Full fine-tuning would update ALL parameters (catastrophic forgetting risk)"
-    )
+    full_params_per_layer = sum(n_in * n_out for n_in, n_out in module_shapes.values())
+    print(f"  - LoRA trains {lora_params_per_layer:,} values per layer")
+    print(f"  - The same two modules hold {full_params_per_layer:,} values already")
+    print(f"  - Full fine-tuning updates every value in the model, which can make it")
+    print(f"    forget what it knew (catastrophic forgetting)")
 
 
 evaluate()
 
-print("\n✓ Exercise 1 complete — SFT fine-tuning with LoRA + AdapterRegistry")
+print("\n✓ Exercise 1 complete — SFT setup with LoRA + AdapterRegistry")

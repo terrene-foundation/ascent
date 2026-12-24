@@ -16,26 +16,26 @@ _From raw text to transformers. The journey from bag-of-words to attention._
 On completing M8 a student can:
 
 1. Build a text preprocessing pipeline with tokenisation (word, BPE, WordPiece), stemming, lemmatisation, n-grams
-2. Implement Bag-of-Words and TF-IDF for document classification, compare with BM25
-3. Train Word2Vec (skip-gram and CBOW), evaluate on analogy tasks, understand GloVe
-4. Apply RNNs, LSTMs, gating mechanisms and bidirectional sequence models for sentiment analysis
+2. Implement Bag-of-Words and TF-IDF for document search, compare with BM25
+3. Train Word2Vec (skip-gram), try analogies, understand CBOW and GloVe
+4. Implement RNN, LSTM and bidirectional cells, and compare how their gradients fade
 5. Implement scaled dot-product attention and multi-head attention with visualisation
 6. Build a transformer encoder from scratch: positional encoding, LayerNorm, attention
-7. Fine-tune pre-trained models with transfer learning via `AutoMLEngine` search, register via `ModelRegistry`, export via `OnnxBridge`
-8. Ship an end-to-end NLP pipeline: preprocess → embed → classify → export
+7. Train a TF-IDF baseline, search classical models with `AutoMLEngine`, register via `ModelRegistry`
+8. Ship an end-to-end NLP pipeline that names the category of a news article: preprocess → TF-IDF → classify → export
 
 ## Lesson Inventory
 
-| #   | Lesson                   | Theory                                                                | Kailash SDK                                   | Exercise                                  |
-| --- | ------------------------ | --------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------- |
-| 8.1 | Text Preprocessing       | Tokenisation (word, BPE, WordPiece), stemming, lemmatisation, n-grams | `PreprocessingPipeline`                       | Text preprocessing pipeline               |
-| 8.2 | BoW & TF-IDF             | Bag of Words, TF-IDF formula, BM25, document classification           | `ModelVisualizer`                             | BoW and TF-IDF on document corpus         |
-| 8.3 | Word Embeddings          | Word2Vec (skip-gram, CBOW), GloVe, analogy tasks                      | `ModelVisualizer` for t-SNE                   | Word2Vec training and visualisation       |
-| 8.4 | Sequence Models          | RNNs, LSTMs, gating mechanisms, bidirectional models                  | `TrainingPipeline`                            | RNN / LSTM for sentiment analysis         |
-| 8.5 | Attention Mechanisms     | Scaled dot-product, multi-head attention, visualisation               | `ModelVisualizer`                             | Attention mechanism implementation        |
-| 8.6 | Transformer Architecture | Positional encoding, encoder / decoder, LayerNorm                     | Manual implementation                         | Build transformer encoder from components |
-| 8.7 | Transfer Learning        | BERT, GPT, fine-tuning, decoding strategies                           | `AutoMLEngine`, `ModelRegistry`, `OnnxBridge` | TF-IDF Baseline + AutoMLEngine Search     |
-| 8.8 | NLP Pipeline Capstone    | End-to-end: preprocess → embed → classify → export                    | Full M8 toolkit                               | Full NLP pipeline with ONNX export        |
+| #   | Lesson                   | Theory                                                                | Kailash SDK                                     | Exercise                                  |
+| --- | ------------------------ | --------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------- |
+| 8.1 | Text Preprocessing       | Tokenisation (word, BPE, WordPiece), stemming, lemmatisation, n-grams | `PreprocessingPipeline`                         | Text preprocessing pipeline               |
+| 8.2 | BoW & TF-IDF             | Bag of Words, TF-IDF formula, BM25, document search                   | `DataExplorer`                                  | BoW and TF-IDF on document corpus         |
+| 8.3 | Word Embeddings          | Word2Vec (skip-gram, CBOW), GloVe, analogy tasks                      | `DimReductionEngine` (t-SNE), `ModelVisualizer` | Word2Vec training and visualisation       |
+| 8.4 | Sequence Models          | RNNs, LSTMs, gating mechanisms, bidirectional models                  | `ModelVisualizer`                               | RNN / LSTM gradient flow                  |
+| 8.5 | Attention Mechanisms     | Scaled dot-product, multi-head attention, visualisation               | `ModelVisualizer`                               | Attention mechanism implementation        |
+| 8.6 | Transformer Architecture | Positional encoding, encoder / decoder, LayerNorm                     | Manual implementation                           | Build transformer encoder from components |
+| 8.7 | Transfer Learning        | BERT, GPT, fine-tuning, decoding strategies                           | `AutoMLEngine`, `ModelRegistry`                 | TF-IDF Baseline + AutoMLEngine Search     |
+| 8.8 | NLP Pipeline Capstone    | End-to-end: preprocess → TF-IDF → classify → export                   | Full M8 toolkit                                 | Full NLP pipeline with ONNX export        |
 
 ## Datasets
 
@@ -51,7 +51,7 @@ On completing M8 a student can:
 
 ## 8.7 Title Lock
 
-Lesson 8.7 was historically titled "Transfer Learning with Transformers." As of 2026-04-13 (red-team round 4 fix) the title is **"TF-IDF Baseline + AutoMLEngine Search"** to honestly reflect the exercise body, which uses LR + Naive Bayes baselines and AutoMLEngine search — not a raw transformer fine-tune.
+Lesson 8.7 was historically titled "Transfer Learning with Transformers." As of 2026-04-13 (red-team round 4 fix) the title is **"TF-IDF Baseline + AutoMLEngine Search"** to honestly reflect the exercise body, which uses a logistic regression baseline and an AutoMLEngine search over its three fixed models (random forest, gradient boosting, logistic regression) — not a raw transformer fine-tune.
 
 **Why**: the curriculum claim must match the code the student runs. The transformer-fine-tune form requires `transformers` + `peft` + `trl` which are covered by the `kailash-align` path, not kailash-ml's current search surface. The honest title is load-bearing.
 

@@ -13,7 +13,7 @@
 #   2. Plot activation functions and their derivatives
 #   3. Build identical networks with different activations
 #   4. Train on same dataset, compare convergence with ModelVisualizer
-#   5. Analyze gradient magnitudes per layer
+#   5. Analyze how large each activation's gradient is
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -66,7 +66,9 @@ def gelu(z: float) -> float:
 
     Approximation: 0.5 * z * (1 + tanh(sqrt(2/pi) * (z + 0.044715 * z^3)))
     """
-    return 0.5 * z * (1.0 + math.tanh(math.sqrt(2.0 / math.pi) * (z + 0.044715 * z**3)))
+    return (
+        0.5 * z * (1.0 + math.tanh(math.sqrt(2.0 / math.pi) * (z + 0.044715 * z**3)))
+    )
 
 
 def gelu_deriv(z: float) -> float:
@@ -151,7 +153,7 @@ print(f"Features: {n_features}, Samples: {n_samples}, Classes: {n_classes}")
 
 
 class SimpleNetwork:
-    """3-layer network with configurable activation."""
+    """Network with one hidden layer and a choice of activation."""
 
     def __init__(
         self, input_dim: int, hidden_dim: int, output_dim: int, activation: str
@@ -251,19 +253,20 @@ for act_name in ["sigmoid", "relu", "gelu"]:
             # Backpropagation: output layer gradients
             d_out = [out[k] - y[k] for k in range(n_classes)]
 
-            # Gradients for W2, b2
-            for j in range(net.hidden_dim):
-                for k in range(n_classes):
-                    net.W2[j][k] -= lr * d_out[k] * h1[j]
-            for k in range(n_classes):
-                net.b2[k] -= lr * d_out[k]
-
-            # Hidden layer gradients
+            # Hidden layer gradients (before W2 changes: the error must travel
+            # back through the weights that produced it)
             d_h1 = [
                 sum(d_out[k] * net.W2[j][k] for k in range(n_classes))
                 * net.activate_deriv(z1[j])
                 for j in range(net.hidden_dim)
             ]
+
+            # Update W2, b2
+            for j in range(net.hidden_dim):
+                for k in range(n_classes):
+                    net.W2[j][k] -= lr * d_out[k] * h1[j]
+            for k in range(n_classes):
+                net.b2[k] -= lr * d_out[k]
 
             # Gradients for W1, b1
             for i in range(len(x)):
@@ -298,11 +301,12 @@ fig = viz.training_history(
     },
     x_label="Epoch",
 )
-print(f"\nConvergence comparison plotted.")
+fig.write_html("ex3_activation_losses.html")
+print(f"\nSaved: ex3_activation_losses.html (open it in a browser)")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Analyze gradient magnitudes per layer
+# TASK 5: Analyze how large each activation's gradient is
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n=== Gradient Analysis ===")
@@ -311,7 +315,7 @@ print(f"  -> In a 10-layer network: 0.25^10 = {0.25**10:.2e} (vanishing!)")
 print(f"ReLU: gradient = 1 for z>0, 0 for z<0")
 print(f"  -> No vanishing, but 'dead neurons' when z<0 permanently")
 print(f"GELU: smooth gradient, non-zero for z<0")
-print(f"  -> Best of both worlds: no vanishing, no dead neurons")
+print(f"  -> A neuron with z<0 can still learn, unlike with ReLU")
 
 # Compute actual gradient stats for each activation over random inputs
 for act_name in ["sigmoid", "relu", "gelu"]:
@@ -324,8 +328,8 @@ for act_name in ["sigmoid", "relu", "gelu"]:
             grads.append(relu_deriv(z))
         else:
             grads.append(gelu_deriv(z))
-    mean_grad = sum(grads) / len(grads)
+    mean_grad = sum(abs(g) for g in grads) / len(grads)
     zero_grads = sum(1 for g in grads if abs(g) < 1e-6) / len(grads)
     print(f"\n  {act_name}: mean|grad|={mean_grad:.4f}, zero_fraction={zero_grads:.1%}")
 
-print("\n✓ Exercise 3 complete — activation functions compared across architectures")
+print("\n✓ Exercise 3 complete — activation functions compared on the same network")

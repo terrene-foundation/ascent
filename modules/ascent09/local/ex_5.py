@@ -4,16 +4,17 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT09 — Exercise 5: Inference Optimization and Quantization
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Implement key inference optimizations from scratch —
-#   quantization (INT8 absmax and zero-point), KV cache management,
-#   speculative decoding — and validate against OnnxBridge/InferenceServer.
+# OBJECTIVE: Implement key inference optimizations from scratch:
+#   quantization (INT8 absmax and zero-point), KV cache management and
+#   speculative decoding. Then see where OnnxBridge and InferenceServer
+#   fit. No language model is loaded or timed here.
 #
 # TASKS:
 #   1. Implement INT8 quantization (absmax and zero-point)
-#   2. Use OnnxBridge.export() at FP32, FP16, INT8
+#   2. Learn what OnnxBridge exports, and estimate model file sizes
 #   3. Implement KV cache manager with sliding window eviction
 #   4. Implement speculative decoding (draft + verify)
-#   5. Use InferenceServer with batch benchmarking
+#   5. Work out how batch size changes latency and throughput
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -164,30 +165,33 @@ for dtype, bytes_per, label in [
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 2: Use OnnxBridge.export() at FP32, FP16, INT8
+# TASK 2: What OnnxBridge exports, and estimated file sizes
 # ══════════════════════════════════════════════════════════════════════
 
 # TODO: Create an OnnxBridge instance
 bridge = ____
 
 print(f"\n=== OnnxBridge Export ===")
-print(f"  OnnxBridge converts models to ONNX format for portable deployment.")
+print(f"  OnnxBridge converts trained models to ONNX, a file format that many")
+print(f"  programs can run.")
 print(f"")
-print(f"  Export API:")
-print(f"    bridge = OnnxBridge()")
-print(f"    await bridge.export(model, input_shape=(1, 512), output_path='model.onnx')")
-print(
-    f"    await bridge.export(model, input_shape=(1, 512), output_path='model_fp16.onnx', dtype='fp16')"
-)
-print(
-    f"    await bridge.export(model, input_shape=(1, 512), output_path='model_int8.onnx', dtype='int8')"
-)
+print(f"  Export API (not async; the framework is 'sklearn' or 'lightgbm'):")
+print(f"    result = bridge.export(model, 'sklearn', output_path=Path('model.onnx'),")
+print(f"                           n_features=200)")
+print(f"    # result.success, result.onnx_path, result.model_size_bytes")
 print(f"")
-print(f"  Expected file sizes for a 1.1B parameter model:")
+print(f"  Validation API (compares the ONNX file with the original model):")
+print(f"    check = bridge.validate(model, result.onnx_path, sample_input)")
+print(f"    # check.valid, check.max_diff")
+print(f"")
+print(f"  You ran a real export in Module 8, Exercise 8. This bridge does not export")
+print(f"  language models and does not change the precision of the weights.")
+print(f"")
+print(f"  Estimated weight sizes for a language model with 1.1B parameters:")
 for dtype, factor, label in [
-    ("FP32", 4.0, "model.onnx"),
-    ("FP16", 2.0, "model_fp16.onnx"),
-    ("INT8", 1.0, "model_int8.onnx"),
+    ("FP32", 4.0, "FP32 (4 bytes each)"),
+    ("FP16", 2.0, "FP16 (2 bytes each)"),
+    ("INT8", 1.0, "INT8 (1 byte each)"),
 ]:
     size_gb = model_params * factor / (1024**3)
     print(f"    {label:<25} ~{size_gb:.1f} GB")
@@ -218,7 +222,8 @@ class KVCacheManager:
         self.dtype = dtype
 
         # TODO: Pre-allocate circular cache buffer
-        # Hint: shape = (n_layers, 2, n_heads, window_size, d_head), 2 for K and V
+        # Hint: np.zeros with shape = (n_layers, 2, n_heads, window_size, d_head)
+        #   and dtype=dtype; the 2 is for K and V
         self.cache = ____
         self.position = 0
         self.length = 0
@@ -242,13 +247,17 @@ class KVCacheManager:
     def get_kv(self, layer: int) -> tuple[np.ndarray, np.ndarray]:
         """Retrieve current K, V cache for a layer."""
         if self.length < self.window_size:
-            # TODO: Cache not yet full -- slice up to self.length
+            # TODO: Cache not yet full: take the first self.length positions, such as
+            #   self.cache[layer, 0, :, : self.length, :] for the keys (1 for values)
             keys = ____
             values = ____
         else:
             # TODO: Circular buffer full -- reorder from oldest to newest
             # Hint: start = self.position % self.window_size
             #   indices = [(start + i) % self.window_size for i in range(self.window_size)]
+            #   keys = self.cache[layer, 0][:, indices, :]  (use 1 for values)
+            # Pick the layer first, as shown. With everything in one pair of
+            # brackets, NumPy would move the token axis to the front.
             start = ____
             indices = ____
             keys = ____
@@ -298,6 +307,18 @@ print(
 keys, values = cache.get_kv(0)
 print(f"  Layer 0 KV shape: keys={keys.shape}, values={values.shape}")
 
+# The window above is never full, so nothing was dropped. A tiny cache shows it:
+# it keeps 4 tokens, and we add 6. Token t stores the number t.
+small = KVCacheManager(n_layers=1, n_heads=2, d_head=3, window_size=4)
+for t in range(6):
+    small.add_token(0, np.full((2, 3), t), np.full((2, 3), t))
+    small.step()
+small_keys, small_values = small.get_kv(0)
+assert small_keys.shape == (2, 4, 3), "Expected (n_heads, window_size, d_head)"
+assert small_keys[0, :, 0].tolist() == [2, 3, 4, 5], "Expected the last 4 tokens"
+print(f"  Small cache (window 4) after 6 tokens keeps: {small_keys[0, :, 0].tolist()}")
+print(f"  Tokens 0 and 1 were dropped, and the rest are in order.")
+
 print(f"\n  Memory Comparison (32-layer, 32-head, d_head=128, FP16):")
 print(f"    {'Seq Length':>12} {'Full Cache':>12} {'Window=4096':>12} {'Savings':>10}")
 print(f"    {'-' * 48}")
@@ -340,7 +361,7 @@ def simulate_speculative_decoding(
         verify_time = ____
 
         # TODO: Accept tokens until first rejection, always get at least 1 corrected
-        # Hint: loop draft_lookahead times, break on first rejection (rng.random() >= rate)
+        # Hint: a draft token is accepted if rng.random() < draft_acceptance_rate
         #   tokens_this_round = accepted + 1
         accepted = 0
         for _ in range(draft_lookahead):
@@ -354,7 +375,10 @@ def simulate_speculative_decoding(
         tokens_generated += tokens_this_round
         total_time_ms += ____
 
-    # TODO: Compute baseline time (target-only autoregressive) and return metrics
+    # TODO: Baseline: the target model alone needs target_latency_ms per token.
+    #   speedup = baseline_time_ms / max(total_time_ms, 1)
+    #   tokens_per_second = n_tokens / (total_time_ms / 1000), and baseline_tps is
+    #   the same with baseline_time_ms
     baseline_time_ms = ____
 
     return {
@@ -394,7 +418,7 @@ typical = simulate_speculative_decoding(
     draft_latency_ms=2.0,
     target_latency_ms=30.0,
 )
-print(f"\n  Typical scenario (75% acceptance, K=5):")
+print(f"\n  Example (75% acceptance, K=5, draft 2 ms, target 30 ms; made-up times):")
 print(f"    Tokens: {typical['tokens']}")
 print(f"    Rounds: {typical['rounds']} (vs {typical['tokens']} autoregressive steps)")
 print(
@@ -404,25 +428,27 @@ print(f"    Speedup: {typical['speedup']:.2f}x")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Use InferenceServer with batch benchmarking
+# TASK 5: How batch size changes latency and throughput
 # ══════════════════════════════════════════════════════════════════════
 
-print(f"\n=== InferenceServer Benchmarking ===")
-print(f"  InferenceServer provides production model serving with:")
-print(f"    - Model caching (warm_cache for low first-request latency)")
-print(f"    - Batch inference (amortize overhead across requests)")
-print(f"    - Performance monitoring (latency percentiles)")
+print(f"\n=== InferenceServer ===")
+print(f"  InferenceServer serves models from a ModelRegistry:")
+print(f"    - warm_cache loads models early, so the first request is not slow")
+print(f"    - predict_batch scores many records in one call")
 print(f"")
-print(f"  API pattern:")
+print(f"  API pattern (we do not start a server here):")
 print(f"    server = InferenceServer(model_registry, cache_size=5)")
 print(f"    await server.warm_cache(['model_name'])")
 print(f"    result = await server.predict(model_name='...', features={{...}})")
 
-# TODO: Compute throughput vs latency Pareto curve for batch sizes [1,2,4,8,16,32,64]
-# Hint: batch_latency = base_latency + overhead_per_sample * np.log2(max(1, batch_size))
-#   throughput = batch_size / (batch_latency / 1000)
-#   efficiency = throughput / batch_size
-print(f"\n  Throughput vs Latency (Pareto Frontier):")
+# The numbers below come from a simple formula, not from a real server: one request
+# takes 30 ms, and each doubling of the batch adds 2 ms.
+# TODO: Fill in the three formulas in the loop
+# Hint: batch_latency = base_latency + overhead_per_doubling * np.log2(batch_size)
+#   throughput = batch_size / (batch_latency / 1000)   (requests per second)
+#   efficiency compares throughput with the ideal, where a bigger batch takes no
+#   extra time: throughput / (batch_size * 1000 / base_latency) * 100
+print(f"\n  Throughput vs Latency (from a simple formula):")
 print(
     f"    {'Batch Size':>12} {'Latency (ms)':>14} {'Throughput':>14} {'Efficiency':>12}"
 )
@@ -430,7 +456,7 @@ print(f"    {'-' * 55}")
 
 for batch_size in [1, 2, 4, 8, 16, 32, 64]:
     base_latency = 30.0
-    overhead_per_sample = 2.0
+    overhead_per_doubling = 2.0
     batch_latency = ____
     throughput = ____
     efficiency = ____
@@ -440,7 +466,9 @@ for batch_size in [1, 2, 4, 8, 16, 32, 64]:
         f"{throughput:>12.0f} req/s {efficiency:>11.1f}%"
     )
 
-print(f"\n=== Optimization Stack Summary ===")
+print(f"\n=== Optimization Summary ===")
+print(f"  Memory savings follow from the arithmetic above. Speedups are rough guide")
+print(f"  figures, not measured here; they depend on the model and the hardware.")
 print(f"  {'Technique':<30} {'Memory Saving':>15} {'Speedup':>10}")
 print(f"  {'-' * 57}")
 print(f"  {'INT8 quantization':<30} {'4x':>15} {'1.5-2x':>10}")
@@ -448,7 +476,6 @@ print(f"  {'INT4 quantization (NF4)':<30} {'8x':>15} {'2-3x':>10}")
 print(f"  {'KV cache windowing':<30} {'O(W) vs O(n)':>15} {'1x':>10}")
 print(f"  {'Speculative decoding':<30} {'1x':>15} {'2-3x':>10}")
 print(f"  {'Batch inference':<30} {'1x':>15} {'4-8x':>10}")
-print(f"  {'ONNX Runtime':<30} {'1x':>15} {'1.5-2x':>10}")
-print(f"  {'Combined':<30} {'4-8x':>15} {'5-15x':>10}")
+print(f"  Do not multiply these: gains overlap when techniques are combined.")
 
 print("\n=== Exercise 5 complete -- inference optimization and quantization ===")

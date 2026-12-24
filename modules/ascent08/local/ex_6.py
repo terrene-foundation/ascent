@@ -6,14 +6,15 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Build a mini transformer encoder from components — positional
 #   encoding, multi-head attention, feed-forward network, layer
-#   normalization, and residual connections.
+#   normalization, and residual connections. The weights stay random:
+#   nothing is trained here.
 #
 # TASKS:
 #   1. Implement sinusoidal positional encoding
 #   2. Build transformer encoder layer (attention + FFN + LayerNorm + residual)
 #   3. Stack layers into full encoder
-#   4. Train on text classification task
-#   5. Visualize attention patterns per layer with ModelVisualizer
+#   4. Turn the encoder output into one vector per document
+#   5. Draw the attention weights of each layer with ModelVisualizer
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -100,8 +101,8 @@ for pos in [0, 1, 10, 49]:
 
 print(f"\nProperties:")
 print(f"  - Unique encoding per position (no learned parameters)")
-print(f"  - Captures relative position via dot product")
-print(f"  - Generalizes to longer sequences than seen during training")
+print(f"  - Nearby positions have similar encodings")
+print(f"  - Can be computed for any position, however long the text is")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -118,7 +119,7 @@ def softmax(scores: list[float]) -> list[float]:
 
 def layer_norm(x: list[float], eps: float = 1e-6) -> list[float]:
     """Layer normalization: zero-mean, unit-variance across feature dim."""
-    # TODO: compute mean and variance over x
+    # TODO: mean and variance of x (divide the squared differences by len(x))
     mean = ____
     var = ____
     # TODO: std = sqrt(var + eps); return (x - mean) / std
@@ -167,16 +168,19 @@ class TransformerEncoderLayer:
         self.d_k = d_model // n_heads
         scale = 1.0 / math.sqrt(self.d_k)
 
-        # TODO: per-head W_q, W_k, W_v as (d_model x d_k) Gaussian matrices
+        # "a x b matrix" means a list of a rows with b values each.
+        # TODO: W_q, W_k, W_v are each a list of n_heads matrices (d_model x d_k)
+        #       with values from random.gauss(0, scale)
         self.W_q = ____
         self.W_k = ____
         self.W_v = ____
-        # TODO: output projection W_o (d_model x d_model)
+        # TODO: W_o is one matrix (d_model x d_model) with random.gauss(0, scale)
         self.W_o = ____
 
         # FFN weights
         ff_scale = 1.0 / math.sqrt(d_ff)
-        # TODO: W1 (d_model x d_ff), b1 zeros, W2 (d_ff x d_model), b2 zeros
+        # TODO: W1 (d_model x d_ff) with random.gauss(0, ff_scale), b1 = d_ff zeros,
+        #       W2 (d_ff x d_model) with random.gauss(0, scale), b2 = d_model zeros
         self.W1 = ____
         self.b1 = ____
         self.W2 = ____
@@ -189,7 +193,8 @@ class TransformerEncoderLayer:
         all_heads = []
         all_weights = []
         for h in range(self.n_heads):
-            # TODO: project X into Q, K, V for this head
+            # TODO: project X with W_q[h], W_k[h], W_v[h]. Each result is a
+            #       len(X) x d_k matrix: Q[i][j] = sum over k of X[i][k] * W_q[h][k][j]
             Q = ____
             K = ____
             V = ____
@@ -210,7 +215,7 @@ class TransformerEncoderLayer:
             for h in range(self.n_heads):
                 ____
 
-        # TODO: apply output projection W_o
+        # TODO: output[i][j] = sum over k of concat[i][k] * W_o[k][j]
         output = ____
         return output, all_weights
 
@@ -218,14 +223,14 @@ class TransformerEncoderLayer:
         self, X: list[list[float]]
     ) -> tuple[list[list[float]], list[list[list[float]]]]:
         """attention → residual → LayerNorm → FFN → residual → LayerNorm."""
-        # TODO: self-attention pass
+        # TODO: call self.self_attention(X)
         attn_out, attn_weights = ____
-        # TODO: residual + layer_norm (per position)
+        # TODO: for each position i: layer_norm(residual_add(X[i], attn_out[i]))
         normed1 = ____
 
-        # TODO: feed-forward per position
+        # TODO: for each position: feed_forward on normed1[i] with W1, b1, W2, b2
         ffn_out = ____
-        # TODO: residual + layer_norm (per position)
+        # TODO: for each position i: layer_norm(residual_add(normed1[i], ffn_out[i]))
         normed2 = ____
 
         return normed2, attn_weights
@@ -264,10 +269,11 @@ class TransformerEncoder:
 
     def forward(self, X: list[list[float]]) -> tuple[list[list[float]], list]:
         """Forward through all layers, collecting attention weights."""
-        # TODO: init hidden = X, all_layer_attn = []
+        # TODO: start with hidden = X
         all_layer_attn = []
         hidden = ____
-        # TODO: for each layer, forward through and collect attention weights
+        # TODO: for each layer: hidden, attn_weights = layer.forward(hidden);
+        #       then append attn_weights to all_layer_attn
         for layer in self.layers:
             ____
             ____
@@ -284,26 +290,50 @@ print(f"Attention maps collected: {len(all_attn)} layers x {n_heads} heads")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Train on text classification task
+# TASK 4: One vector per document
 # ══════════════════════════════════════════════════════════════════════
 
-print(f"\n=== Transformer Encoder for Classification ===")
-print(f"The [CLS] token embedding from the encoder can be used as a document vector.")
-print(f"In production: pass to TrainingPipeline(feature_store, registry) for training.")
-print(f"Documents processed: {len(corpus)}")
+# The encoder returns one vector per word. A classifier needs one vector per
+# document. A simple way is to average the word vectors. BERT instead adds a
+# special [CLS] token at the start and uses that token's vector.
+# TODO: doc_vector has d_model values; value d is the average of row[d] over
+#       all rows of enc_output
+doc_vector = ____
+
+print(f"\n=== Document Vector ===")
+print(f"Averaged {len(enc_output)} word vectors into one of size {len(doc_vector)}")
+print(f"First 3 values: {[f'{v:.3f}' for v in doc_vector[:3]]}")
+print(f"This is the first {len(enc_output)} words of one article. The weights are")
+print(f"random, so the vector says nothing useful yet. To classify text, the encoder")
+print(f"and a classifier would be trained together.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Visualize attention patterns per layer
+# TASK 5: Draw the attention weights of each layer
 # ══════════════════════════════════════════════════════════════════════
+
+# One line per layer: how much the first word attends to each position,
+# averaged over the heads
+layer_attention = {
+    f"Layer {i}": [
+        sum(all_attn[i][h][0][j] for h in range(n_heads)) / n_heads
+        for j in range(len(sample_tokens))
+    ]
+    for i in range(n_layers)
+}
 
 # TODO: instantiate ModelVisualizer
 viz = ____
+# TODO: call viz.training_history() with metrics=layer_attention,
+#       x_label="Word position" and y_label="Attention weight"
+#       (it draws one line for each entry of a dict of lists)
+fig = ____
+fig.update_layout(title=f"Attention from the first word: {sample_tokens[0]}")
+fig.write_html("ex6_attention_layers.html")
 
-print(f"\n=== Attention Pattern Analysis ===")
-print(f"Layer 0: tends to capture local/syntactic patterns")
-print(f"Layer 1: tends to capture broader semantic relationships")
-print(f"Layer 2: tends to capture task-specific patterns")
-print(f"\nThis hierarchy is why deeper transformers capture more complex patterns.")
+print("\nChart saved: ex6_attention_layers.html (open it in a browser)")
+print("The layers differ only because their random weights differ.")
+print("In trained models, studies often find word-level patterns in early layers")
+print("and broader meaning in later ones. Our untrained encoder cannot show that.")
 
 print("\n✓ Exercise 6 complete — mini transformer encoder from scratch")
