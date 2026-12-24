@@ -23,10 +23,10 @@ Distilled from 5 rounds of red team review on the expanded curriculum (v1 → v5
 1. **Tangible results from Lesson 1** — `pl.read_csv()` + `df.shape` + `df.describe()`, not abstract workflow infrastructure. Students must see real numbers move on screen before they see any orchestration primitive.
 2. **Python through data** — every concept grounded in data manipulation. No abstract "hello world" exercises. Students learn list comprehensions while cleaning taxi data, not while counting prime numbers.
 3. **Kailash engines before Kailash infrastructure** — `DataExplorer`, `PreprocessingPipeline`, `ModelVisualizer` (M1) come before `WorkflowBuilder` and custom nodes (M3). Engines give immediate value; infrastructure rewards patience.
-4. **Progressive depth** — M1-M6 walk the full ML lifecycle end-to-end at introductory depth. M7-M10 go deep on DL, NLP, agents, and alignment for students who finished the Foundation certificate.
+4. **Progressive depth** — M1-M6 walk the full ML lifecycle end-to-end at introductory depth. M7-M10 go deep on DL, NLP, fine-tuning and alignment, and governance for students who finished the Foundation certificate.
 5. **Each lesson: what WORKS / what the weakest student needs** — every exercise is scaffolded so that even the weakest student can succeed, but the ceiling extends to masters-level.
 6. **Capstone = integration, not from-scratch** — capstones stitch together prior lesson outputs; scaffolding INCREASES for capstones to keep the integration cognitive load manageable.
-7. **Feature Engineering as unifying narrative** — the programme traces feature engineering across the spectrum: manual (M2-M3) → automated (M4) → architecture-driven (M7) → learned & contextual (M8-M9) → aligned (M10). This is the through-line that unifies otherwise-disparate modules.
+7. **Feature Engineering as unifying narrative** — the programme traces feature engineering across the spectrum: manual (M2-M3) → automated (M4) → architecture-driven (M7) → learned & contextual (M8) → aligned (M9-M10). This is the through-line that unifies otherwise-disparate modules.
 
 ## Scaffolding Curve
 
@@ -59,8 +59,8 @@ Scaffolding is the proportion of solution code that is given to the student vs b
 
 - 32 lessons, ~128 contact hours
 - Prerequisites: Foundation Certificate or equivalent demonstrated competence
-- Ends with a governed multi-channel agent system (M10.8) integrating fine-tuning, RL, PACT, and Nexus
-- Graduates can ship a production-grade, governance-compliant deep learning + LLM agent system
+- Ends with a regulated AI system (M10.8) that brings the governance, privacy and monitoring lessons together
+- Graduates can ship a production-grade, governance-compliant deep learning or LLM system
 
 ## Feature Engineering Spectrum
 
@@ -69,10 +69,10 @@ The programme traces the evolution of feature engineering across the entire curr
 | Stage                | Module | Approach                                            | Representative technique                       |
 | -------------------- | ------ | --------------------------------------------------- | ---------------------------------------------- |
 | Manual               | M2-M3  | Domain expert creates features by hand              | `FeatureEngineer.generate()` with domain rules |
-| Automated            | M4     | AutoML discovers features algorithmically           | `AutoMLEngine` with feature search             |
+| Automated            | M4     | Unsupervised learning finds structure in the data   | `ClusteringEngine`, topic models               |
 | Architecture-driven  | M7     | Neural network learns features internally           | CNN filters, learned embeddings                |
-| Learned & contextual | M8-M9  | Attention mechanisms create dynamic features        | Transformer self-attention, RAG context        |
-| Aligned              | M10    | Features shaped by human preferences and governance | DPO alignment, PACT operating envelopes        |
+| Learned & contextual | M8     | Attention mechanisms create dynamic features        | Transformer self-attention                     |
+| Aligned              | M9-M10 | Features shaped by human preferences and governance | DPO alignment, PACT operating envelopes        |
 
 This narrative is required knowledge — every module introduction must orient students on which stage of the spectrum the current module occupies.
 
@@ -82,13 +82,13 @@ This narrative is required knowledge — every module introduction must orient s
 M1:  Zero Python → Data exploration with Polars + Kailash engines
 M2:  Statistics → Experiment design with ExperimentTracker + FeatureStore
 M3:  Supervised ML → Production with WorkflowBuilder + ModelRegistry + DataFlow
-M4:  Unsupervised + NLP intro → Monitoring with AutoML + DriftMonitor + Nexus
+M4:  Unsupervised + NLP intro → Monitoring with ClusteringEngine + DriftMonitor + Nexus
 M5:  LLM Agents → Deployed at scale with Kaizen + MCP
 M6:  Alignment + Governance → Full platform capstone with Align + PACT + RL
 M7:  Deep learning from neurons to CNNs → ONNX serving with OnnxBridge
 M8:  Text → Transformers → Transfer learning with AutoMLEngine
-M9:  LLM reasoning → Agent systems → MCP + Nexus deployment
-M10: Fine-tuning → RL → Governance → Governed production systems
+M9:  LoRA → DPO + GRPO → Safety evaluation → Alignment pipeline with Align
+M10: PACT governance → Privacy + robustness → Compliance → Regulated AI system
 ```
 
 ## Source of Truth

@@ -30,13 +30,13 @@ This table describes the target catalogue: the real-world source or style each d
 | Singapore AI Verify corpus    | ~500 docs        | IMDA public              | M5, M6, M10 | Governance + RAG exercises                  |
 | SFT Preference Q&A            | 1000 pairs       | Curated                  | M6, M9      | LoRA / DPO alignment                        |
 | Preference Pairs              | 500 pairs        | Curated                  | M6, M9      | DPO Bradley-Terry                           |
-| Gymnasium environments        | n/a              | Gymnasium library        | M6, M10     | Inventory management RL                     |
+| Gymnasium environments        | n/a              | Gymnasium library        | M6          | Inventory management RL                     |
 | MNIST / Fashion-MNIST sample  | ~10K images each | Public                   | M7          | DL foundations                              |
 | Synthetic spirals             | parametric       | Generated                | M7          | XOR / decision boundary teaching            |
 | Singapore Parliament speeches | ~100K docs       | parliament.gov.sg        | M8          | NLP: sequence models, sentiment             |
 | Product reviews               | ~200K reviews    | Public APAC e-commerce   | M8          | Sentiment, transfer learning                |
-| Singapore company reports     | n/a              | SGX public               | M9          | RAG + agent exercises                       |
-| Singapore regulations         | ~1K docs         | MAS / IMDA               | M9, M10     | RAG + governance                            |
+| Singapore company reports     | n/a              | SGX public               | M9, M10     | Fine-tuning text, model cards               |
+| Singapore regulations         | ~1K docs         | MAS / IMDA               | M9          | Alignment and safety evaluation             |
 
 ## What is committed today
 
