@@ -48,16 +48,16 @@ The exercises give you less code as you progress: about 70% in Module 1, falling
 
 ### Module 2: Feature Engineering & Experiment Design
 
-| Lesson | Title                           | What you learn                                                        |
-| ------ | ------------------------------- | --------------------------------------------------------------------- |
-| 2.1    | Probability & Bayesian Thinking | Common distributions; update an estimate with new data                |
-| 2.2    | Estimation & Inference          | Confidence intervals and maximum likelihood                           |
-| 2.3    | Hypothesis Testing              | Test a claim, choose a sample size, correct for many tests            |
-| 2.4    | Bootstrap & Resampling          | Measure uncertainty by drawing new samples from your data             |
-| 2.5    | CUPED & Variance Reduction      | Make A/B tests more precise with data from before the test            |
-| 2.6    | Sequential Testing & Causal     | Test while data arrives; estimate effects without a random experiment |
-| 2.7    | Feature Engineering             | Create and select useful input columns (features)                     |
-| 2.8    | Feature Store Capstone          | Store versions of features, without letting future data leak in       |
+| Lesson | Title                           | What you learn                                                                               |
+| ------ | ------------------------------- | -------------------------------------------------------------------------------------------- |
+| 2.1    | Probability & Bayesian Thinking | Common distributions; update an estimate with new data                                       |
+| 2.2    | Estimation & Inference          | Confidence intervals and maximum likelihood                                                  |
+| 2.3    | Hypothesis Testing              | Test a claim, choose a sample size, correct for many tests                                   |
+| 2.4    | Bootstrap & Resampling          | Measure uncertainty by drawing new samples from your data                                    |
+| 2.5    | CUPED & Variance Reduction      | Make A/B tests more precise with data from before the test; check results while data arrives |
+| 2.6    | Sequential Testing & Causal     | Estimate the effect of a policy without a random experiment                                  |
+| 2.7    | Feature Engineering             | Create and select useful input columns (features)                                            |
+| 2.8    | Feature Store Capstone          | Store versions of features, without letting future data leak in                              |
 
 ### Module 3: Supervised ML: Theory to Production
 
@@ -223,7 +223,7 @@ The final projects are judged on four points: the project runs, it uses the Kail
 
 ## Installation
 
-You need [uv](https://docs.astral.sh/uv/), a free tool that installs Python packages. The course needs Python 3.11, 3.12 or 3.13. `uv` downloads a suitable version if you do not have one.
+You need [Git](https://git-scm.com/), which downloads the course, and [uv](https://docs.astral.sh/uv/), a free tool that installs Python packages. The course needs Python 3.11, 3.12 or 3.13. `uv` downloads a suitable version if you do not have one.
 
 ```bash
 # Get the course

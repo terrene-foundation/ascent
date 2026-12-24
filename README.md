@@ -102,7 +102,7 @@ Kailash works on top of common open-source tools and public standards. You learn
 
 ## Quick Start
 
-You need [uv](https://docs.astral.sh/uv/), a free tool that installs Python packages. The course needs Python 3.11, 3.12 or 3.13. `uv` downloads a suitable version if you do not have one.
+You need [Git](https://git-scm.com/), which downloads the course, and [uv](https://docs.astral.sh/uv/), a free tool that installs Python packages. The course needs Python 3.11, 3.12 or 3.13. `uv` downloads a suitable version if you do not have one.
 
 ```bash
 git clone https://github.com/terrene-foundation/ascent.git
@@ -207,7 +207,7 @@ ascent/
 
 **Three levels in one deck.** The markers FOUNDATIONS, THEORY and ADVANCED help you choose the depth for your class.
 
-**Speaker notes.** Every slide has a time and talking points. Many also have a tip for beginners who look confused or for experts who want more. Each deck is planned for about 3 hours.
+**Speaker notes.** Every slide has a time and talking points. Many also have a tip for beginners who look confused or for experts who want more. Each deck is planned for about 3 hours. In Modules 7 and 8 you must skip some slides to finish in that time; the end of the notes lists them.
 
 **Assessment.** The quizzes are in `modules/assessment/quizzes/`. For a class with grades, `docs/assessment/` has guidelines and rubrics for a portfolio, a team capstone and a peer review.
 

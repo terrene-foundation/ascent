@@ -11,7 +11,8 @@ You work with Python files in an editor such as VS Code.
 ### Requirements
 
 - Python 3.11, 3.12 or 3.13. Do not use 3.14: the SDK version in this course loses the fields of a `Signature` there. `uv` picks a version that works, and downloads it if you do not have one
-- [uv](https://docs.astral.sh/uv/) package manager
+- [Git](https://git-scm.com/), which downloads the course
+- [uv](https://docs.astral.sh/uv/), a free tool that installs Python packages
 - 4GB+ RAM
 
 ### Setup
@@ -40,7 +41,7 @@ print(f'polars {pl.__version__}')
 "
 ```
 
-`uv sync` without `--extra full` installs less. Exercises 3.2, 3.3, 3.4, 5.4 and 6.3 then stop, because a package is missing.
+`uv sync` without `--extra full` installs less. Exercises 3.2, 3.3, 3.4, 3.7, 5.4 and 6.3 then fail, because a package is missing.
 
 A few exercises have a part that needs one more package. Without it, they skip that part or use another method. To run these parts too:
 
