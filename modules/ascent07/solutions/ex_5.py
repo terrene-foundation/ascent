@@ -215,11 +215,13 @@ def numerical_gradient_check(
     dW_analytical, db_analytical = backward(cache, y, weights)
 
     max_rel_error = 0.0
-    checks = 0
 
-    # Check a few weights from each layer
+    # Check a few weights from each layer. Choose inputs that are not zero: a black
+    # pixel has gradient 0, so it would pass even with wrong backpropagation.
     for layer_idx in range(len(weights)):
-        for i in range(min(3, len(weights[layer_idx]))):
+        inputs = cache["activations"][layer_idx]
+        active = [i for i, value in enumerate(inputs) if value != 0.0][:3]
+        for i in active:
             for j in range(min(3, len(weights[layer_idx][0]))):
                 # Numerical gradient: (L(w+eps) - L(w-eps)) / (2*eps)
                 original = weights[layer_idx][i][j]
@@ -238,7 +240,6 @@ def numerical_gradient_check(
                 denom = max(abs(numerical) + abs(analytical), 1e-8)
                 rel_error = abs(numerical - analytical) / denom
                 max_rel_error = max(max_rel_error, rel_error)
-                checks += 1
 
     return max_rel_error
 
@@ -377,7 +378,7 @@ for depth in [3, 5, 8, 12]:
         print(f"    Layer {i+1:2d}: {mag:.2e} {bar[:40]}")
 
     ratio = grad_mags[0] / max(grad_mags[-1], 1e-15)
-    print(f"    Ratio first/last: {ratio:.1f}x (much better!)")
+    print(f"    Ratio first/last: {ratio:.1f}x (1x = no fading)")
 
 viz = ModelVisualizer()
 print(f"\nKey takeaway: ReLU + He init keeps gradients flowing through deep networks.")

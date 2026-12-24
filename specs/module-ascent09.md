@@ -1,13 +1,13 @@
-# ASCENT09 — Fine-Tuning, Alignment & RL (LLM Deep Dive)
+# ASCENT09 — Fine-Tuning, Alignment & RL
 
-_From prediction to reasoning and action. Build production agent systems._
+_From prediction to preference. How a language model is adapted, aligned and tested._
 
 | Attribute     | Value                                                       |
 | ------------- | ----------------------------------------------------------- |
 | Certificate   | Advanced                                                    |
 | Position      | 9 / 10                                                      |
 | Scaffolding   | ~25% (minimal structure, students build from documentation) |
-| Prerequisites | Foundation Certificate, ASCENT07, ASCENT08                  |
+| Prerequisites | Foundation Certificate (above all M5 and M6), ASCENT08      |
 | Time          | ~32 contact hours (8 exercises × 4h)                        |
 | Quiz          | `modules/assessment/quizzes/quiz_ascent09.py`               |
 
@@ -15,67 +15,68 @@ _From prediction to reasoning and action. Build production agent systems._
 
 On completing M9 a student can:
 
-1. Explain decoder-only transformer architecture, KV cache, scaling laws, and the modern LLM timeline
-2. Apply prompt engineering (zero-shot, few-shot, chain-of-thought) with structured extraction using `Delegate` + `Signature`
-3. Build a RAG system with document chunking, embeddings, vector similarity, and retrieval
-4. Evaluate RAG with hybrid search, re-ranking, and RAGAS metrics (faithfulness, answer relevance, context precision/recall)
-5. Build agents with `ReActAgent` / `BaseAgent` / `Signature` + custom tools
-6. Orchestrate multi-agent specialist systems with `Pipeline.router()` and supervisor patterns
-7. Integrate agents with MCP: register tools, expose via `MCPServer`, connect agent-driven ML workflows
-8. Deploy a RAG agent via `Nexus` multi-channel with session persistence
+1. Derive LoRA, count its trained values, and choose a rank from an error curve and the stable rank
+2. Derive the DPO loss from the RLHF objective, use the Bradley-Terry model, and test an LLM judge against preference labels
+3. Implement GRPO with group-relative advantages and checkable rewards, and explain how its baseline differs from PPO
+4. Build a constitutional AI pipeline that critiques and revises answers against regulatory principles
+5. Implement INT8 quantisation, a KV cache and speculative decoding, and estimate their effect on memory and speed
+6. Recognise reward hacking, and explain when a KL penalty or a reward ensemble helps
+7. Build red-teaming tools, measure attack success rates, and turn successful attacks into preference pairs
+8. Plan a full alignment pipeline and write an attestation that states what was only simulated
 
 ## Lesson Inventory
 
-| #   | Lesson                    | Theory                                                            | Kailash SDK                            | Exercise                                  |
-| --- | ------------------------- | ----------------------------------------------------------------- | -------------------------------------- | ----------------------------------------- |
-| 9.1 | LLM Architecture          | Decoder-only transformers, KV cache, scaling laws, model timeline | `Delegate` (first call)                | LLM architecture and tokenisation         |
-| 9.2 | Prompt Engineering        | Zero-shot, few-shot, chain-of-thought, structured extraction      | `Delegate`, `Signature`                | Prompt engineering with structured output |
-| 9.3 | RAG Fundamentals          | Document chunking, embeddings, vector similarity, retrieval       | Kaizen RAG components                  | RAG system with document retrieval        |
-| 9.4 | Advanced RAG              | Hybrid search, re-ranking, RAGAS evaluation metrics               | Kaizen RAG + evaluation                | RAG evaluation with faithfulness metrics  |
-| 9.5 | Building Agents           | ReAct architecture, custom tools, `BaseAgent` with `Signature`    | `ReActAgent`, `BaseAgent`, `Signature` | Kaizen agents with custom tools           |
-| 9.6 | Multi-Agent Orchestration | Specialist agents, `Pipeline.router()`, supervisor pattern        | `Pipeline`, coordination patterns      | Multi-agent specialist system             |
-| 9.7 | MCP Integration           | MCPServer, tool registration, agent-driven ML via MCP             | `kailash_mcp.MCPServer`, MCP tools     | MCP server for ML tool exposure           |
-| 9.8 | Agent Deployment Capstone | Multi-channel deployment, session persistence                     | `Nexus`, MCP, `Delegate`               | RAG agent deployed via Nexus              |
+| #   | Lesson                                  | Theory                                                                    | Kailash SDK                                            | Exercise                                             |
+| --- | --------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------- |
+| 9.1 | LoRA Internals and Rank Selection       | Low-rank decomposition, scaling (alpha / rank), stable rank               | `AlignmentPipeline`, `LoRAConfig`                      | LoRA from scratch, rank selection                    |
+| 9.2 | DPO and Reward Modelling                | Bradley-Terry, DPO derivation, effect of beta, LLM-as-judge               | `AlignmentPipeline` (method="dpo"), `Delegate`         | DPO loss with gradient check, judge test             |
+| 9.3 | GRPO                                    | Group-relative advantage, checkable rewards, comparison with PPO          | `AlignmentPipeline` (method="grpo"), `reward_registry` | GRPO objective and reward functions                  |
+| 9.4 | Constitutional AI and Self-Critique     | Critique and revision loop, chaining of principles                        | `Delegate`, `Signature`                                | Critique and revision with Singapore principles      |
+| 9.5 | Inference Optimisation and Quantisation | INT8, KV cache, sliding window, speculative decoding                      | `OnnxBridge`                                           | Quantisation, KV cache, speculative decoding by hand |
+| 9.6 | Reward Hacking and Goodhart's Law       | Proxy rewards, KL penalty, reward ensembles                               | `TrainingPipeline`, `ModelRegistry`                    | Reward hacking simulation, small reward model        |
+| 9.7 | Safety Evaluation and Red-Teaming       | Jailbreak detection, attack templates, suffix search, attack success rate | `Delegate`, `Signature`, `AlignmentPipeline`           | Red-teaming tools and DPO pairs                      |
+| 9.8 | Alignment Capstone                      | SFT → reward model → DPO → GRPO → export sizes → safety report            | `AlignmentPipeline`, `AdapterRegistry`, `OnnxBridge`   | Planned pipeline with an honest attestation          |
 
 ## Datasets
 
-- Singapore company reports
-- Singapore regulations (MAS / IMDA)
+- `ascent09/sg_company_reports` (9.1, 9.4, 9.5)
+- `ascent09/sg_regulations` (9.3, 9.6, 9.7, 9.8)
+- `ascent10/preference_pairs` (9.2, 9.8; 500 rows that repeat 20 pairs, so split by question)
+- `ascent10/sg_domain_qa` (9.8)
+- `ascent09/safety_prompts` is extra practice material; no exercise loads it
 
 ## Kailash Surface Area
 
-| Package          | Floor     | Used for                                                       |
-| ---------------- | --------- | -------------------------------------------------------------- |
-| `kailash-kaizen` | `>=2.7.3` | `Delegate`, `Signature`, `BaseAgent`, `ReActAgent`, `Pipeline` |
-| `kaizen-agents`  | `>=0.9.2` | RAG components, coordination patterns                          |
-| `kailash-mcp`    | `>=0.2.3` | `MCPServer`, tool registration                                 |
-| `kailash-nexus`  | `>=2.0.1` | Multi-channel deployment (9.8 capstone)                        |
-| `kailash-align`  | `>=0.3.1` | Referenced in 9.1 for architecture discussion                  |
+| Package          | Floor     | Used for                                                                                   |
+| ---------------- | --------- | ------------------------------------------------------------------------------------------ |
+| `kailash-align`  | `>=0.3.1` | `AlignmentPipeline`, `AlignmentConfig`, `LoRAConfig`, `AdapterRegistry`, `reward_registry` |
+| `kailash-ml`     | `>=0.9.0` | `TrainingPipeline`, `ModelRegistry`, `OnnxBridge`, `ModelVisualizer`                       |
+| `kailash-kaizen` | `>=2.7.3` | `Signature`                                                                                |
+| `kaizen-agents`  | `>=0.9.2` | `Delegate`                                                                                 |
 
-## M9 vs M5 — The Deepening
+## M9 vs M6 — The Deepening
 
-M5 taught "can use an agent." M9 teaches "understand what the agent is." This is intentional:
+- **M6** — set up SFT and DPO, train a PPO policy, register and merge adapters
+- **M9** — derive the methods and build their core by hand: LoRA, the DPO loss, GRPO, quantisation, reward models and red-teaming
 
-- **M5** — Signature / Delegate / ReAct at the API level, with focus on _how to build a working agent quickly_
-- **M9** — LLM architecture, RAG theory, RAGAS evaluation, multi-agent orchestration at the _design level_
-
-A student who completed M5 can ship an agent. A student who completed M9 can diagnose why an agent is hallucinating, decide between retrieval strategies, and design multi-agent coordination.
+A student who completed M6 can configure an alignment run. A student who completed M9 can explain why a run went wrong: a leaked test split, a hacked reward, or a rate based on three samples.
 
 ## Pedagogy Notes
 
-- **Feature Engineering Spectrum: Learned & Contextual stage (continued).** RAG context is a runtime-dependent feature — the retrieved document chunks are features created at inference time.
-- **Honest LLM architecture**: 9.1 MUST cover decoder-only transformers honestly (KV cache, attention bandwidth, scaling laws) — not just "LLMs are magic boxes."
-- **RAGAS metrics are load-bearing**: 9.4's evaluation metrics are the difference between a demo and production. The quiz asks students to interpret RAGAS outputs on their own exercise runs.
+- **Setup, not training**: `kailash-align` 0.3.1 cannot train with the locked `trl` 1.0.0, because it passes settings that `trl` no longer accepts (`max_seq_length`, `max_prompt_length`, `kl_coef`). A GPU does not change this. The exercises build the maths by hand, set up the pipelines, and only show the training call.
+- **Simulated results are marked**: made-up losses and practice entries carry a note in the code and in the output. The 9.8 attestation MUST name its evidence as simulated and MUST NOT claim compliance.
+- **OnnxBridge limits**: it exports scikit-learn and LightGBM models. For a language model, 9.5 and 9.8 only work out sizes.
+- **Small samples**: 9.2, 9.7 and 9.8 use few examples. The text says so, and the quiz asks students to judge such numbers.
 
 ## Active Deferrals
 
-See `deferrals.md` § D3 — `kailash-mcp` CLI bin script broken. 9.7 uses the Python API only, so unaffected.
+None specific to M9.
 
 ## Prerequisites for downstream modules
 
-- M10 depends on M9 agent fluency for governed-agent exercises
-- M10 depends on M9 RAG patterns for governance-aware retrieval
+- M10 builds on M9's honest reporting for its model cards and attestations
+- M10 builds on M9's red-teaming for its lesson on adversarial robustness
 
 ## Source of Truth
 
-See `workspaces/curriculum/briefs/expanded-curriculum-v5.md` § Module 9.
+The exercises in `modules/ascent09/` and its `README.md`. `workspaces/curriculum/briefs/expanded-curriculum-v5.md` § Module 9 describes an earlier plan (LLM architecture, RAG, agents, MCP). Those topics are taught in M5.

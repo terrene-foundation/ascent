@@ -14,7 +14,7 @@
 #   3. Adversarial training + certify robustness at R=0.1
 #   4. Register in governance registry, apply compliance policies
 #   5. Deploy via Nexus with PactGovernedAgent + DriftMonitor alerts
-#   6. Run ComplianceAuditAgent end-to-end, output JSON attestation
+#   6. Run a compliance checklist, output a practice JSON attestation
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-from scipy.stats import norm
+from scipy.stats import beta, norm
 from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -58,12 +58,18 @@ from kailash.trust.pact.config import (
     DataAccessConstraintConfig,
     CommunicationConstraintConfig,
 )
+from kailash.trust.pact.stores import SqliteAuditLog
 from nexus import Nexus
 
 from shared import ASCENTDataLoader
 from shared.kailash_helpers import setup_environment
 
 setup_environment()
+
+
+def count_audit_entries(db_path: Path) -> int:
+    """Number of records in an audit file. 0 means that nothing was recorded."""
+    return len(SqliteAuditLog(str(db_path)).get_all_entries())
 
 
 # ── Data Loading ─────────────────────────────────────────────────────
@@ -125,11 +131,14 @@ def fedavg_dp_train(
     clip_norm: float,
     sigma: float,
 ) -> GradientBoostingClassifier:
-    """Train a model using FedAvg with differential privacy (gradient clipping + noise)."""
+    """Train one tree model per client and average their noisy predictions.
+
+    Tree models have no weights to average, so this is not FedAvg (Exercise 2).
+    The clients share predictions instead, and the noise is added to those.
+    """
     rng = np.random.default_rng(42)
 
-    # Train local models and average their predictions via ensemble
-    # For tree-based models, we federate by training local models and averaging predictions
+    # Each round trains a larger local model; only the last round's are used
     local_models = {}
 
     for round_num in range(1, n_rounds + 1):
@@ -139,7 +148,7 @@ def fedavg_dp_train(
                 n_estimators=min(40, 20 * round_num),  # Progressive training, capped
                 max_depth=3,
                 random_state=42 + round_num,
-                subsample=0.8,  # Stochastic for privacy
+                subsample=0.8,  # Each tree sees 80% of the rows
             )
             model.fit(data["X_train"], data["y_train"])
             round_models[name] = model
@@ -185,11 +194,24 @@ def fedavg_dp_train(
     return ensemble
 
 
-# Train federated model with DP at epsilon ~1.0
+def prediction_epsilon(n_predictions: int, sigma: float, n_clients: int) -> float:
+    """Privacy budget (delta = 1e-5) for hiding one client, after n predictions.
+
+    Swapping one client's data moves the average of n_clients clipped probability
+    rows by at most sqrt(2) / n_clients times the clip norm.
+    """
+    shift = np.sqrt(2) / n_clients
+    rho = n_predictions * shift**2 / (2 * sigma**2)
+    return float(rho + 2 * np.sqrt(rho * np.log(1e5)))
+
+
+# Train the federated model; noise is added to every prediction it makes
 fed_model = fedavg_dp_train(client_data, n_rounds=3, clip_norm=1.0, sigma=1.0)
 
-fed_pred = fed_model.predict(X_test_all)
-fed_proba = fed_model.predict_proba(X_test_all)[:, 1]
+# Call predict_proba only once. Every call adds new noise and uses up more budget.
+fed_rows = fed_model.predict_proba(X_test_all)
+fed_pred = np.argmax(fed_rows, axis=1)
+fed_proba = fed_rows[:, 1]
 fed_acc = accuracy_score(y_test_all, fed_pred)
 fed_auc = roc_auc_score(y_test_all, fed_proba)
 
@@ -204,6 +226,14 @@ print(f"Centralized baseline:            accuracy={cent_acc:.4f}, AUC={cent_auc:
 print(
     f"Utility gap: accuracy={abs(fed_acc - cent_acc):.4f}, AUC={abs(fed_auc - cent_auc):.4f}"
 )
+dp_epsilon = prediction_epsilon(1, sigma=1.0, n_clients=3)
+test_epsilon = prediction_epsilon(len(y_test_all), sigma=1.0, n_clients=3)
+print(f"\nPrivacy budget: epsilon={dp_epsilon:.2f} for one prediction, but")
+print(f"  {test_epsilon:,.0f} for all {len(y_test_all):,} test predictions.")
+print("An epsilon in the thousands protects nobody. People usually aim for about 1")
+print("to 10 for everything a model answers. The noise also costs accuracy, so this")
+print("design fails twice. Tasks 3 to 6 deploy a model trained on the pooled data,")
+print("without DP, and the report must say so.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -223,7 +253,7 @@ segments = {
     "high_value": amount_test >= np.percentile(amount_test, 66),
 }
 
-print(f"Bias audit (per amount segment):")
+print(f"Bias audit of the federated model (per amount segment):")
 print(f"{'Segment':<15} {'N':>6} {'Prec':>8} {'Recall':>8} {'F1':>8} {'Pos Rate':>10}")
 print("-" * 60)
 
@@ -261,17 +291,17 @@ if len(pos_rates) >= 2:
 model_card = {
     "model_name": "capstone_fraud_federated_dp",
     "version": "1.0.0",
-    "type": "Federated GBM Ensemble with DP (sigma=1.0)",
+    "type": "Federated GBM ensemble, noise on every prediction (sigma=1.0)",
     "intended_use": "Fraud screening for ASEAN banking consortium",
     "metrics": {
         "accuracy": fed_acc,
         "auc_roc": fed_auc,
-        "dp_epsilon_approx": 1.0,
+        "dp_epsilon_one_prediction": dp_epsilon,
     },
     "bias_audit": "PASS" if bias_pass else "FAIL",
     "limitations": [
         "Federated training with non-IID partitions (by transaction amount)",
-        "DP noise reduces model precision on rare fraud patterns",
+        "Prediction noise hides most of the fraud signal",
         "PCA-transformed features limit post-hoc explainability",
     ],
 }
@@ -292,13 +322,18 @@ print(f"\n{'=' * 70}")
 print(f"  TASK 3: Adversarial Training + Certified Robustness")
 print(f"{'=' * 70}\n")
 
-# Train a differentiable model for adversarial training
+# Train the model that the adversarial examples are made against
 adv_model = GradientBoostingClassifier(n_estimators=30, max_depth=4, random_state=42)
 adv_model.fit(X_train_all, y_train_all)
 
 
-def fgsm_attack(model, X_samples, y_samples, epsilon, delta=1e-5):
-    """FGSM via numerical gradient approximation."""
+def fgsm_attack(model, X_samples, y_samples, epsilon):
+    """FGSM via numerical gradient approximation.
+
+    A tree model does not react to tiny steps, so measure the slope over the
+    distance the attack may move.
+    """
+    delta = epsilon
     n_features = X_samples.shape[1]
     gradients = np.zeros_like(X_samples)
 
@@ -320,13 +355,25 @@ def fgsm_attack(model, X_samples, y_samples, epsilon, delta=1e-5):
     return X_samples + epsilon * np.sign(gradients)
 
 
+def pick_rows(labels: np.ndarray, n_fraud: int, n_genuine: int) -> np.ndarray:
+    """Positions of the first n_fraud fraud rows and n_genuine genuine rows.
+
+    Fraud is so rare that the first few hundred rows hold almost none.
+    """
+    return np.concatenate(
+        [np.where(labels == 1)[0][:n_fraud], np.where(labels == 0)[0][:n_genuine]]
+    )
+
+
 # Generate adversarial training examples
-n_adv = 500
-X_adv = fgsm_attack(adv_model, X_train_all[:n_adv], y_train_all[:n_adv], epsilon=0.1)
+adv_rows = pick_rows(y_train_all, n_fraud=200, n_genuine=300)
+X_adv = fgsm_attack(
+    adv_model, X_train_all[adv_rows], y_train_all[adv_rows], epsilon=0.1
+)
 
 # Retrain with augmented data
 X_robust = np.vstack([X_train_all, X_adv])
-y_robust = np.concatenate([y_train_all, y_train_all[:n_adv]])
+y_robust = np.concatenate([y_train_all, y_train_all[adv_rows]])
 
 robust_model = GradientBoostingClassifier(n_estimators=30, max_depth=4, random_state=42)
 robust_model.fit(X_robust, y_robust)
@@ -335,37 +382,56 @@ robust_acc = accuracy_score(y_test_all, robust_model.predict(X_test_all))
 robust_auc = roc_auc_score(y_test_all, robust_model.predict_proba(X_test_all)[:, 1])
 
 # Measure adversarial robustness
-X_adv_test = fgsm_attack(robust_model, X_test_all[:500], y_test_all[:500], epsilon=0.1)
-clean_preds = robust_model.predict(X_test_all[:500])
+test_rows = pick_rows(y_test_all, n_fraud=50, n_genuine=450)
+X_eval, y_eval = X_test_all[test_rows], y_test_all[test_rows]
+X_adv_test = fgsm_attack(robust_model, X_eval, y_eval, epsilon=0.1)
+clean_preds = robust_model.predict(X_eval)
 adv_preds = robust_model.predict(X_adv_test)
-correct_mask = clean_preds == y_test_all[:500]
-asr = (
-    adv_preds[correct_mask] != y_test_all[:500][correct_mask]
-).sum() / correct_mask.sum()
+correct_mask = clean_preds == y_eval
+asr = (adv_preds[correct_mask] != y_eval[correct_mask]).sum() / correct_mask.sum()
 
 print(f"Adversarial training results:")
 print(f"  Clean accuracy: {robust_acc:.4f} (baseline: {cent_acc:.4f})")
 print(f"  Clean AUC:      {robust_auc:.4f} (baseline: {cent_auc:.4f})")
 print(f"  FGSM ASR (eps=0.1): {asr:.4f}")
 
+# The bias audit in Task 2 covered the federated model. Repeat it for this one.
+deployed_pred = robust_model.predict(X_test_all)
+deployed_rates = [float(deployed_pred[mask].mean()) for mask in segments.values()]
+deployed_gap = max(deployed_rates) - min(deployed_rates)
+bias_pass = deployed_gap <= 0.05
+model_card["deployed_model"] = {
+    "name": "capstone_fraud_regulated",
+    "type": "GBM on pooled data with FGSM examples, no differential privacy",
+    "accuracy": robust_acc,
+    "auc_roc": robust_auc,
+    "demographic_parity_gap": deployed_gap,
+}
+print(
+    f"  Demographic parity gap: {deployed_gap:.4f} ({'PASS' if bias_pass else 'FAIL'})"
+)
+
 # Certified robustness via randomised smoothing
 rng_smooth = np.random.default_rng(42)
 n_certify = 20
+certify_rows = pick_rows(y_test_all, n_fraud=10, n_genuine=10)
 n_noise_samples = 200
 sigma = 0.25
 target_radius = 0.1
 target_prob = 0.95
 
 certified_count = 0
-for i in range(n_certify):
+for i in certify_rows:
     noise = rng_smooth.normal(0, sigma, (n_noise_samples, X_test_all.shape[1]))
     X_noisy = X_test_all[i].reshape(1, -1) + noise
     preds = robust_model.predict(X_noisy)
     classes, counts = np.unique(preds, return_counts=True)
-    confidence = counts.max() / n_noise_samples
+    vote = classes[np.argmax(counts)]
 
-    p_lower = confidence - 0.05  # Simplified confidence bound
-    if p_lower > 0.5:
+    # 95% lower bound on the true share of votes (Clopper-Pearson, Exercise 5)
+    p_lower = beta.ppf(0.05, counts.max(), n_noise_samples - counts.max() + 1)
+    # Count a certificate only if the vote is also right
+    if vote == y_test_all[i] and p_lower > 0.5:
         radius = sigma * norm.ppf(p_lower)
         if radius >= target_radius:
             certified_count += 1
@@ -394,7 +460,10 @@ async def register_in_governance():
     registry = ModelRegistry(conn)
 
     model_bytes = pickle.dumps(robust_model)
-    training_hash = hashlib.sha256(model_bytes[:1000]).hexdigest()[:16]
+    # Hash the data the model was trained on, not the model
+    training_hash = hashlib.sha256(X_robust.tobytes() + y_robust.tobytes()).hexdigest()[
+        :16
+    ]
 
     signature = ModelSignature(
         input_schema=FeatureSchema(
@@ -415,24 +484,17 @@ async def register_in_governance():
             MetricSpec(name="auc_roc", value=robust_auc),
             MetricSpec(name="fgsm_asr_01", value=float(asr)),
             MetricSpec(name="certified_pct", value=float(certified_pct)),
-            MetricSpec(name="dp_sigma", value=1.0),
+            MetricSpec(name="demographic_parity_gap", value=deployed_gap),
         ],
         signature=signature,
     )
 
-    await registry.promote_model(
-        name="capstone_fraud_regulated",
-        version=model_version.version,
-        target_stage="production",
-        reason="Capstone: passed bias audit, adversarial training, DP privacy",
-    )
-
     print(f"Model registered: {model_version.name} v{model_version.version}")
-    print(f"  Stage: production")
+    print(f"  Stage: {model_version.stage}")
     print(f"  Training data hash: {training_hash}")
     print(f"  Artefact size: {len(model_bytes):,} bytes")
 
-    # Apply compliance policies
+    # Check the compliance policies before the model may go to production
     model_metadata = {
         "model_id": "capstone_fraud_regulated",
         "compliance_status": "COMPLIANT" if bias_pass else "PENDING",
@@ -458,6 +520,17 @@ async def register_in_governance():
             all_pass = False
         print(f"  [{marker}] {policy_name}")
     print(f"  Overall: {'APPROVED' if all_pass else 'BLOCKED'}")
+    if not all_pass:
+        await conn.close()
+        raise RuntimeError("A policy failed: the model stays in staging. Stop here.")
+
+    await registry.promote_model(
+        name="capstone_fraud_regulated",
+        version=model_version.version,
+        target_stage="production",
+        reason="Capstone: all compliance policies passed",
+    )
+    print(f"  Promoted to production")
 
     return conn, registry, model_version
 
@@ -487,7 +560,7 @@ departments:
 roles:
   - id: fraud_ops_lead
     name: "Fraud Operations Lead"
-    is_primary_for_unit: fraud_ops
+    heads: fraud_ops
 
   - id: fraud_agent
     name: "Fraud Detection Agent"
@@ -496,7 +569,7 @@ roles:
 
   - id: compliance_lead
     name: "Chief Compliance Officer"
-    is_primary_for_unit: compliance
+    heads: compliance
 
   - id: audit_agent
     name: "Compliance Audit Agent"
@@ -521,7 +594,13 @@ clearances:
 cap_file = Path(tempfile.mktemp(suffix=".yaml"))
 cap_file.write_text(capstone_org_yaml)
 cap_loaded = load_org_yaml(str(cap_file))
-cap_engine = GovernanceEngine(cap_loaded.org_definition)
+# The sqlite store keeps an audit trail. By default an engine keeps none.
+audit_db = Path(tempfile.mkdtemp()) / "audit.db"
+cap_engine = GovernanceEngine(
+    cap_loaded.org_definition,
+    store_backend="sqlite",
+    store_url=str(audit_db),
+)
 cap_compiled = compile_org(cap_loaded.org_definition)
 
 cap_roles = {}
@@ -601,26 +680,9 @@ async def deploy_and_monitor():
     server = InferenceServer(registry, cache_size=5)
     await server.warm_cache(["capstone_fraud_regulated"])
 
-    # Test prediction through governance
-    verdict = cap_engine.verify_action(cap_roles["fraud_agent"], "predict_fraud")
-    print(f"\nGovernance check (predict_fraud): {verdict.level}")
-
-    result = await server.predict(
-        model_name="capstone_fraud_regulated",
-        features={
-            **{
-                fname: float(X_test_all[0, idx])
-                for idx, fname in enumerate(feature_cols)
-            },
-            "amount": float(X_test_all[0, -1]),
-            "transaction_id": "TXN-CAP-001",
-        },
-    )
-    print(f"Test prediction: {result.prediction}")
-    print(f"Inference time: {result.inference_time_ms:.1f}ms")
-
     # DriftMonitor — reuse the capstone ConnectionManager
-    monitor = DriftMonitor(conn, psi_threshold=0.2)
+    # 29 features means 29 tests; a strict ks_threshold avoids false alarms
+    monitor = DriftMonitor(conn, psi_threshold=0.2, ks_threshold=0.001)
     ref_df = pl.DataFrame(X_train_all[:2000], schema=feature_names)
     await monitor.set_reference_data(
         model_name="capstone_fraud_regulated",
@@ -646,8 +708,34 @@ async def deploy_and_monitor():
 server, monitor = asyncio.run(deploy_and_monitor())
 
 
+async def score_transaction(row: str) -> dict:
+    """Ask PACT first, then score one row of the test set."""
+    verdict = cap_engine.verify_action(cap_roles["fraud_agent"], "predict_fraud")
+    if verdict.level != "auto_approved":
+        return {"allowed": False, "reason": verdict.reason}
+    values = X_test_all[int(row)]
+    result = await server.predict(
+        model_name="capstone_fraud_regulated",
+        features={
+            **{name: float(v) for name, v in zip(feature_names, values)},
+            "transaction_id": f"TXN-{row}",
+        },
+    )
+    return {"allowed": True, "prediction": result.prediction}
+
+
+app = Nexus()
+app.register_handler(
+    "score_transaction", score_transaction, description="Score one transaction"
+)
+# The server is not started here. We call the same function directly instead.
+print(f"\nRoute once app.start() runs: POST /workflows/score_transaction/execute")
+test_call = asyncio.run(score_transaction("0"))
+print(f"Test call: {test_call}")
+
+
 # ══════════════════════════════════════════════════════════════════════
-# TASK 6: ComplianceAuditAgent — JSON attestation + audit report
+# TASK 6: Compliance checklist — practice JSON attestation + audit report
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n{'=' * 70}")
@@ -658,29 +746,52 @@ print(f"{'=' * 70}\n")
 audit_verdict = cap_engine.verify_action(cap_roles["audit_agent"], "run_audit")
 print(f"Audit agent governance check: {audit_verdict.level}")
 
-# Build attestation
+# Test the protection of customer data: another department asks for transactions
+raw_transactions = KnowledgeItem(
+    item_id="raw_transactions",
+    classification=ConfidentialityLevel.CONFIDENTIAL,
+    owning_unit_address=cap_roles["fraud_ops_lead"],
+    compartments=frozenset(["transaction_data"]),
+)
+access = cap_engine.check_access(
+    cap_roles["audit_agent"], raw_transactions, TrustPosture.SUPERVISED
+)
+print(f"Audit agent reads raw transactions: {'ALLOW' if access.allowed else 'DENY'}")
+print(f"  {access.reason}")
+
+audit_ok, audit_problem = cap_engine.verify_audit_integrity()
+audit_entries = count_audit_entries(audit_db)
+# An empty trail also passes the integrity check, but it proves nothing
+trail_ok = audit_ok and audit_entries > 0
+
+
+def status(evidence: bool, text: str) -> str:
+    """One checklist line: COMPLIANT only if the evidence is there."""
+    return f"{'COMPLIANT' if evidence else 'NON_COMPLIANT'} - {text}"
+
+
+# Build attestation. Every claim describes the model that is deployed.
 attestation = {
     "attestation_id": f"ATT-{uuid.uuid4().hex[:8]}",
     "timestamp": datetime.now().isoformat(),
+    "scope": "Practice document for a course. Not legal advice or a certificate.",
     "system": "Capstone Regulated AI System",
     "model": {
         "name": "capstone_fraud_regulated",
         "version": model_version.version,
-        "type": "Federated GBM Ensemble + Adversarial Training",
-        "training_method": "FedAvg with DP (sigma=1.0)",
+        "type": "Gradient boosting + adversarial training",
+        "training_method": "Pooled data from all three banks, no DP",
     },
     "privacy": {
-        "federated_learning": True,
-        "differential_privacy": True,
-        "dp_sigma": 1.0,
-        "dp_epsilon_approx": 1.0,
-        "n_clients": 3,
+        "federated_learning": False,
+        "differential_privacy": False,
+        "note": "The federated model with DP (Task 1) was tested, not deployed",
+        "tested_epsilon_one_prediction": dp_epsilon,
+        "tested_epsilon_all_test_predictions": test_epsilon,
     },
     "fairness": {
         "bias_audit_conducted": True,
-        "demographic_parity_gap": (
-            float(max(pos_rates) - min(pos_rates)) if len(pos_rates) >= 2 else 0.0
-        ),
+        "demographic_parity_gap": deployed_gap,
         "threshold": 0.05,
         "status": "PASS" if bias_pass else "FAIL",
     },
@@ -701,35 +812,49 @@ attestation = {
         "org_id": "capstone_regulated",
         "fraud_agent_clearance": str(governed_fraud.context.effective_clearance_level),
         "audit_agent_clearance": str(governed_audit.context.effective_clearance_level),
-        "audit_trail_integrity": cap_engine.verify_audit_integrity(),
+        "audit_trail_integrity": audit_ok,
+        "audit_entries": audit_entries,
         "frozen_context": True,
     },
     "compliance": {
         "EU AI Act": {
-            "Art 9 (Risk Management)": "COMPLIANT - PACT envelopes + DriftMonitor",
-            "Art 10 (Data Governance)": "COMPLIANT - bias audit conducted",
-            "Art 12 (Record-keeping)": "COMPLIANT - GovernanceEngine audit trail",
-            "Art 13 (Transparency)": "COMPLIANT - model card published",
-            "Art 14 (Human Oversight)": "COMPLIANT - human-in-the-loop design",
+            "Art 9 (Risk Management)": status(True, "PACT envelopes + DriftMonitor"),
+            "Art 10 (Data Governance)": status(bias_pass, "bias gap within 0.05"),
+            "Art 12 (Record-keeping)": status(
+                trail_ok, "PACT audit trail kept and intact"
+            ),
+            "Art 13 (Transparency)": status(
+                "deployed_model" in model_card, "model card covers this model"
+            ),
+            "Art 14 (Human Oversight)": status(
+                False, "no person reviews a flagged transaction yet"
+            ),
         },
         "MAS TRM": {
-            "S7.2 (IT Risk Framework)": "COMPLIANT - PACT governance active",
-            "S7.5 (Audit Trail)": "COMPLIANT - immutable audit log",
-            "S8.1 (System Reliability)": "COMPLIANT - DriftMonitor configured",
+            "Risk management framework": status(True, "PACT governance active"),
+            "Audit records": status(trail_ok, "PACT audit trail kept and intact"),
+            "System availability": status(
+                False, "no uptime target or recovery plan yet"
+            ),
         },
         "PDPA": {
-            "Data Minimisation": "COMPLIANT - PCA-transformed features",
-            "Access Protection": "COMPLIANT - PACT clearance-based access",
+            "Purpose Limitation": status(True, "only PCA features and amount used"),
+            "Protection": status(
+                not access.allowed,
+                "tested: PACT refuses raw transactions to another department",
+            ),
         },
         "SG AI Verify": {
-            "Accountability": "COMPLIANT - D/T/R chain to human delegator",
-            "Fairness": "COMPLIANT" if bias_pass else "NON_COMPLIANT",
-            "Transparency": "COMPLIANT - model card + system card",
+            "Accountability": status(True, "every agent reports to a named lead"),
+            "Fairness": status(bias_pass, "bias gap within 0.05"),
+            "Transparency": status(
+                "deployed_model" in model_card, "model card covers this model"
+            ),
         },
     },
     "deployment": {
         "inference_server": True,
-        "nexus_endpoint": True,
+        "nexus_handler": "score_transaction (registered, server not started)",
         "drift_monitoring": True,
         "psi_threshold": 0.2,
     },
@@ -759,11 +884,10 @@ print(f"   Name: {attestation['model']['name']} v{attestation['model']['version'
 print(f"   Type: {attestation['model']['type']}")
 print(f"   Training: {attestation['model']['training_method']}")
 
-print(f"\n2. PRIVACY GUARANTEES")
-print(f"   Federated learning: {attestation['privacy']['n_clients']} clients")
-print(
-    f"   Differential privacy: epsilon ~{attestation['privacy']['dp_epsilon_approx']}"
-)
+print(f"\n2. PRIVACY")
+print(f"   Federated learning: {attestation['privacy']['federated_learning']}")
+print(f"   Differential privacy: {attestation['privacy']['differential_privacy']}")
+print(f"   {attestation['privacy']['note']}")
 
 print(f"\n3. FAIRNESS ASSESSMENT")
 print(f"   Bias audit: {attestation['fairness']['status']}")
@@ -771,7 +895,7 @@ print(
     f"   Demographic parity gap: {attestation['fairness']['demographic_parity_gap']:.4f}"
 )
 
-print(f"\n4. ROBUSTNESS CERTIFICATION")
+print(f"\n4. ROBUSTNESS")
 print(f"   Adversarial training: YES")
 print(f"   FGSM ASR (eps=0.1): {attestation['robustness']['fgsm_asr_eps01']:.4f}")
 print(
@@ -783,42 +907,43 @@ print(f"   PACT governed: YES")
 print(
     f"   Audit trail integrity: {'VALID' if attestation['governance']['audit_trail_integrity'] else 'BROKEN'}"
 )
+print(f"   Audit entries: {attestation['governance']['audit_entries']}")
 print(f"   Frozen context: YES")
 
-print(f"\n6. REGULATORY COMPLIANCE")
+print(f"\n6. COMPLIANCE CHECKLIST")
 for reg, articles in attestation["compliance"].items():
     compliant_count = sum(
         1 for s in articles.values() if "COMPLIANT" in s and "NON" not in s
     )
     total = len(articles)
-    print(f"   {reg}: {compliant_count}/{total} articles compliant")
+    print(f"   {reg}: {compliant_count}/{total} items met")
+    for name, line in articles.items():
+        if "NON_COMPLIANT" in line:
+            print(f"     Gap: {name}: {line}")
 
 print(f"\n{'=' * 70}")
 print(f"  OVERALL VERDICT: {attestation['overall_verdict']}")
+print(f"  An honest report shows its gaps. Closing them is the next piece of work.")
 print(f"{'=' * 70}")
 
 print(f"\n=== Platform Stack ===")
 print(
     f"""
-  Layer 7: Compliance   Automated audit + JSON attestation
-  Layer 6: Nexus        Multi-channel deployment (API + CLI + MCP)
-  Layer 5: PACT         D/T/R governance, envelopes, clearance, audit
-  Layer 4: Robustness   FGSM/PGD defence + randomised smoothing certificates
-  Layer 3: Privacy      Federated learning + differential privacy
-  Layer 2: ML           InferenceServer + DriftMonitor + ModelRegistry
-  Layer 1: Core SDK     WorkflowBuilder, runtime.execute(workflow.build())
+  Layer 6: Compliance   Checklist + JSON attestation (practice)
+  Layer 5: Nexus        One registered handler; app.start() would serve it
+  Layer 4: PACT         D/T/R governance, envelopes, clearance, audit trail
+  Layer 3: Robustness   FGSM training + randomised smoothing certificates
+  Layer 2: Privacy      Federated learning + noisy predictions (tested only)
+  Layer 1: ML           InferenceServer + DriftMonitor + ModelRegistry
 
-  Every layer is integrated. Every action is governed. Every decision is auditable.
-  This is production-grade regulated AI.
+  This is a small working model of a regulated AI system. A real one also needs
+  human review, security testing, and a legal assessment.
 """
 )
 
 # Clean up
 asyncio.run(conn.close())
 cap_file.unlink()
-db_path = Path("ascent10_capstone.db")
-if db_path.exists():
-    db_path.unlink()
 
 print("--- Exercise 8 (CAPSTONE) complete: regulated AI system end-to-end ---")
 print("  Module 10 complete: AI governance, safety, and enterprise at scale")

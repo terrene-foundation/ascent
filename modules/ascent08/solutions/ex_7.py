@@ -6,20 +6,20 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Build a text classifier on Singapore product reviews entirely
 #   through the Kailash engine layer. TF-IDF features feed a linear
-#   baseline via TrainingPipeline, then AutoMLEngine searches across
-#   candidate classical-ML families (linear vs naive_bayes) to find the
-#   best baseline automatically.
+#   baseline via TrainingPipeline. AutoMLEngine then compares three
+#   scikit-learn models (random forest, gradient boosting and logistic
+#   regression) and tunes the best one.
 #     TF-IDF features → TrainingPipeline → ModelRegistry → AutoMLEngine
-#   No hand-rolled centroid math, no raw sklearn.fit() — every training
-#   step runs through a Kailash engine. Transformer-based transfer
-#   learning is covered in Exercise 8 (capstone) and in Module 9.
+#   Every training step runs through a Kailash engine; you never call
+#   sklearn's fit() yourself. Module 9 covers fine-tuning of language
+#   models.
 #
 # TASKS:
 #   1. Build TF-IDF features from review text into a polars DataFrame
 #   2. Define a FeatureSchema for TrainingPipeline
 #   3. Train a linear baseline classifier via TrainingPipeline (engine-first)
 #   4. Inspect the registered model version via ModelRegistry
-#   5. Run AutoMLEngine search across candidate model families (linear, naive_bayes)
+#   5. Compare random forest, gradient boosting and logistic regression (AutoMLEngine)
 #   6. Evaluate with confusion matrix via ModelVisualizer
 # ════════════════════════════════════════════════════════════════════════
 """
@@ -86,18 +86,26 @@ def tokenize_text(text: str) -> list[str]:
     return re.sub(r"[^a-z0-9\s]", " ", text.lower()).split()
 
 
-# Build TF-IDF vocabulary from the entire (deterministic) corpus
+# Shuffle the reviews, then keep the last 20% back. No model sees them until Task 6.
+# The shuffle uses a fixed seed, so every run holds back the same reviews.
+reviews = reviews.sample(fraction=1.0, shuffle=True, seed=42)
+n_test = int(reviews.height * 0.2)
+n_train = reviews.height - n_test
+
+# Learn the vocabulary and the IDF weights from the training reviews only. If the
+# held-back reviews helped to choose them, the final test would not be fair.
 N_FEATURES = 200
 texts = reviews["review_text"].to_list()
 tokenized = [tokenize_text(t) for t in texts]
+train_tokens = tokenized[:n_train]
 
 doc_freq: Counter[str] = Counter()
-for doc in tokenized:
+for doc in train_tokens:
     doc_freq.update(set(doc))
 
 vocab = [w for w, _ in doc_freq.most_common(N_FEATURES)]
 vocab_idx = {w: i for i, w in enumerate(vocab)}
-n_docs = len(tokenized)
+n_docs = len(train_tokens)
 idf = {w: math.log((n_docs + 1) / (df + 1)) + 1.0 for w, df in doc_freq.items()}
 
 
@@ -112,6 +120,7 @@ def tfidf_vector(tokens: list[str]) -> list[float]:
     return vec
 
 
+# Every review gets a vector, but always with the training vocabulary and weights
 feature_matrix = [tfidf_vector(toks) for toks in tokenized]
 
 # Assemble the polars DataFrame the engine consumes — entity_id + features + label
@@ -126,9 +135,13 @@ data = pl.DataFrame(
     }
 ).hstack(feature_df)
 
+train_data = data.head(n_train)
+test_data = data.tail(n_test)
+
 print(f"\n=== Feature Matrix ===")
 print(f"Vocabulary: {len(vocab)} TF-IDF terms")
 print(f"DataFrame shape: {data.shape}")
+print(f"For training: {train_data.height} rows, held back: {test_data.height} rows")
 print(f"Top 10 vocabulary terms: {vocab[:10]}")
 
 
@@ -187,7 +200,7 @@ async def train_baseline():
         registry = ModelRegistry(conn)
         pipeline = TrainingPipeline(feature_store=None, registry=registry)
         result = await pipeline.train(
-            data=data,
+            data=train_data,
             schema=schema,
             model_spec=baseline_spec,
             eval_spec=eval_spec,
@@ -217,7 +230,7 @@ async def inspect_baseline():
     versions = await registry.get_model_versions("sg_review_baseline_lr")
     if not versions:
         raise RuntimeError("TrainingPipeline did not register a baseline version")
-    latest = versions[-1]
+    latest = versions[0]  # the list starts with the newest version
     await registry.promote_model(
         name="sg_review_baseline_lr",
         version=latest.version,
@@ -234,21 +247,20 @@ baseline_version = asyncio.run(inspect_baseline())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: AutoMLEngine — search across candidate model families
+# TASK 5: AutoMLEngine — compare three models and tune the best
 # ══════════════════════════════════════════════════════════════════════
 
-# AutoMLEngine wraps TrainingPipeline + HyperparameterSearch and runs a
-# bounded search across linear, tree-based, and naive-Bayes families. The
-# best version is registered automatically when register_best=True.
+# For classification, AutoMLEngine trains the same three models every time: a random
+# forest, gradient boosting and logistic regression. You cannot choose others in this
+# version. It then takes the best of the three and tries new settings for it
+# (search_n_trials times).
 
 automl_config = AutoMLConfig(
     task_type="classification",
     metric_to_optimize="accuracy",
     direction="maximize",
-    candidate_families=["linear", "naive_bayes"],
     search_strategy="random",
     search_n_trials=4,
-    register_best=True,
 )
 
 
@@ -256,7 +268,7 @@ async def run_automl():
     search = HyperparameterSearch(pipeline=pipeline)
     automl = AutoMLEngine(pipeline=pipeline, search=search, registry=registry)
     result = await automl.run(
-        data=data,
+        data=train_data,
         schema=schema,
         config=automl_config,
         eval_spec=eval_spec,
@@ -284,8 +296,7 @@ print(f"Search wall time:     {automl_result.total_time_seconds:.1f}s")
 # TASK 6: Evaluate with confusion matrix via ModelVisualizer
 # ══════════════════════════════════════════════════════════════════════
 
-# Pull the registered baseline artifact through the engine interface
-# and run inference on a held-out tail of the dataset.
+# Load the registered baseline model and test it on the rows we held back.
 
 
 async def load_baseline_artifact():
@@ -298,12 +309,10 @@ async def load_baseline_artifact():
 artifact_bytes = asyncio.run(load_baseline_artifact())
 baseline_model = pickle.loads(artifact_bytes)
 
-n_total = data.height
-n_eval = max(1, int(n_total * 0.2))
-eval_slice = data.tail(n_eval)
-X_eval = eval_slice.select(feature_cols).to_numpy()
-y_true = eval_slice["sentiment"].to_list()
+X_eval = test_data.select(feature_cols).to_numpy()
+y_true = test_data["sentiment"].to_list()
 y_pred = [int(p) for p in baseline_model.predict(X_eval)]
+held_out_acc = sum(t == p for t, p in zip(y_true, y_pred)) / len(y_true)
 
 viz = ModelVisualizer()
 fig = viz.confusion_matrix(
@@ -313,7 +322,10 @@ fig = viz.confusion_matrix(
 )
 fig.write_html("sg_review_confusion_matrix.html")
 print(f"\n=== ModelVisualizer ===")
+print(f"Accuracy on {len(y_true)} held-back reviews: {held_out_acc:.4f}")
 print(f"Confusion matrix saved → sg_review_confusion_matrix.html")
+print(f"These practice reviews are built from a small set of stock phrases, so a")
+print(f"near-perfect score is normal here. Real reviews are much harder.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -323,6 +335,11 @@ print(f"Confusion matrix saved → sg_review_confusion_matrix.html")
 
 async def cleanup():
     await conn.close()
+    # Delete the practice database and its side files
+    for suffix in ("", "-shm", "-wal", "-journal"):
+        path = os.path.join(tempfile.gettempdir(), "ascent08_ex7_registry.db") + suffix
+        if os.path.exists(path):
+            os.remove(path)
 
 
 asyncio.run(cleanup())
@@ -335,10 +352,9 @@ print(
     f"  4. AutoMLEngine       → {len(automl_result.all_candidates)} candidates "
     f"(best={best.model_class} acc={best_acc:.4f})"
 )
-print(f"  5. ModelVisualizer    → confusion matrix on held-out tail")
-print(f"\nTransfer learning at the engine layer: swap ModelSpec.framework or change")
-print(f"AutoMLEngine.candidate_families to scale this same pipeline from logistic")
-print(f"regression today to fine-tuned transformers tomorrow — the engine contract")
-print(f"is identical.")
+print(f"  5. ModelVisualizer    → confusion matrix on the held-back rows")
+print(f"\nTo try another scikit-learn model, change ModelSpec.model_class; the rest")
+print(f"of the code stays the same. AutoMLEngine always compares its own three models.")
+print(f"Fine-tuning a language model needs other tools: Module 9 covers it.")
 
 print("\n✓ Exercise 7 complete — TrainingPipeline + AutoMLEngine + ModelRegistry")

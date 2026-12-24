@@ -4,13 +4,14 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT06 — Exercise 4: LoRA Adapter Merging and Evaluation
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Register SFT and DPO adapters, merge a LoRA adapter into its
-#   base model using AdapterMerger, and evaluate merged vs adapter-loaded
+# OBJECTIVE: Register SFT and DPO adapters, learn to merge an adapter into its
+#   base model using AdapterMerger, and compare merged vs adapter-loaded
 #   inference. Understand the adapter lifecycle: train → register → merge.
+#   A real merge needs trained weights, so here we study the steps only.
 #
 # TASKS:
 #   1. Register SFT and DPO adapters in AdapterRegistry
-#   2. Demonstrate AdapterMerger (LoRA merge into base model)
+#   2. Learn what AdapterMerger does (LoRA merge into base model)
 #   3. Understand merging strategies (TIES, DARE) conceptually
 #   4. Compare adapter-loaded vs merged inference trade-offs
 #   5. Manage adapter lifecycle: staging → production → merged
@@ -47,19 +48,20 @@ eval_prompts = [
         "prompt": "What is the HDB resale flat application procedure in Singapore?",
         "category": "housing",
         "reference": (
-            "The HDB resale process involves: (1) register intent to buy/sell on HDB portal, "
-            "(2) grant of option (14 days), (3) exercise option (21 days), (4) submit resale "
-            "application (both parties), (5) HDB approval (8 weeks), (6) completion appointment. "
-            "Buyers must secure an HLE or bank loan before exercising the option."
+            "The HDB resale process involves: (1) buyer gets an HDB Flat Eligibility (HFE) "
+            "letter, seller registers an intent to sell, (2) seller grants an Option to "
+            "Purchase, (3) buyer has 21 days to exercise it, (4) both submit the resale "
+            "application, (5) HDB processes it in about 8 weeks, (6) completion appointment."
         ),
     },
     {
         "prompt": "Explain CPF contribution rates for Singapore employees aged 35-45.",
         "category": "cpf",
         "reference": (
-            "For employees aged 35-45, CPF contributions are: employer 16%, employee 20%, "
-            "total 36%. Allocation: OA 23%, SA 6%, MA 8% (approximate). Contributions apply "
-            "to ordinary wages up to $6,000/month and additional wages up to the annual limit."
+            "For employees above 35 to 45, CPF contributions are: employer 17%, employee "
+            "20%, total 37%. Allocation: OA 21%, SA 7%, MA 9% (approximate). Contributions "
+            "apply to ordinary wages up to a monthly ceiling ($8,000 from January 2026) and "
+            "additional wages up to an annual limit."
         ),
     },
     {
@@ -121,6 +123,7 @@ async def register_adapters():
         name="sg_domain_sft_v1",
         adapter_path="./sft_output/sg_domain_sft_v1",
         signature=sft_sig,
+        # Made-up example losses: we did not train
         training_metrics={"train_loss": 0.42, "eval_loss": 0.51},
         tags=["singapore", "domain-qa", "lora-r16"],
     )
@@ -146,9 +149,8 @@ async def register_adapters():
     adapters = await registry.list_adapters()
     print(f"Registered adapters: {len(adapters)}")
     for a in adapters:
-        method = a.lora_config.get("training_method", "?")
         print(
-            f"  {a.adapter_name} v{a.version}: method={method}, "
+            f"  {a.adapter_name} v{a.version}: "
             f"stage={a.stage}, merge_status={a.merge_status}"
         )
 
@@ -163,7 +165,7 @@ registry, sft_adapter, dpo_adapter = asyncio.run(register_adapters())
 # ══════════════════════════════════════════════════════════════════════
 #
 # AdapterMerger merges LoRA adapter weights INTO the base model:
-#   W_merged = W_base + B × A   (where B, A are LoRA matrices)
+#   W_merged = W_base + (alpha / rank) × B × A   (B, A are the LoRA matrices)
 #
 # After merging:
 #   - No adapter loading overhead at inference time
@@ -175,12 +177,12 @@ registry, sft_adapter, dpo_adapter = asyncio.run(register_adapters())
 
 
 def demonstrate_merger():
-    """Show the AdapterMerger API without requiring GPU."""
+    """Show the AdapterMerger calls. We have no trained adapter to merge."""
     merger = AdapterMerger(adapter_registry=registry)
 
     print(f"\n=== AdapterMerger ===")
     print(f"AdapterMerger merges LoRA adapter weights into the base model.")
-    print(f"After merge: W_merged = W_base + B x A (standard HF model)")
+    print(f"After merge: W_merged = W_base + (alpha / rank) x B x A")
     print()
     print(f"API:")
     print(f"  merger = AdapterMerger(adapter_registry=registry)")
@@ -212,10 +214,10 @@ merger = demonstrate_merger()
 #
 # Multi-adapter merging strategies (not in SDK — research frontier):
 #
-# TIES (Task-Interference Elimination Strategy):
+# TIES (TrIm, Elect Sign and Merge):
 #   1. Trim: zero out low-magnitude delta weights per adapter
-#   2. Elect sign: resolve sign conflicts via majority vote
-#   3. Disjoint merge: only merge where adapters agree on sign
+#   2. Elect sign: for each weight, keep the sign with the larger total size
+#   3. Merge: average only the values that have the kept sign
 #   Key parameter: density (fraction kept after trimming)
 #
 # DARE (Drop And REscale):
@@ -233,11 +235,11 @@ Kailash Align provides AdapterMerger for single-adapter merge (LoRA → base).
 Multi-adapter merging (combining SFT + DPO adapters) is a research technique:
 
 Single-adapter merge (SDK: AdapterMerger):
-  W_merged = W_base + B × A
+  W_merged = W_base + (alpha / rank) × B × A
   Use case: deploy fine-tuned model as standard HF model
 
 Multi-adapter merge (research — not yet in SDK):
-  TIES:  Trim → Elect sign → Disjoint merge
+  TIES:  Trim → Elect sign → Merge
   DARE:  Drop random weights → Rescale
   Linear: α · adapter_1 + (1-α) · adapter_2
 
@@ -266,8 +268,8 @@ print(f"{'Inference latency':<30} {'Higher (PEFT)':>18} {'Lower (native)':>18}")
 print(f"{'Memory overhead':<30} {'Adapter in memory':>18} {'None':>18}")
 print(f"{'Flexibility':<30} {'Swap adapters':>18} {'Fixed':>18}")
 print(f"{'PEFT dependency':<30} {'Required':>18} {'Not required':>18}")
-print(f"{'GGUF export':<30} {'Not possible':>18} {'Possible':>18}")
-print(f"{'Ollama deployment':<30} {'Not possible':>18} {'Possible':>18}")
+print(f"{'GGUF export':<30} {'Extra steps':>18} {'Direct':>18}")
+print(f"{'Ollama deployment':<30} {'Extra steps':>18} {'Direct':>18}")
 print(f"{'Un-merge possible':<30} {'N/A (separate)':>18} {'No':>18}")
 print(f"{'Multi-adapter':<30} {'Load multiple':>18} {'One only':>18}")
 
@@ -317,13 +319,13 @@ print(f"\n=== Key Takeaways ===")
 print(
     """
 1. AdapterMerger merges LoRA weights INTO the base model:
-   - W_merged = W_base + B x A
+   - W_merged = W_base + (alpha / rank) x B x A
    - No adapter loading overhead at inference
    - Enables GGUF export for local deployment
 
 2. Adapter lifecycle is tracked in AdapterRegistry:
    - staging → production → merged → exported
-   - Every state change is auditable
+   - The registry shows each adapter's current stage and merge status
 
 3. Multi-adapter merging (TIES/DARE) is a research technique:
    - Not yet in SDK; would combine SFT + DPO adapters

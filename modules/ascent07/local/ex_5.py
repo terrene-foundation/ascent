@@ -197,8 +197,12 @@ def numerical_gradient_check(
 
     max_rel_error = 0.0
 
+    # Choose inputs that are not zero: a black pixel has gradient 0, so it would
+    # pass even with wrong backpropagation.
     for layer_idx in range(len(weights)):
-        for i in range(min(3, len(weights[layer_idx]))):
+        inputs = cache["activations"][layer_idx]
+        active = [i for i, value in enumerate(inputs) if value != 0.0][:3]
+        for i in active:
             for j in range(min(3, len(weights[layer_idx][0]))):
                 original = weights[layer_idx][i][j]
 
@@ -346,7 +350,7 @@ for depth in [3, 5, 8, 12]:
         grad_mags.append(sum(flat) / len(flat))
 
     ratio = grad_mags[0] / max(grad_mags[-1], 1e-15)
-    print(f"  Depth={depth}: first/last ratio={ratio:.1f}x (much better!)")
+    print(f"  Depth={depth}: first/last ratio={ratio:.1f}x (1x = no fading)")
 
 viz = ModelVisualizer()
 print(

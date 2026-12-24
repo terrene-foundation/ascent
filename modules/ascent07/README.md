@@ -16,7 +16,7 @@
 4. Loss functions and weight initialization (CrossEntropy, Xavier vs He init)
 5. Backpropagation from scratch (chain rule, gradient checking, vanishing gradients)
 6. Optimizers and learning rate scheduling (SGD vs momentum vs Adam, cosine annealing)
-7. CNNs for image classification (convolution, pooling, dropout, OnnxBridge export)
+7. CNNs for image classification (convolution by hand, edge filters, an MLP classifier, OnnxBridge export)
 8. Capstone: end-to-end DL pipeline (TrainingPipeline → ModelRegistry → OnnxBridge → InferenceServer)
 
 ## Datasets

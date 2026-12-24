@@ -5,15 +5,15 @@
 # ASCENT08 — Exercise 5: Attention Mechanisms
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Implement scaled dot-product attention and multi-head
-#   attention from scratch, then visualize attention patterns with
-#   ModelVisualizer.
+#   attention from scratch, then draw the attention weights with
+#   ModelVisualizer. All weights are random: nothing is trained here.
 #
 # TASKS:
 #   1. Implement scaled dot-product attention
 #   2. Build multi-head attention module
-#   3. Visualize attention weights on sample sequences
-#   4. Demonstrate how attention solves the context bottleneck
-#   5. Compare attention vs LSTM on long sequences
+#   3. Draw the attention weights of each head
+#   4. See how attention avoids the context bottleneck
+#   5. Compare path length and memory of attention and LSTM
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -78,11 +78,11 @@ def text_to_embeddings(text: str, max_len: int = 20) -> list[list[float]]:
 
 def softmax(scores: list[float]) -> list[float]:
     """Numerically stable softmax."""
-    # TODO: subtract max for numerical stability
+    # TODO: the largest score
     max_s = ____
-    # TODO: exponentiate shifted scores
+    # TODO: math.exp(s - max_s) for each score s (the shift avoids huge numbers)
     exps = ____
-    # TODO: normalise by sum
+    # TODO: total = the sum of exps; return each value divided by total
     total = ____
     return ____
 
@@ -100,13 +100,15 @@ def scaled_dot_product_attention(
     # TODO: scale = sqrt(d_k)
     scale = ____
 
-    # TODO: scores[i][j] = dot(Q[i], K[j]) / scale — build the seq_len_q x seq_len_k score matrix
+    # TODO: build a len(Q) x len(K) list of lists, where
+    #       scores[i][j] = dot product of Q[i] and K[j], divided by scale
     scores = ____
 
-    # TODO: row-wise softmax over keys → attention weights
+    # TODO: apply softmax to each row of scores
     weights = ____
 
-    # TODO: output[i] = sum_j weights[i][j] * V[j] — weighted sum of values
+    # TODO: output[i] is a weighted sum of the rows of V: for each dimension d,
+    #       output[i][d] = sum over j of weights[i][j] * V[j][d]
     output = ____
 
     return output, weights
@@ -127,6 +129,8 @@ for j, w in enumerate(attn_weights[0]):
     token = sample_tokens[j] if j < len(sample_tokens) else "?"
     bar = "#" * int(w * 40)
     print(f"  {token:<15} {w:.3f} {bar}")
+print("The embeddings are small random numbers, so the weights are nearly equal.")
+print("Training is what would make some words matter more than others.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -149,11 +153,12 @@ class MultiHeadAttention:
         self.d_model = d_model
 
         scale = 1.0 / math.sqrt(self.d_k)
-        # TODO: per-head W_q, W_k, W_v — each a list of (d_model x d_k) Gaussian matrices
+        # TODO: W_q, W_k and W_v are each a list of n_heads matrices. A matrix has
+        #       d_model rows of d_k values from random.gauss(0, scale)
         self.W_q = ____
         self.W_k = ____
         self.W_v = ____
-        # TODO: output projection W_o of shape (d_model x d_model)
+        # TODO: W_o is one matrix: d_model rows of d_model values from the same draw
         self.W_o = ____
 
     def forward(
@@ -163,15 +168,18 @@ class MultiHeadAttention:
         all_head_outputs = []
         all_head_weights = []
 
-        # TODO: for each head h: project into Q_h, K_h, V_h via linear_projection
-        # TODO: run scaled_dot_product_attention and append results
+        # TODO: for each head h: Q_h, K_h, V_h = linear_projection of X with
+        #       self.W_q[h], self.W_k[h], self.W_v[h]
+        # TODO: run scaled_dot_product_attention on them; append its output to
+        #       all_head_outputs and its weights to all_head_weights
         for h in range(self.n_heads):
             ____
             ____
             ____
             ____
 
-        # TODO: concatenate heads at each position — concat[i] = [head0[i] ++ head1[i] ++ ...]
+        # TODO: concat[i] = the outputs of all heads at position i, joined into
+        #       one list of d_model values
         concat = ____
 
         # TODO: apply output projection W_o via linear_projection
@@ -199,22 +207,28 @@ for h in range(n_heads):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Visualize attention weights
+# TASK 3: Draw the attention weights of each head
 # ══════════════════════════════════════════════════════════════════════
+
+# One line per head: how much the first word attends to each position
+first_word_attention = {f"Head {h}": head_weights[h][0] for h in range(n_heads)}
 
 # TODO: instantiate ModelVisualizer
 viz = ____
-
-print(f"\n=== Attention visualization generated ===")
-print(f"Each head learns different linguistic relationships:")
-print(f"  Head 0: may capture syntactic dependencies")
-print(f"  Head 1: may capture semantic similarity")
-print(f"  Head 2: may capture positional patterns")
-print(f"  Head 3: may capture entity co-reference")
+# TODO: call viz.training_history() with metrics=first_word_attention,
+#       x_label="Word position" and y_label="Attention weight"
+#       (it draws one line for each entry of a dict of lists)
+fig = ____
+fig.update_layout(title=f"Attention from the first word: {sample_tokens[0]}")
+fig.write_html("ex5_attention_heads.html")
+print("\nChart saved: ex5_attention_heads.html (open it in a browser)")
+print("Each line is one head. The heads differ because each has its own random")
+print("weights. In a trained model, different heads can learn different patterns,")
+print("but nobody assigns them a role, and the role of a head is often unclear.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Attention solves the context bottleneck
+# TASK 4: How attention avoids the context bottleneck
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n--- Context Bottleneck Problem ---")
@@ -234,11 +248,11 @@ if len(sample_tokens) >= 5:
     print(
         f"  Attention from '{sample_tokens[-1]}' to '{sample_tokens[0]}': {last_to_first:.4f}"
     )
-    print(f"  → Direct connection regardless of distance!")
+    print(f"  → One step connects them, however far apart they are.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Compare attention vs LSTM on long sequences
+# TASK 5: Path length and memory on long sequences
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n--- Attention vs LSTM: Long Sequence Scaling ---")
@@ -255,10 +269,9 @@ for seq_len in [10, 50, 100, 500, 1000]:
     attn_memory = ____
     print(f"  {seq_len:<12} {lstm_path:<15} {attn_path:<15} {attn_memory:,}")
 
-print(f"\nLSTM: O(n) path length, O(n) memory — gradients vanish over long paths")
-print(f"Attention: O(1) path length, O(n^2) memory — constant gradient path")
+print(f"\nThese are counts from the formulas, not timings.")
+print(f"LSTM: O(n) path length, O(n) memory; gradients can fade over long paths")
+print(f"Attention: O(1) path length, O(n^2) memory for the weights")
 print(f"Transformers combine attention's O(1) paths with parallelism (no recurrence)")
 
-print(
-    "\n✓ Exercise 5 complete — scaled dot-product + multi-head attention, visualization"
-)
+print("\n✓ Exercise 5 complete — scaled dot-product + multi-head attention, one chart")

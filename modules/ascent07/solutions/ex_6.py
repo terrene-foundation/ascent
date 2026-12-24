@@ -99,7 +99,7 @@ def cross_entropy_loss(probs: list[float], target: list[float]) -> float:
 
 
 def sgd_step(params: list, grads: list, lr: float):
-    """Vanilla SGD update."""
+    """Vanilla SGD update: every value moves by -lr * its gradient."""
     for i in range(len(params)):
         if isinstance(params[i], list):
             for j in range(len(params[i])):
@@ -131,7 +131,12 @@ for epoch in range(epochs):
         batch_idx = indices[start : start + batch_size]
         batch_loss = 0.0
 
-        # Accumulate gradients over batch
+        # Add up the gradients over the whole batch; the weights do not change yet
+        gW1 = [[0.0] * hidden_size for _ in range(n_features)]
+        gb1 = [0.0] * hidden_size
+        gW2 = [[0.0] * n_classes for _ in range(hidden_size)]
+        gb2 = [0.0] * n_classes
+
         for idx in batch_idx:
             x_row = X[idx].tolist()
             target = y[idx]
@@ -144,9 +149,9 @@ for epoch in range(epochs):
             d_logits = [probs[k] - target[k] for k in range(n_classes)]
             for j in range(hidden_size):
                 for k in range(n_classes):
-                    W2_sgd[j][k] -= lr / len(batch_idx) * h_act[j] * d_logits[k]
+                    gW2[j][k] += h_act[j] * d_logits[k] / len(batch_idx)
             for k in range(n_classes):
-                b2_sgd[k] -= lr / len(batch_idx) * d_logits[k]
+                gb2[k] += d_logits[k] / len(batch_idx)
 
             # Backward pass (hidden layer)
             d_hidden = [
@@ -156,11 +161,12 @@ for epoch in range(epochs):
             ]
             for i_feat in range(n_features):
                 for j in range(hidden_size):
-                    W1_sgd[i_feat][j] -= (
-                        lr / len(batch_idx) * x_row[i_feat] * d_hidden[j]
-                    )
+                    gW1[i_feat][j] += x_row[i_feat] * d_hidden[j] / len(batch_idx)
             for j in range(hidden_size):
-                b1_sgd[j] -= lr / len(batch_idx) * d_hidden[j]
+                gb1[j] += d_hidden[j] / len(batch_idx)
+
+        # One update per batch
+        sgd_step([W1_sgd, b1_sgd, W2_sgd, b2_sgd], [gW1, gb1, gW2, gb2], lr)
 
         epoch_loss += batch_loss / len(batch_idx)
         n_batches += 1

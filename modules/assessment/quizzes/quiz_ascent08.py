@@ -3,846 +3,749 @@
 """ASCENT Module 8 — AI-Resilient Assessment Questions
 
 NLP & Transformers
-Covers: tokenization, BPE, TF-IDF, BM25, Word2Vec, RNN/LSTM,
-        attention, transformers, BERT, ModelVisualizer, AutoMLEngine
+Covers: Text preprocessing, TF-IDF and BM25, word embeddings, sequence models,
+        attention, transformers, text classification with AutoMLEngine, NLP
+        pipeline capstone
 """
 
 QUIZ = {
     "module": "ASCENT08",
     "title": "NLP & Transformers",
     "questions": [
-        # ── Section A: Text preprocessing ───────────────────────────────
+        # ── Lesson 1: Text preprocessing ─────────────────────────────────────
         {
-            "id": "8.A.1",
-            "lesson": "8.A",
-            "type": "code_debug",
-            "difficulty": "intermediate",
-            "question": (
-                "A student's BPE tokenizer from Exercise 1 produces 12,000 unique tokens "
-                "on a Singapore news corpus, but the vocabulary size was set to 5,000. "
-                "The merge loop runs but the vocabulary keeps growing. What is wrong?"
-            ),
-            "code": (
-                "# BPE merge step\n"
-                "for i in range(num_merges):\n"
-                "    pairs = get_pair_frequencies(tokens)\n"
-                "    best_pair = max(pairs, key=pairs.get)\n"
-                "    new_token = best_pair[0] + best_pair[1]\n"
-                "    vocab.add(new_token)  # Bug: num_merges exceeds target vocab\n"
-                "    tokens = merge_pair(tokens, best_pair, new_token)\n"
-            ),
-            "options": [
-                "A) BPE should remove the individual tokens after merging — vocab.discard(best_pair[0]); vocab.discard(best_pair[1])",
-                "B) The num_merges parameter should be set to 5000 - 256 (target vocab minus base characters). The vocabulary GROWS by design in BPE — each merge ADDS one token. Starting from 256 base characters, 4744 merges give exactly 5000 tokens. The bug is that num_merges is too large.",
-                "C) get_pair_frequencies should only count pairs that appear more than 10 times",
-                "D) BPE requires sorting the corpus alphabetically before merging",
-            ],
-            "answer": "B",
-            "explanation": (
-                "BPE starts with a base vocabulary (typically 256 byte-level tokens) and "
-                "iteratively merges the most frequent pair into a new token. Each merge adds "
-                "exactly one token to the vocabulary. To reach target_vocab_size, you need "
-                "target_vocab_size - base_vocab_size merges. The code never removes old tokens "
-                "because BPE doesn't remove them — subword units remain available. "
-                "The fix is: num_merges = 5000 - len(base_vocab), not an arbitrary large number."
-            ),
-            "learning_outcome": "Implement BPE tokenization with correct merge count for target vocabulary",
-        },
-        {
-            "id": "8.A.2",
-            "lesson": "8.A",
-            "type": "architecture_decision",
-            "difficulty": "intermediate",
-            "question": (
-                "You are preprocessing Singapore Parliament speeches for classification. "
-                "Should you apply stemming or lemmatization? The corpus contains legal "
-                "terms like 'governing', 'governance', 'government', 'governed'."
-            ),
-            "options": [
-                "A) Stemming — faster and simpler; all four words reduce to 'govern', which is sufficient for classification",
-                "B) Lemmatization — preserves meaning distinctions. 'Governance' (noun: the act of governing) and 'government' (noun: the governing body) are different concepts in legal text. Stemming collapses them into 'govern', losing the distinction between policy concepts and institutions.",
-                "C) Neither — modern tokenizers like BPE handle this automatically",
-                "D) Both — apply stemming first, then lemmatization on the stems",
-            ],
-            "answer": "B",
-            "explanation": (
-                "In legal/parliamentary text, the distinction between 'governance' (process), "
-                "'government' (institution), and 'governed' (past participle) carries meaning. "
-                "Porter stemming reduces all to 'govern', losing these distinctions. "
-                "Lemmatization maps to dictionary forms while preserving part-of-speech: "
-                "governance→governance (noun), governed→govern (verb). "
-                "For classification, these meaning differences affect which topic a speech belongs to. "
-                "Note: BPE tokenizers in modern transformers largely bypass this choice, but for "
-                "traditional NLP pipelines (Exercise 1), lemmatization preserves more signal."
-            ),
-            "learning_outcome": "Choose between stemming and lemmatization based on domain requirements",
-        },
-        # ── Section B: BoW / TF-IDF ────────────────────────────────────
-        {
-            "id": "8.B.1",
-            "lesson": "8.B",
-            "type": "output_interpret",
-            "difficulty": "intermediate",
-            "question": (
-                "Exercise 2 computes TF-IDF on Parliament speeches. The word 'Singapore' "
-                "has high TF in every document but very low IDF (because it appears in 95% "
-                "of documents). Its TF-IDF score is near zero. A colleague says 'Singapore "
-                "must be important — it's everywhere!' Why is the low TF-IDF score correct?"
-            ),
-            "options": [
-                "A) It's a bug — words that appear frequently must have high TF-IDF",
-                "B) TF-IDF measures DISCRIMINATIVE power, not importance. 'Singapore' in Singapore Parliament speeches is like 'the' — it appears everywhere and distinguishes nothing. IDF = log(N/df) penalizes terms appearing in many documents. High TF × low IDF ≈ 0. Words like 'cryptocurrency' or 'housing' that appear in few documents have high IDF and actually distinguish topics.",
-                "C) The IDF formula is wrong — it should not use logarithm",
-                "D) 'Singapore' should be added to the stop word list and removed entirely",
-            ],
-            "answer": "B",
-            "explanation": (
-                "TF-IDF's purpose is retrieval and classification, which require DISCRIMINATIVE "
-                "features. A word that appears in 95% of documents has IDF ≈ log(100/95) ≈ 0.05 — "
-                "nearly zero. Multiplied by any TF, the score stays near zero. "
-                "This is by design: ubiquitous terms don't help distinguish documents. "
-                "'Cryptocurrency' appearing in 3/100 documents has IDF ≈ log(100/3) ≈ 3.5 — "
-                "70× higher discriminative power. This is exactly what Exercise 2 demonstrates "
-                "when comparing TF-IDF retrieval quality across terms."
-            ),
-            "learning_outcome": "Interpret TF-IDF scores as discriminative power, not importance",
-        },
-        {
-            "id": "8.B.2",
-            "lesson": "8.B",
-            "type": "architecture_decision",
-            "difficulty": "advanced",
-            "question": (
-                "Exercise 2 implements both TF-IDF and BM25 for document retrieval. "
-                "On short queries (2-3 words), BM25 returns better results. On long queries "
-                "(full sentences), TF-IDF performs similarly. Why does BM25 excel on short queries?"
-            ),
-            "options": [
-                "A) BM25 uses a different tokenizer that handles short text better",
-                "B) BM25 adds term frequency saturation: TF contribution approaches an asymptote as frequency increases (controlled by k1). A word appearing 20× vs 10× in a document gets diminishing extra credit. TF-IDF's linear TF scaling over-weights repeated terms. For short queries with few terms, BM25's saturation prevents any single matching term from dominating the score.",
-                "C) BM25 uses word embeddings internally while TF-IDF uses only bag-of-words",
-                "D) Short queries have too few terms for TF-IDF to work; BM25 has a minimum score floor",
-            ],
-            "answer": "B",
-            "explanation": (
-                "BM25's TF component: tf_bm25 = (k1+1)×tf / (k1×(1-b+b×dl/avgdl) + tf). "
-                "As tf→∞, this approaches (k1+1), creating saturation. "
-                "TF-IDF's TF is linear: a document with 'finance' 20 times scores 2× a document "
-                "with it 10 times, even though both are clearly about finance. "
-                "BM25 recognizes diminishing returns: 20× vs 10× barely matters. "
-                "For short queries (2-3 terms), this prevents a single high-frequency match from "
-                "dominating over documents that match ALL query terms moderately. "
-                "The b parameter additionally normalizes for document length."
-            ),
-            "learning_outcome": "Explain BM25's term frequency saturation advantage over linear TF-IDF",
-        },
-        # ── Section C: Word embeddings ──────────────────────────────────
-        {
-            "id": "8.C.1",
-            "lesson": "8.C",
+            "id": "8.1.1",
+            "lesson": "8.1",
             "type": "context_apply",
             "difficulty": "intermediate",
             "question": (
-                "Exercise 3 trains Word2Vec on Singapore news. You test analogies: "
-                "vec('MAS') - vec('Singapore') + vec('USA') returns vec('Federal Reserve') "
-                "as the closest match. But vec('HDB') - vec('Singapore') + vec('USA') returns "
-                "vec('apartment') instead of the expected vec('HUD'). Why?"
+                "You train a BPE tokeniser on five words with these counts:\n"
+                "\n"
+                "  hug 10, pug 5, pun 12, bun 4, hugs 5\n"
+                "\n"
+                "At the start every letter is its own token. Which pair of letters does BPE "
+                "merge first?"
             ),
             "options": [
-                "A) The embedding dimensions are too small to capture housing concepts",
-                "B) HDB is a Singapore-specific acronym that appears primarily in Singapore context. The model learned 'HDB' as associated with 'flat/apartment/housing' rather than as a government agency. MAS appears in international finance contexts alongside Fed/ECB, so its 'role' is better captured. Embeddings reflect co-occurrence patterns, not semantic taxonomy.",
-                "C) Word2Vec cannot handle acronyms — only full words",
-                "D) The analogy formula is wrong — it should be addition only, not subtraction",
+                'A) "u" and "g", which stand side by side 20 times',
+                'B) "p" and "u", which stand side by side 17 times',
+                'C) "u" and "n", which stand side by side 16 times',
+                'D) "h" and "u", because "hug" is the first word in the list',
             ],
-            "answer": "B",
+            "answer": "A",
             "explanation": (
-                "Word2Vec's distributional hypothesis: words that appear in similar contexts "
-                "get similar vectors. MAS appears alongside 'central bank', 'monetary policy', "
-                "'interest rates' — contexts shared with Federal Reserve. "
-                "HDB appears alongside 'flat', 'resale', 'BTO', 'housing' — contexts more "
-                "similar to 'apartment' than to 'HUD' (which rarely appears in the corpus). "
-                "Analogies work when the relational pattern (institution→country) is consistently "
-                "represented in training data. Singapore-specific entities may not have enough "
-                "cross-national context for perfect analogies."
+                'BPE always merges the most frequent pair. "ug" occurs in hug (10), pug (5) '
+                'and hugs (5), so 20 times. "pu" occurs 5 + 12 = 17 times, "un" 12 + 4 = 16 '
+                'times, and "hu" 10 + 5 = 15 times. After the merge, "ug" is one token and '
+                "the counting starts again."
             ),
-            "learning_outcome": "Interpret word embedding analogies as co-occurrence patterns",
+            "learning_outcome": "Work out the first merge of a BPE tokeniser",
         },
         {
-            "id": "8.C.2",
-            "lesson": "8.C",
-            "type": "output_interpret",
+            "id": "8.1.2",
+            "lesson": "8.1",
+            "type": "architecture_decision",
             "difficulty": "intermediate",
             "question": (
-                "Exercise 3 visualizes Word2Vec embeddings with ModelVisualizer t-SNE. "
-                "You see three clear clusters: one with financial terms, one with legal terms, "
-                "one with technology terms. But 'fintech' appears between the financial and "
-                "technology clusters. What does this mean?"
+                'In Exercise 1, simple_stem turns "studies" into "studi", and the lemma '
+                'table turns "better" into "good". You build a search box for HDB news. '
+                "Which statement is right?"
             ),
             "options": [
-                "A) 'fintech' is an outlier and should be removed from the vocabulary",
-                "B) The t-SNE perplexity parameter is set incorrectly — increase it to force 'fintech' into one cluster",
-                "C) 'fintech' co-occurs with both financial AND technology terms in the corpus. Its embedding is a blend of both contexts, placing it between the two clusters in vector space. This is correct behavior — the embedding captures that fintech is genuinely at the intersection of finance and technology.",
-                "D) t-SNE distorted the original distances — in the original high-dimensional space, 'fintech' is in the finance cluster",
+                "A) Stems and lemmas are the same thing with two names.",
+                'B) The stemmer also turns "better" into "good", if it runs twice.',
+                (
+                    'C) A stem such as "studi" is a good search key, but do not show it to '
+                    "readers."
+                ),
+                "D) A lemma table needs no words, because it works with rules only.",
             ],
             "answer": "C",
             "explanation": (
-                "Word embeddings represent words as points in continuous space. Words used in "
-                "multiple contexts get vectors that blend those contexts. 'Fintech' appears in "
-                "sentences about both 'banking regulations' and 'machine learning', so its vector "
-                "has components from both semantic neighborhoods. "
-                "t-SNE preserves local structure: if 'fintech' is equidistant from 'banking' and "
-                "'AI' in 300-dimensional space, it will appear between them in 2D. "
-                "This is one of the most useful properties of embeddings — they capture "
-                "semantic relationships that discrete categories cannot."
+                "A stemmer cuts endings with simple rules. The result need not be a real "
+                "word, but all forms of a word should end up with the same key. A lemma is "
+                "the dictionary form, and it needs a table or a model that knows the word. "
+                'No rule about endings can turn "better" into "good".'
             ),
-            "learning_outcome": "Interpret t-SNE embedding visualizations from ModelVisualizer",
+            "learning_outcome": "Choose between stemming and lemmatisation",
         },
-        # ── Section D: RNNs / LSTMs ─────────────────────────────────────
         {
-            "id": "8.D.1",
-            "lesson": "8.D",
-            "type": "code_debug",
-            "difficulty": "advanced",
+            "id": "8.1.3",
+            "lesson": "8.1",
+            "type": "context_apply",
+            "difficulty": "intermediate",
             "question": (
-                "Exercise 4 implements a vanilla RNN for sentiment analysis. The model achieves "
-                "98% accuracy on short reviews (< 20 words) but only 52% on long reviews "
-                "(> 100 words). What architectural issue explains this and what fix does "
-                "Exercise 4 demonstrate?"
+                'Your model reads product reviews. A new product called "SnackLite" '
+                "appears, and this word was not in the training text. What happens with a "
+                "word tokeniser, and what with BPE?"
             ),
             "options": [
-                "A) Long reviews have more complex sentiment — add more hidden units",
-                "B) The vanilla RNN suffers from vanishing gradients over long sequences. After 100 steps, gradient ≈ (W_hh)^100 which vanishes if max eigenvalue < 1. The model 'forgets' early words. Exercise 4 fixes this with LSTM: the forget/input/output gates and cell state provide a gradient highway that preserves information over long sequences.",
-                "C) Long reviews should be truncated to 20 words to match the short review performance",
-                "D) The embedding layer needs larger dimensions for longer texts",
+                "A) Both give an unknown token, because neither has seen the word.",
+                (
+                    "B) The word tokeniser learns the new word at once. BPE must be trained "
+                    "again."
+                ),
+                "C) Both split the word into single letters, because it is rare.",
+                "D) The word tokeniser gives an unknown token. BPE uses smaller pieces.",
             ],
-            "answer": "B",
+            "answer": "D",
             "explanation": (
-                "Vanilla RNN hidden state: h_t = tanh(W_hh × h_{t-1} + W_xh × x_t). "
-                "Gradient through time: ∂h_T/∂h_1 = Π(W_hh × diag(tanh')). "
-                "If ||W_hh|| < 1, gradients vanish exponentially with sequence length. "
-                "After 100 steps, early words have near-zero influence on the final hidden state. "
-                "LSTM's cell state c_t = f_t ⊙ c_{t-1} + i_t ⊙ c̃_t provides an additive "
-                "gradient path. The forget gate f_t can be close to 1, passing gradients through "
-                "unchanged — solving the vanishing gradient problem for sequences. "
-                "Exercise 4 demonstrates: LSTM maintains 85%+ accuracy even on 100+ word reviews."
+                "A word tokeniser has a fixed list of words, and everything else becomes "
+                "one unknown token. BPE starts from single letters, so it can build almost "
+                'any word from pieces, for example "sn", "ack" and "lite". The pieces keep '
+                "some of the meaning. BERT and GPT models use subword tokens for this "
+                "reason."
             ),
-            "learning_outcome": "Diagnose RNN sequence length limitation and apply LSTM solution",
+            "learning_outcome": "Explain how subword tokens handle unknown words",
         },
+        # ── Lesson 2: Bag of words, TF-IDF and BM25 ──────────────────────────
         {
-            "id": "8.D.2",
-            "lesson": "8.D",
+            "id": "8.2.1",
+            "lesson": "8.2",
             "type": "context_apply",
             "difficulty": "advanced",
             "question": (
-                "Exercise 4 builds a bidirectional LSTM. For the review 'The food was terrible "
-                "but the service was excellent, so overall I recommend it', the unidirectional "
-                "LSTM classifies as negative (attending to 'terrible') while the bidirectional "
-                "LSTM classifies as positive. Why does bidirectionality help here?"
+                'A collection holds 1,000 speeches. "Singapore" occurs in 999 of them and '
+                '"CPF" in 9. The course uses IDF = ln((N + 1) / (df + 1)) + 1. One speech '
+                "contains both words equally often. How do their TF-IDF weights compare?"
             ),
             "options": [
-                "A) Bidirectional LSTMs use twice as many parameters, so they are always more accurate",
-                "B) The forward LSTM processes left-to-right, heavily influenced by 'terrible' early in the sequence. By the time it reaches 'I recommend it', the signal is diluted. The backward LSTM processes right-to-left, starting from 'recommend it' — capturing the overall positive conclusion. Concatenating both directions captures the full sentiment arc.",
-                "C) Bidirectional LSTMs can attend to any word in the sequence like attention mechanisms",
-                "D) The unidirectional model is simply undertrained — more epochs would fix it",
+                'A) The weight of "CPF" is 111 times as large.',
+                'B) The weight of "CPF" is about 5.6 times as large.',
+                (
+                    "C) Both weights are the same, because both words occur equally often in "
+                    "the speech."
+                ),
+                (
+                    'D) The weight of "Singapore" is larger, because it is the more common '
+                    "word."
+                ),
             ],
             "answer": "B",
             "explanation": (
-                "A forward-only LSTM at position t only knows words 1..t. By the final position, "
-                "early strong signals ('terrible') may be diluted by subsequent words. "
-                "The backward LSTM at position t knows words t..T, so at position 1 it has seen "
-                "the entire review including the concluding 'recommend it'. "
-                "Bidirectional concatenation [h_forward; h_backward] at each position gives the "
-                "classifier access to both past and future context. "
-                "For sentiment analysis, the concluding sentiment ('overall I recommend') often "
-                "overrides earlier complaints, which the backward pass captures effectively."
+                'For "Singapore": ln(1001 / 1000) + 1 = 1.001. For "CPF": ln(1001 / 10) + 1 '
+                "= 5.61. The part from the speech itself is equal, so the IDF decides. A "
+                "word that is in almost every speech says little about any single one. The "
+                "logarithm keeps the difference from growing to 111 times."
             ),
-            "learning_outcome": "Explain bidirectional LSTM advantage for sentiment with mixed signals",
-        },
-        # ── Section E: Attention ─────────────────────────────────────────
-        {
-            "id": "8.E.1",
-            "lesson": "8.E",
-            "type": "code_debug",
-            "difficulty": "advanced",
-            "question": (
-                "Exercise 5 implements scaled dot-product attention. The attention weights "
-                "are all nearly uniform (1/n for n tokens) regardless of input. The model "
-                "performs no better than averaging all token embeddings. What is missing?"
-            ),
-            "code": (
-                "def attention(Q, K, V):\n"
-                "    scores = matmul(Q, K.T)  # Bug: missing scaling\n"
-                "    weights = softmax(scores)\n"
-                "    return matmul(weights, V)\n"
-            ),
-            "options": [
-                "A) The softmax temperature is too high — add a temperature parameter of 0.1",
-                "B) Missing the scaling factor 1/√d_k. Without it, dot products grow proportionally to d_k (dimension). For d_k=512, scores can reach magnitude ~22 (√512). But softmax(22×[1,1,...]) ≈ softmax([22,22,...]) = uniform. Dividing by √d_k normalizes scores to unit variance, allowing softmax to differentiate: scores / √d_k.",
-                "C) Q, K, V should be the same tensor — self-attention requires Q=K=V",
-                "D) The attention is missing positional encoding — without positions, all tokens look identical",
-            ],
-            "answer": "B",
-            "explanation": (
-                "For random vectors of dimension d_k, the expected dot product has variance d_k. "
-                "With d_k=512, dot products have std ≈ √512 ≈ 22.6. When all scores are "
-                "uniformly large, softmax saturates to near-uniform distribution (all exp(22) "
-                "are similar). Scaling by 1/√d_k gives variance 1, allowing meaningful differences: "
-                "softmax([3.1, -0.5, 1.2]) → [0.72, 0.02, 0.26] — actual attention! "
-                "This is why the mechanism is called 'Scaled Dot-Product Attention'. "
-                "Exercise 5 demonstrates the difference: without scaling, attention degrades to "
-                "mean pooling."
-            ),
-            "learning_outcome": "Implement scaled dot-product attention with correct √d_k scaling",
+            "learning_outcome": "Compute and explain IDF weights",
         },
         {
-            "id": "8.E.2",
-            "lesson": "8.E",
+            "id": "8.2.2",
+            "lesson": "8.2",
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "Exercise 5 visualizes attention weights. For 'The bank by the river', head 1 "
-                "attends 'bank' → 'river' (0.8) while head 2 attends 'bank' → 'The' (0.6). "
-                "For 'The bank approved the loan', head 1 attends 'bank' → 'loan' (0.7) while "
-                "head 2 attends 'bank' → 'approved' (0.5). What do the heads learn?"
+                'You search for "CPF" with BM25 (k1 = 1.5). Document A has the word 10 '
+                "times and document B 20 times. Both have average length. The term part of "
+                "the score is 2.174 for A and 2.326 for B. Why is B not twice as good?"
             ),
             "options": [
-                "A) Head 1 always attends to the last noun; head 2 always attends to the first word",
-                "B) Head 1 learns semantic disambiguation — attending to context words ('river' vs 'loan') that determine the meaning of 'bank'. Head 2 learns syntactic relationships — attending to grammatically related words ('The' as determiner, 'approved' as predicate). Multi-head attention captures different relationship types simultaneously.",
-                "C) The two heads are redundant — one should be removed to save computation",
-                "D) Head 1 and head 2 randomly attend to different words — there is no learned pattern",
+                (
+                    "A) BM25 counts a word only once per document, and the difference is "
+                    "rounding."
+                ),
+                "B) Document B is punished because it is longer than document A.",
+                "C) The IDF of the word is lower in document B than in document A.",
+                "D) BM25 lets the effect of repeated words level off.",
             ],
-            "answer": "B",
+            "answer": "D",
             "explanation": (
-                "Multi-head attention allows the model to attend to different types of "
-                "relationships simultaneously. Head 1 consistently attends to words that "
-                "disambiguate meaning (semantic role), while head 2 attends to syntactically "
-                "related words. This is emergent behavior — heads are not explicitly trained "
-                "for specific roles, but the different Q/K/V projections learn complementary "
-                "patterns. In transformers, different heads learn: positional, syntactic, "
-                "semantic, and coreference relationships. This is why h=8 or h=16 heads "
-                "are standard — each captures different aspects of the input."
+                "The term part is tf x (k1 + 1) / (tf + k1) for a document of average "
+                "length. It rises quickly at first and can never pass k1 + 1 = 2.5. So 20 "
+                "mentions count only 7% more than 10. That stops a text from winning by "
+                "repeating a word. IDF belongs to the word and is the same for both "
+                "documents."
             ),
-            "learning_outcome": "Interpret multi-head attention patterns from ModelVisualizer output",
-        },
-        # ── Section F: Transformer architecture ─────────────────────────
-        {
-            "id": "8.F.1",
-            "lesson": "8.F",
-            "type": "code_debug",
-            "difficulty": "advanced",
-            "question": (
-                "Exercise 6 builds a transformer encoder. The model trains but performance "
-                "is worse than the LSTM from Exercise 4. The student notices that shuffling "
-                "the word order in input sentences doesn't change the model's predictions. "
-                "What component is missing?"
-            ),
-            "options": [
-                "A) The feed-forward network is too small — increase the hidden dimension",
-                "B) Missing positional encoding. Self-attention is permutation-invariant — it has no notion of word order. Without positional encoding, 'dog bites man' and 'man bites dog' produce identical representations. Exercise 6 implements sinusoidal PE: PE(pos,2i) = sin(pos/10000^(2i/d)) which gives each position a unique signature.",
-                "C) The model needs decoder layers, not just encoder layers",
-                "D) LayerNorm should be applied before attention, not after (Pre-LN vs Post-LN)",
-            ],
-            "answer": "B",
-            "explanation": (
-                "Self-attention computes: Attention(Q,K,V) = softmax(QK^T/√d)V. "
-                "If you permute the input tokens, Q, K, V are permuted identically, and "
-                "the output is the same permutation of the original output. Word ORDER is lost. "
-                "Positional encoding adds position-dependent vectors to token embeddings: "
-                "x_i = embed(token_i) + PE(i). The sinusoidal formula creates unique patterns "
-                "for each position and allows the model to learn relative positions "
-                "(PE(pos+k) can be expressed as a linear function of PE(pos)). "
-                "Without PE, the transformer degrades to a bag-of-words model with attention."
-            ),
-            "learning_outcome": "Identify missing positional encoding from order-invariant predictions",
+            "learning_outcome": "Explain term saturation in BM25",
         },
         {
-            "id": "8.F.2",
-            "lesson": "8.F",
-            "type": "architecture_decision",
-            "difficulty": "advanced",
-            "question": (
-                "Exercise 6 builds a transformer with 4 layers, d_model=256, and 4 attention "
-                "heads. The model has 2.5M parameters and takes 45 minutes to train on your "
-                "corpus of 10,000 documents. Your colleague suggests using 12 layers and "
-                "d_model=768 (like BERT-base). Should you?"
-            ),
-            "options": [
-                "A) Yes — larger models always perform better, and the training time increase is linear",
-                "B) No — 12 layers with d_model=768 has ~110M parameters (44× more). On 10,000 documents, this will massively overfit. The model capacity should match data size. 4 layers is appropriate for 10K documents. Use transfer learning (Exercise 7 with AutoMLEngine) instead of training from scratch if you need BERT-level performance.",
-                "C) Yes — but only if you also increase the number of attention heads to 12",
-                "D) No — 12 layers cannot fit in GPU memory regardless of the data size",
-            ],
-            "answer": "B",
-            "explanation": (
-                "BERT-base (110M params) was trained on 3.3B words. With only 10K documents "
-                "(perhaps 1M words), you have ~100 parameters per word — severe data starvation. "
-                "The 4-layer, 2.5M param model has ~2.5 parameters per word, which is reasonable. "
-                "If you need BERT-level representations, Exercise 7 demonstrates the right approach: "
-                "AutoMLEngine with transfer learning fine-tunes a pre-trained BERT on your small "
-                "dataset, leveraging the 3.3B-word pre-training while adapting to your domain. "
-                "Training a 110M model from scratch on 10K documents is the wrong approach."
-            ),
-            "learning_outcome": "Match transformer model capacity to dataset size and choose transfer learning",
-        },
-        # ── Section G: Transfer learning ────────────────────────────────
-        {
-            "id": "8.G.1",
-            "lesson": "8.G",
-            "type": "context_apply",
-            "difficulty": "intermediate",
-            "question": (
-                "Exercise 7 uses AutoMLEngine with task='text_classification' on Singapore "
-                "product reviews. The leaderboard shows: TF-IDF+LR (F1=0.82), "
-                "TF-IDF+SVM (F1=0.84), Transformer+Classifier (F1=0.91). "
-                "Why does the transformer model outperform TF-IDF approaches by 7+ points?"
-            ),
-            "options": [
-                "A) Transformers use more parameters so they always achieve higher F1",
-                "B) TF-IDF treats words independently — 'not good' has the same features as 'good not'. Transformer embeddings capture contextual meaning: 'good' in 'not good' gets a different representation than 'good' in 'very good'. This contextual understanding is critical for sentiment where negation, sarcasm, and hedging change meaning.",
-                "C) AutoMLEngine allocated more training time to the transformer model",
-                "D) TF-IDF cannot handle Singapore English (Singlish) vocabulary",
-            ],
-            "answer": "B",
-            "explanation": (
-                "TF-IDF is a bag-of-words model: word order and context are lost. "
-                "'This movie is not good at all' and 'This movie is good, not bad at all' "
-                "produce similar TF-IDF vectors despite opposite sentiment. "
-                "Transformer embeddings are contextual: each word's representation depends "
-                "on surrounding words. The pre-trained transformer has already learned these "
-                "contextual patterns from billions of words, giving it a massive advantage "
-                "even on small fine-tuning datasets. "
-                "The 7-point F1 gap reflects the value of contextual vs bag-of-words features."
-            ),
-            "learning_outcome": "Explain transformer advantage over TF-IDF for text classification",
-        },
-        {
-            "id": "8.G.2",
-            "lesson": "8.G",
-            "type": "architecture_decision",
-            "difficulty": "intermediate",
-            "question": (
-                "Exercise 7 registers the best model in ModelRegistry. A teammate asks "
-                "whether to use AutoMLEngine or TrainingPipeline for their next text "
-                "classification task (5,000 labeled medical reports). What do you recommend?"
-            ),
-            "options": [
-                "A) TrainingPipeline — AutoMLEngine is only for prototyping",
-                "B) AutoMLEngine — it searches across model types (TF-IDF, transformer) and hyperparameters automatically. For a new task with unknown optimal approach, AutoML exploration is more efficient than manually configuring TrainingPipeline. Once AutoML identifies the best approach, you can switch to TrainingPipeline for fine-grained control in production.",
-                "C) Neither — 5,000 samples is too few for any text classification model",
-                "D) TrainingPipeline with model_type='bert' — always use the largest available model",
-            ],
-            "answer": "B",
-            "explanation": (
-                "AutoMLEngine's value is exploration: it tries multiple approaches (TF-IDF+LR, "
-                "TF-IDF+SVM, transformer-based) with various hyperparameters in a time-bounded "
-                "search. For a new task, you don't know if transformer fine-tuning will beat "
-                "TF-IDF+SVM (on small datasets, simpler models sometimes win). "
-                "AutoML discovers this empirically. Once the best approach is identified, "
-                "TrainingPipeline offers more control for production tuning. "
-                "5,000 samples is sufficient for text classification — transfer learning from "
-                "pre-trained transformers requires as few as 100-1,000 labeled examples."
-            ),
-            "learning_outcome": "Choose AutoMLEngine for exploration vs TrainingPipeline for production",
-        },
-        # ── Section H: NLP Tasks & Decoding ────────────────────────────
-        {
-            "id": "8.H.1",
-            "lesson": "8.H",
-            "type": "code_debug",
-            "difficulty": "advanced",
-            "question": (
-                "A student generates text with beam search (num_beams=2) and the output "
-                "keeps repeating: 'The company reported strong strong strong strong growth.' "
-                "Increasing num_beams to 5 makes it worse: 'The company company company "
-                "reported reported reported.' What is causing the repetition and what "
-                "parameter fixes it?"
-            ),
-            "code": (
-                "output = model.generate(\n"
-                "    input_ids,\n"
-                "    max_length=100,\n"
-                "    num_beams=5,\n"
-                "    # Bug: no repetition penalty\n"
-                ")\n"
-            ),
-            "options": [
-                "A) num_beams is too high — reduce to 1 (greedy decoding) to eliminate repetition",
-                "B) Beam search maximizes total sequence probability. Repeated high-probability tokens compound: P('strong strong strong') can exceed P('strong quarterly growth') because 'strong' has high conditional probability given 'strong'. More beams explore more paths but converge on the same repetitive pattern. Fix: add repetition_penalty=1.2 (penalizes tokens already generated) or no_repeat_ngram_size=3 (blocks any 3-gram from repeating).",
-                "C) The model vocabulary is too small — repeated tokens indicate missing words",
-                "D) The input prompt is too short — longer prompts prevent repetition",
-            ],
-            "answer": "B",
-            "explanation": (
-                "Beam search selects the top-k most probable sequences at each step. "
-                "Language models assign high probability to common n-grams, and once a word "
-                "like 'strong' is generated, P('strong' | 'strong') remains high — creating "
-                "a self-reinforcing loop. More beams makes this worse because all beams converge "
-                "on the repetitive path (it's genuinely the highest probability sequence). "
-                "Solutions: (1) repetition_penalty=1.2 divides the logit of any previously "
-                "generated token by the penalty factor, reducing its probability. "
-                "(2) no_repeat_ngram_size=3 hard-blocks any 3-token sequence from appearing twice. "
-                "(3) Sampling with temperature (top_p, top_k) adds randomness that naturally "
-                "avoids repetition but sacrifices determinism."
-            ),
-            "learning_outcome": "Diagnose beam search repetition and apply repetition penalty parameters",
-        },
-        {
-            "id": "8.H.2",
-            "lesson": "8.H",
-            "type": "context_apply",
-            "difficulty": "advanced",
-            "question": (
-                "Exercise 8 evaluates a summarization model. BLEU score is 0.32 and "
-                "BERTScore F1 is 0.89. A colleague says 'BLEU is low — the model is bad.' "
-                "You look at the outputs: the model paraphrases well but uses different words "
-                "than the reference summaries. Which metric should you trust?"
-            ),
-            "options": [
-                "A) BLEU — it is the gold standard for all text generation evaluation",
-                "B) BERTScore. BLEU measures exact n-gram overlap between generated and reference text. A paraphrase like 'revenue increased 20%' vs reference 'sales grew by a fifth' scores low on BLEU (no shared n-grams) but high on BERTScore (semantic similarity via contextual embeddings). For summarization where paraphrasing is expected, BERTScore better captures output quality. BLEU is appropriate for translation where close lexical alignment is expected.",
-                "C) Neither — use ROUGE instead, which is always correct for summarization",
-                "D) Average the two scores: (0.32 + 0.89) / 2 = 0.605 for a balanced assessment",
-            ],
-            "answer": "B",
-            "explanation": (
-                "BLEU (Bilingual Evaluation Understudy) counts n-gram precision: how many "
-                "n-grams in the output appear in the reference. 'Revenue increased 20%' vs "
-                "'Sales grew by a fifth' shares zero 4-grams → BLEU-4 ≈ 0. "
-                "BERTScore computes token-level cosine similarity using BERT embeddings: "
-                "'revenue' ↔ 'sales' (similarity ~0.85), 'increased' ↔ 'grew' (~0.90). "
-                "These semantic matches yield high BERTScore despite zero lexical overlap. "
-                "For summarization, paraphrasing is desirable (summaries should compress, not copy). "
-                "BLEU is designed for machine translation where the reference translation defines "
-                "expected word choices. Using BLEU for summarization penalizes good paraphrasing."
-            ),
-            "learning_outcome": "Choose BERTScore over BLEU for evaluating paraphrastic text generation",
-        },
-        # ── Section E (continued): Attention ────────────────────────────
-        {
-            "id": "8.E.3",
-            "lesson": "8.E",
+            "id": "8.2.3",
+            "lesson": "8.2",
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "Exercise 5 prints a comparison table of attention vs LSTM across sequence "
-                "lengths. At seq_len=1000, LSTM path length is 1000 but attention memory is "
-                "1,000,000. A student says 'attention is clearly worse — it uses a million "
-                "cells.' What is the correct interpretation of this trade-off?"
+                "For one query, bag of words gives its top document a score of 0.61, TF-IDF "
+                'gives 0.34 and BM25 gives 7.9. A student writes: "BM25 is the best '
+                'method." What is missing?'
             ),
             "options": [
-                "A) The student is right — attention is impractical for sequences longer than 512 tokens",
-                "B) The two numbers measure different costs. LSTM path length = 1000 means gradients travel through 1000 sequential steps during backprop, causing vanishing gradients. Attention memory = 1,000,000 is the O(n²) attention matrix size — a memory cost paid once per forward pass. Trading O(n) gradient path (reliability) for O(n²) memory (scalability) is the fundamental transformer trade-off. Modern architectures (FlashAttention, sparse attention) attack the memory cost while preserving the O(1) gradient path.",
-                "C) The LSTM path length should also be 1,000,000 — both scale quadratically",
-                "D) Attention memory is irrelevant for text — only vision tasks need large attention matrices",
+                (
+                    "A) Nothing, because the method with the highest score finds the best "
+                    "documents."
+                ),
+                "B) A second query, because two queries are enough to average the scores.",
+                "C) Judgements of which documents are relevant for the query",
+                "D) The number of documents, because BM25 divides by it at the end.",
             ],
-            "answer": "B",
+            "answer": "C",
             "explanation": (
-                "Exercise 5 Task 5 prints exactly this table: seq_len=1000, lstm_path=1000, "
-                "attn_path=1, attn_memory=1,000,000. "
-                "The LSTM path is the number of sequential backprop steps — each step multiplies "
-                "the gradient by W_hh, causing exponential decay over 1000 steps. "
-                "The attention matrix (seq_len × seq_len) is computed in a single parallelizable "
-                "operation with a constant gradient path. The memory cost is real but addressable: "
-                "FlashAttention recomputes tiles to avoid materializing the full matrix. "
-                "The O(1) gradient path is why transformers train reliably on sequences where "
-                "LSTMs fail — this is the architectural insight Exercise 5 demonstrates numerically."
+                "Cosine similarity lies between 0 and 1 here, and a BM25 score has no upper "
+                "limit, so the numbers cannot be compared. To compare the methods, people "
+                "mark which documents are relevant for a set of queries. Then you count how "
+                "many relevant ones each method puts at the top."
             ),
-            "learning_outcome": "Interpret the attention vs LSTM scaling table from Exercise 5",
+            "learning_outcome": "Explain what is needed to compare search methods",
         },
-        # ── Section F (continued): Transformer architecture ──────────────
+        # ── Lesson 3: Word embeddings ────────────────────────────────────────
         {
-            "id": "8.F.3",
-            "lesson": "8.F",
-            "type": "code_debug",
+            "id": "8.3.1",
+            "lesson": "8.3",
+            "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "Exercise 6 implements the transformer encoder layer. A student re-implements "
-                "the forward pass but gets worse results than the reference solution. "
-                "What is wrong with the order of operations?"
-            ),
-            "code": (
-                "def forward(self, X):\n"
-                "    # Bug: wrong sub-layer order\n"
-                "    attn_out, attn_weights = self.self_attention(X)\n"
-                "    ffn_out = [feed_forward(attn_out[i], ...) for i in range(len(X))]\n"
-                "    normed = [layer_norm(residual_add(X[i], ffn_out[i])) for i in range(len(X))]\n"
-                "    return normed, attn_weights\n"
+                "After training Word2Vec on the news articles, the nearest neighbour of "
+                '"rose" is "fell". A student thinks that the training failed, because the '
+                "words mean the opposite. What do you say?"
             ),
             "options": [
-                "A) layer_norm should be applied before the residual addition, not after",
-                "B) The attention output is fed directly into the FFN, skipping the first residual connection and LayerNorm. The correct order is: (1) attention → residual(X + attn_out) → LayerNorm → normed1, then (2) FFN(normed1) → residual(normed1 + ffn_out) → LayerNorm → normed2. Skipping the intermediate residual/norm means the FFN receives raw attention output without gradient stabilization.",
-                "C) feed_forward should operate on the original X, not on attention output",
-                "D) The residual connection should add attn_out to ffn_out, not to X",
+                "A) It is normal: both words stand in the same places in a sentence.",
+                "B) The training failed, so more epochs will move the two words apart.",
+                "C) The vectors are fine, but cosine similarity must be multiplied by -1.",
+                'D) It shows that the corpus contains no sentence with the word "rose".',
+            ],
+            "answer": "A",
+            "explanation": (
+                'Word2Vec learns from the words around a word. "Prices rose by 3 per cent" '
+                'and "Prices fell by 3 per cent" look the same around the verb. So near '
+                'means "used in the same way", not "has the same meaning". Do not use these '
+                "vectors alone to tell good news from bad news."
+            ),
+            "learning_outcome": "Interpret nearest neighbours in a word vector space",
+        },
+        {
+            "id": "8.3.2",
+            "lesson": "8.3",
+            "type": "code_debug",
+            "difficulty": "intermediate",
+            "question": (
+                "A student tests the well-known analogy on the vectors from Exercise 3 and "
+                'gets a KeyError for "king". What is the best fix?'
+            ),
+            "code": 'result = vectors["king"] - vectors["man"] + vectors["woman"]',
+            "options": [
+                "A) Add random vectors for the missing words, so that the code runs.",
+                "B) Test an analogy with words that occur in the corpus.",
+                "C) Lower the learning rate, so that the model learns rare words.",
+                "D) Use a larger window, so that the model sees words outside the corpus.",
             ],
             "answer": "B",
             "explanation": (
-                "The correct transformer encoder layer has TWO residual+LayerNorm sub-layers. "
-                "From Exercise 6 ex_6.py: "
-                "normed1 = [layer_norm(residual_add(X[i], attn_out[i])) for i in range(len(X))], "
-                "then ffn_out = [feed_forward(normed1[i], ...) for i], "
-                "then normed2 = [layer_norm(residual_add(normed1[i], ffn_out[i])) for i]. "
-                "The buggy code skips normed1 entirely, feeding raw attention output into FFN "
-                "and applying only one residual connection. This breaks gradient flow through "
-                "the attention sub-layer and loses the stabilizing effect of the intermediate "
-                "LayerNorm. The two-sub-layer pattern is a structural invariant of all "
-                "standard transformer encoder implementations."
+                "A Word2Vec model has a vector only for words that occur in its training "
+                "text. News about prices and transport has no kings. Random vectors would "
+                "make the code run and the result meaningless. For general words, use "
+                "vectors that were trained on a very large corpus."
             ),
-            "learning_outcome": "Implement the two-sub-layer residual+LayerNorm pattern in a transformer encoder",
+            "learning_outcome": "Explain what limits the vocabulary of trained word vectors",
         },
         {
-            "id": "8.F.4",
-            "lesson": "8.F",
+            "id": "8.3.3",
+            "lesson": "8.3",
+            "type": "output_interpret",
+            "difficulty": "advanced",
+            "question": (
+                "You draw the word vectors with t-SNE. The group with transport words lies "
+                "far from the group with school words, and the group with price words lies "
+                "in between. What may you conclude?"
+            ),
+            "options": [
+                "A) Price words are twice as close to transport as school words are.",
+                "B) Words within a group are similar. More is not certain.",
+                "C) The horizontal axis shows the frequency of a word.",
+                "D) The three groups would look exactly the same with any seed.",
+            ],
+            "answer": "B",
+            "explanation": (
+                "t-SNE tries to keep near neighbours near. It does not keep large "
+                "distances, and the axes have no meaning. Another seed or another "
+                "perplexity can place the groups differently. To compare two words, compute "
+                "the similarity of their original vectors."
+            ),
+            "learning_outcome": "Read a t-SNE chart with care",
+        },
+        # ── Lesson 4: Sequence models ────────────────────────────────────────
+        {
+            "id": "8.4.1",
+            "lesson": "8.4",
+            "type": "output_interpret",
+            "difficulty": "intermediate",
+            "question": (
+                "In Exercise 4 you measure how much the first word of a long text still "
+                "influences the last state. For a simple RNN the value is about 0.00000008. "
+                "What does this mean for training?"
+            ),
+            "options": [
+                "A) The first words are stored safely, because the value no longer changes.",
+                "B) The learning rate must be divided by the same number.",
+                "C) The network can hardly learn anything that depends on the first words.",
+                "D) The network needs shorter words, not a shorter text.",
+            ],
+            "answer": "C",
+            "explanation": (
+                "The gradient takes the same way back. If the influence is almost zero, the "
+                "error at the end does not change how the network treats the first words. "
+                "This is the vanishing gradient problem over time. LSTM cells and attention "
+                "were invented to shorten or protect this way."
+            ),
+            "learning_outcome": "Connect vanishing gradients with long texts",
+        },
+        {
+            "id": "8.4.2",
+            "lesson": "8.4",
+            "type": "context_apply",
+            "difficulty": "advanced",
+            "question": (
+                "In each step, an LSTM multiplies its cell state by the forget gate. "
+                "Suppose that the gate is always sigmoid(b). About how much of the state is "
+                "left after 100 steps for b = 5, and for b = 1?"
+            ),
+            "options": [
+                "A) About 99% for b = 5, and about 73% for b = 1",
+                "B) Almost nothing for both, because 100 steps are too many",
+                "C) Everything for both, because an LSTM does not forget",
+                "D) About half for b = 5, and almost nothing for b = 1",
+            ],
+            "answer": "D",
+            "explanation": (
+                "sigmoid(5) = 0.9933, and 0.9933 to the power of 100 is about 0.51. "
+                "sigmoid(1) = 0.731, and to the power of 100 this is about "
+                "0.00000000000003. The numbers 99% and 73% hold for one single step. An "
+                "LSTM can keep information for a long time, but it must learn to keep the "
+                "gate open. A high starting bias helps."
+            ),
+            "learning_outcome": "Work out how the forget gate keeps or loses information",
+        },
+        {
+            "id": "8.4.3",
+            "lesson": "8.4",
+            "type": "architecture_decision",
+            "difficulty": "intermediate",
+            "question": (
+                "You want to write live captions while a minister is speaking. A teammate "
+                "suggests a bidirectional LSTM, because it was better in a test on finished "
+                "speeches. What is the problem?"
+            ),
+            "options": [
+                "A) It also reads from the end, which is not there yet.",
+                "B) It needs two microphones, one for each direction.",
+                "C) It can only read texts of up to 16 words.",
+                "D) It gives an output of half the size, so it loses information.",
+            ],
+            "answer": "A",
+            "explanation": (
+                "A bidirectional LSTM runs one LSTM from left to right and one from right "
+                "to left, and joins their states. With a hidden size of 8 for each, the "
+                "output has 16 values. The second direction can start only when the text is "
+                "complete. For live use you need a model that looks only at the past, or "
+                "you accept a delay."
+            ),
+            "learning_outcome": "Choose between one-directional and bidirectional models",
+        },
+        # ── Lesson 5: Attention ──────────────────────────────────────────────
+        {
+            "id": "8.5.1",
+            "lesson": "8.5",
+            "type": "output_interpret",
+            "difficulty": "advanced",
+            "question": (
+                "With d_k = 64, a query gives the raw scores 24, 16 and 8. Softmax turns "
+                "them into 0.9997, 0.0003 and 0.0000. If you first divide by the square "
+                "root of 64, you get 0.665, 0.245 and 0.090. Why does attention divide?"
+            ),
+            "options": [
+                "A) Without it, the weights do not add up to 1.",
+                "B) It makes the attention of every word equal.",
+                "C) Without it, almost all weight falls on one word.",
+                "D) It turns negative scores into positive ones.",
+            ],
+            "answer": "C",
+            "explanation": (
+                "Scores are sums over d_k products, so they grow with d_k. Large scores "
+                "push softmax into a corner: one weight near 1 and the others near 0. There "
+                "the gradient is almost zero and learning stops. Dividing by the square "
+                "root of d_k keeps the scores in a normal range. Softmax weights always add "
+                "up to 1, with or without the division."
+            ),
+            "learning_outcome": "Explain the scaling in scaled dot-product attention",
+        },
+        {
+            "id": "8.5.2",
+            "lesson": "8.5",
+            "type": "output_interpret",
+            "difficulty": "intermediate",
+            "question": (
+                'In the attention chart of Exercise 5, head 2 connects "delivery" with '
+                '"late". A student writes: "Head 2 has learned to find complaints." Why is '
+                "this wrong?"
+            ),
+            "options": [
+                "A) The weights in this exercise are random and were never trained.",
+                "B) A head can only connect words that stand side by side.",
+                "C) Head 2 finds names, and head 1 finds complaints.",
+                "D) Attention charts must be read from the bottom to the top.",
+            ],
+            "answer": "A",
+            "explanation": (
+                "The exercise builds the calculation, but it does not train it. With random "
+                "weights every pattern is chance, and another seed gives another picture. "
+                "In a trained model, heads can take on roles, but you must test such a "
+                "claim on many sentences."
+            ),
+            "learning_outcome": "Avoid reading meaning into an untrained attention chart",
+        },
+        {
+            "id": "8.5.3",
+            "lesson": "8.5",
             "type": "context_apply",
             "difficulty": "intermediate",
             "question": (
-                "Exercise 6 implements layer_norm(x) as: mean = sum(x)/len(x), "
-                "var = sum((v-mean)^2 for v in x)/len(x), return [(v-mean)/sqrt(var+eps)]. "
-                "A student replaces it with batch_norm which normalizes across the batch "
-                "dimension instead of the feature dimension. Why does this break the "
-                "transformer encoder?"
+                "Self-attention stores one weight for every pair of words. A text has 1,000 "
+                "tokens. How many weights does one head store, and what happens if the text "
+                "is twice as long?"
             ),
             "options": [
-                "A) Batch normalization is always slower than layer normalization",
-                "B) Batch normalization normalizes across the batch dimension: statistics depend on OTHER samples in the batch. For variable-length sequences and autoregressive inference (batch size = 1), batch statistics are unstable or undefined. Layer normalization normalizes each token's feature vector independently — the mean and variance are computed over the d_model features of that single token, making it batch-size-independent. This is why transformers universally use LayerNorm.",
-                "C) Batch normalization requires the model to be in eval() mode during inference",
-                "D) Batch normalization would work correctly — the performance difference is negligible",
+                "A) 1,000 weights, and twice as many for the longer text",
+                "B) 1,000,000 weights, and twice as many for the longer text",
+                "C) 2,000 weights, and four times as many for the longer text",
+                "D) 1,000,000 weights, and four times as many for the longer text",
+            ],
+            "answer": "D",
+            "explanation": (
+                "1,000 x 1,000 = 1,000,000, and 2,000 x 2,000 = 4,000,000. The price of "
+                "attention is memory that grows with the square of the length. The gain is "
+                "a direct way from every word to every other word, while an LSTM needs up "
+                "to 1,000 steps for the same distance."
+            ),
+            "learning_outcome": "Compare the cost of attention and of recurrent networks",
+        },
+        # ── Lesson 6: Transformer architecture ───────────────────────────────
+        {
+            "id": "8.6.1",
+            "lesson": "8.6",
+            "type": "context_apply",
+            "difficulty": "advanced",
+            "question": (
+                "You remove the positional encoding from the encoder of Exercise 6. Then "
+                "you average the output vectors of all words of a sentence. How do the "
+                'results for "MAS fined the bank" and "the bank fined MAS" compare?'
+            ),
+            "options": [
+                "A) They differ, because attention reads the words from left to right.",
+                "B) They are the same, because the encoder ignores the order.",
+                "C) They differ, because the two sentences do not have the same words.",
+                "D) They are both zero, because LayerNorm removes the average.",
             ],
             "answer": "B",
             "explanation": (
-                "Exercise 6 implements layer_norm over the feature dimension (len(x) = d_model), "
-                "computing statistics for a single token's vector. "
-                "Batch normalization computes mean/var across all samples in the batch for each "
-                "feature position. For NLP: (1) sequences have variable length, so padding "
-                "contaminates batch statistics; (2) during autoregressive generation, you process "
-                "one token at a time (batch=1), making batch statistics meaningless. "
-                "LayerNorm has no batch-size dependency — it normalizes each token's d_model "
-                "features regardless of sequence length or batch size. "
-                "This independence is why LayerNorm is universal in transformer architectures."
+                "Attention compares every word with every other word, whatever their places "
+                "are. Without positional encoding, each word gets the same output vector in "
+                "both sentences, only in another place. The average is then the same. "
+                "Positional encoding adds a pattern that depends on the place, so that "
+                "order counts."
             ),
-            "learning_outcome": "Explain why LayerNorm is required over BatchNorm in transformer encoders",
+            "learning_outcome": "Explain why transformers need positional encoding",
         },
-        # ── Section G (continued): Transfer learning ────────────────────
         {
-            "id": "8.G.3",
-            "lesson": "8.G",
+            "id": "8.6.2",
+            "lesson": "8.6",
+            "type": "code_debug",
+            "difficulty": "intermediate",
+            "question": (
+                "A student writes one encoder layer. With one layer it works, but with 12 "
+                "layers it does not learn. Compare it with the post-norm layer of Exercise "
+                "6. What is missing?"
+            ),
+            "code": (
+                "def encoder_layer(x):\n"
+                "    x = layer_norm(attention(x))\n"
+                "    x = layer_norm(feed_forward(x))\n"
+                "    return x"
+            ),
+            "options": [
+                "A) The input must be added back: x = layer_norm(x + attention(x)).",
+                "B) A softmax after each layer_norm, so that the values add up to 1.",
+                "C) A second positional encoding in front of every layer.",
+                "D) The two steps must be swapped, so that feed_forward comes first.",
+            ],
+            "answer": "A",
+            "explanation": (
+                "The added input is called a residual connection. It gives the gradient a "
+                "direct way back through all layers, and each layer only has to learn a "
+                "change. Without it, a deep stack is hard to train. Exercise 6 has two of "
+                "these connections in each layer: one around attention and one around the "
+                "feed-forward part."
+            ),
+            "learning_outcome": "Build an encoder layer with residual connections",
+        },
+        {
+            "id": "8.6.3",
+            "lesson": "8.6",
+            "type": "context_apply",
+            "difficulty": "advanced",
+            "question": (
+                "An encoder layer has d_model = 256 and a feed-forward size of 1,024. "
+                "Attention uses four matrices of 256 x 256 (for query, key, value and "
+                "output). Leave out the biases. Which part has more weights?"
+            ),
+            "options": [
+                "A) Attention, with 262,144 against 1,024",
+                "B) Attention, with 1,048,576 against 524,288",
+                "C) The feed-forward part, with 524,288 against 262,144",
+                "D) Both have the same number, 262,144",
+            ],
+            "answer": "C",
+            "explanation": (
+                "Attention: 4 x 256 x 256 = 262,144. Feed-forward: 256 x 1,024 + 1,024 x "
+                "256 = 524,288. So two thirds of the weights of a layer sit in the "
+                "feed-forward part. Four such layers have about 3.1 million weights. "
+                "Attention gets the attention, but the simple part is larger."
+            ),
+            "learning_outcome": "Count the weights of a transformer encoder layer",
+        },
+        # ── Lesson 7: Text classification and decoding ───────────────────────
+        {
+            "id": "8.7.1",
+            "lesson": "8.7",
             "type": "code_debug",
             "difficulty": "advanced",
             "question": (
-                "Exercise 7 registers the best model in ModelRegistry. "
-                "A student writes the registration code but gets an AttributeError at runtime. "
-                "What is wrong?"
+                "A student computes TF-IDF features for a review classifier. What makes the "
+                "test score look better than it should?"
             ),
             "code": (
-                "registry = ModelRegistry()  # Bug: missing connection\n"
-                "version = await registry.register_model(\n"
-                "    name='sg_sentiment_classifier',\n"
-                "    artifact=pickle.dumps(result.best_model),\n"
-                "    metrics=[MetricSpec(name='f1', value=f1)],\n"
-                ")\n"
+                "vocab, idf = fit_tfidf(all_reviews)\n"
+                "features = transform(all_reviews, vocab, idf)\n"
+                "features = features.sample(fraction=1.0, shuffle=True, seed=42)\n"
+                "train = features.head(800)\n"
+                "test = features.tail(200)"
+            ),
+            "options": [
+                "A) The shuffle uses a fixed seed, so the test rows are always the same.",
+                "B) The vocabulary and the IDF weights also use the test reviews.",
+                "C) The test set holds 20% of the rows, and it should hold at least 50%.",
+                "D) Only 200 words are used, so the model cannot learn rare words.",
+            ],
+            "answer": "B",
+            "explanation": (
+                "The test must show how the model does on reviews that nobody has seen. "
+                "Here the test reviews helped to choose the words and their weights. This "
+                "is called data leakage. The effect is often small, but you cannot know "
+                "that in advance. A fixed seed is good, because it makes the result "
+                "repeatable."
+            ),
+            "learning_outcome": "Find data leakage in a text pipeline",
+        },
+        {
+            "id": "8.7.2",
+            "lesson": "8.7",
+            "type": "output_interpret",
+            "difficulty": "advanced",
+            "question": (
+                "You want AutoMLEngine to try only naive Bayes and pass "
+                'candidate_families=["naive_bayes"]. The result lists '
+                "RandomForestClassifier, GradientBoostingClassifier and LogisticRegression. "
+                "What is the right conclusion for the SDK version in this course?"
+            ),
+            "options": [
+                "A) Naive Bayes ran first and lost, so it was removed from the list.",
+                "B) The three models are part of the naive Bayes family.",
+                "C) The setting works only when register_best is also set to True.",
+                "D) It always tries these three. Read what really ran.",
+            ],
+            "answer": "D",
+            "explanation": (
+                "In this version AutoMLEngine has a fixed list of three classifiers. It "
+                "trains all of them, takes the best one and tries other settings for it. "
+                "The argument is accepted without a warning. So check the output of a tool, "
+                "not only your own settings. To train naive Bayes, name it in ModelSpec and "
+                "use TrainingPipeline."
+            ),
+            "learning_outcome": "Check what an automated search really tried",
+        },
+        {
+            "id": "8.7.3",
+            "lesson": "8.7",
+            "type": "code_debug",
+            "difficulty": "intermediate",
+            "question": (
+                "You train a second version of the review model and want to promote it. The "
+                "code below promotes version 1 again. Why?"
+            ),
+            "code": (
+                'versions = await registry.get_model_versions("sg_review_baseline_lr")\n'
+                "latest = versions[-1]\n"
                 "await registry.promote_model(\n"
-                "    name='sg_sentiment_classifier',\n"
-                "    version=version.version,\n"
-                "    target_stage='production',\n"
-                ")\n"
+                '    name="sg_review_baseline_lr",\n'
+                "    version=latest.version,\n"
+                '    target_stage="production",\n'
+                ")"
             ),
             "options": [
-                "A) pickle.dumps() should be pickle.loads() — the artifact must be deserialized first",
-                "B) ModelRegistry requires a ConnectionManager as its first argument, and the connection must be initialized before passing it. The correct pattern from Exercise 7: conn = ConnectionManager('sqlite:///nlp_models.db'); await conn.initialize(); registry = ModelRegistry(conn); await registry.initialize(). ModelRegistry() with no arguments has no database to store model artifacts.",
-                "C) promote_model target_stage should be 'prod' not 'production'",
-                "D) register_model is synchronous — remove the await keyword",
+                "A) The registry keeps only one version, and it is always called 1.",
+                "B) promote_model ignores the version and always takes the first model.",
+                (
+                    "C) get_model_versions returns the newest version first, so the right index "
+                    "is 0."
+                ),
+                "D) A new version must be in staging for a day before it is listed.",
             ],
-            "answer": "B",
+            "answer": "C",
             "explanation": (
-                "Exercise 7 Task 5 shows the required initialization sequence: "
-                "conn = ConnectionManager('sqlite:///nlp_models.db'), "
-                "await conn.initialize(), registry = ModelRegistry(conn), "
-                "await registry.initialize(). "
-                "ModelRegistry is backed by a persistent store (SQLite in this exercise). "
-                "Calling ModelRegistry() without a ConnectionManager leaves it with no "
-                "storage backend, causing AttributeError when register_model tries to "
-                "write the artifact. Both the connection and the registry must be initialized "
-                "before use — the two-step init pattern (create + await .initialize()) is "
-                "the standard Kailash async resource pattern."
+                "The list starts with the newest version: [2, 1]. The last entry is "
+                "therefore the oldest one. With a single version both ways give the same "
+                "result, so the mistake shows only later. Test such code with two versions."
             ),
-            "learning_outcome": "Initialize ModelRegistry with ConnectionManager before registering models",
+            "learning_outcome": "Select the newest model version from ModelRegistry",
         },
         {
-            "id": "8.G.4",
-            "lesson": "8.G",
-            "type": "architecture_decision",
+            "id": "8.7.4",
+            "lesson": "8.7",
+            "type": "context_apply",
             "difficulty": "intermediate",
             "question": (
-                "Exercise 7 fine-tunes on sg_product_reviews.parquet. The AutoMLEngine "
-                "leaderboard shows the transformer-based trial achieved F1=0.91 but took "
-                "240 seconds, while TF-IDF+SVM achieved F1=0.84 in 8 seconds. A product "
-                "team needs predictions in under 50ms per request. Which model should you "
-                "register in ModelRegistry and promote to production?"
+                "A language model gives three possible next words the scores 2, 1 and 0. At "
+                "temperature 1.0 their probabilities are 0.665, 0.245 and 0.090. At "
+                "temperature 0.5 they are 0.867, 0.117 and 0.016. Which setting suits "
+                "answers about CPF rules, and why?"
             ),
             "options": [
-                "A) Always register the highest F1 model — latency can be addressed later with hardware",
-                "B) Register both and promote the TF-IDF+SVM model to production. The transformer's higher F1 is valuable but 240s training time implies inference will also be slower. For a 50ms latency SLA, TF-IDF+SVM's lightweight scoring (dot product + threshold) is the safe choice. Register the transformer model at 'staging' for future optimization (batching, ONNX export via OnnxBridge, quantization).",
-                "C) Register neither — retrain a logistic regression model which is always fastest",
-                "D) Register the transformer model and set target_stage='production' — AutoMLEngine handles latency optimization automatically",
+                "A) The lower one, because answers vary less",
+                "B) The higher one, because unlikely words are more often correct",
+                "C) The lower one, because it makes the model check its facts",
+                "D) Either one, because the order of the words stays the same",
+            ],
+            "answer": "A",
+            "explanation": (
+                "Dividing the scores by a temperature below 1 makes the differences larger. "
+                "The model then follows its best guess more often. This makes answers "
+                "steadier, not truer: if the best guess is wrong, a low temperature repeats "
+                "the mistake. For slogans or stories, a higher temperature gives more "
+                "variety."
+            ),
+            "learning_outcome": "Choose a decoding temperature for a task",
+        },
+        # ── Lesson 8: Capstone ───────────────────────────────────────────────
+        {
+            "id": "8.8.1",
+            "lesson": "8.8",
+            "type": "output_interpret",
+            "difficulty": "intermediate",
+            "question": (
+                "A classifier decides from which of two sessions a parliament speech comes. "
+                "Both sessions have equally many speeches. On 100 held-back speeches the "
+                "accuracy is 0.51. The pipeline ran without an error. What do you report?"
+            ),
+            "options": [
+                "A) The model works, because it is right more often than it is wrong.",
+                "B) The model has learned nothing useful.",
+                "C) The model needs an ONNX export before its accuracy counts.",
+                "D) The model is 1% better than the best possible classifier.",
             ],
             "answer": "B",
             "explanation": (
-                "ModelRegistry's promote_model takes a target_stage argument. "
-                "Exercise 7 promotes to 'production', but real deployments should match "
-                "the model to its serving constraints. "
-                "TF-IDF+SVM inference is microseconds: vectorize text (vocabulary lookup) + "
-                "dot product with support vectors. Transformer inference involves tokenization, "
-                "multiple attention layers, and a classification head — typically 20-100ms "
-                "without optimization. "
-                "The right workflow: promote TF-IDF+SVM to production immediately; "
-                "register transformer at staging; use OnnxBridge (Exercise 8) to export and "
-                "quantize the transformer, potentially meeting the 50ms SLA; then promote "
-                "the optimized transformer to production if latency is acceptable. "
-                "F1 vs latency is a business trade-off, not a purely technical one."
+                "Always compare a score with a simple guess, for example the most common "
+                "class. With two equal classes, 0.51 on 100 speeches is what a coin would "
+                "give. A pipeline without errors only shows that the parts fit together. "
+                "Here the words of a speech may not depend on the session at all."
             ),
-            "learning_outcome": "Match model selection to serving latency requirements using ModelRegistry stages",
+            "learning_outcome": "Compare a classifier with a simple guess",
         },
         {
-            "id": "8.F.5",
-            "lesson": "8.F",
-            "type": "context_apply",
+            "id": "8.8.2",
+            "lesson": "8.8",
+            "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "Exercise 6 implements sinusoidal positional encoding: "
-                "PE(pos, 2i) = sin(pos / 10000^(2i/d)) and PE(pos, 2i+1) = cos(pos / 10000^(2i/d)). "
-                "A student simplifies it to use only sin for all dimensions: "
-                "PE(pos, i) = sin(pos / 10000^(i/d)) for all i. "
-                "The model trains normally but cannot generalize to sequences longer than those "
-                "seen during training. Why does the sin-only encoding fail to generalize?"
+                "The capstone model names the category of a news article with an accuracy "
+                "of 0.999. The simple guess reaches 0.17. The articles were made from a "
+                "fixed set of phrases for each category. What may you tell the newsroom?"
             ),
             "options": [
-                "A) sin is not differentiable, so gradients cannot flow through the positional encoding",
-                "B) The sin/cos pair encodes relative position via a linear transformation. For any offset k, PE(pos+k) can be expressed as a linear function of PE(pos) using a rotation matrix: [cos(kω), -sin(kω); sin(kω), cos(kω)]. With only sin, this rotation relationship breaks — you cannot express PE(pos+k) as a fixed linear transform of PE(pos). The model cannot extrapolate to unseen positions because it cannot compute their relationship to seen positions.",
-                "C) sin-only encoding produces duplicate encodings for positions that are multiples of 2π",
-                "D) The original sin/cos formula is from the Attention Is All You Need paper — any deviation violates the paper and will not work",
+                "A) It will sort real articles with an accuracy of 0.999.",
+                "B) It is overfitted, because no honest model reaches 0.999.",
+                "C) It should be replaced by the simple guess, which is easier to explain.",
+                "D) It must first be tested on real articles.",
             ],
-            "answer": "B",
+            "answer": "D",
             "explanation": (
-                "The key property of sinusoidal PE is that PE(pos+k) = M_k × PE(pos) where "
-                "M_k is a fixed rotation matrix depending only on offset k, not on absolute pos. "
-                "This means the model can compute the relative displacement between any two "
-                "positions even if those absolute positions were never seen during training. "
-                "With sin-only: PE(pos, i) = sin(pos × ω_i). The relationship "
-                "sin((pos+k)×ω_i) = sin(pos×ω_i)cos(kω_i) + cos(pos×ω_i)sin(kω_i) still "
-                "requires cos(pos×ω_i), which is not available in a sin-only encoding. "
-                "The rotation matrix identity breaks, removing the length-generalization property. "
-                "Exercise 6 implements the correct sin/cos interleaving: even indices use sin, "
-                "odd indices use cos, at the same frequency — enabling relative position encoding."
+                "The held-back articles are new, so this is not simple overfitting. But "
+                "they come from the same generator, with the same phrases. A test score "
+                "only tells you about data of the same kind. Real articles use other words, "
+                "and some belong to two categories."
             ),
-            "learning_outcome": "Explain why sin/cos interleaving in positional encoding enables length generalization",
+            "learning_outcome": "State what a high score on synthetic data does and does not show",
         },
-        # ── Section H (continued): Capstone NLP Pipeline ────────────────
         {
-            "id": "8.H.3",
-            "lesson": "8.H",
+            "id": "8.8.3",
+            "lesson": "8.8",
             "type": "code_debug",
             "difficulty": "advanced",
             "question": (
-                "Exercise 8 exports the trained classifier with OnnxBridge. "
-                "A student modifies the export call and gets a shape mismatch error during "
-                "validation. What is wrong?"
+                "The model is in use, and every night new articles arrive. A student "
+                "prepares them with the code below. The predictions are now almost random, "
+                "although no error appears. Why?"
             ),
             "code": (
-                "bridge = OnnxBridge()\n"
-                "onnx_path = bridge.export(\n"
-                "    model=result.model,\n"
-                "    input_shape=(len(feature_cols),),  # Bug: missing batch dimension\n"
-                "    output_path='nlp_classifier.onnx',\n"
-                ")\n"
-                "test_sample = [test_set.select(feature_cols).row(0)]\n"
-                "metrics = bridge.validate(onnx_path, test_data=test_sample, expected=[y_pred[0]])\n"
+                "vocab, idf = fit_tfidf(new_articles)\n"
+                "features = transform(new_articles, vocab, idf)\n"
+                "predictions = model.predict(features)"
             ),
             "options": [
-                "A) result.model should be result.best_model — the .model attribute does not exist",
-                "B) input_shape must include the batch dimension as the first element. Exercise 8 uses input_shape=(1, len(feature_cols)) — shape (batch_size, n_features). ONNX models encode tensor shapes including batch. Passing (len(feature_cols),) without the batch dimension produces a 1D input tensor; when validate() feeds a 2D sample (1 × n_features), the dimensions mismatch.",
-                "C) output_path must end with .pt not .onnx — OnnxBridge uses PyTorch format",
-                "D) bridge.validate() must be called inside an async function with await",
+                (
+                    "A) The new articles are too short for TF-IDF, which needs at least 200 "
+                    "words."
+                ),
+                "B) The model must be promoted again every night, or it uses old weights.",
+                "C) The columns now stand for other words than in training.",
+                "D) transform must be called twice, once for each half of the day.",
             ],
-            "answer": "B",
+            "answer": "C",
             "explanation": (
-                "Exercise 8 Task 5 calls: bridge.export(model=result.model, "
-                "input_shape=(1, len(feature_cols)), output_path='nlp_classifier.onnx'). "
-                "The shape (1, len(feature_cols)) means: batch_size=1, features=500. "
-                "ONNX traces the model's computation graph with a sample input of this shape. "
-                "If input_shape=(500,) (1D), ONNX traces a 1D path; at inference time the "
-                "test_sample is 2D (shape [1, 500]), causing the shape mismatch error. "
-                "The batch dimension is always present in ONNX models — even for single "
-                "predictions, the input is a 2D tensor with batch_size=1."
+                "The model has learned one weight for each column, and the columns stand "
+                "for the training words in a fixed order. A new vocabulary puts other words "
+                "into the columns. The number of columns can still be 200, so nothing "
+                "fails. Save the vocabulary and the IDF weights together with the model, "
+                "and only transform new texts."
             ),
-            "learning_outcome": "Specify correct input_shape with batch dimension in OnnxBridge.export()",
+            "learning_outcome": "Reuse the fitted vocabulary when a model is in use",
         },
         {
-            "id": "8.H.4",
-            "lesson": "8.H",
-            "type": "context_apply",
-            "difficulty": "intermediate",
-            "question": (
-                "Exercise 8 builds the TF-IDF vocabulary by taking token_freq.most_common(5000) "
-                "from the full corpus, then caps features at 500 with feature_cols[:500]. "
-                "A student argues: 'We should use ALL unique tokens as features for maximum "
-                "information.' Why does Exercise 8 use both the 5000-cap and the 500-cap?"
-            ),
-            "options": [
-                "A) Using all tokens would exceed the maximum feature limit set by TrainingPipeline",
-                "B) Two separate caps serve different purposes. The 5000-cap (most_common) removes rare tokens: a token appearing in 1-2 documents carries near-zero IDF signal and is likely a typo or noise. The 500-cap on feature columns limits the DataFrame width passed to TrainingPipeline — gradient boosting with 5000 sparse binary features overfits on typical NLP corpus sizes. Both caps control dimensionality, but the 5000-cap filters noise while the 500-cap controls model complexity.",
-                "C) most_common(5000) is a Polars limitation — Counter cannot store more than 5000 keys",
-                "D) The 500-cap is a display limitation in ModelVisualizer, not a model constraint",
-            ],
-            "answer": "B",
-            "explanation": (
-                "Exercise 8 Task 2 comments: 'Cap features for tractability'. "
-                "The full sg_parliament_speeches corpus has thousands of unique tokens. "
-                "Rare tokens (doc_freq=1) have IDF = log(n_docs/2) — high IDF but zero "
-                "TF-IDF signal because they never co-occur with queries. "
-                "The most_common(5000) filter removes these singleton tokens. "
-                "The secondary cap to 500 features reflects that gradient boosting classifiers "
-                "trained on the parliament speeches dataset have sufficient signal in the "
-                "top-500 TF-IDF features. Using all 5000 adds compute cost without "
-                "commensurate accuracy gain on this corpus. "
-                "This two-stage filtering pattern (frequency floor + feature count cap) is "
-                "the standard approach for TF-IDF feature selection in production pipelines."
-            ),
-            "learning_outcome": "Explain vocabulary frequency capping and feature dimensionality reduction in TF-IDF pipelines",
-        },
-        {
-            "id": "8.H.5",
-            "lesson": "8.H",
-            "type": "architecture_decision",
+            "id": "8.8.4",
+            "lesson": "8.8",
+            "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "Exercise 8 is the capstone: preprocess → TF-IDF embed → TrainingPipeline "
-                "(gradient boosting) → OnnxBridge export. A new requirement arrives: the "
-                "model must process streaming Parliament speeches in real-time as they are "
-                "transcribed (one sentence at a time). Which component of the Exercise 8 "
-                "pipeline requires the most significant rework?"
+                "You look at the confusion matrix of a news classifier. Of 160 economy "
+                'articles, 118 are named correctly, 36 are called "property" and 6 '
+                "something else. Nearly all other rows are clean. What is the most useful "
+                "next step?"
             ),
             "options": [
-                "A) OnnxBridge — ONNX models cannot process streaming input",
-                "B) The TF-IDF embedding step. Exercise 8 computes IDF at fit time over the full corpus: idf = {t: math.log(n_docs / (1 + doc_freq[t])) for t, df in doc_freq.items()}. For streaming, n_docs and doc_freq are unknown. A static IDF (computed once from a reference corpus and frozen) must replace the dynamic computation. The vocabulary (token_to_idx) must also be frozen. The TrainingPipeline and OnnxBridge export are unchanged — they operate on feature vectors, agnostic to how those vectors were computed.",
-                "C) TrainingPipeline — gradient boosting cannot process single-sample inputs",
-                "D) The normalize_text function — real-time text requires a different cleaning strategy",
+                "A) Remove all property articles from the training data.",
+                "B) Read the 36 articles and look for shared words.",
+                "C) Raise the accuracy by testing on fewer economy articles.",
+                "D) Train the same model again with another seed.",
             ],
             "answer": "B",
             "explanation": (
-                "Exercise 8's IDF computation (Task 2) iterates over the entire corpus to "
-                "count doc_freq per token, then computes idf scores. This is a batch operation "
-                "requiring the full dataset. "
-                "For streaming: (1) fix the vocabulary (token_to_idx) from the training corpus "
-                "— new tokens get the <UNK> index; (2) fix the IDF scores — freeze "
-                "idf dict from training, never recompute on new documents. "
-                "This converts TF-IDF from a corpus-dependent transform to a stateless "
-                "vectorizer: given any text, compute TF against the fixed vocab, multiply by "
-                "the fixed IDF weights. "
-                "The OnnxBridge export already produces a stateless model artifact. "
-                "TrainingPipeline.predict() already handles single rows (Exercise 8 benchmark "
-                "loop calls pipeline.predict(row_df) one sample at a time). "
-                "Only the IDF computation needs redesign for streaming."
+                "The matrix shows where the errors are, and the texts show why. Articles "
+                "about the economy often mention housing prices. Perhaps the labels are "
+                'unclear, or the features need word pairs such as "interest rate". Removing '
+                "a category or changing the test set would only hide the problem."
             ),
-            "learning_outcome": "Identify the batch-dependent TF-IDF step that must be redesigned for streaming inference",
+            "learning_outcome": "Use a confusion matrix to decide what to do next",
         },
     ],
 }
+
+if __name__ == "__main__":
+    for q in QUIZ["questions"]:
+        print(f"\n{'=' * 60}")
+        print(f"[{q['id']}] ({q['type']}) — Lesson {q['lesson']}  [{q['difficulty']}]")
+        print(f"{'=' * 60}")
+        print(q["question"])
+        if q.get("code"):
+            print(f"\n```python\n{q['code']}\n```")
+        for opt in q["options"]:
+            print(f"  {opt}")
+        print(f"\nAnswer: {q['answer']}")

@@ -92,6 +92,20 @@ def cross_entropy_loss(probs: list[float], target: list[float]) -> float:
     return -sum(t * math.log(max(p, 1e-10)) for p, t in zip(probs, target))
 
 
+def sgd_step(params: list, grads: list, lr: float):
+    """Vanilla SGD update: every value moves by -lr * its gradient."""
+    for i in range(len(params)):
+        if isinstance(params[i], list):
+            for j in range(len(params[i])):
+                if isinstance(params[i][j], list):
+                    for k in range(len(params[i][j])):
+                        params[i][j][k] -= lr * grads[i][j][k]
+                else:
+                    params[i][j] -= lr * grads[i][j]
+        else:
+            params[i] -= lr * grads[i]
+
+
 # Train with vanilla SGD
 batch_size = 32
 lr = 0.01
@@ -111,6 +125,12 @@ for epoch in range(epochs):
         batch_idx = indices[start : start + batch_size]
         batch_loss = 0.0
 
+        # Add up the gradients over the whole batch; the weights do not change yet
+        gW1 = [[0.0] * hidden_size for _ in range(n_features)]
+        gb1 = [0.0] * hidden_size
+        gW2 = [[0.0] * n_classes for _ in range(hidden_size)]
+        gb2 = [0.0] * n_classes
+
         for idx in batch_idx:
             x_row = X[idx].tolist()
             target = y[idx]
@@ -122,16 +142,23 @@ for epoch in range(epochs):
             # TODO: d_logits = probs - target.
             d_logits = ____
 
-            # TODO: SGD update for W2 and b2 (divide by len(batch_idx)).
+            # TODO: Add this sample's share to gW2 and gb2:
+            # gW2[j][k] += h_act[j] * d_logits[k] / len(batch_idx), and
+            # gb2[k] += d_logits[k] / len(batch_idx).
             ____
             ____
 
             # TODO: d_hidden[j] = sum(d_logits[k]*W2[j][k]) * (1 if hidden[j]>0 else 0).
             d_hidden = ____
 
-            # TODO: SGD update for W1 and b1.
+            # TODO: Add this sample's share to gW1 (x_row[i] * d_hidden[j]) and gb1
+            # (d_hidden[j]), again divided by len(batch_idx).
             ____
             ____
+
+        # TODO: Update once per batch: sgd_step([the four weight lists],
+        # [their gradients in the same order], lr).
+        ____
 
         epoch_loss += batch_loss / len(batch_idx)
         n_batches += 1

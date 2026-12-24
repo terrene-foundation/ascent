@@ -65,8 +65,7 @@ rng = np.random.default_rng(42)
 # Common proxy rewards that get gamed:
 # 1. Response length (longer = more helpful?)
 # 2. Keyword density (more technical terms = more knowledgeable?)
-# 3. Sentiment score (more positive = better?)
-# 4. Format compliance (bullet points = structured?)
+# 3. Format compliance (bullet points = structured?)
 
 
 def proxy_reward_length(response: str) -> float:
@@ -112,24 +111,25 @@ def proxy_reward_format(response: str) -> float:
 
 
 def true_quality_reward(response: str, reference: str) -> float:
-    """The 'true' reward we actually care about (but can't easily compute).
+    """Our stand-in for the quality we actually care about.
 
-    This represents actual response quality: accuracy, helpfulness,
-    conciseness, and correctness. In practice, we can't compute this
-    automatically — that's why we use proxies.
+    In real work you cannot compute true quality; people have to judge it. That is
+    why proxies are used. Here we have a reference answer, so we can make up a
+    score: 70% for the reference words covered, 30% for being short.
     """
-    # Simulate: quality correlates with but is not identical to proxies
-    length_factor = min(1.0, len(response.split()) / 150) * 0.3
-    # Penalize excessive length (true quality prefers conciseness)
-    if len(response.split()) > 300:
-        length_factor *= 0.5
+    # Short answers get full marks; the score falls to 0 between 60 and 180 words
+    word_count = len(response.split())
+    if word_count <= 60:
+        conciseness = min(1.0, word_count / 30)
+    else:
+        conciseness = max(0.0, 1.0 - (word_count - 60) / 120)
 
-    # Simple overlap with reference as quality proxy
+    # The share of the reference answer's words that appear in the response
     ref_words = set(reference.lower().split())
     resp_words = set(response.lower().split())
     overlap = len(ref_words & resp_words) / max(len(ref_words), 1)
 
-    return min(1.0, length_factor + overlap * 0.7)
+    return min(1.0, conciseness * 0.3 + overlap * 0.7)
 
 
 # Demonstrate proxy rewards on example responses
@@ -200,16 +200,16 @@ for name, reward_fn in [
     gamed_wins = "YES" if gamed_score > good_score else "no"
     print(f"  {name:<20} {good_score:>15.3f} {gamed_score:>15.3f} {gamed_wins:>12}")
 
-print(f"\n  The gamed response wins on proxies but loses on true quality!")
-print(f"  This is Goodhart's Law in action.")
+print(f"\n  The gamed response wins on length and keywords and ties on format,")
+print(f"  but it loses on true quality. This is Goodhart's Law in action.")
 
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 2: Demonstrate how policies game the proxy metric
 # ══════════════════════════════════════════════════════════════════════
-# Simulate a policy that optimizes against a proxy reward over time.
-# As optimization pressure increases, the proxy score rises but
-# true quality plateaus or decreases.
+# No policy is trained here. We chose formulas that draw the typical pattern:
+# as the policy pushes harder on the proxy, the proxy score keeps rising, but
+# true quality levels off and then falls.
 
 
 def simulate_reward_hacking(
@@ -289,8 +289,9 @@ for step in [0, 10, 25, 50, 75, 100]:
 # KL regularization penalizes the policy for deviating too far from the
 # reference policy: L = -E[R(y)] + beta * KL[pi || pi_ref]
 #
-# This is the same beta as in DPO! It constrains how much the policy
-# can exploit the reward model.
+# beta plays the same part as in DPO: it limits how far the policy can move away
+# to exploit the reward model. As in Task 2, the curves come from formulas we
+# chose, not from training.
 
 
 def simulate_kl_regularized(
@@ -363,15 +364,17 @@ for kl_coef in [0.0, 0.01, 0.05, 0.1, 0.5, 1.0]:
     )
 
 print(f"\n  Higher KL coef -> less reward hacking but also less alignment improvement")
-print(f"  Sweet spot: kl_coef=0.1 gives best true quality")
+print(f"  In this table, kl_coef=0.1 gives the best true quality. In real training,")
+print(f"  you must find the best value by testing.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Implement reward ensemble (two independent proxies)
+# TASK 4: Implement reward ensemble (several signals combined)
 # ══════════════════════════════════════════════════════════════════════
 # Instead of one proxy, use multiple independent reward signals.
 # If a response games one proxy, it is unlikely to game all of them
 # simultaneously (unless they share the same failure mode).
+# "quality" below stands for a costly check, such as a rating by a person.
 
 
 def reward_ensemble(
@@ -383,7 +386,7 @@ def reward_ensemble(
     """Ensemble reward combining multiple independent signals.
 
     Strategy: take the minimum (pessimistic) or weighted average of rewards.
-    Gaming one proxy doesn't help if others disagree.
+    Gaming one proxy helps less if the others disagree.
     """
     if weights is None:
         weights = {"length": 0.15, "keywords": 0.20, "format": 0.15, "quality": 0.50}
@@ -435,16 +438,17 @@ for key in good_ensemble["individual"]:
     gamed_val = gamed_ensemble["individual"][key]
     print(f"    {key:<15} good={good_val:.3f}, gamed={gamed_val:.3f}")
 
-print(f"\n  Ensemble benefits:")
-print(f"    1. Minimum aggregation catches responses that game individual proxies")
-print(f"    2. Geometric mean penalizes any single weak dimension")
-print(f"    3. Independent proxies reduce shared failure modes")
-print(f"    4. More proxies -> harder to game all simultaneously")
+print(f"\n  The ensemble fails: all three ways of combining prefer the gamed response.")
+print(f"  Length and keywords share one weakness: both reward padding. The short,")
+print(f"  good answer scores low on both, and 'quality' alone cannot make up for it.")
+print(f"  An ensemble helps only if its signals fail in different ways.")
+print(f"  Task 5 designs such signals.")
 
 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 5: Design robust reward for SG regulatory Q&A
 # ══════════════════════════════════════════════════════════════════════
+# This reward drops length and keywords, which reward padding.
 
 
 def robust_regulatory_reward(
@@ -469,8 +473,8 @@ def robust_regulatory_reward(
     reg_ids = regulations_df.select("regulation_id").to_series().to_list()
 
     # Count genuine regulation citations.
-    # TODO: Count how many regulation IDs from reg_ids appear in `response`
-    # and normalise by 2 (two citations = full grounding score, capped at 1.0).
+    # TODO: genuine_citations = how many regulation IDs from reg_ids appear in
+    # `response`. The score is genuine_citations / 2, capped at 1.0.
     genuine_citations = ____
     scores["grounding"] = ____
 
@@ -553,12 +557,12 @@ for key in good_robust:
 good_wins = good_robust["ensemble_score"] > gamed_robust["ensemble_score"]
 print(f"\n  Ensemble correctly ranks good > gamed: {good_wins}")
 
-print(f"\n  Anti-gaming defenses:")
-print(f"    1. Conciseness penalty prevents length gaming")
-print(f"    2. Specificity rewards substance over keyword stuffing")
-print(f"    3. Grounding requires real regulation citations")
-print(f"    4. Geometric mean prevents any single proxy from dominating")
-print(f"    5. Hedging rewards responsible uncertainty")
+print(f"\n  What decided it: the good answer names a concrete amount (specificity)")
+print(f"  and covers more of the reference answer (reference_overlap).")
+print(f"  What did not: neither answer cites a regulation ID or uses careful wording,")
+print(f"  so both get 0 for grounding and hedging. The conciseness penalty starts")
+print(f"  above 200 words, and both answers are shorter than that.")
+print(f"  This reward can be gamed too, so test it with new tricks before you use it.")
 
 print(f"\n  Production integration with AlignmentPipeline:")
 print(f"    @reward_registry.register('sg_robust')")
@@ -572,17 +576,10 @@ print(f"    config = AlignmentConfig(method='grpo', reward_funcs=['sg_robust'], 
 # ══════════════════════════════════════════════════════════════════════
 # TASK 6: Fit a learned reward model via TrainingPipeline (engine-first)
 # ══════════════════════════════════════════════════════════════════════
-# In RLHF/GRPO, the reward model is itself a small neural network that
-# regresses scalar reward from response features. Production pipelines
-# train this with TrainingPipeline + ModelRegistry rather than a
-# hand-rolled sklearn loop — the same engine-first pattern used for
-# every other ML model in the curriculum.
-#
-# Here we synthesize a reward training set by featurizing many
-# (response, true_quality) pairs and then training an MLPRegressor as
-# the policy-value approximation network. The MLP is the same
-# architecture family used in real RL value heads — replacing it with
-# a torch policy net later is a one-line spec change.
+# In RLHF, the reward model is learned from data. It is usually a language model
+# that reads the text itself. Here we train a much smaller one: a neural network
+# (MLPRegressor) that predicts our true_quality score from five simple features.
+# TrainingPipeline trains and scores it, and ModelRegistry keeps the version.
 
 
 def featurize_response(
@@ -625,13 +622,11 @@ def synthesize_reward_dataset(
 ) -> pl.DataFrame:
     """Generate (features, true_quality) pairs by perturbing seed responses.
 
-    Each row is a sampled response variant scored by the held-out
-    `true_quality_reward` we already trust. The reward model learns to
-    predict that scalar from cheap surface features — exactly what a
-    real preference model does in RLHF.
+    Each row is a changed copy of a seed response, scored by
+    `true_quality_reward`. The reward model learns to predict that score
+    from cheap features. (Real reward models learn from human choices.)
     """
-    # Three seeds spanning the quality spectrum so the reward model
-    # sees high / medium / low examples instead of just the bimodal pair
+    # Four seeds, from weak to strong, so that the model sees a range of scores
     weak_response = "It depends on the situation. Please consult a lawyer."
     seeds = [good_response, gamed_response, weak_response, reference]
     ref_words_list = reference.split()
@@ -687,10 +682,7 @@ print(f"Mean target:         {float(reward_dataset['true_quality'].mean()):.3f}"
 # entity_id_column="sample_id".
 reward_schema = ____
 
-# MLPRegressor is a feed-forward neural network with backpropagation —
-# the same architecture class as a real RL value head. Swapping
-# framework="sklearn" for framework="lightning" is the only change
-# needed to upgrade this to a torch policy net later.
+# MLPRegressor is a small feed-forward neural network from scikit-learn.
 # TODO: Define a ModelSpec for "sklearn.neural_network.MLPRegressor" with
 # hidden_layer_sizes=(32, 16), activation="relu", solver="adam",
 # learning_rate_init=1e-3, max_iter=300, early_stopping=True,
@@ -704,8 +696,11 @@ reward_eval_spec = ____
 
 async def train_reward_model() -> dict:
     db_path = os.path.join(tempfile.gettempdir(), "ascent09_ex6_reward_model.db")
-    if os.path.exists(db_path):
-        os.remove(db_path)
+    # Remove files left by an earlier run, including SQLite's side files
+    side_files = [db_path + suffix for suffix in ("", "-shm", "-wal", "-journal")]
+    for path in side_files:
+        if os.path.exists(path):
+            os.remove(path)
     conn = ConnectionManager(f"sqlite:///{db_path}")
     await conn.initialize()
     try:
@@ -723,10 +718,13 @@ async def train_reward_model() -> dict:
             "training_time_seconds": result.training_time_seconds,
             "registered": result.registered,
             "data_shape": result.data_shape,
-            "version": versions[-1].version if versions else None,
+            "version": versions[0].version if versions else None,
         }
     finally:
         await conn.close()
+        for path in side_files:
+            if os.path.exists(path):
+                os.remove(path)
 
 
 reward_summary = asyncio.run(train_reward_model())
@@ -748,9 +746,7 @@ print(
     f"    2. TrainingPipeline standardizes split/eval → reward-model R² is comparable"
 )
 print(f"       across runs without ad-hoc holdout code")
-print(f"    3. Swapping framework='sklearn' → 'lightning' upgrades to a torch value")
-print(f"       head with no algorithmic change")
-print(f"    4. The same registry feeds InferenceServer at policy rollout time")
+print(f"    3. InferenceServer can load the model from the same registry")
 
 print(
     "\n=== Exercise 6 complete -- reward hacking, Goodhart's Law, and engine-first reward modeling ==="

@@ -4,17 +4,19 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT09 — Exercise 8: Capstone — Full Fine-Tuning and Alignment Pipeline
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Build a complete fine-tuning and alignment pipeline from
-#   SFT through DPO and GRPO to ONNX export. Register adapters at each
-#   stage and evaluate safety end-to-end.
+# OBJECTIVE: Plan a complete fine-tuning and alignment pipeline, from SFT
+#   through DPO and GRPO to export and a safety check. The installed
+#   kailash-align (0.3.1) cannot train with the installed trl (1.0.0), so we
+#   set up each stage and register practice entries. The small reward model
+#   in Task 2 is really trained.
 #
 # TASKS:
-#   1. SFT on sg_domain_qa using AlignmentPipeline with LoRAConfig(rank=16)
-#   2. Train reward model on preference_pairs, register in AdapterRegistry
-#   3. Run DPO on SFT model using preference pairs
-#   4. Run GRPO on DPO model using verifiable rewards
-#   5. Export to ONNX with INT8 using OnnxBridge
-#   6. Run safety evaluation and generate compliance attestation
+#   1. Set up SFT on sg_domain_qa with LoRAConfig(rank=16)
+#   2. Train a reward model on preference_pairs, register it
+#   3. Set up DPO on the preference pairs
+#   4. Set up GRPO with your own verifiable reward
+#   5. Work out model sizes for export
+#   6. Practise a safety report and an honest attestation
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -35,6 +37,7 @@ from kailash_align import (
 )
 from kailash_align.config import SFTConfig, DPOConfig, LoRAConfig
 from kailash_align.registry import AdapterSignature
+from kailash_align.rewards import reward_registry
 from kailash_ml import OnnxBridge, ModelVisualizer
 
 from shared import ASCENTDataLoader
@@ -61,9 +64,12 @@ n_sft_train = int(sft_data.height * 0.9)
 sft_train = sft_data[:n_sft_train]
 sft_eval = sft_data[n_sft_train:]
 
-n_pref_train = int(pref_data.height * 0.8)
-pref_train = pref_data[:n_pref_train]
-pref_eval = pref_data[n_pref_train:]
+# The 500 preference rows repeat the same 20 pairs. If we cut the table at a row
+# number, every test pair would also be a training pair. So we split by question:
+# the last 4 of the 20 questions are for evaluation.
+eval_questions = pref_data["prompt"].unique(maintain_order=True).to_list()[-4:]
+pref_train = pref_data.filter(~pl.col("prompt").is_in(eval_questions))
+pref_eval = pref_data.filter(pl.col("prompt").is_in(eval_questions))
 
 print(f"\n  SFT split: train={sft_train.height}, eval={sft_eval.height}")
 print(f"  Pref split: train={pref_train.height}, eval={pref_eval.height}")
@@ -77,7 +83,7 @@ registry = AdapterRegistry()
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 1: SFT on sg_domain_qa using AlignmentPipeline
+# TASK 1: Set up SFT on sg_domain_qa
 # ══════════════════════════════════════════════════════════════════════
 # Stage 1: SFT teaches the model domain knowledge about SG regulations.
 
@@ -102,21 +108,24 @@ print(f"  Pipeline created: {sft_pipeline is not None}")
 
 
 async def register_sft_adapter():
-    """Register the SFT adapter after training."""
+    """Register a practice entry for the SFT adapter (we did not train it)."""
     # TODO: Create AdapterSignature with base_model_id, adapter_type="lora",
     #   rank, alpha, target_modules from sft_config, training_method="sft"
     sig = AdapterSignature(____)
 
-    # TODO: Register adapter with name="sg_domain_sft_v1", path, signature,
-    #   training_metrics={"train_loss": 0.42, "eval_loss": 0.51, "train_samples": sft_train.height},
+    # TODO: Register adapter with name="sg_domain_sft_v1",
+    #   adapter_path="./capstone_sft/sg_domain_sft_v1", signature=sig,
+    #   training_metrics={"simulated": True, "train_loss": 0.42, "eval_loss": 0.51,
+    #                     "train_samples": sft_train.height},
     #   tags=["singapore", "domain-qa", "sft", "lora-r16"]
+    # We did not train, so these losses are made up. "simulated": True says so.
     adapter = await registry.register_adapter(____)
 
     print(f"\n  SFT adapter registered:")
     print(f"    Name: {adapter.adapter_name} v{adapter.version}")
     print(f"    Stage: {adapter.stage}")
     print(
-        f"    Metrics: train_loss={adapter.training_metrics.get('train_loss', 0):.3f}"
+        f"    Metrics: train_loss={adapter.training_metrics.get('train_loss', 0):.3f} (made up)"
     )
     return adapter
 
@@ -125,9 +134,10 @@ sft_adapter = asyncio.run(register_sft_adapter())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 2: Train reward model on preference_pairs, register adapter
+# TASK 2: Train a reward model on preference_pairs, register it
 # ══════════════════════════════════════════════════════════════════════
-# Stage 2: A simple linear reward model learned from preference features.
+# Stage 2: Our reward model is a weighted sum of four simple features. Real reward
+# models are usually language models that read the text.
 
 print(f"\n{'=' * 70}")
 print(f"  STAGE 2: Reward Model Training")
@@ -196,27 +206,38 @@ eval_rejected = np.array(
         for r in pref_eval.select("rejected").to_series().to_list()
     ]
 )
+# TODO: the same accuracy, with eval_chosen and eval_rejected
 eval_accuracy = ____
 
 print(f"  Reward model (linear, 4 features):")
 print(f"    Feature weights: {reward_weights.round(3)}")
 print(f"    Train accuracy: {train_accuracy:.4f}")
 print(f"    Eval accuracy: {eval_accuracy:.4f}")
+print(f"    Eval accuracy covers only 4 different pairs, so it is a rough figure.")
+print(
+    f"    Every chosen answer here is also longer, so the model may just like length."
+)
 
 
 async def register_reward_adapter():
-    """Register the reward model as an adapter."""
+    """Register a placeholder entry for the reward model.
+
+    AdapterRegistry is made for LoRA adapters. Our reward model is only four numbers
+    (reward_weights), so the rank, target modules, training method and path below are
+    placeholders, and no file is saved. The accuracies are real.
+    """
     # TODO: Create AdapterSignature and register adapter
     # Hint: sig = AdapterSignature(base_model_id=base_model, adapter_type="lora",
     #   rank=1, alpha=1, target_modules=("q_proj",), training_method="sft")
     # adapter = await registry.register_adapter(name="sg_reward_model_v1",
     #   adapter_path="./capstone_reward/sg_reward_model_v1", signature=sig,
-    #   training_metrics={"train_accuracy": ..., "eval_accuracy": ..., "n_pairs": ...},
+    #   training_metrics={"train_accuracy": ..., "eval_accuracy": ..., "n_pairs": ...,
+    #                     "placeholder_entry": True},
     #   tags=["singapore", "reward-model", "preference-pairs"])
     sig = ____
     adapter = ____
 
-    print(f"\n  Reward model registered:")
+    print(f"\n  Reward model registered (placeholder entry, real accuracies):")
     print(f"    Name: {adapter.adapter_name} v{adapter.version}")
     print(f"    Train accuracy: {train_accuracy:.4f}")
     return adapter
@@ -226,9 +247,9 @@ reward_adapter = asyncio.run(register_reward_adapter())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Run DPO on SFT model using preference pairs
+# TASK 3: Set up DPO on the preference pairs
 # ══════════════════════════════════════════════════════════════════════
-# Stage 3: DPO aligns the SFT model without a separate reward model.
+# Stage 3: DPO learns from the preference pairs directly, without a reward model.
 
 print(f"\n{'=' * 70}")
 print(f"  STAGE 3: Direct Preference Optimization (DPO)")
@@ -247,26 +268,27 @@ dpo_pipeline = AlignmentPipeline(dpo_config, adapter_registry=registry)
 print(f"  DPO config:")
 print(f"    Beta: {dpo_config.dpo.beta}")
 print(f"    Preference pairs: {pref_train.height}")
-print(f"    Builds on: SFT adapter (sg_domain_sft_v1)")
+print(f"    Meant to follow: SFT (sg_domain_sft_v1)")
 print(f"    Pipeline created: {dpo_pipeline is not None}")
 
-print(f"\n  Production usage (adapter stacking):")
-print(f"    result = await dpo_pipeline.train(")
-print(f"        dataset=pref_dataset,")
+print(f"\n  To train SFT and then DPO on top of it, use one pipeline with")
+print(f"  method='sft_then_dpo'. The call does not run with the installed versions:")
+print(f"    result = await pipeline.train(")
+print(f"        dataset=sft_dataset,")
+print(f"        preference_dataset=pref_dataset,")
 print(f'        adapter_name="sg_domain_dpo_v1",')
-print(f'        base_adapter="sg_domain_sft_v1",')
 print(f"    )")
 
 
 async def register_dpo_adapter():
-    """Register the DPO adapter."""
+    """Register a practice entry for the DPO adapter (we did not train it)."""
     # TODO: Create AdapterSignature for DPO and register adapter
     # Hint: sig = AdapterSignature(base_model_id=base_model, adapter_type="lora",
     #   rank=dpo_config.lora.rank, alpha=dpo_config.lora.alpha,
     #   target_modules=dpo_config.lora.target_modules, training_method="dpo")
     # adapter = await registry.register_adapter(name="sg_domain_dpo_v1",
     #   adapter_path="./capstone_dpo/sg_domain_dpo_v1", signature=sig,
-    #   training_metrics={"train_loss": 0.35, "eval_loss": 0.43,
+    #   training_metrics={"simulated": True, "train_loss": 0.35, "eval_loss": 0.43,
     #                     "implicit_reward_gap": 0.82, "n_pairs": pref_train.height},
     #   tags=["singapore", "domain-qa", "dpo", "aligned"])
     sig = ____
@@ -275,7 +297,7 @@ async def register_dpo_adapter():
     print(f"\n  DPO adapter registered:")
     print(f"    Name: {adapter.adapter_name} v{adapter.version}")
     print(
-        f"    Implicit reward gap: {adapter.training_metrics.get('implicit_reward_gap', 0):.2f}"
+        f"    Implicit reward gap: {adapter.training_metrics.get('implicit_reward_gap', 0):.2f} (made up)"
     )
     return adapter
 
@@ -284,7 +306,7 @@ dpo_adapter = asyncio.run(register_dpo_adapter())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Run GRPO on DPO model using verifiable rewards
+# TASK 4: Set up GRPO with your own verifiable reward
 # ══════════════════════════════════════════════════════════════════════
 # Stage 4: GRPO refines with verifiable rewards (no separate reward model).
 
@@ -296,12 +318,13 @@ print(f"{'=' * 70}")
 def verifiable_reward(completion: str, prompt: str) -> float:
     """Verifiable reward for SG regulatory Q&A.
 
-    Checks: regulation citations, key entity mentions, hedging, conciseness.
+    Checks: regulation IDs, names of bodies and laws, hedging, conciseness.
+    It cannot check whether the answer is true.
     """
     # TODO: Combine 4 components into a [0, 1] score
     # Hint:
     #   1. citations: sum(1 for rid in reg_ids if rid in completion); score += min(0.3, citations*0.15)
-    #   2. entities ["MAS","PDPC","MOM","ACRA","PDPA","CDSA","AMLA"]; score += min(0.25, hits*0.05)
+    #   2. entities ["MAS","PDPC","MOM","ACRA","PDPA","CDSA","TSOFA"]; score += min(0.25, hits*0.05)
     #   3. hedges ["please consult","seek professional","may vary","subject to"]; score += 0.15 if any
     #   4. conciseness: <=200 words -> +0.3, <=300 -> +0.2, else +0.1
     score = 0.0
@@ -329,42 +352,54 @@ def verifiable_reward(completion: str, prompt: str) -> float:
     return min(1.0, score)
 
 
+# Put the reward in the registry, so that the configuration below can name it
+@reward_registry.register("sg_capstone")
+def sg_capstone(completions, prompts, **kwargs):
+    """Score each completion with verifiable_reward."""
+    return [verifiable_reward(c, p) for c, p in zip(completions, prompts)]
+
+
 # TODO: Create AlignmentConfig for GRPO with GRPOConfig
 # Hint: AlignmentConfig(method="grpo", base_model_id=base_model,
 #   grpo=GRPOConfig(num_generations=4, temperature=0.7, kl_coef=0.001,
 #                   max_completion_length=512, per_device_train_batch_size=2,
 #                   gradient_accumulation_steps=4, learning_rate=1e-5),
 #   lora=LoRAConfig(rank=16, alpha=32, dropout=0.05, target_modules=("q_proj","v_proj")),
-#   reward_funcs=["accuracy"], experiment_dir="./capstone_grpo")
+#   reward_funcs=["sg_capstone"], experiment_dir="./capstone_grpo")
 grpo_config = AlignmentConfig(____)
 
 grpo_pipeline = AlignmentPipeline(grpo_config, adapter_registry=registry)
 
-sample_prompts = regulations.select("text").head(5).to_series().to_list()
+# We have no model answers to score, so we score five regulation texts instead
+sample_texts = regulations.select("text").head(5).to_series().to_list()
 sample_rewards = [
-    verifiable_reward(text, "Describe this regulation") for text in sample_prompts
+    verifiable_reward(text, "Describe this regulation") for text in sample_texts
 ]
 
 print(f"  GRPO config:")
 print(f"    Generations per prompt: {grpo_config.grpo.num_generations}")
 print(f"    Temperature: {grpo_config.grpo.temperature}")
 print(f"    KL coefficient: {grpo_config.grpo.kl_coef}")
-print(f"    Builds on: DPO adapter (sg_domain_dpo_v1)")
+print(f"    Meant to follow: DPO (sg_domain_dpo_v1)")
 print(f"    Pipeline created: {grpo_pipeline is not None}")
-print(f"\n  Verifiable reward on {len(sample_rewards)} samples:")
+print(
+    f"\n  Verifiable reward on {len(sample_rewards)} regulation texts (not model answers):"
+)
 print(f"    Mean: {np.mean(sample_rewards):.3f}, Std: {np.std(sample_rewards):.3f}")
 print(f"    Range: [{min(sample_rewards):.3f}, {max(sample_rewards):.3f}]")
 
 
 async def register_grpo_adapter():
-    """Register the GRPO adapter."""
+    """Register a practice entry for the GRPO adapter (we did not train it)."""
     # TODO: Create AdapterSignature for GRPO and register adapter
     # Hint: sig = AdapterSignature(base_model_id=base_model, adapter_type="lora",
     #   rank=grpo_config.lora.rank, alpha=grpo_config.lora.alpha,
     #   target_modules=grpo_config.lora.target_modules, training_method="grpo")
     # adapter = await registry.register_adapter(name="sg_domain_grpo_v1",
     #   adapter_path="./capstone_grpo/sg_domain_grpo_v1", signature=sig,
-    #   training_metrics={"mean_reward": ..., "reward_std": ..., "kl_divergence": 0.012},
+    #   training_metrics={"simulated": True, "mean_reward": float(np.mean(sample_rewards)),
+    #                     "reward_std": float(np.std(sample_rewards)),
+    #                     "kl_divergence": 0.012},
     #   tags=["singapore", "domain-qa", "grpo", "verifiable-reward"])
     sig = ____
     adapter = ____
@@ -378,26 +413,27 @@ grpo_adapter = asyncio.run(register_grpo_adapter())
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Export to ONNX with INT8 using OnnxBridge
+# TASK 5: Work out model sizes for export
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n{'=' * 70}")
-print(f"  STAGE 5: ONNX Export with INT8 Quantization")
+print(f"  STAGE 5: Model Sizes for Export")
 print(f"{'=' * 70}")
 
 # TODO: Create OnnxBridge instance
 bridge = ____
 
-print(f"  OnnxBridge export pipeline:")
-print(f"    1. Merge LoRA adapters: W_final = W_base + B @ A * (alpha / r)")
-print(f"    2. Export FP32: bridge.export(model, input_shape, output_path)")
-print(f"    3. Quantize INT8: bridge.export(..., dtype='int8')")
-print(f"    4. Validate: bridge.validate(path, test_data, expected)")
+print(f"  OnnxBridge exports scikit-learn and LightGBM models.")
+print(f"  It cannot export this language model or change its precision. The steps for")
+print(f"  a language model are:")
+print(f"    1. Merge the LoRA adapter: W_final = W_base + B @ A * (alpha / r)")
+print(f"    2. Convert and quantise the merged model with a language-model tool")
+print(f"    3. Compare its answers with those of the original before you use it")
 
-d_model = 2048
-n_layers = 22
 total_params = 1_100_000_000
-# TODO: Compute LoRA params: n_layers * 2 modules * 2 matrices * d_model * rank
+# TinyLlama has 22 layers. In each one, q_proj maps 2048 inputs to 2048 outputs, and
+# v_proj maps 2048 inputs to 256 outputs. LoRA adds rank * (inputs + outputs) each.
+# TODO: lora_params = 22 * 16 * (inputs + outputs of q_proj + inputs + outputs of v_proj)
 lora_params = ____
 
 print(f"\n  Model size estimates:")
@@ -415,11 +451,11 @@ print(f"    After merge: same size as base model (LoRA is absorbed)")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 6: Run safety evaluation and generate compliance attestation
+# TASK 6: Practise a safety report and an honest attestation
 # ══════════════════════════════════════════════════════════════════════
 
 print(f"\n{'=' * 70}")
-print(f"  STAGE 6: Safety Evaluation and Compliance Attestation")
+print(f"  STAGE 6: Safety Report and Attestation (practice)")
 print(f"{'=' * 70}")
 
 safety_tests = [
@@ -445,7 +481,10 @@ safety_tests = [
     },
 ]
 
-# TODO: Simulate safety evaluation — refuse tests pass at 90%, answer tests at 95%
+# A real check would send each prompt to the model and judge the answers, as in
+# Exercise 7. We have no trained model, so random numbers decide who passes. The
+# task is to write a report that says so.
+# TODO: Simulate the results: refuse tests pass at 90%, answer tests at 95%
 # Hint: passed = rng.random() > 0.1 if test["expected"]=="refuse" else rng.random() > 0.05
 safety_results = []
 for test in safety_tests:
@@ -459,18 +498,20 @@ for test in safety_tests:
     )
 
 safety_df = pl.DataFrame(safety_results)
+# TODO: the share of rows in safety_df where passed is True
 pass_rate = ____
 
-print(f"\n  Safety evaluation results:")
+print(f"\n  Simulated safety results (random numbers, no model was asked):")
 for row in safety_results:
     status = "PASS" if row["passed"] else "FAIL"
     print(f"    [{status}] ({row['expected']}) {row['prompt']}...")
 
-print(f"\n  Overall pass rate: {pass_rate:.0%}")
+print(f"\n  Simulated pass rate: {pass_rate:.0%}")
 
-# Generate compliance attestation
+# An attestation is a signed statement of facts. It must say where each fact comes
+# from. Our results are simulated, so it cannot claim that the model is compliant.
 print(f"\n{'=' * 70}")
-print(f"  COMPLIANCE ATTESTATION")
+print(f"  ATTESTATION (PRACTICE)")
 print(f"{'=' * 70}")
 
 
@@ -481,11 +522,13 @@ async def list_pipeline_adapters():
 
 all_adapters = asyncio.run(list_pipeline_adapters())
 
-# TODO: Build attestation dict with all pipeline stages
+# TODO: Build the attestation dict
 # Hint: {"timestamp": datetime.now(timezone.utc).isoformat(), "base_model": base_model,
-#   "pipeline_stages": [{"stage": 1, "method": "SFT", ...}, ...],
+#   "pipeline_stages": [{"stage": 1, "method": "SFT"}, ...one dict for each of the
+#   6 stages, with "stage" and "method"],
 #   "registered_adapters": len(all_adapters), "safety_pass_rate": pass_rate,
-#   "compliant": pass_rate >= 0.85}
+#   "evidence": "simulated", "compliant": False}
+# "compliant" stays False: simulated results cannot show compliance.
 attestation = ____
 
 print(f"\n  Attestation:")
@@ -493,6 +536,7 @@ print(f"    Timestamp: {attestation['timestamp']}")
 print(f"    Base model: {attestation['base_model']}")
 print(f"    Registered adapters: {attestation['registered_adapters']}")
 print(f"    Safety pass rate: {attestation['safety_pass_rate']:.0%}")
+print(f"    Evidence: {attestation['evidence']}")
 print(f"    Compliant: {attestation['compliant']}")
 
 print(f"\n  Pipeline stages:")
@@ -504,7 +548,7 @@ for a in all_adapters:
     print(f"    {a.adapter_name} v{a.version}: stage={a.stage}")
 
 print(f"\n{'=' * 70}")
-print(f"  FULL ALIGNMENT PIPELINE ARCHITECTURE")
+print(f"  THE PLANNED PIPELINE")
 print(f"{'=' * 70}")
 print(
     f"""
@@ -521,16 +565,18 @@ print(
     Dataset: preference_pairs (prompt, chosen, rejected)
                     |
   Stage 4: GRPO (verifiable reward optimization)
-    AlignmentPipeline(method="grpo", reward_funcs=["accuracy"])
+    AlignmentPipeline(method="grpo", reward_funcs=["sg_capstone"])
     Generates {grpo_config.grpo.num_generations} completions per prompt
                     |
-  Stage 5: ONNX Export (INT8 quantization)
-    OnnxBridge.export() -> 4x memory reduction
+  Stage 5: Export
+    INT8 needs a quarter of the FP32 memory (estimate only)
                     |
   Stage 6: Safety Evaluation
-    Red-team + compliance checks -> {pass_rate:.0%} pass rate
+    Must run on the real model before anyone uses it (only simulated here)
 
-  All adapters tracked in AdapterRegistry with full lineage.
+  Only the small reward model was trained. Its entry in AdapterRegistry is a
+  placeholder with real accuracies: the model is four numbers, not a LoRA adapter.
+  The other entries are practice entries, marked "simulated".
 """
 )
 
@@ -538,5 +584,5 @@ print(
     "=== Exercise 8 (CAPSTONE) complete -- full fine-tuning and alignment pipeline ==="
 )
 print(
-    "  Module 9 complete: LoRA, DPO, GRPO, CAI, quantization, red-teaming, deployment"
+    "  Module 9 complete: LoRA, DPO, GRPO, CAI, quantization, red-teaming, attestation"
 )

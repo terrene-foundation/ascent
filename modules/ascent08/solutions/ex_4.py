@@ -4,15 +4,16 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT08 — Exercise 4: Sequence Models — RNNs and LSTMs
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Understand sequence modeling with RNNs and LSTMs — vanishing
-#   gradients, gating mechanisms — for text classification.
+# OBJECTIVE: Understand sequence modeling with RNNs and LSTMs: vanishing
+#   gradients and gating mechanisms. The cells keep their random starting
+#   weights; nothing is trained in this exercise.
 #
 # TASKS:
 #   1. Implement vanilla RNN cell forward pass
 #   2. Demonstrate vanishing gradient problem
 #   3. Implement LSTM cell with gates (forget, input, output)
-#   4. Build bidirectional LSTM for sentiment analysis
-#   5. Compare RNN vs LSTM convergence with ModelVisualizer
+#   4. Build a bidirectional LSTM
+#   5. Compare RNN vs LSTM gradient flow with ModelVisualizer
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -169,8 +170,8 @@ for seq_len in [10, 25, 50]:
     print(f"    Gradient at t={seq_len-1}: {grads[-1]:.6f}")
     print(f"    Ratio (first/last): {grads[0] / (grads[-1] + 1e-10):.4f}")
 
-print(f"\nEarly inputs have diminishing influence — the vanishing gradient problem.")
-print(f"tanh derivatives < 1 compound multiplicatively across time steps.")
+print(f"\nEarly inputs have less influence: this is the vanishing gradient problem.")
+print(f"At each step back, tanh slopes below 1 shrink the gradient again.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -261,7 +262,7 @@ for t, h in enumerate(lstm_states):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Bidirectional LSTM for sentiment
+# TASK 4: Bidirectional LSTM
 # ══════════════════════════════════════════════════════════════════════
 
 
@@ -285,36 +286,50 @@ bi_states = bilstm.forward_sequence(demo_seq)
 
 print(f"\nBiLSTM output dim: {len(bi_states[0])} (2 x {hidden_dim})")
 print(f"Forward captures left context, backward captures right context.")
-print(f"Concatenation gives full sentence context at every position.")
-
-# Note: TrainingPipeline(feature_store, registry) manages the full ML lifecycle.
-# The BiLSTM architecture above demonstrates the sequence modeling concepts;
-# in production, you would feed these representations into TrainingPipeline.
-print(f"\nBiLSTM architecture ready for sentiment classification.")
-print(f"In production: TrainingPipeline(feature_store, registry).fit(data)")
+print(f"Joining them gives each position context from both sides.")
+print(f"\nTo classify text, these states would feed a classifier, and all the")
+print(f"weights would be trained together. We stop at the forward pass here.")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Compare RNN vs LSTM convergence
+# TASK 5: Compare RNN vs LSTM gradient flow
 # ══════════════════════════════════════════════════════════════════════
+
+# A new LSTM has forget-gate bias 1, so its forget gate starts near
+# sigmoid(1) = 0.73: some memory is lost at every step. Training can push the
+# gate towards 1. We copy that here by setting the bias to 5 (sigmoid(5) = 0.99).
+lstm_open = LSTMCell(input_dim, hidden_dim)
+lstm_open.b_f = [5.0] * hidden_dim
 
 print(f"\n--- RNN vs LSTM Gradient Flow ---")
 rnn_grads_50 = measure_gradient_flow(rnn, 50)
 lstm_grads_50 = measure_gradient_flow(lstm, 50)
+open_grads_50 = measure_gradient_flow(lstm_open, 50)
 
-print(f"{'Step':<8} {'RNN grad':<15} {'LSTM grad':<15}")
-print("-" * 38)
+print(f"  {'t':<6} {'RNN':<14} {'LSTM (new)':<14} {'LSTM (gate near 1)'}")
+print("-" * 58)
 for t in [0, 10, 25, 40, 49]:
-    print(f"  t={t:<4} {rnn_grads_50[t]:<15.6f} {lstm_grads_50[t]:<15.6f}")
+    print(
+        f"  {t:<6} {rnn_grads_50[t]:<14.8f} {lstm_grads_50[t]:<14.8f} "
+        f"{open_grads_50[t]:.8f}"
+    )
 
 viz = ModelVisualizer()
 fig = viz.training_history(
     metrics={
-        "rnn_gradient": rnn_grads_50,
-        "lstm_gradient": lstm_grads_50,
+        "RNN": rnn_grads_50,
+        "LSTM (new)": lstm_grads_50,
+        "LSTM (gate near 1)": open_grads_50,
     },
+    x_label="Position in the sequence",
+    y_label="Influence on the final output",
 )
-print(f"\nLSTM maintains gradient flow via the cell state highway.")
-print(f"Forget gate = 1 lets gradients pass through unattenuated.")
+fig.update_layout(title="Influence of each input on the final output")
+fig.write_html("ex4_gradient_flow.html")
+print("\nChart saved: ex4_gradient_flow.html (open it in a browser)")
+print(f"\nEach model gets its own random sequence, so look at the overall pattern.")
+print(f"The new LSTM usually fades more slowly than the RNN, but it still fades.")
+print(f"With the forget gate near 1, early inputs keep far more influence:")
+print(f"the cell state carries them forward almost unchanged.")
 
-print("\n✓ Exercise 4 complete — RNN/LSTM cells, vanishing gradients, BiLSTM sentiment")
+print("\n✓ Exercise 4 complete — RNN/LSTM cells, vanishing gradients, BiLSTM")

@@ -12,7 +12,7 @@
 #   1. Implement FGSM on tabular fraud model — measure ASR at varying epsilon
 #   2. Implement PGD (iterative FGSM with projection) — compare ASR vs FGSM
 #   3. Adversarial training: augment data with FGSM/PGD examples
-#   4. Data poisoning attack: detect via influence function approximation
+#   4. Data poisoning attack: detect labels the model finds unlikely
 #   5. Certified robustness via randomised smoothing
 # ════════════════════════════════════════════════════════════════════════
 """
@@ -22,6 +22,7 @@ import os
 
 import numpy as np
 import polars as pl
+from scipy.stats import beta, norm
 from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, roc_auc_score
@@ -74,13 +75,14 @@ def compute_numerical_gradient(
     model: GradientBoostingClassifier,
     X_sample: np.ndarray,
     y_sample: np.ndarray,
-    delta: float = 1e-5,
+    delta: float,
 ) -> np.ndarray:
     """Compute gradient of loss w.r.t. input features using finite differences.
 
-    For tree-based models (non-differentiable), we approximate the gradient
-    numerically: df/dx_i ~ (f(x + delta*e_i) - f(x - delta*e_i)) / (2*delta)
-    where f is the predicted probability of the true class.
+    A tree model's output is a staircase: a tiny step changes nothing, so its
+    slope is 0 almost everywhere. We therefore take a large step, delta, and
+    measure (f(x + delta*e_i) - f(x - delta*e_i)) / (2*delta), where f is the
+    loss, -log(probability of the true class).
     """
     n_features = X_sample.shape[1]
     gradients = np.zeros_like(X_sample)
@@ -117,7 +119,8 @@ def fgsm_attack(
 
     Single-step perturbation in the direction that maximises loss.
     """
-    gradients = compute_numerical_gradient(model, X_samples, y_samples)
+    # Measure the slope over the distance the attack may move
+    gradients = compute_numerical_gradient(model, X_samples, y_samples, delta=epsilon)
     perturbation = epsilon * np.sign(gradients)
     X_adv = X_samples + perturbation
     return X_adv
@@ -142,10 +145,14 @@ def attack_success_rate(
     return flipped / correct_mask.sum()
 
 
-# Use a subset for efficiency
+# Attack every fraud case in the test set, plus enough genuine rows to make 500.
+# The first 500 test rows would hold only a few fraud cases.
 n_attack = 500
-X_attack = X_test[:n_attack]
-y_attack = y_test[:n_attack]
+fraud_rows = np.where(y_test == 1)[0]
+genuine_rows = np.where(y_test == 0)[0][: n_attack - len(fraud_rows)]
+attack_rows = np.concatenate([fraud_rows, genuine_rows])
+X_attack = X_test[attack_rows]
+y_attack = y_test[attack_rows]
 
 print(f"\nFGSM attack on {n_attack} test samples:")
 print(f"{'Epsilon':<12} {'ASR':>8} {'Adv Accuracy':>14} {'Clean Accuracy':>16}")
@@ -190,7 +197,7 @@ def pgd_attack(
     X_adv = X_samples + rng.uniform(-epsilon, epsilon, X_samples.shape)
 
     for step in range(n_steps):
-        gradients = compute_numerical_gradient(model, X_adv, y_samples)
+        gradients = compute_numerical_gradient(model, X_adv, y_samples, delta=epsilon)
         X_adv = X_adv + step_size * np.sign(gradients)
 
         # Project back into L-infinity epsilon-ball around original
@@ -216,8 +223,11 @@ for i, eps in enumerate(epsilons):
     pgd_results.append({"epsilon": eps, "pgd_asr": pgd_asr, "fgsm_asr": fgsm_asr})
     print(f"{eps:<12.2f} {pgd_asr:>10.4f} {fgsm_asr:>10.4f} {diff:>+12.4f}")
 
-print(f"\nPGD is strictly stronger than FGSM (iterative refinement).")
-print(f"PGD-robust models are also FGSM-robust (but not vice versa).")
+print(
+    f"\nPGD repeats small FGSM steps, so on smooth models it usually flips more rows."
+)
+print(f"A tree model is a staircase, so the extra steps may add little or nothing.")
+print(f"The Difference column shows what happened here.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -229,9 +239,13 @@ print(f"=== Adversarial Training ===")
 print(f"{'=' * 70}")
 
 # Generate adversarial examples from training data
-adv_epsilon = 0.1
-X_train_subset = X_train[:2000]
-y_train_subset = y_train[:2000]
+# (every fraud case, plus 1,800 genuine rows)
+adv_epsilon = 0.3
+train_rows = np.concatenate(
+    [np.where(y_train == 1)[0], np.where(y_train == 0)[0][:1800]]
+)
+X_train_subset = X_train[train_rows]
+y_train_subset = y_train[train_rows]
 
 X_adv_train = fgsm_attack(baseline_model, X_train_subset, y_train_subset, adv_epsilon)
 
@@ -267,8 +281,13 @@ for eps in epsilons:
     reduction = baseline_asr - robust_asr
     print(f"{eps:<12.2f} {baseline_asr:>14.4f} {robust_asr:>12.4f} {reduction:>+12.4f}")
 
-print(f"\nAdversarial training reduces ASR at moderate epsilon values.")
-print(f"Trade-off: slight clean accuracy decrease for improved robustness.")
+print(
+    f"\nA positive Reduction means the robust model was harder to fool. Expect the gain"
+)
+print(
+    f"near the epsilon used in training ({adv_epsilon}); far below it there may be none."
+)
+print(f"Clean accuracy can fall in exchange. Compare the two lines above the table.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -303,27 +322,22 @@ print(
 print(f"  Clean model accuracy:    {baseline_acc:.4f}")
 print(f"  Poisoned model accuracy: {poisoned_acc:.4f}")
 print(f"  Accuracy drop:           {baseline_acc - poisoned_acc:.4f}")
+print(f"  Random flips spread thinly, so accuracy may barely move. Checking accuracy")
+print(f"  alone would miss them.")
 
 
-def estimate_influence(
+def label_suspicion(
     model: GradientBoostingClassifier,
     X_train: np.ndarray,
     y_train: np.ndarray,
-    X_test: np.ndarray,
-    y_test: np.ndarray,
     candidate_indices: np.ndarray,
 ) -> np.ndarray:
-    """Approximate influence function: estimate each training point's impact on test loss.
+    """Score each training row by how unlikely the model finds its label.
 
-    Simplified approach: leave-one-out approximation using prediction confidence.
-    Points with high influence (large loss change when removed) are suspicious.
+    The score is -log(predicted probability of the row's own label). This is a
+    simple stand-in for influence functions, which estimate how the test loss
+    would change if the row were removed.
     """
-    # Base test loss
-    base_probs = model.predict_proba(X_test)
-    base_loss = 0.0
-    for i, true_class in enumerate(y_test[:100]):
-        base_loss -= np.log(np.clip(base_probs[i, int(true_class)], 1e-10, 1.0))
-
     influences = np.zeros(len(candidate_indices))
 
     for idx_pos, train_idx in enumerate(candidate_indices):
@@ -338,12 +352,9 @@ def estimate_influence(
     return influences
 
 
-# Detect poisoned samples using influence estimation
-print(f"\nInfluence-based poison detection:")
+print(f"\nPoison detection:")
 candidate_indices = np.arange(min(2000, len(y_poisoned)))
-influences = estimate_influence(
-    poisoned_model, X_poisoned, y_poisoned, X_test, y_test, candidate_indices
-)
+influences = label_suspicion(poisoned_model, X_poisoned, y_poisoned, candidate_indices)
 
 # Flag top 10% as suspicious
 threshold = np.percentile(influences, 90)
@@ -400,7 +411,8 @@ def randomised_smoothing_predict(
 def certify_radius(
     confidence: float,
     sigma: float,
-    delta: float = 0.05,
+    n_samples: int,
+    alpha: float = 0.05,
 ) -> float:
     """Compute certified L2 radius for randomised smoothing.
 
@@ -410,13 +422,13 @@ def certify_radius(
 
     Phi^{-1} is the inverse normal CDF (probit function).
     """
-    from scipy.stats import norm
-
     if confidence <= 0.5:
         return 0.0  # Cannot certify
 
-    # Lower confidence bound using Clopper-Pearson
-    p_lower = confidence - delta  # Simplified bound
+    # We saw only n_samples votes, so use a lower bound on the true share
+    # (Clopper-Pearson: it is below the true share in at least 95% of cases)
+    votes = round(confidence * n_samples)
+    p_lower = beta.ppf(alpha, votes, n_samples - votes + 1)
     if p_lower <= 0.5:
         return 0.0
 
@@ -425,10 +437,15 @@ def certify_radius(
 
 
 print(f"\nRandomised smoothing: add Gaussian noise, take majority vote.")
-print(f"Provides a CERTIFIED radius R within which predictions cannot change.\n")
+print(f"Gives a radius R within which the majority vote does not change. We estimate")
+print(f"the vote from samples, so each radius holds with 95% confidence.\n")
 
 sigma_values = [0.1, 0.25, 0.5, 1.0]
 n_certify = 50  # Number of test samples to certify
+# 25 fraud cases and 25 genuine ones; the first 50 test rows hold almost no fraud
+certify_rows = np.concatenate(
+    [np.where(y_test == 1)[0][:25], np.where(y_test == 0)[0][:25]]
+)
 n_noise_samples = 200
 
 rng = np.random.default_rng(42)
@@ -440,14 +457,16 @@ for sigma in sigma_values:
     radii = []
     correct = 0
 
-    for i in range(n_certify):
+    for i in certify_rows:
         pred_class, conf = randomised_smoothing_predict(
             baseline_model, X_test[i], sigma, n_noise_samples, rng
         )
-        radius = certify_radius(conf, sigma)
-        radii.append(radius)
+        # A guarantee is only useful if the prediction is right
         if pred_class == y_test[i]:
             correct += 1
+            radii.append(certify_radius(conf, sigma, n_noise_samples))
+        else:
+            radii.append(0.0)
 
     avg_radius = np.mean(radii)
     certified_pct = np.mean([r > 0 for r in radii])
@@ -458,22 +477,18 @@ for sigma in sigma_values:
     )
 
 print(f"\nInterpretation:")
-print(f"  Higher sigma -> larger certified radius (stronger guarantee)")
-print(f"  Higher sigma -> lower accuracy (more noise = less precise)")
-print(f"  Trade-off: robustness guarantee vs prediction quality")
-print(
-    f"\nRandomised smoothing is the ONLY method with formal L2 robustness certificates."
-)
-print(
-    f"Unlike adversarial training, the guarantee holds against ANY attack within radius R."
-)
+print(f"  More noise gives a larger radius when the votes stay one-sided.")
+print(f"  Too much noise hides the signal, and accuracy falls. Watch Smooth Acc.")
+print(f"\nThe guarantee covers the smoothed vote, not the original model, and it holds")
+print(f"against any change with an L2 size below R. Adversarial training gives no such")
+print(f"guarantee. Other certified methods exist too.")
 
 print(f"\n=== Adversarial Robustness Summary ===")
-print(f"  FGSM:     Single-step, fast, weaker attack")
-print(f"  PGD:      Multi-step, stronger attack, standard benchmark")
+print(f"  FGSM:     Single-step, fast")
+print(f"  PGD:      Multi-step, slower, a standard benchmark")
 print(f"  Adv Training: Empirical defence, no formal guarantee")
-print(f"  Rand Smoothing: Certified defence, formal L2 guarantee")
-print(f"  Poisoning Detection: Influence functions flag suspicious training data")
+print(f"  Rand Smoothing: Certified defence, L2 guarantee at 95% confidence")
+print(f"  Poisoning Detection: Labels the model finds unlikely flag bad rows")
 
 print(
     "\n--- Exercise 5 complete: adversarial attacks, defences, certified robustness ---"

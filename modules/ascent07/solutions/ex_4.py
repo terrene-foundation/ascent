@@ -11,8 +11,8 @@
 #   1. Implement CrossEntropy from scratch
 #   2. Compare MSE vs CE on same classification task
 #   3. Implement Xavier and He initialization
-#   4. Train 10-layer network with each init strategy
-#   5. Visualize gradient flow per layer
+#   4. Send one image through a deep network with each init strategy
+#   5. Explain how the signal grows or shrinks per layer
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -159,16 +159,15 @@ def train_with_loss(loss_type: str, epochs: int = 15) -> list[float]:
             if loss_type == "ce":
                 d_out = [out[k] - y[k] for k in range(n_classes)]
             else:
-                d_out = [2.0 * (out[k] - y[k]) / n_classes for k in range(n_classes)]
+                # The error also passes back through the softmax, which multiplies
+                # it by out[k]: small when the network is confident, even if wrong
+                shared = sum((out[c] - y[c]) * out[c] for c in range(n_classes))
+                d_out = [
+                    2.0 / n_classes * out[k] * ((out[k] - y[k]) - shared)
+                    for k in range(n_classes)
+                ]
 
-            # Update W2, b2
-            for j in range(hidden):
-                for k in range(n_classes):
-                    W2[j][k] -= lr * d_out[k] * h[j]
-            for k in range(n_classes):
-                b2[k] -= lr * d_out[k]
-
-            # Hidden layer gradients (ReLU derivative)
+            # Hidden layer gradients (ReLU derivative), before W2 changes
             z_hidden = [
                 sum(x[i] * W1[i][j] for i in range(n_features)) + b1[j]
                 for j in range(hidden)
@@ -178,6 +177,13 @@ def train_with_loss(loss_type: str, epochs: int = 15) -> list[float]:
                 * (1.0 if z_hidden[j] > 0 else 0.0)
                 for j in range(hidden)
             ]
+
+            # Update W2, b2
+            for j in range(hidden):
+                for k in range(n_classes):
+                    W2[j][k] -= lr * d_out[k] * h[j]
+            for k in range(n_classes):
+                b2[k] -= lr * d_out[k]
 
             # Update W1, b1
             for i in range(n_features):
@@ -201,8 +207,11 @@ fig = viz.training_history({"mse_loss": mse_losses, "ce_loss": ce_losses})
 
 print(f"\n  MSE final loss:  {mse_losses[-1]:.4f}")
 print(f"  CE final loss:   {ce_losses[-1]:.4f}")
-print(f"  CE converges faster because its gradient is (y_pred - y_true),")
-print(f"  while MSE gradient includes sigmoid derivative (can saturate).")
+print(f"  MSE fell by {1 - mse_losses[-1] / mse_losses[0]:.0%} after the first epoch")
+print(f"  CE fell by {1 - ce_losses[-1] / ce_losses[0]:.0%} after the first epoch")
+print(f"  The two losses use different scales, so compare the falls, not the values.")
+print(f"  CE's gradient is simply (y_pred - y_true). MSE's gradient is also multiplied")
+print(f"  by the softmax slope, which is small, so MSE learns more slowly.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -247,7 +256,7 @@ print(f"  He var target:     2/784       = {2/784:.6f}")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Train 10-layer network with each init strategy
+# TASK 4: Send one image through a deep network with each init strategy
 # ══════════════════════════════════════════════════════════════════════
 
 
@@ -286,7 +295,7 @@ def forward_deep(x: list[float], layers: list[dict]) -> list[list[float]]:
     return activations
 
 
-print(f"\n=== Deep Network (10 layers) ===")
+print(f"\n=== Deep Network (10 hidden layers, untrained) ===")
 n_deep_layers = 10
 
 for name, init_fn in [("Xavier", xavier_init), ("He", he_init)]:
@@ -304,29 +313,26 @@ for name, init_fn in [("Xavier", xavier_init), ("He", he_init)]:
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Visualize gradient flow per layer
+# TASK 5: How the signal grows or shrinks per layer
 # ══════════════════════════════════════════════════════════════════════
 
-print(f"\n=== Gradient Flow Analysis ===")
-print(f"For a 10-layer network with ReLU activation:")
+print(f"\n=== Signal Size per Layer ===")
+print(f"For a network with 10 hidden ReLU layers (see the numbers above):")
 print(f"")
-print(f"Xavier init: var(act) decreases per layer (designed for tanh)")
-print(f"  -> Gradients shrink as they backpropagate (vanishing)")
-print(f"He init: var(act) stays ~constant (designed for ReLU)")
-print(f"  -> Gradients maintain magnitude (stable training)")
+print(f"Xavier init: the signal shrinks from layer to layer (designed for tanh)")
+print(f"  -> Gradients shrink too as they travel back (vanishing)")
+print(f"He init: the signal keeps roughly the same size (designed for ReLU)")
+print(f"  -> Gradients keep their size too (stable training)")
 print(f"")
 print(f"Rule of thumb:")
 print(f"  Sigmoid/Tanh -> Xavier (accounts for both directions)")
 print(f"  ReLU/variants -> He (accounts for dead half)")
 
-# Key insight: initialization controls activation/gradient variance per layer
-# Xavier: Var(weights) = 2/(fan_in + fan_out) → keeps variance ~1.0 for tanh/sigmoid
-# He:     Var(weights) = 2/fan_in            → keeps variance ~1.0 for ReLU (compensates
-#                                                for ReLU zeroing out ~half of activations)
-# With correct initialization, activation variance stays near 1.0 across ALL layers.
-# With wrong initialization (e.g., Xavier + ReLU), variance shrinks per layer → vanishing gradients.
-print(f"\n  Xavier (tanh): aims to keep activation variance ~1.0 at every layer")
-print(f"  He (ReLU):    aims to keep activation variance ~1.0 at every layer")
-print(f"  Wrong init:   variance compounds per layer → exponential shrink or explosion")
+# Initialization controls how the size (variance) of the signal changes per layer.
+# Xavier: Var(weights) = 2/(fan_in + fan_out) keeps it steady for tanh.
+# He:     Var(weights) = 2/fan_in keeps it steady for ReLU, which sets about half
+#         of its inputs to zero.
+print(f"\n  Right init: the variance stays about the same from layer to layer")
+print(f"  Wrong init: a small loss per layer multiplies, so the signal fades out")
 
 print("\n✓ Exercise 4 complete — loss functions and initialization strategies compared")

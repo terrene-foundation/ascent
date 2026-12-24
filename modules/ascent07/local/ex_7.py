@@ -4,14 +4,15 @@
 # ════════════════════════════════════════════════════════════════════════
 # ASCENT07 — Exercise 7: CNNs for Image Classification
 # ════════════════════════════════════════════════════════════════════════
-# OBJECTIVE: Understand the convolution operation by hand, then train a
-#   real image classifier through the Kailash engine layer
-#   (TrainingPipeline + ModelRegistry) and export it via OnnxBridge.
+# OBJECTIVE: Understand the convolution operation by hand, then train an
+#   image classifier through the Kailash engine layer (TrainingPipeline +
+#   ModelRegistry) and export it via OnnxBridge. The classifier is a plain
+#   network (MLP), not a CNN: training a CNN needs a PyTorch model class.
 #
 # TASKS:
 #   1. Load Fashion-MNIST and build a FeatureSchema
 #   2. Convolution from scratch — one short demo + edge-detection kernels
-#   3. Visualize sample images and edge maps with ModelVisualizer
+#   3. Draw the edge map with ModelVisualizer
 #   4. Train an MLP image classifier via TrainingPipeline (engine layer)
 #   5. Export the trained model via OnnxBridge
 #   6. Engine summary
@@ -62,7 +63,7 @@ data = data.with_columns(
 #       pixel column as dtype="float64", with entity_id_column="image_id".
 schema = ____
 
-print("=== Fashion-MNIST: CNN Image Classification ===")
+print("=== Fashion-MNIST: Convolution by Hand, Classifier by Engine ===")
 print(f"Total samples: {n_samples}")
 print(f"Pixel features: {len(pixel_cols)} (28×28 flattened)")
 print(f"Schema: {schema.name} v{schema.version}")
@@ -130,12 +131,24 @@ print(f"Vertical edge response   (max |v|): {v_max:.3f}")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Visualize one sample with ModelVisualizer
+# TASK 3: Draw the edge map with ModelVisualizer
 # ══════════════════════════════════════════════════════════════════════
 
-viz = ModelVisualizer()  # engine handle for downstream training curves
+viz = ModelVisualizer()
 
-print(f"\n=== Edge Map Summary (ModelVisualizer engine ready) ===")
+# One dot per pixel, coloured by how strongly the horizontal kernel responds
+edge_points = pl.DataFrame(
+    [
+        {"column": j, "row": -i, "strength": abs(h_edges[i][j])}
+        for i in range(28)
+        for j in range(28)
+    ]
+)
+# TODO: Draw it: viz.scatter(edge_points, x=..., y=..., color="strength").
+fig = ____
+fig.write_html("ex7_edge_map.html")
+print(f"\n=== Edge Map ===")
+print("Saved: ex7_edge_map.html (open it in a browser)")
 print(f"Sample label: {int(data['label'][0])}  (Fashion-MNIST class 0..9)")
 
 
@@ -159,8 +172,10 @@ eval_spec = ____
 
 async def train_via_pipeline():
     db_path = os.path.join(tempfile.gettempdir(), "ascent07_ex7_cnn.db")
-    if os.path.exists(db_path):
-        os.remove(db_path)
+    # Start clean: SQLite keeps extra files beside the database
+    for suffix in ("", "-shm", "-wal", "-journal"):
+        if os.path.exists(db_path + suffix):
+            os.remove(db_path + suffix)
     conn = ConnectionManager(f"sqlite:///{db_path}")
     await conn.initialize()
     try:
@@ -170,7 +185,7 @@ async def train_via_pipeline():
         pipeline = ____
 
         start = time.perf_counter()
-        # TODO: Call pipeline.train(data=..., schema=..., model_spec=...,
+        # TODO: Call await pipeline.train(data=..., schema=..., model_spec=...,
         #       eval_spec=..., experiment_name="fashion_mnist_cnn_classifier").
         result = ____
         elapsed = time.perf_counter() - start
@@ -201,11 +216,11 @@ async def export_via_onnx():
     versions = await registry.get_model_versions("fashion_mnist_cnn_classifier")
     if not versions:
         raise RuntimeError("TrainingPipeline did not register a version")
-    latest = versions[-1]
+    latest = versions[0]  # the list starts with the newest version
 
-    # TODO: Load the registered artifact bytes via registry.load_artifact
+    # TODO: Load the registered artifact bytes via await registry.load_artifact
     #       (name="fashion_mnist_cnn_classifier", version=latest.version)
-    #       and unpickle into a scikit-learn model instance.
+    #       and turn them back into a model with pickle.loads.
     artifact_bytes = ____
     model_obj = ____
 
@@ -237,10 +252,10 @@ onnx_result = asyncio.run(export_via_onnx())
 print(f"\n=== Engine Trace ===")
 print(f"  1. FeatureSchema     → {len(schema.features)} pixel features")
 print(f"  2. conv2d (by hand)  → 28×28 → {len(h_edges)}×{len(h_edges[0])} edge map")
-print(f"  3. ModelVisualizer   → engine ready for training curves")
+print(f"  3. ModelVisualizer   → ex7_edge_map.html")
 print(f"  4. TrainingPipeline  → fit + eval in {training_time:.1f}s")
 print(
-    f"  5. OnnxBridge        → {'exported' if onnx_result and onnx_result.success else 'export demoed'}"
+    f"  5. OnnxBridge        → {'exported' if onnx_result and onnx_result.success else 'not exported'}"
 )
 
 
@@ -250,4 +265,4 @@ async def cleanup():
 
 asyncio.run(cleanup())
 
-print("\n✓ Exercise 7 complete — CNN intuition + engine-first training + ONNX export")
+print("\n✓ Exercise 7 complete — convolution by hand, engine training, ONNX export")

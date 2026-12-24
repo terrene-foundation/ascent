@@ -5,12 +5,14 @@
 # ASCENT10 — Exercise 4: Model Cards, Datasheets, and Compliance Artefacts
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Generate structured compliance documentation -- model cards,
-#   dataset datasheets, bias audits, and system cards -- using Kaizen
-#   Signatures and DriftMonitor for post-deployment monitoring.
+#   dataset datasheets, bias audits, and system cards -- and use
+#   DriftMonitor for post-deployment monitoring. A Kaizen Signature serves
+#   as the schema of the model card; no language model runs.
 #
 # TASKS:
-#   1. Implement ModelCard generator using Signature
+#   1. Describe a model card with a Signature, then fill one in
 #   2. Run bias audit on fraud model — demographic parity, equalised odds
+#      (the data has no customer details, so groups are bands of amount)
 #   3. Generate DatasetDatasheet for sg_company_reports
 #   4. Implement SystemCard for governed agent pipeline (EU AI Act mapping)
 #   5. DriftMonitor post-deployment monitoring report
@@ -37,7 +39,6 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 
 from kaizen import Signature, InputField, OutputField
-from kaizen.core import Agent as BaseAgent
 from kailash.db.connection import ConnectionManager
 from kailash_ml.engines.drift_monitor import DriftMonitor
 
@@ -48,7 +49,7 @@ setup_environment()
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 1: Implement ModelCard generator using Signature
+# TASK 1: Describe a model card with a Signature, then fill one in
 # ══════════════════════════════════════════════════════════════════════
 
 loader = ASCENTDataLoader()
@@ -87,7 +88,8 @@ for metric, value in overall_metrics.items():
     print(f"  {metric}: {value:.4f}")
 
 
-# Define ModelCard Signature
+# Here a Signature is only a schema: it lists what a model card must contain. We
+# fill the card in ourselves below, so no language model is needed.
 class ModelCardSignature(Signature):
     """Structured model card following Model Cards for Model Reporting (Mitchell et al., 2019)."""
 
@@ -111,7 +113,7 @@ class ModelCardSignature(Signature):
     )
 
 
-# Generate model card programmatically (no LLM needed for structured data)
+# Fill the card in. per_group_metrics follows in Task 2, after the bias audit.
 model_card = {
     "model_name": "credit_fraud_detector_v1",
     "model_version": "1.0.0",
@@ -132,20 +134,21 @@ model_card = {
     "limitations": (
         "- Trained on synthetic/anonymised data; real-world distribution may differ\n"
         "- V1-V28 features are PCA-transformed; original feature semantics lost\n"
-        "- Temporal patterns (time_seconds) may not generalise across seasons\n"
+        "- The model does not use the time of a transaction (time_seconds)\n"
         "- Class imbalance ({:.2%} fraud) may cause false positive fatigue"
     ).format(y.mean()),
     "ethical_considerations": (
-        "- False positives may disproportionately affect certain demographics\n"
+        "- False alarms may fall more on some customers than on others\n"
         "- Model should not be the sole basis for blocking transactions\n"
         "- Explainability limited due to PCA-transformed features\n"
-        "- Regular bias audits required per MAS Notice 655"
+        "- Audit for bias regularly, in line with the MAS FEAT Principles"
     ),
     "regulatory_references": (
         "- PDPA (Personal Data Protection Act): data minimisation applies\n"
-        "- MAS TRM (Technology Risk Management): model risk management\n"
-        "- MAS Notice 655: AI/ML in financial services\n"
-        "- EU AI Act: high-risk AI system (credit/financial domain)"
+        "- MAS TRM (Technology Risk Management) Guidelines: technology risk\n"
+        "- MAS FEAT Principles: fairness, ethics, accountability, transparency\n"
+        "- EU AI Act: Annex III leaves out fraud detection; we apply the\n"
+        "  high-risk controls by choice"
     ),
 }
 
@@ -168,9 +171,10 @@ print(f"\n{'=' * 70}")
 print(f"=== Bias Audit ===")
 print(f"{'=' * 70}")
 
-# Create demographic segments based on transaction amount quantiles
-# (proxy for customer segments since we lack demographic columns)
-amount_test = fraud_data.select("amount").to_numpy().flatten()[: len(y_test)]
+# The data has no customer details, so bands of transaction amount stand in for
+# customer groups. Amount is the last column of X_test, in the same row order
+# as y_test and y_pred.
+amount_test = X_test[:, -1]
 segment_labels = np.where(
     amount_test < np.percentile(amount_test, 33),
     "low_value",
@@ -191,7 +195,6 @@ for segment in segments:
 
     seg_y = y_test[mask]
     seg_pred = y_pred[mask]
-    seg_proba = y_proba[mask]
 
     # Skip if only one class present
     if len(np.unique(seg_y)) < 2:
@@ -210,6 +213,7 @@ for segment in segments:
         "recall": recall_score(seg_y, seg_pred, zero_division=0),
         "f1": f1_score(seg_y, seg_pred, zero_division=0),
         "positive_rate": float(seg_pred.mean()),  # For demographic parity
+        "false_positive_rate": float(seg_pred[seg_y == 0].mean()),
     }
     bias_report[segment] = seg_metrics
 
@@ -234,6 +238,10 @@ for segment, metrics in bias_report.items():
             f"{metrics['positive_rate']:>10.4f}"
         )
 
+# The model card must show the results for each group too
+model_card["per_group_metrics"] = bias_report
+print(f"\nAdded per_group_metrics to the model card.")
+
 # Demographic parity check: positive prediction rate should be similar across groups
 valid_segments = {k: v for k, v in bias_report.items() if "positive_rate" in v}
 if len(valid_segments) >= 2:
@@ -242,11 +250,22 @@ if len(valid_segments) >= 2:
     print(f"\nDemographic parity gap: {max_gap:.4f}")
     print(f"  {'PASS' if max_gap <= 0.05 else 'FAIL'} (threshold: 0.05)")
 
-    # Equalised odds: TPR and FPR should be similar across groups
+    # Equalised odds: recall and false positive rate should match across groups
     recall_values = [v["recall"] for v in valid_segments.values()]
     recall_gap = max(recall_values) - min(recall_values)
     print(f"\nEqualised odds (recall gap): {recall_gap:.4f}")
     print(f"  {'PASS' if recall_gap <= 0.05 else 'FAIL'} (threshold: 0.05)")
+
+    fpr_values = [v["false_positive_rate"] for v in valid_segments.values()]
+    fpr_gap = max(fpr_values) - min(fpr_values)
+    print(f"\nEqualised odds (false positive rate gap): {fpr_gap:.4f}")
+    print(f"  {'PASS' if fpr_gap <= 0.05 else 'FAIL'} (threshold: 0.05)")
+
+    print(f"\nFraud cases per segment:")
+    for segment, v in valid_segments.items():
+        print(f"  {segment}: {round(v['n_samples'] * v['fraud_rate'])}")
+    print(f"With so few fraud cases, one missed case moves recall a lot.")
+    print(f"Treat the recall gap as a reason to collect more data, not as proof.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -281,14 +300,16 @@ datasheet = {
     },
     "collection_process": {
         "method": "Synthetic generation based on real Singapore corporate report structures",
-        "consent": "N/A (synthetic data, no real individuals)",
-        "time_period": "Simulated FY2020-2025",
+        "consent": "Not needed (made-up text, no real individuals)",
+        "time_period": (
+            f"Simulated FY{reports['fiscal_year'].min()}"
+            f"-{reports['fiscal_year'].max()}"
+        ),
     },
     "preprocessing": {
         "steps": [
-            "Text normalisation (unicode, whitespace)",
-            "Company name anonymisation",
-            "Report type classification",
+            "None after generation",
+            "Company names are real; the text and figures are made up",
         ],
     },
     "uses": {
@@ -339,6 +360,9 @@ print(f"\n{'=' * 70}")
 print(f"=== System Card (EU AI Act Risk Mapping) ===")
 print(f"{'=' * 70}")
 
+# Annex III of the EU AI Act lists high-risk uses such as credit scoring, but it
+# leaves out AI that detects financial fraud. This card treats the fraud model as
+# HIGH by choice, because a false alarm can block a customer's card.
 system_card = {
     "system_name": "ASCENT Governed Fraud Detection System",
     "version": "1.0.0",
@@ -347,7 +371,9 @@ system_card = {
             "name": "Fraud Detection Model",
             "type": "ML Model (GradientBoostingClassifier)",
             "risk_category": "HIGH",
-            "justification": "Financial services AI per EU AI Act Annex III",
+            "justification": (
+                "Treated as high risk by choice; Annex III leaves out fraud detection"
+            ),
             "mitigations": [
                 "Human-in-the-loop review for all flagged transactions",
                 "Model card with per-group metrics",
@@ -361,8 +387,8 @@ system_card = {
             "risk_category": "N/A (infrastructure)",
             "justification": "Governance layer, not a decision-making AI",
             "mitigations": [
-                "Fail-closed design (deny by default)",
-                "Immutable audit trail",
+                "Blocks actions outside a role's envelope",
+                "Audit trail when the sqlite store is on",
                 "Frozen GovernanceContext (no self-modification)",
             ],
         },
@@ -374,28 +400,28 @@ system_card = {
             "mitigations": [
                 "Operating envelope restricts to read-only actions",
                 "Clearance-based data access",
-                "All actions audited via GovernanceEngine",
+                "Action checks recorded when the sqlite store is on",
             ],
         },
     ],
     "regulatory_mapping": {
         "EU AI Act": {
-            "Art 6-7": "High-risk classification applied to fraud model",
+            "Art 6": "High-risk controls applied to the fraud model by choice",
             "Art 9": "Risk management via PACT envelopes + DriftMonitor",
             "Art 10": "Data governance via DatasetDatasheet + bias audit",
             "Art 11": "Technical documentation via ModelCard + SystemCard",
-            "Art 12": "Record-keeping via GovernanceEngine audit trail",
+            "Art 12": "Record-keeping via GovernanceEngine audit trail (sqlite store)",
             "Art 13": "Transparency via model card + system card",
             "Art 14": "Human oversight via human-in-the-loop design",
         },
         "MAS TRM": {
-            "7.2": "Technology risk management framework (PACT governance)",
-            "7.5": "Audit trail requirements (GovernanceEngine logging)",
-            "8.1": "System reliability (DriftMonitor + automated alerts)",
+            "Risk management framework": "PACT governance",
+            "Audit records": "GovernanceEngine audit trail (sqlite store)",
+            "System availability": "DriftMonitor checks and alerts",
         },
         "PDPA": {
-            "Part IV": "Data minimisation (PCA-transformed features)",
-            "Part V": "Access limitation (PACT clearance levels)",
+            "Purpose limitation": "Only the 28 PCA features and amount are used",
+            "Protection (section 24)": "PACT clearance levels limit access",
         },
         "SG AI Verify": {
             "Accountability": "D/T/R chains trace to human delegator",
@@ -434,12 +460,16 @@ print(f"{'=' * 70}")
 feature_names = feature_cols + ["amount"]
 
 
+# With 29 features, a few would fail a 5% test by chance alone. The strict
+# ks_threshold keeps that chance noise from raising an alarm.
+
+
 async def _run_drift_monitoring():
     conn = ConnectionManager("sqlite:///:memory:")
     await conn.initialize()
     try:
-        mon = DriftMonitor(conn, psi_threshold=0.2)
-        ref_df = pl.DataFrame(X_train[:1000], schema=feature_names)
+        mon = DriftMonitor(conn, psi_threshold=0.2, ks_threshold=0.001)
+        ref_df = pl.DataFrame(X_train[:2000], schema=feature_names)
         await mon.set_reference_data(
             model_name="fraud_detector_v1",
             reference_data=ref_df,
@@ -472,16 +502,16 @@ async def _run_drift_monitoring():
             print(f"  Drift detected: {report.overall_drift_detected}")
             print(f"  Severity: {report.overall_severity}")
 
-            drifted = [
-                (f.feature_name, f.psi) for f in report.feature_results if f.psi > 0.1
-            ]
+            drifted = [f for f in report.feature_results if f.drift_detected]
             if drifted:
-                print(f"  Drifted features (PSI > 0.1):")
-                for feat, psi in sorted(drifted, key=lambda x: -x[1]):
-                    flag = " [ALERT]" if psi > 0.2 else " [WARNING]"
-                    print(f"    {feat}: PSI={psi:.4f}{flag}")
+                print(f"  Drifted features:")
+                for f in sorted(drifted, key=lambda f: f.ks_pvalue):
+                    print(
+                        f"    {f.feature_name}: PSI={f.psi:.4f}, "
+                        f"KS p-value={f.ks_pvalue:.2g}"
+                    )
             else:
-                print(f"  All features stable (PSI < 0.1)")
+                print(f"  No feature drifted")
     finally:
         await conn.close()
 
@@ -489,12 +519,16 @@ async def _run_drift_monitoring():
 asyncio.run(_run_drift_monitoring())
 
 # Monitoring summary
-print(f"\nMonitoring thresholds:")
-print(f"  PSI < 0.1:  Stable (no action)")
-print(f"  0.1 <= PSI < 0.2:  Warning (investigate)")
-print(f"  PSI >= 0.2:  Alert (retrain or review)")
+print(f"\nReading the report:")
+print(f"  A feature is flagged when PSI > 0.2 or its KS p-value < 0.001.")
+print(f"  Common PSI bands: below 0.1 stable, 0.1 to 0.2 look closer, above 0.2 act.")
+print(f"  Week 2: amounts rose by 30%. With only 500 rows, chance decides whether the")
+print(f"  test notices such a small change. No alarm does not mean no drift.")
+print(f"  Week 3: the KS test catches the doubled amounts even though PSI stays")
+print(f"  low. PSI uses equal-width bins, and a few huge amounts stretch the bins,")
+print(f"  so nearly every row lands in the first one.")
 print(f"\nRecommended actions for Week 3 drift:")
-print(f"  1. Investigate root cause (transaction amount distribution shift)")
+print(f"  1. Investigate root cause (shifts in v1 and in transaction amount)")
 print(f"  2. Compare model performance on drifted vs reference data")
 print(f"  3. Retrain if performance degradation exceeds 5% on key metrics")
 print(f"  4. Update model card with new evaluation results")

@@ -13,10 +13,10 @@
 1. SFT fine-tuning with AlignmentPipeline and AdapterRegistry
 2. DPO / QLoRA alignment with LLM-as-judge evaluation
 3. RL fundamentals: PPO on inventory management environment
-4. Model merging and evaluation: SLERP, TIES, adapter export
+4. Model merging: how linear merging, TIES and DARE work, and when to merge an adapter
 5. AI governance with PACT: define org in YAML, compile, verify access
-6. Governed agents: wrap ReActAgent with PACT enforcement
-7. Agent governance at scale: budget cascades, tool restrictions, audit
+6. Governed agents: check tool calls with PactGovernedAgent, one allowed and one blocked
+7. Agent governance at scale: clearances, tool restrictions, audit trail
 8. Capstone: full governed ML platform (all packages integrated)
 
 ## Datasets

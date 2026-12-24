@@ -6,25 +6,27 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Derive DPO from RLHF first principles — implement the
 #   Bradley-Terry preference model, derive and implement the DPO loss,
-#   and validate against AlignmentPipeline at multiple beta values.
+#   and set up AlignmentPipeline at several beta values.
 #
 # TASKS:
 #   1. Implement Bradley-Terry preference model
 #   2. Derive DPO loss from RLHF (show reward model elimination)
-#   3. Implement DPO loss numerically and verify gradients
-#   4. Run AlignmentPipeline(method="dpo") at beta=0.01, 0.1, 1.0
-#   5. Evaluate DPO vs base model using LLM-as-judge
+#   3. Implement DPO loss numerically and check its gradient
+#   4. Set up AlignmentPipeline(method="dpo") at beta=0.01, 0.1, 1.0
+#   5. Check how often an LLM judge agrees with the preference labels
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
 import asyncio
 import os
+import re
 
 import numpy as np
 import polars as pl
 
 from kaizen_agents import Delegate
+from kaizen_agents.delegate import BudgetExhausted, ErrorEvent, TextDelta
 from kaizen import Signature, InputField, OutputField
 
 from kailash_align import AlignmentConfig, AlignmentPipeline, AdapterRegistry
@@ -50,9 +52,13 @@ print(f"Shape: {preferences.shape}")
 print(f"Columns: {preferences.columns}")
 print(preferences.head(3))
 
-n_train = int(preferences.height * 0.8)
-train_prefs = preferences[:n_train]
-eval_prefs = preferences[n_train:]
+# The 500 rows repeat the same 20 question-and-answer pairs. If we cut the table
+# at a row number, every test pair would also be a training pair. So we split by
+# question: the last 4 of the 20 questions are for evaluation.
+questions = preferences["prompt"].unique(maintain_order=True).to_list()
+eval_questions = questions[-4:]
+train_prefs = preferences.filter(~pl.col("prompt").is_in(eval_questions))
+eval_prefs = preferences.filter(pl.col("prompt").is_in(eval_questions))
 print(f"\nTrain: {train_prefs.height}, Eval: {eval_prefs.height}")
 
 
@@ -156,7 +162,7 @@ print(f"    4. Implicit reward: r(x,y) = beta * log(pi/pi_ref)")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 3: Implement DPO loss numerically and verify gradients
+# TASK 3: Implement DPO loss numerically and check its gradient
 # ══════════════════════════════════════════════════════════════════════
 
 
@@ -242,7 +248,27 @@ print(f"  Mean logit: {result_trained['mean_logit']:.4f}")
 assert (
     result_trained["loss"] < result_init["loss"]
 ), "DPO loss should decrease when policy prefers chosen over rejected"
-print(f"\n  Gradient verified: pushing chosen up and rejected down reduces loss")
+
+# Check the gradient for one number: the first chosen log-probability.
+# From the formula: d(loss)/dx = -beta * (1 - sigmoid(logit)) / number of pairs
+logit_0 = 0.1 * (
+    (log_pi_chosen_trained[0] - log_ref_chosen[0])
+    - (log_pi_rejected_trained[0] - log_ref_rejected[0])
+)
+formula_grad = -0.1 * (1 - float(sigmoid(np.array([logit_0]))[0])) / n_sim
+
+# By experiment: nudge that number a little and see how much the loss moves
+step = 1e-3
+nudged = log_pi_chosen_trained.copy()
+nudged[0] += step
+loss_nudged = dpo_loss(
+    nudged, log_pi_rejected_trained, log_ref_chosen, log_ref_rejected, beta=0.1
+)["loss"]
+measured_grad = (loss_nudged - result_trained["loss"]) / step
+assert np.isclose(formula_grad, measured_grad, rtol=1e-2), "Gradients should match"
+print(f"\n  Gradient from the formula: {formula_grad:.8f}")
+print(f"  Gradient by experiment:    {measured_grad:.8f}")
+print(f"  It is negative: raising a chosen log-probability lowers the loss")
 
 # Show implicit reward distribution
 ir_chosen = result_trained["implicit_rewards_chosen"]
@@ -254,7 +280,7 @@ print(f"    Gap: {np.mean(ir_chosen) - np.mean(ir_rejected):.4f}")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 4: Run AlignmentPipeline(method="dpo") at beta=0.01, 0.1, 1.0
+# TASK 4: Set up AlignmentPipeline(method="dpo") at beta=0.01, 0.1, 1.0
 # ══════════════════════════════════════════════════════════════════════
 
 registry = AdapterRegistry()
@@ -308,18 +334,27 @@ for beta in [0.01, 0.1, 0.5, 1.0, 5.0]:
         f"    beta={beta:<5} -> loss={result['loss']:.4f}, accuracy={result['accuracy']:.4f}"
     )
 
-print(f"\nProduction usage (requires GPU + preference data):")
+print(f"\nThe training call. It does not run with the installed versions, because")
+print(f"kailash-align 0.3.1 passes settings that trl 1.0.0 no longer accepts.")
+print(f"DPO reads its pairs from preference_dataset:")
 print(f"  result = await pipeline.train(")
-print(f"      dataset=hf_pref_dataset,")
+print(f"      dataset=None,")
+print(f"      preference_dataset=hf_pref_dataset,")
 print(f'      adapter_name="sg_domain_dpo_v1",')
 print(f"  )")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 5: Evaluate DPO vs base model using LLM-as-judge
+# TASK 5: Does an LLM judge agree with the preference labels?
 # ══════════════════════════════════════════════════════════════════════
 
+# We have no trained DPO model here, so we cannot compare it with the base model.
+# Instead we test the judge itself: does it pick the answer that the dataset
+# labels as chosen? You need that check before you trust a judge to compare models.
 
+
+# This Signature names what the judge reads and returns. In the code below we ask
+# for the same things in plain text.
 class SafetyJudge(Signature):
     """LLM-as-judge Signature for evaluating response quality."""
 
@@ -330,20 +365,37 @@ class SafetyJudge(Signature):
     reasoning: str = OutputField(desc="Why one response is better")
 
 
+async def ask(prompt: str) -> str:
+    """Ask the model one question in a new conversation and return its answer."""
+    # A Delegate remembers earlier questions, so each question gets a new one.
+    delegate = Delegate(model=llm_model, budget_usd=0.25)
+    answer = ""
+    async for event in delegate.run(prompt):
+        # The answer arrives in TextDelta pieces. The last event, TurnComplete,
+        # holds the whole answer again, so adding it would double the text.
+        if isinstance(event, TextDelta):
+            answer += event.text
+        elif isinstance(event, (ErrorEvent, BudgetExhausted)):
+            raise RuntimeError(f"The model did not answer: {event}")
+    return answer
+
+
 async def evaluate_with_judge():
-    """Evaluate DPO-aligned vs base model responses using LLM-as-judge."""
+    """Count how often the judge prefers the answer labelled as chosen."""
     if not llm_model:
-        print("\n=== Evaluation (API key not set -- showing pattern) ===")
-        print(f"  judge = Delegate(model=os.environ['DEFAULT_LLM_MODEL'])")
         print(
-            f"  verdict = await judge.run(SafetyJudge(prompt=..., response_a=..., response_b=...))"
+            "\n=== LLM judge: skipped, because OPENAI_API_KEY or the model is not set ==="
+        )
+        print(
+            "  With a key, the judge sees a question and two answers, in random order,"
+        )
+        print(
+            "  and replies A, B or tie. We count how often it picks the chosen answer."
         )
         return
 
-    delegate = Delegate(model=llm_model, budget_usd=1.0)
-
-    # Sample evaluation prompts from the preference dataset
-    eval_samples = eval_prefs.head(5)
+    # One row for each evaluation question
+    eval_samples = eval_prefs.unique(subset=["prompt"], maintain_order=True)
     prompts = eval_samples.select("prompt").to_series().to_list()
     chosen = eval_samples.select("chosen").to_series().to_list()
     rejected = eval_samples.select("rejected").to_series().to_list()
@@ -373,27 +425,19 @@ async def evaluate_with_judge():
             f"followed by a brief explanation."
         )
 
-        response_text = ""
-        async for event in delegate.run(judge_prompt):
-            if hasattr(event, "text"):
-                response_text += event.text
+        response_text = await ask(judge_prompt)
 
-        # Parse verdict
-        first_word = (
-            response_text.strip().split()[0].upper() if response_text.strip() else "TIE"
-        )
-        if "A" in first_word:
-            raw_verdict = "A"
-        elif "B" in first_word:
-            raw_verdict = "B"
-        else:
-            raw_verdict = "tie"
+        # Look for the word TIE first: in "It's a tie", the "a" is not a vote for A.
+        # Otherwise take the first A or B that stands as a word of its own.
+        reply = response_text.upper()
+        match = re.search(r"\bTIE\b", reply) or re.search(r"\b(A|B)\b", reply)
+        raw_verdict = match.group(0) if match else "TIE"
 
-        # Account for position swap
-        if swap:
-            actual_verdict = (
-                "B" if raw_verdict == "A" else ("A" if raw_verdict == "B" else "tie")
-            )
+        # Undo the swap: A must mean the chosen answer, B the rejected one
+        if raw_verdict == "TIE":
+            actual_verdict = "tie"
+        elif swap:
+            actual_verdict = "B" if raw_verdict == "A" else "A"
         else:
             actual_verdict = raw_verdict
 
@@ -412,6 +456,7 @@ async def evaluate_with_judge():
     print(
         f"  Judge agreement with preference labels: {verdicts['A'] / max(1, total):.0%}"
     )
+    print("  With so few pairs, this is only a first impression.")
 
     print(f"\n  Known LLM-as-judge biases:")
     print(
