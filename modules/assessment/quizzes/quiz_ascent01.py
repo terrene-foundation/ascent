@@ -18,7 +18,7 @@ QUIZ = {
             "difficulty": "foundation",
             "question": (
                 "A student wrote this code to report the average HDB resale price. "
-                "The output is '28.8°C' instead of 'S$485,000'. What are the two bugs?"
+                "The output is 'Average HDB price: 28.8°C' instead of 'Average HDB price: S$485,000'. What are the two bugs?"
             ),
             "code": (
                 "mean_price = 485000\n"
@@ -45,14 +45,14 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "foundation",
             "question": (
-                "In Exercise 1, the sg_weather.csv dataset is loaded. "
-                "After calling df.describe(), the std dev of mean_temperature_c is very small "
-                "(less than 2.0). What does this tell you about Singapore's temperature data, "
-                "and which Polars expression extracts just the mean and std columns from describe()?"
+                "In Exercise 1, you load sg_weather.csv and add the column mean_temperature_c. "
+                "If you then call df.describe(), the std dev of mean_temperature_c is 0.94. "
+                "What does this tell you about Singapore's temperature data, "
+                "and which expression keeps only the mean and std rows of the describe() table?"
             ),
             "code": (
                 "stats = df.describe()\n"
-                "# Extract only the mean and std rows — fill in the filter"
+                "# Keep only the mean and std rows — fill in the filter"
             ),
             "options": [
                 "A) High variance; stats.filter(pl.col('statistic').is_in(['mean', 'std']))",
@@ -62,10 +62,10 @@ QUIZ = {
             ],
             "answer": "D",
             "explanation": (
-                "Singapore is near the equator so temperature varies little year-round — "
-                "a small std dev confirms this. "
+                "Singapore is near the equator, so its temperature varies little during the year. "
+                "The small std dev shows this. "
                 "describe() returns a column called 'statistic' with rows like 'mean', 'std', etc., "
-                "so you filter on that column, not on column names."
+                "so you filter on that column. select() fails, because no column is named 'mean' or 'std'."
             ),
             "learning_outcome": "Interpret describe() output and understand equatorial climate patterns",
         },
@@ -75,22 +75,22 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "foundation",
             "question": (
-                "When you run Exercise 1 on the sg_weather.csv data and print df.dtypes, "
-                "you see 'month: Utf8'. A student then writes df['month'].mean(). "
-                "What error will they get, and what is the correct approach to find the month "
-                "with the most rainfall?"
+                "When you print the data types in Exercise 1, you see 'weather_condition: String'. "
+                "A student then runs df.select(pl.col('weather_condition').mean()). "
+                "What happens, and which expression correctly finds the date of the wettest day?"
             ),
             "options": [
-                "A) No error; mean() works on any column type",
-                "B) AttributeError; use df.month.max()",
-                "C) InvalidOperationError because Utf8 columns cannot be averaged; use df.filter(pl.col('total_rainfall_mm') == df['total_rainfall_mm'].max())['month'][0]",
-                "D) TypeError; use df['month'].cast(pl.Float64).mean()",
+                "A) No error, because mean() works on any column type; df['date'].max()",
+                "B) AttributeError, because expressions have no mean(); df.filter(pl.col('rainfall_mm') > 0)['date'][0]",
+                "C) InvalidOperationError, because a text column has no mean; df.filter(pl.col('rainfall_mm') == df['rainfall_mm'].max())['date'][0]",
+                "D) Polars turns the text into numbers first; df['rainfall_mm'].max()",
             ],
             "answer": "C",
             "explanation": (
-                "Polars raises InvalidOperationError when you call a numeric aggregation on a text column. "
-                "To find the wettest month you filter where rainfall equals the max rainfall value, "
-                "then extract the month string from the result."
+                "Inside an expression, Polars raises InvalidOperationError when you ask for the mean of a text column. "
+                "Take care with the short form df['weather_condition'].mean(): it returns None and gives no error. "
+                "To find the wettest day, keep the rows where the rainfall equals the highest rainfall, "
+                "then read the date from the result."
             ),
             "learning_outcome": "Distinguish Polars dtype constraints and use filter-with-max pattern",
         },
@@ -101,8 +101,8 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "foundation",
             "question": (
-                "This code tries to filter HDB transactions between S$300k and S$500k, "
-                "but always returns 0 rows. What is wrong?"
+                "This code should keep the HDB transactions between S$300k and S$500k. "
+                "It stops with 'TypeError: the truth value of an Expr is ambiguous'. What is wrong?"
             ),
             "code": (
                 "affordable = hdb.filter(\n"
@@ -110,16 +110,17 @@ QUIZ = {
                 ")"
             ),
             "options": [
-                "A) Missing parentheses around each condition — & has higher precedence than >=, so the expression is parsed as >= (300_000 & pl.col(...)) which is a type error or always False",
-                "B) & should be and; Python uses 'and' not '&' for DataFrames",
+                "A) The parentheses around each condition are missing. & binds more tightly than >= and <=, so Python first joins 300_000 & pl.col('resale_price') and does not see two separate conditions",
+                "B) & should be the word 'and', which Polars needs for joining two conditions",
                 "C) filter() does not accept two conditions at once; use filter().filter()",
-                "D) pl.col() cannot be used with numeric literals",
+                "D) pl.col() cannot be compared with a number written with underscores",
             ],
             "answer": "A",
             "explanation": (
-                "Python's bitwise & has higher operator precedence than comparison operators. "
-                "Without parentheses, Python evaluates 300_000 & pl.col('resale_price') first (nonsense), "
-                "then >= on the result. "
+                "Python reads the line as pl.col(...) >= (300_000 & pl.col(...)) <= 500_000. "
+                "This is a chain of two comparisons, and Python needs a True or False from the first one. "
+                "A Polars expression has no single True or False, so it raises TypeError. "
+                "The word 'and' gives the same error. "
                 "The fix: (pl.col('resale_price') >= 300_000) & (pl.col('resale_price') <= 500_000)"
             ),
             "learning_outcome": "Apply correct parenthesisation when combining Polars Boolean conditions",
@@ -146,8 +147,9 @@ QUIZ = {
             "answer": "C",
             "explanation": (
                 "You can chain Polars expressions before .alias(), so compute and round in one expression. "
-                "A single with_columns() call is more efficient because it avoids allocating an intermediate "
-                "DataFrame with the unrounded column — important when the DataFrame is large."
+                "The single with_columns() call never creates the intermediate DataFrame with the unrounded column. "
+                "The saving is small here, but it adds up in a pipeline with many steps on a large table, "
+                "and one expression is easier to read."
             ),
             "learning_outcome": "Compose Polars expressions efficiently inside with_columns()",
         },
@@ -157,25 +159,24 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "intermediate",
             "question": (
-                "Exercise 2 creates a price_tier column using pl.when().then().otherwise(). "
-                "If you run the tier_counts group_by in Exercise 2 and see that 'budget' has far "
-                "more transactions than 'luxury', which Polars expression correctly computes "
+                "Exercise 2 creates a price_tier column using pl.when().then().otherwise(), "
+                "then counts the four tiers in the table tier_counts (columns price_tier and count). "
+                "Which expression correctly computes "
                 "the fraction of all transactions that fall in the 'premium' tier?"
             ),
             "options": [
                 "A) tier_counts.filter(pl.col('price_tier') == 'premium')['count'].sum() / tier_counts['count'].mean()",
                 "B) tier_counts['price_tier'].value_counts()['premium']",
-                "C) tier_counts.filter(pl.col('price_tier') == 'premium')['count'][0] / tier_counts['count'].sum()",
+                "C) tier_counts.filter(pl.col('price_tier') == 'premium')['count'][0] / tier_counts.height",
                 "D) hdb.filter(pl.col('price_tier') == 'premium').height / hdb.height",
             ],
             "answer": "D",
             "explanation": (
-                "Option D uses .height (row count) on the original DataFrame: filter to premium rows, "
-                "divide by total rows. This is the simplest and most direct approach. "
-                "Option C also gives the right answer but indexes into the aggregated result, "
-                "which is more fragile (assumes row order). "
-                "Option A divides by mean instead of sum — wrong denominator. "
-                "Option B calls value_counts() on a column that's already aggregated — errors."
+                "Option D uses .height (row count) on the transactions: the premium rows divided by all rows. "
+                "Option A divides by the mean count of a tier, not by the total. "
+                "Option C divides by tier_counts.height, which is 4, the number of tiers. "
+                "Dividing by tier_counts['count'].sum() would be right. "
+                "Option B raises ColumnNotFoundError, because 'premium' is a value and not a column."
             ),
             "learning_outcome": "Derive proportions from group_by/agg output",
         },
@@ -186,8 +187,8 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "foundation",
             "question": (
-                "A student tries to compute district IQR using map_elements() "
-                "but gets an error. What is wrong with this code?"
+                "A student wants the IQR of the resale price for each town. The code runs, "
+                "but the result holds a list of zeros for every town. What is wrong?"
             ),
             "code": (
                 "import pandas as pd\n"
@@ -200,16 +201,17 @@ QUIZ = {
                 ")"
             ),
             "options": [
-                "A) pandas is imported and used inside a Polars expression — this project requires polars only, and pd.Series cannot wrap a Polars expression; use pl.col().quantile(0.75) - pl.col().quantile(0.25)",
-                "B) group_by() does not accept string arguments",
-                "C) agg() must receive a named alias via .alias()",
-                "D) quantile() is not available in Polars group_by context",
+                "A) pd.Series() stores the whole Polars expression as one single item, so both quantiles are the same expression and their difference is 0. Use the Polars method: pl.col('resale_price').quantile(0.75) - pl.col('resale_price').quantile(0.25)",
+                "B) group_by() does not accept a column name as text",
+                "C) agg() gives zeros when the result has no name from .alias()",
+                "D) The quantiles are in the wrong order; subtract the 0.75 quantile from the 0.25 quantile",
             ],
             "answer": "A",
             "explanation": (
-                "The course rule is polars-only — no pandas imports. "
-                "Even if pandas were allowed, you cannot pass a Polars lazy expression to pd.Series(). "
-                "The correct approach uses Polars native quantile within agg(): "
+                "A Polars expression is a plan, not data, so pandas never sees the prices. "
+                "It holds one item, the expression itself, and every quantile of one item is that item. "
+                "Polars then computes each price minus itself. "
+                "This course uses Polars only. Inside agg(), write: "
                 "(pl.col('resale_price').quantile(0.75) - pl.col('resale_price').quantile(0.25)).alias('iqr_price')"
             ),
             "learning_outcome": "Use Polars native quantile inside group_by/agg without pandas",
@@ -220,23 +222,24 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "After running the district_stats aggregation in Exercise 3, "
-                "the cv_price_pct column for QUEENSTOWN is 32.1 and for WOODLANDS is 18.4. "
-                "What does this tell you about HDB price dispersion in these two towns, "
+                "Suppose you run the district_stats aggregation from Exercise 3 on another dataset, and "
+                "the cv_price_pct column shows 41.5 for Town A and 18.4 for Town B. "
+                "What does this tell you about the price dispersion in these two towns, "
                 "and which town should a buyer target if they want predictable pricing?"
             ),
             "options": [
-                "A) QUEENSTOWN has more transactions; WOODLANDS has fewer — neither is about pricing predictability",
-                "B) CV measures the number of outliers; QUEENSTOWN has more outliers",
-                "C) QUEENSTOWN has wider price spread relative to its mean (CV=32%) indicating mixed flat types or renovation premiums; WOODLANDS is more homogeneous — buyers wanting predictable pricing should target WOODLANDS",
+                "A) Town A has more transactions; Town B has fewer — neither is about pricing predictability",
+                "B) CV measures the number of outliers; Town A has more outliers",
+                "C) Town A has a wider price spread relative to its mean (CV = 41.5%), for example because it sells a wider mix of flat types; Town B is more homogeneous — buyers wanting predictable pricing should target Town B",
                 "D) Both CVs are acceptable; the difference is not meaningful below 50%",
             ],
             "answer": "C",
             "explanation": (
                 "Coefficient of variation = std / mean * 100. "
-                "A higher CV means prices are more spread out relative to the average — "
-                "buying in QUEENSTOWN is riskier because the same flat type can vary widely. "
-                "WOODLANDS' lower CV means prices are more consistent and predictable."
+                "A higher CV means prices are more spread out relative to the average. "
+                "The CV alone does not say why. These figures cover all flat types together, "
+                "so compare the CV within one flat type before you conclude that similar flats differ in price. "
+                "Town B's lower CV means its prices lie closer to its average."
             ),
             "learning_outcome": "Interpret coefficient of variation as a relative dispersion metric",
         },
@@ -246,23 +249,24 @@ QUIZ = {
             "type": "process_doc",
             "difficulty": "intermediate",
             "question": (
-                "Using the district_report_line() function pattern from Exercise 3, "
-                "write the Polars chain that produces a DataFrame with columns "
+                "You have the district_stats table from Exercise 3 and want a DataFrame with the columns "
                 "[town, transaction_count, median_price, cv_price_pct] "
                 "for the 5 towns with the LOWEST transaction count. "
-                "Show each step and explain why you use .tail(5) instead of .head(5)."
+                "Which chain gives it, and why?"
             ),
             "options": [
-                "A) district_stats.sort('transaction_count').head(5) — head gives lowest when sorted ascending",
-                "B) district_stats.sort('transaction_count', descending=True).tail(5) — tail gives lowest when sorted descending",
-                "C) district_stats.filter(pl.col('transaction_count') < 100) — filter is cleaner than sort+slice",
-                "D) Either A or B work; Polars head/tail are interchangeable with sort direction",
+                "A) district_stats.sort('transaction_count').head(5).select('town', 'transaction_count', 'median_price', 'cv_price_pct') — sort() puts the lowest counts first, and head(5) keeps the first five rows",
+                "B) district_stats.sort('transaction_count', descending=True).head(5).select('town', 'transaction_count', 'median_price', 'cv_price_pct') — descending means that the lowest counts come first",
+                "C) district_stats.filter(pl.col('transaction_count') < 5).select('town', 'transaction_count', 'median_price', 'cv_price_pct') — filter keeps the five lowest rows",
+                "D) district_stats.sort('transaction_count').tail(5).select('town', 'transaction_count', 'median_price', 'cv_price_pct') — tail(5) keeps the five lowest rows",
             ],
             "answer": "A",
             "explanation": (
-                "Sort ascending (default) puts lowest first, so .head(5) gives the 5 towns with fewest transactions. "
-                "Sorting descending and using .tail(5) also works but is less readable. "
-                "Option A is the idiomatic pattern: sort ascending, take head."
+                "sort() is ascending by default, so the lowest counts come first and head(5) keeps them. "
+                "Options B and D both return the five towns with the MOST transactions. "
+                "Option C keeps towns with fewer than 5 transactions, which is a different question. "
+                "Sorting in descending order and then taking tail(5) would find the same five towns, "
+                "but it is harder to read."
             ),
             "learning_outcome": "Combine sort() and head/tail correctly for extremes",
         },
@@ -273,31 +277,33 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student runs the join from Exercise 4 but every row has null for "
-                "distance_to_mrt_km. They inspect both tables and find the join key "
-                "in hdb is 'ANG MO KIO' but in mrt_stations it is 'Ang Mo Kio'. "
-                "Which of the following fixes this without modifying the source data?"
+                "A student repeats the join from Exercise 4 but leaves out one earlier step. Now every row "
+                "has null for distance_to_mrt_km. They inspect both tables and find that the join key "
+                "in hdb is 'ANG MO KIO' but in mrt_by_town it is 'Ang Mo Kio'. "
+                "Which of the following fixes this without changing the data files?"
             ),
             "code": (
+                "# mrt_by_town has one row per town\n"
                 "hdb_enriched = hdb.join(\n"
-                "    mrt_stations.select('town', 'nearest_mrt', 'distance_to_mrt_km'),\n"
+                "    mrt_by_town,\n"
                 "    on='town',\n"
                 "    how='left',\n"
                 ")"
             ),
             "options": [
                 "A) Change how='left' to how='inner' to force matching",
-                "B) Reverse the join: mrt_stations.join(hdb, on='town', how='left')",
+                "B) Reverse the join: mrt_by_town.join(hdb, on='town', how='left')",
                 "C) Use .join_asof() instead of .join() to handle fuzzy string matching",
                 "D) Normalise the join key before joining: add a lowercase town column to both DataFrames and join on that column",
             ],
             "answer": "D",
             "explanation": (
-                "Case mismatch is the most common join failure in real datasets. "
-                "The fix is to normalise both keys to the same case before joining: "
+                "Join keys must match exactly, and Polars treats capital and small letters as different. "
+                "The fix is to bring both keys to the same case before joining: "
                 "hdb.with_columns(pl.col('town').str.to_lowercase().alias('town_key')) "
-                "and similarly for mrt_stations, then join on 'town_key'. "
-                "Switching to inner join just drops unmatched rows — it doesn't fix the data."
+                "and similarly for mrt_by_town, then join on 'town_key'. "
+                "Exercise 4 does the same with str.to_uppercase(). "
+                "An inner join would drop every row here, because no key matches."
             ),
             "learning_outcome": "Diagnose and fix join failures caused by case mismatch",
         },
@@ -307,23 +313,23 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "intermediate",
             "question": (
-                "In Exercise 4, when aggregating school_counts to town level and then joining "
-                "to hdb_enriched, you use .first() for the distance_to_mrt_km column in the "
-                "final group_by. Why is .first() correct here while .mean() would be wrong?"
+                "In Exercise 4, the last group_by('town') uses .first() for the distance_to_mrt_km column, "
+                "although it uses .mean() and .median() for the prices. "
+                "Why is .first() a good choice for this column?"
             ),
             "options": [
-                "A) distance_to_mrt_km is constant within each town (it came from a town-level lookup table), so every row in the group has the same value — .first() extracts one copy without recomputing a spurious average",
-                "B) .mean() is slower than .first() for numeric columns",
-                "C) .first() works only on string columns; .mean() would produce a type error",
-                "D) group_by() requires you to use .first() for all non-aggregated columns",
+                "A) distance_to_mrt_km has one value per town (it came from a table with one row per town), so every row in the group holds the same value. .first() takes one copy and shows the reader that nothing is averaged",
+                "B) .first() sorts the rows and returns the smallest distance of the individual flats",
+                "C) .mean() works only on price columns and would raise a type error here",
+                "D) group_by() requires you to use .first() for all columns that came from a join",
             ],
             "answer": "A",
             "explanation": (
-                "The MRT proximity data was joined from a town-level table, so every HDB transaction "
-                "in a given town carries the same distance_to_mrt_km value. "
-                "Taking the mean of identical values is harmless but misleading — "
-                ".first() is semantically correct and signals to the reader that the value "
-                "does not vary within the group."
+                "The distance was joined from a town-level table, so every HDB transaction "
+                "in a town carries the same distance_to_mrt_km value. "
+                "The mean of identical values gives the same number, so .mean() would not be a mistake. "
+                "But it suggests that the distance differs from flat to flat. "
+                ".first() makes the grain of the data clear: one value for each town."
             ),
             "learning_outcome": "Choose the correct aggregation function based on data grain and join structure",
         },
@@ -334,14 +340,15 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student tries to compute a 12-month rolling average per town "
-                "but gets the same value in every row. What is the bug?"
+                "monthly_prices is sorted by town, then by month. A student adds a 12-month rolling average. "
+                "ANG MO KIO, the first town, has null in its first 11 months, as expected. But BEDOK, "
+                "the second town, already has a value in its first month. What is the bug?"
             ),
             "code": (
                 "monthly_prices = monthly_prices.with_columns(\n"
                 "    pl.col('median_price_sqm')\n"
                 "    .rolling_mean(window_size=12)\n"
-                "    .alias('rolling_12m_price_sqm'),  # missing .over()\n"
+                "    .alias('rolling_12m_price_sqm'),\n"
                 ")"
             ),
             "options": [
@@ -352,10 +359,11 @@ QUIZ = {
             ],
             "answer": "B",
             "explanation": (
-                "Without .over('town'), Polars applies the rolling window globally across all rows "
-                "in the sorted DataFrame, crossing town boundaries. "
-                "Rows from different towns get averaged together, producing meaningless values. "
-                ".over('town') partitions the window function so each town is processed independently."
+                "Without .over('town'), Polars moves the window over all rows in order and crosses town boundaries. "
+                "The value in BEDOK's first month is the average of that month and "
+                "the last 11 months of ANG MO KIO. "
+                ".over('town') partitions the window function so each town is processed independently, "
+                "and each town then starts with 11 nulls."
             ),
             "learning_outcome": "Apply .over() for per-group window functions",
         },
@@ -365,25 +373,25 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "After running Exercise 5, the recent_yoy LazyFrame shows BISHAN with "
-                "mean_yoy_pct = 8.2% and std_yoy_pct = 6.1%, while TAMPINES shows "
-                "mean_yoy_pct = 7.8% and std_yoy_pct = 1.3%. "
-                "An investment analyst asks: which town has more predictable price growth? "
+                "Suppose a table like recent_yoy in Exercise 5 shows Town A with "
+                "mean_yoy_pct = 8.2 and std_yoy_pct = 6.1, while Town B has "
+                "mean_yoy_pct = 7.8 and std_yoy_pct = 1.3. "
+                "An investment analyst asks: which town had steadier price growth? "
                 "Explain using the coefficient that quantifies this relationship."
             ),
             "options": [
-                "A) BISHAN — higher mean growth always means more predictable appreciation",
-                "B) Both are equally predictable because their mean growth rates are similar",
-                "C) TAMPINES — lower std_yoy_pct relative to mean_yoy_pct indicates lower growth volatility; compute CV = std/mean: BISHAN CV = 74%, TAMPINES CV = 17%, so TAMPINES growth is far more predictable",
-                "D) BISHAN — the absolute std of 6.1% is not large enough to matter",
+                "A) Town A — higher mean growth always means more predictable appreciation",
+                "B) Both are equally steady because their mean growth rates are similar",
+                "C) Town B — lower std_yoy_pct relative to mean_yoy_pct indicates lower growth volatility; compute CV = std/mean: Town A CV = 74%, Town B CV = 17%, so Town B's growth was far steadier",
+                "D) Town A — the std of 6.1 is not large enough to matter",
             ],
             "answer": "C",
             "explanation": (
-                "Predictability of growth is measured by the coefficient of variation of the growth rate "
-                "(std_yoy / mean_yoy). BISHAN CV = 6.1/8.2 = 74% — highly volatile. "
-                "TAMPINES CV = 1.3/7.8 = 17% — very consistent. "
-                "An investor who needs predictable annual appreciation should prefer TAMPINES "
-                "despite its slightly lower mean growth."
+                "The steadiness of growth is measured by the coefficient of variation of the growth rate "
+                "(std_yoy / mean_yoy). Town A: 6.1/8.2 = 74%, highly volatile. "
+                "Town B: 1.3/7.8 = 17%, very consistent. "
+                "An investor who wants steady annual growth would prefer Town B "
+                "despite its slightly lower mean. Past growth does not guarantee future growth."
             ),
             "learning_outcome": "Apply CV to assess volatility of time-series growth rates from exercise output",
         },
@@ -393,8 +401,8 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student writes a lazy frame pipeline but never sees any output. "
-                "The script runs without error but prints nothing. What is the bug?"
+                "A student writes a lazy frame pipeline. The script runs without error, but it prints "
+                "a text that starts with 'naive plan' and shows no towns and no numbers. What is the bug?"
             ),
             "code": (
                 "result = (\n"
@@ -405,7 +413,6 @@ QUIZ = {
                 "        pl.col('yoy_price_change_pct').mean().alias('mean_yoy_pct')\n"
                 "    )\n"
                 "    .sort('mean_yoy_pct', descending=True)\n"
-                "    # collect() is missing\n"
                 ")\n"
                 "print(result.head(10))"
             ),
@@ -419,7 +426,7 @@ QUIZ = {
             "explanation": (
                 "Without .collect(), the variable holds a LazyFrame (a query plan), not a DataFrame. "
                 "Calling .head(10) on a LazyFrame returns another LazyFrame. "
-                "print() will show the plan representation, not actual data. "
+                "print() shows the plan, not actual data. "
                 "Add .collect() after .sort() to materialise the result."
             ),
             "learning_outcome": "Understand that LazyFrame requires .collect() to materialise results",
@@ -490,14 +497,14 @@ QUIZ = {
             "difficulty": "advanced",
             "question": (
                 "After running Exercise 6 and examining ex6_correlation_heatmap.html, "
-                "you find that resale_price and floor_area_sqm have Pearson r = 0.57, "
-                "while resale_price and year have r = 0.31. "
-                "Write the ModelVisualizer call that produces a scatter plot of "
-                "price_per_sqm vs year (not resale_price), "
-                "and explain what a positive r between price_per_sqm and year means for buyers."
+                "you find that resale_price and floor_area_sqm have Pearson r = 0.736, "
+                "while price_per_sqm and year have r = 0.250. "
+                "Which ModelVisualizer call draws a scatter plot of "
+                "price_per_sqm against year (not resale_price), "
+                "and what does a positive r between price_per_sqm and year mean for buyers?"
             ),
             "options": [
-                "A) viz.scatter(hdb, x='year', y='price_per_sqm', title='Price per sqm by Year'); positive r means per-sqm prices rose over time independent of flat size",
+                "A) viz.scatter(hdb, x='year', y='price_per_sqm', title='Price per sqm by Year'); a positive r means the price per sqm tended to be higher in later years",
                 "B) viz.scatter(hdb, x='year', y='resale_price'); a positive r means prices rose over time",
                 "C) viz.histogram(hdb, column='price_per_sqm'); scatter() only accepts pre-sampled arrays",
                 "D) viz.training_history({'price_per_sqm': hdb['price_per_sqm'].to_list()}); year must be the x_label not a value list",
@@ -506,8 +513,10 @@ QUIZ = {
             "explanation": (
                 "viz.scatter() takes a Polars DataFrame and the names of the columns for x and y. "
                 "It leaves out the rows in which one of the two values is null. "
-                "A positive Pearson r between year and price_per_sqm shows that even after normalising by flat size, "
-                "prices have risen — buyers pay more per square metre each year, independent of flat size inflation."
+                "A positive r between year and price_per_sqm says that buyers tended to pay more per square metre "
+                "in later years. The price is divided by the floor area, so this is not only an effect of larger flats. "
+                "r = 0.250 is weak: prices within one year still differ a lot, "
+                "and r does not say how many dollars the price rose per year."
             ),
             "learning_outcome": "Construct correct ModelVisualizer scatter() call and interpret correlation direction",
         },
@@ -518,29 +527,32 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student configures DataExplorer with AlertConfig but gets an ImportError. "
-                "What is wrong with this import?"
+                "A student wants DataExplorer to report column pairs with a correlation above 0.85. The code stops "
+                "with 'TypeError: DataExplorer.__init__() takes 1 positional argument but 2 were given'. "
+                "What is wrong?"
             ),
             "code": (
-                "from kailash_ml import AlertConfig\n"
+                "from kailash_ml import AlertConfig, DataExplorer\n"
+                "\n"
                 "explorer = DataExplorer(\n"
-                "    AlertConfig(correlation_threshold=0.85)\n"
+                "    AlertConfig(high_correlation_threshold=0.85)\n"
                 ")"
             ),
             "options": [
-                "A) DataExplorer is not in kailash_ml; it must be imported from kailash.engines",
-                "B) AlertConfig is not exported from the top-level kailash_ml package — it lives in kailash_ml.engines.data_explorer; correct import: from kailash_ml.engines.data_explorer import AlertConfig",
-                "C) AlertConfig is a class method of DataExplorer; it should not be imported",
-                "D) The constructor argument should be alert_config=AlertConfig(...), not a positional argument",
+                "A) AlertConfig cannot be imported from kailash_ml, so Python passes an empty object",
+                "B) DataExplorer takes no settings; pass the AlertConfig to explorer.profile() instead",
+                "C) AlertConfig needs all eight thresholds; one alone is not enough",
+                "D) DataExplorer accepts its settings only by name. Write DataExplorer(alert_config=AlertConfig(high_correlation_threshold=0.85))",
             ],
-            "answer": "B",
+            "answer": "D",
             "explanation": (
-                "kailash_ml's top-level __init__ exports the major engine classes but not all config dataclasses. "
-                "AlertConfig must be imported from its module: "
-                "from kailash_ml.engines.data_explorer import AlertConfig. "
-                "DataExplorer itself is available from the top-level import."
+                "DataExplorer's settings, alert_config and output_format, are keyword-only arguments: "
+                "you must write the name. The '1 positional argument' in the message is the object itself (self), "
+                "and the AlertConfig without a name is the second. "
+                "The names inside AlertConfig matter too: the field is high_correlation_threshold. "
+                "Every threshold has a default, so you set only the ones you want to change."
             ),
-            "learning_outcome": "Use correct import paths for kailash_ml engine config classes",
+            "learning_outcome": "Pass an AlertConfig to DataExplorer by keyword and read the TypeError when the name is missing",
         },
         {
             "id": "1.7.2",
@@ -548,24 +560,26 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "Running DataExplorer on the HDB dataset produces this alert:\n\n"
-                "  ALERT [HIGH_CARDINALITY] column='storey_range' unique_ratio=0.94\n\n"
-                "What does this mean for feature engineering, and should you encode this "
-                "column as ordinal or drop it before training a tree model?"
+                "Running DataExplorer on the raw taxi trips (sg_taxi_trips.parquet) gives, among others, this alert:\n\n"
+                "  {'type': 'high_cardinality', 'column': 'pickup_datetime', 'value': 0.9897, 'severity': 'info'}\n\n"
+                "The column holds the date and time as text. "
+                "What does the alert mean for feature engineering, and what should you do with this "
+                "column before training a tree model?"
             ),
             "options": [
-                "A) 94% of values in storey_range are unique — it behaves like an ID column, not a category. For a tree model, consider extracting numeric floor number (e.g., lower floor of range) rather than encoding the raw string as ordinal, which would create a near-unique feature with no generalisation power",
-                "B) HIGH_CARDINALITY means the column has many nulls; drop it",
-                "C) Ordinal encoding is always correct for string columns regardless of cardinality",
-                "D) HIGH_CARDINALITY means the column is already numeric; no encoding needed",
+                "A) The number of different values is about 99% of the number of rows, so as a category the column behaves almost like an ID. Do not encode the raw text. Turn it into a datetime and take out parts that repeat, such as the hour of the day and the day of the week",
+                "B) high_cardinality means the column has many nulls; drop it",
+                "C) Ordinal encoding is always correct for text columns, whatever their cardinality",
+                "D) high_cardinality means the column is already numeric; no encoding needed",
             ],
             "answer": "A",
             "explanation": (
-                "A unique_ratio near 1.0 means almost every row has a different value. "
-                "Encoding 'storey_range' as ordinal would give each category a unique integer, "
-                "which the tree splits on without learning a generalizable pattern. "
-                "The correct engineering step is to parse the numeric floors from the string "
-                "(e.g., '10 TO 12' → 11 as mid-storey) to get a compact, ordered numeric feature."
+                "The value is the number of different values divided by the number of rows. "
+                "Near 1.0, almost every row has its own value. "
+                "An encoding would then give almost every trip its own number or column, "
+                "and a pattern learned from it does not help with new trips. "
+                "The hour has only 24 values, and many trips share each one, so a model can learn from it. "
+                "Exercise 8 creates hour_of_day and day_of_week in this way."
             ),
             "learning_outcome": "Interpret DataExplorer HIGH_CARDINALITY alert and decide on feature engineering action",
         },
@@ -575,34 +589,35 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student calls PreprocessingPipeline but the resulting train_data still "
-                "contains null values. What is missing from this setup call?"
+                "The income column holds the values 3,000, 3,200, 3,500, 4,000 and 30,000, and one missing value. "
+                "After this setup() call, no value is missing, but the student did not choose how to fill the gap. "
+                "What did setup() put there, and what is better for this column?"
             ),
             "code": (
                 "from kailash_ml import PreprocessingPipeline\n"
                 "pipeline = PreprocessingPipeline()\n"
                 "result = pipeline.setup(\n"
-                "    data=credit,\n"
-                "    target='default',\n"
+                "    data=customers,\n"
+                "    target='late_payment',\n"
                 "    train_size=0.8,\n"
                 "    seed=42,\n"
-                "    normalize=True,\n"
-                "    categorical_encoding='ordinal',\n"
-                "    # imputation_strategy is missing\n"
+                "    normalize=False,\n"
                 ")"
             ),
             "options": [
-                "A) normalize=True automatically handles nulls",
-                "B) imputation_strategy is not a valid parameter; use fillna() after setup()",
-                "C) Without imputation_strategy, PreprocessingPipeline leaves nulls untouched — add imputation_strategy='median' or 'mean' to fill numeric nulls before training",
-                "D) PreprocessingPipeline cannot handle nulls at all; drop them before calling setup()",
+                "A) It put 0 there, the default for numbers; replace it with fillna() after setup()",
+                "B) It removed the row with the missing value; this is always the best choice",
+                "C) It put the mean there, 8,740, because the default is imputation_strategy='mean'. One very high income pulls the mean up. Pass imputation_strategy='median' to fill in 3,500, a typical income",
+                "D) It put the median there, 3,500; pass imputation_strategy='mean' to include the high income",
             ],
             "answer": "C",
             "explanation": (
-                "PreprocessingPipeline only applies imputation when imputation_strategy is explicitly set. "
-                "Without it, null values propagate through to train_data and test_data. "
-                "Most tree-based models in sklearn handle nulls, but linear models (Ridge, Lasso) do not, "
-                "so always specify imputation_strategy='median' as a safe default."
+                "The mean is (3,000 + 3,200 + 3,500 + 4,000 + 30,000) / 5 = 8,740, "
+                "more than twice the income of four of the five customers. "
+                "The median is the middle value, 3,500, and one extreme value hardly moves it. "
+                "For a skewed column, the median is usually the better choice. "
+                "The default does not know your data, so write the strategy down, as Exercise 8 does. "
+                "Missing categories are filled with the most frequent category under both settings."
             ),
             "learning_outcome": "Configure PreprocessingPipeline with imputation to handle null values",
         },
@@ -612,25 +627,26 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "You need to prepare the sg_credit_scoring dataset for both a Lasso regression "
-                "and a LightGBM classifier. PreprocessingPipeline has normalize and "
-                "categorical_encoding parameters. Which combination is correct for Lasso, "
-                "and which is correct for LightGBM, and why do they differ?"
+                "You need to prepare a credit scoring dataset for two classifiers: a logistic regression with an "
+                "L1 (Lasso) penalty, and LightGBM. Some columns are categories without an order, such as the "
+                "loan purpose. PreprocessingPipeline has normalize and categorical_encoding parameters. "
+                "Which settings suit each model, and why do they differ?"
             ),
             "options": [
-                "A) Both require normalize=True and categorical_encoding='one_hot'",
-                "B) Both require normalize=False; PreprocessingPipeline normalisation causes data leakage",
-                "C) Lasso: normalize=False; LightGBM: normalize=True — tree models are more sensitive to scale",
-                "D) Lasso: normalize=True, categorical_encoding='ordinal'; LightGBM: normalize=False, categorical_encoding='ordinal'. Lasso requires normalisation because L1 penalty treats all coefficients equally regardless of scale; LightGBM builds splits so scale is irrelevant, and ordinal is sufficient for categorical columns",
+                "A) Both need normalize=True and categorical_encoding='onehot', because every model compares the sizes of its inputs",
+                "B) Both need normalize=False, because scaling the inputs never changes a model",
+                "C) L1 model: normalize=False; LightGBM: normalize=True — tree models are more sensitive to scale",
+                "D) L1 model: normalize=True, categorical_encoding='onehot'. LightGBM: normalize=False, categorical_encoding='ordinal'. The L1 penalty compares the sizes of the coefficients, so the inputs need the same scale, and a linear model would read ordinal codes as amounts. LightGBM splits at thresholds, so scale does not matter, and ordinal codes are usually good enough",
             ],
             "answer": "D",
             "explanation": (
-                "Lasso's L1 penalty applies the same regularisation strength to all coefficients. "
-                "If features have vastly different scales (income in thousands vs. age in decades), "
-                "the penalty shrinks large-scale features disproportionately. "
-                "Normalisation removes this distortion. "
-                "LightGBM builds decision trees using threshold splits — scale does not affect "
-                "which threshold is optimal, so normalisation adds no benefit."
+                "The L1 penalty adds up the sizes of all coefficients. A feature measured in small numbers needs a "
+                "large coefficient for the same effect, so without scaling it is penalised more than a feature "
+                "measured in large numbers. Normalisation removes this distortion. "
+                "With ordinal codes, a linear model would treat category 4 as four times category 1. "
+                "One-hot columns avoid this. "
+                "LightGBM only asks whether a value lies above a threshold, so scaling adds no benefit, "
+                "and several splits can separate the codes."
             ),
             "learning_outcome": "Select correct normalisation and encoding for different model families",
         },
@@ -659,7 +675,7 @@ QUIZ = {
                 "ASCENTDataLoader abstracts the file location — it resolves paths correctly on any machine, "
                 "handles Colab vs local differences, and caches downloads. "
                 "Hardcoded paths (/Users/student/...) fail immediately on any other system. "
-                "This loader pattern is used in every exercise in the course."
+                "The exercises use this loader for all course datasets."
             ),
             "learning_outcome": "Use ASCENTDataLoader for portable data loading across all exercise formats",
         },
@@ -669,24 +685,24 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "intermediate",
             "question": (
-                "After the join in Exercise 4, you call .null_count() on the enriched DataFrame. "
-                "nearest_mrt has 340 nulls out of 15,000 rows. "
+                "After the join in Exercise 4, nearest_mrt is null in 28,723 of the 150,750 rows: "
+                "five towns have no match in the station table. "
                 "Which Polars expression correctly filters the enriched DataFrame to keep ONLY "
                 "rows that have a valid MRT match, and what does this operation risk?"
             ),
             "options": [
-                "A) hdb_enriched.drop_nulls() — drops all rows with any null in any column",
-                "B) hdb_enriched.filter(pl.col('nearest_mrt').is_not_null()) — keeps only rows with an MRT match. The risk: the 340 unmatched rows are dropped, potentially introducing selection bias if the unmatched towns have systematically different price characteristics",
+                "A) hdb_enriched.drop_nulls() — it drops only the rows without an MRT match, so there is no risk",
+                "B) hdb_enriched.filter(pl.col('nearest_mrt').is_not_null()) — keeps only rows with an MRT match. The risk: all sales of the five towns disappear, and the result is biased if prices in these towns differ from the others",
                 "C) hdb_enriched.fill_null('Unknown') — replaces nulls with a placeholder string",
                 "D) hdb_enriched.filter(pl.col('nearest_mrt') != None) — Python None comparison works in Polars",
             ],
             "answer": "B",
             "explanation": (
                 "is_not_null() is the correct Polars predicate for non-null filtering. "
-                "Using != None in a Polars expression does not work as expected — "
-                "you must use .is_not_null(). "
-                "The selection bias risk is real: if the 340 unmatched rows are all in remote towns "
-                "with lower prices, dropping them would upwardly bias subsequent price analysis."
+                "A comparison with None gives null for every row, so filter() would keep no rows at all. "
+                "drop_nulls() without a column name also drops rows with a missing floor area or storey range. "
+                "The selection bias risk is real: about 19% of the sales are lost, and one of the five towns is "
+                "CENTRAL AREA, which has one of the highest median prices."
             ),
             "learning_outcome": "Apply is_not_null() for null filtering and identify selection bias risk from dropping rows",
         },
@@ -696,28 +712,27 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "foundation",
             "question": (
-                "A student saves a Plotly figure in Exercise 6 but the HTML file cannot be "
-                "opened by the teaching assistant. What is wrong?"
+                "A student runs this .py script and sees the chart in the browser. The teaching assistant asks for the "
+                "chart as an HTML file, but the student finds no such file. What is wrong?"
             ),
             "code": (
                 "fig = viz.histogram(hdb, column='resale_price')\n"
-                "fig.show()  # Shows in Jupyter — but this is the local format exercise\n"
-                "# Missing: fig.write_html(...)"
+                "fig.show()"
             ),
             "options": [
-                "A) fig.show() is the correct output method for all three exercise formats",
-                "B) In local (.py) format exercises, figures must be saved with fig.write_html('filename.html') — fig.show() opens a browser window that closes when the script ends and leaves no artefact for the TA to review",
+                "A) fig.show() saves the file, but only after the browser is closed",
+                "B) fig.show() only displays the chart. To get a file that you can send, call fig.write_html('filename.html'), as Exercise 6 does",
                 "C) write_html() is only available in Jupyter; local scripts must use fig.save()",
-                "D) Both fig.show() and fig.write_html() are required; using only one causes an error",
+                "D) viz.histogram() returns a picture, and a picture cannot become an HTML file",
             ],
             "answer": "B",
             "explanation": (
-                "The three-format rule: in local .py scripts, fig.write_html() is the output method. "
-                "fig.show() opens a browser that blocks the script and produces no saved file. "
-                "In Jupyter and Colab notebooks, fig.show() displays inline — no write_html() needed. "
-                "The course rules/three-format.md specifies this distinction explicitly."
+                "fig.show() opens the chart in a browser tab, or inside a notebook, and leaves no file behind. "
+                "fig.write_html() saves the chart as one HTML file that anybody can open in a browser. "
+                "It works in scripts and in notebooks. "
+                "Exercise 6 uses it for every chart."
             ),
-            "learning_outcome": "Use fig.write_html() in local script format vs fig.show() in notebooks",
+            "learning_outcome": "Use fig.write_html() to save a chart and fig.show() to display it",
         },
         {
             "id": "1.3.4",
@@ -725,24 +740,25 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "intermediate",
             "question": (
-                "In Exercise 3, you iterate over district_stats with iter_rows(named=True). "
-                "A student suggests using a list comprehension on .to_dicts() instead. "
-                "For a 26-row district summary, which is more Pythonic and why would "
-                "the choice matter for a DataFrame with 500,000 rows?"
+                "In Exercise 3, you loop over the top 15 rows of district_stats with iter_rows(named=True). "
+                "A student suggests looping over .to_dicts() instead. "
+                "Does the choice matter for 15 rows, and why would "
+                "it matter for a DataFrame with 500,000 rows?"
             ),
             "options": [
                 "A) to_dicts() is always faster; iter_rows() is deprecated",
                 "B) iter_rows() does not support named=True for DataFrames with more than 100 columns",
-                "C) For 26 rows both are equivalent in practice. For 500,000 rows, iter_rows() is preferable: it yields one dict at a time without materialising the entire list in memory, while to_dicts() allocates all 500,000 dicts simultaneously. iter_rows() also signals intent — you are processing row-by-row, not needing all rows at once",
+                "C) For 15 rows both are equivalent in practice. For 500,000 rows, iter_rows() is preferable: it yields one dict at a time without building the entire list in memory, while to_dicts() holds all 500,000 dicts at once. iter_rows() also signals intent — you are processing row by row, not needing all rows at once",
                 "D) to_dicts() is the only option; iter_rows() requires a LazyFrame",
             ],
             "answer": "C",
             "explanation": (
                 "Both produce the same output for small DataFrames. "
-                "iter_rows() is a generator — it yields rows lazily, keeping memory O(1) at any point. "
+                "iter_rows() is a generator — it yields rows one by one and keeps only a small buffer in memory. "
                 "to_dicts() materialises all rows as a list of dicts upfront — O(n) memory. "
-                "For the 26-row district summary in Exercise 3, the difference is negligible. "
-                "For large DataFrames, prefer iter_rows() to avoid memory spikes."
+                "For the 15 rows in Exercise 3, the difference is negligible. "
+                "For large DataFrames, prefer iter_rows() to avoid memory spikes. "
+                "Better still, use a Polars expression: a Python loop over the rows is slow either way."
             ),
             "learning_outcome": "Distinguish iter_rows() lazy generation from to_dicts() full materialisation",
         },
