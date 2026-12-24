@@ -32,7 +32,7 @@ By the end of this module, students can:
 - Model cross-organisational governance with federated PACT engines, KSP bridges, and delegation chains
 - Implement FedAvg with differential privacy and account for privacy budget across training rounds
 - Apply k-anonymity, synthetic data generation, and membership inference defences to regulated datasets
-- Draft the documents that the EU AI Act asks for: model cards, dataset datasheets, system cards, and bias audits
+- Draft model cards, dataset datasheets, system cards and bias audits. They help with the technical documentation that the EU AI Act asks for in high-risk systems, from December 2027
 - Implement FGSM, PGD, and randomised smoothing, and interpret certified robustness as a regulatory metric
 - Write a rule-based compliance audit that maps governance artefacts to multi-regulation requirements automatically
 - Design enterprise-scale ML governance with automated retirement, multi-tenancy isolation, and audit trails

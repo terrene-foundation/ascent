@@ -400,7 +400,7 @@ async def pattern_handoff():
         "What is the null rate in the income_sgd column?",
         "Why is AUC-PR better than AUC-ROC for this credit dataset?",
         "How do I reduce inference latency below 20ms?",
-        "Does the credit model satisfy MAS FEAT requirements?",
+        "Does the credit model follow the MAS FEAT principles?",
     ]
 
     criteria_text = "\n".join(

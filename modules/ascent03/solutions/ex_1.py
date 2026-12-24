@@ -204,6 +204,9 @@ print("  Sweet spot = where Bias² + Variance is smallest")
 #
 # Bayesian interpretation: L2 penalty ≡ Gaussian prior N(0, 1/α) on β.
 
+# We choose α by cross-validation on the training rows. The test rows only check
+# the choice afterwards: a score that helped to choose is no longer an honest test.
+
 alphas = [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
 
 ridge_results = {}
@@ -211,12 +214,16 @@ for alpha in alphas:
     ridge = Ridge(alpha=alpha)
     ridge.fit(X_train, y_train)
     train_mse = mean_squared_error(y_train, ridge.predict(X_train))
+    cv_mse = -cross_val_score(
+        ridge, X_train, y_train, cv=5, scoring="neg_mean_squared_error"
+    ).mean()
     test_mse = mean_squared_error(y_test, ridge.predict(X_test))
     coef_norm = np.linalg.norm(ridge.coef_)
     n_zero = (np.abs(ridge.coef_) < 1e-6).sum()
 
     ridge_results[alpha] = {
         "train_mse": train_mse,
+        "cv_mse": cv_mse,
         "test_mse": test_mse,
         "coef_norm": coef_norm,
         "n_zero": n_zero,
@@ -225,19 +232,23 @@ for alpha in alphas:
 
 print(f"\n=== Ridge Regularisation (L2) ===")
 print(
-    f"{'Alpha':>10} {'Train MSE':>12} {'Test MSE':>12} {'||β||₂':>10} {'Zero coefs':>12}"
+    f"{'Alpha':>10} {'Train MSE':>12} {'CV MSE':>12} {'Test MSE':>12} "
+    f"{'||β||₂':>10} {'Zero coefs':>12}"
 )
-print("─" * 60)
+print("─" * 73)
 for alpha, r in ridge_results.items():
     print(
-        f"{alpha:>10.3f} {r['train_mse']:>12.4f} {r['test_mse']:>12.4f} "
+        f"{alpha:>10.3f} {r['train_mse']:>12.4f} {r['cv_mse']:>12.4f} "
+        f"{r['test_mse']:>12.4f} "
         f"{r['coef_norm']:>10.4f} {r['n_zero']:>12}"
     )
 
-# Best Ridge alpha
-best_alpha_ridge = min(ridge_results.items(), key=lambda x: x[1]["test_mse"])
+# Best Ridge alpha: the lowest cross-validated error
+best_alpha_ridge = min(ridge_results.items(), key=lambda x: x[1]["cv_mse"])
 print(
-    f"\nBest Ridge α = {best_alpha_ridge[0]} (test MSE={best_alpha_ridge[1]['test_mse']:.4f})"
+    f"\nBest Ridge α by cross-validation = {best_alpha_ridge[0]} "
+    f"(CV MSE={best_alpha_ridge[1]['cv_mse']:.4f}, "
+    f"test MSE={best_alpha_ridge[1]['test_mse']:.4f})"
 )
 
 print("\nL2 Key Properties:")
@@ -263,12 +274,16 @@ for alpha in alphas:
     lasso = Lasso(alpha=alpha, max_iter=10_000)
     lasso.fit(X_train, y_train)
     train_mse = mean_squared_error(y_train, lasso.predict(X_train))
+    cv_mse = -cross_val_score(
+        lasso, X_train, y_train, cv=5, scoring="neg_mean_squared_error"
+    ).mean()
     test_mse = mean_squared_error(y_test, lasso.predict(X_test))
     coef_norm = np.linalg.norm(lasso.coef_, ord=1)
     n_zero = (np.abs(lasso.coef_) < 1e-6).sum()
 
     lasso_results[alpha] = {
         "train_mse": train_mse,
+        "cv_mse": cv_mse,
         "test_mse": test_mse,
         "coef_norm": coef_norm,
         "n_zero": n_zero,
@@ -277,20 +292,23 @@ for alpha in alphas:
 
 print(f"\n=== Lasso Regularisation (L1) ===")
 print(
-    f"{'Alpha':>10} {'Train MSE':>12} {'Test MSE':>12} {'||β||₁':>10} {'Zero coefs':>12}"
+    f"{'Alpha':>10} {'Train MSE':>12} {'CV MSE':>12} {'Test MSE':>12} "
+    f"{'||β||₁':>10} {'Zero coefs':>12}"
 )
-print("─" * 60)
+print("─" * 73)
 for alpha, r in lasso_results.items():
     pct_sparse = r["n_zero"] / len(feature_names) * 100
     print(
-        f"{alpha:>10.3f} {r['train_mse']:>12.4f} {r['test_mse']:>12.4f} "
+        f"{alpha:>10.3f} {r['train_mse']:>12.4f} {r['cv_mse']:>12.4f} "
+        f"{r['test_mse']:>12.4f} "
         f"{r['coef_norm']:>10.4f} {r['n_zero']:>10} ({pct_sparse:.0f}%)"
     )
 
-best_alpha_lasso = min(lasso_results.items(), key=lambda x: x[1]["test_mse"])
+best_alpha_lasso = min(lasso_results.items(), key=lambda x: x[1]["cv_mse"])
 print(
-    f"\nBest Lasso α = {best_alpha_lasso[0]} "
-    f"(test MSE={best_alpha_lasso[1]['test_mse']:.4f}, "
+    f"\nBest Lasso α by cross-validation = {best_alpha_lasso[0]} "
+    f"(CV MSE={best_alpha_lasso[1]['cv_mse']:.4f}, "
+    f"test MSE={best_alpha_lasso[1]['test_mse']:.4f}, "
     f"zero coefs={best_alpha_lasso[1]['n_zero']})"
 )
 

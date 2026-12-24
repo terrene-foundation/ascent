@@ -14,7 +14,7 @@
 #   3. PCA loadings — which features drive each principal component
 #   4. Reconstruction error as a function of retained components
 #   5. t-SNE — local structure, perplexity hyperparameter
-#   6. UMAP — global structure, hyperparameter tuning, out-of-sample
+#   6. UMAP — neighbourhood graph, hyperparameter tuning, out-of-sample
 # ════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -311,22 +311,26 @@ print("  4. No out-of-sample extension — new points require full refit")
 
 
 # ══════════════════════════════════════════════════════════════════════
-# TASK 6: UMAP — global structure, hyperparameter tuning
+# TASK 6: UMAP — neighbourhood graph, hyperparameter tuning
 # ══════════════════════════════════════════════════════════════════════
 # UMAP uses a fuzzy topological approach:
 #   1. Build a weighted k-NN graph (high-dimensional)
 #   2. Optimise a low-dimensional layout to match graph structure
 #
 # Advantages over t-SNE:
-#   - Preserves BOTH local AND global structure
 #   - Supports out-of-sample transform (transform new points)
 #   - Faster: O(n) amortised
 #   - Can embed into any dimensionality (not just 2D)
 #
+# You often read that UMAP also preserves global structure. That is disputed. Much of
+# the overall layout comes from the starting positions, and with equal starting
+# positions t-SNE does about as well (Kobak and Linderman, 2021). So do not read
+# meaning into the distances between UMAP clusters either.
+#
 # Key hyperparameters:
 #   n_neighbors: size of local neighbourhood (like perplexity in t-SNE)
 #     - Small: focuses on local structure, captures fine detail
-#     - Large: more global structure, smoother embedding
+#     - Large: looks at wider neighbourhoods, smoother embedding
 #   min_dist: minimum distance between points in embedding
 #     - Small (0.0): tightly packed clusters
 #     - Large (1.0): spread out, more continuous
@@ -337,7 +341,7 @@ if UMAP_AVAILABLE:
     umap_configs = [
         {"n_neighbors": 5, "min_dist": 0.1, "label": "local (n_nbrs=5)"},
         {"n_neighbors": 15, "min_dist": 0.1, "label": "default (n_nbrs=15)"},
-        {"n_neighbors": 50, "min_dist": 0.5, "label": "global (n_nbrs=50)"},
+        {"n_neighbors": 50, "min_dist": 0.5, "label": "wide (n_nbrs=50)"},
     ]
 
     umap_results = {}
@@ -377,9 +381,9 @@ if UMAP_AVAILABLE:
     print("  without refitting the entire model")
     print("\nUMAP vs t-SNE decision guide:")
     print("  Use t-SNE:  exploratory visualisation, understanding local clusters")
-    print(
-        "  Use UMAP:   need out-of-sample transform, large datasets, global structure"
-    )
+    print("  Use UMAP:   need out-of-sample transform, large datasets")
+    print("  With both:  distances between clusters are NOT reliable. The overall")
+    print("              layout depends largely on the starting positions")
 
 else:
     # PCA fallback for environments without umap-learn
@@ -400,7 +404,7 @@ else:
     }
 
     print("\nUMAP was skipped. To run it: uv pip install umap-learn, then run this file again")
-    print("UMAP benefits: preserves global structure, out-of-sample transform")
+    print("UMAP benefits: faster on large data, out-of-sample transform")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -415,7 +419,7 @@ print(
 ├──────────────────┼─────────────┼──────────────┼───────────────┼──────────────┤
 │ PCA              │ Yes         │ Yes          │ Yes           │ O(np min(n,p))│
 │ t-SNE            │ No          │ Local only   │ No            │ O(n log n)   │
-│ UMAP             │ No          │ Both         │ Yes           │ O(n)         │
+│ UMAP             │ No          │ Disputed     │ Yes           │ O(n)         │
 └──────────────────┴─────────────┴──────────────┴───────────────┴──────────────┘
 
 Practical Recommendations:
@@ -471,4 +475,4 @@ print("  1. PCA = SVD; explained variance = σ_k²/(n-1); scree plot → choose 
 print("  2. Loadings reveal which features drive each principal component")
 print("  3. Reconstruction error = unexplained variance = Σ_{i>k} σ_i²")
 print("  4. t-SNE: local structure only, no out-of-sample transform")
-print("  5. UMAP: global + local, supports transform() — production-ready")
+print("  5. UMAP: supports transform(); do not trust distances between clusters")

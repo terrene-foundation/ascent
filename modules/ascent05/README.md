@@ -4,7 +4,7 @@
 
 ## Lecture (3h)
 
-- **5A** Transformer Architecture & LLMs: encoder-decoder, self/cross-attention, positional encodings (RoPE, ALiBi), tokenization (BPE, WordPiece), scaling laws, inference optimization (KV-cache, speculative decoding, quantization)
+- **5A** Large Language Models: tokenization (BPE), scaling laws, KV-cache. Module 8 teaches the transformer itself, with encoder-decoder and positional encodings
 - **5B** RAG Architecture: chunking strategies, embedding models, hybrid retrieval, re-ranking, evaluation (faithfulness, relevance, correctness), graph RAG, agentic RAG
 - **5C** Agent Architecture: perception-reasoning-action loop, Signature-based contracts (InputField/OutputField), CoT/ReAct/RAG agents, multi-agent A2A, ML agents, agent safety (prompt injection, cost budgets)
 
@@ -17,7 +17,7 @@
 5. MCP servers and tool integration for agent-driven ML
 6. ML agents: advice from six agents (DataScientist → RetrainingDecision)
 7. Multi-agent orchestration: supervisor-worker, sequential, parallel, handoff
-8. Production deployment with Nexus: a protected web API with drift checks, plus an MCP tool and a session
+8. Production deployment with Nexus: a protected web API with drift checks, plus a registered function and a session
 
 ## Datasets
 

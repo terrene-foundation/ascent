@@ -20,7 +20,7 @@ On completing M3 a student can:
 3. Handle class imbalance with cost-sensitive learning, Focal Loss, Platt scaling, and isotonic regression
 4. Run a SHAP analysis with fairness audit using Shapley axioms, TreeSHAP, KernelSHAP, LIME, PDP, and ALE
 5. Build a production ML workflow with `WorkflowBuilder`, `LocalRuntime`, and `PythonCodeNode`
-6. Persist ML results to a `DataFlow` database using `@db.model`, `field()`, and `db.express`
+6. Persist ML results to a `DataFlow` database using `@db.model` and `db.express`
 7. Run Bayesian hyperparameter optimisation with `HyperparameterSearch` + `SearchSpace` and promote models through `ModelRegistry` staging → production
 8. Ship an end-to-end production pipeline with model cards and experiment tracking
 
@@ -33,14 +33,15 @@ On completing M3 a student can:
 | 3.3 | Class Imbalance & Calibration    | SMOTE failures, cost-sensitive, Focal Loss, Platt / isotonic  | `ModelVisualizer.calibration_curve()`, `precision_recall_curve()`        | Imbalance workshop with calibration               |
 | 3.4 | SHAP, LIME & Fairness            | Shapley axioms, TreeSHAP, KernelSHAP, LIME, PDP, ALE, bias    | `ModelVisualizer.feature_importance()`                                   | Full SHAP analysis with fairness audit            |
 | 3.5 | Workflow Orchestration           | `WorkflowBuilder`, nodes, connections, custom nodes           | `WorkflowBuilder`, `LocalRuntime`, `PythonCodeNode`                      | ML workflow: load → preprocess → train → evaluate |
-| 3.6 | DataFlow & Persistence           | Database models, CRUD operations, ML result storage           | `DataFlow`, `field()`, `db.express`, `ConnectionManager`                 | Persist ML evaluation results to DataFlow         |
+| 3.6 | DataFlow & Persistence           | Database models, CRUD operations, ML result storage           | `DataFlow`, `@db.model`, `db.express`                                    | Persist ML evaluation results to DataFlow         |
 | 3.7 | Hyperparameter Search & Registry | Bayesian optimisation, model versioning, staging → production | `HyperparameterSearch`, `SearchSpace`, `ModelRegistry`, `ModelSignature` | Bayesian optimisation → staging → production      |
 | 3.8 | Production Pipeline Capstone     | Model cards, experiment tracking, full pipeline               | `ModelRegistry`, `ExperimentTracker`, `PreprocessingPipeline`            | End-to-end production pipeline with model card    |
 
 ## Datasets
 
-- Singapore Credit Scoring (100K apps, 12% default — imbalance workshop)
-- Lending Club (300K+ loan records, full loan lifecycle)
+All lessons use one synthetic dataset (see `datasets.md`, "What is committed today"):
+
+- `ascent03/sg_credit_scoring` (100,000 loan applications, about 13% default, with protected attributes and a leaking column)
 
 ## Kailash Surface Area
 
@@ -48,7 +49,7 @@ On completing M3 a student can:
 | ------------------ | --------- | ------------------------------------------------------------------------------------- |
 | `kailash`          | `>=2.8.5` | `WorkflowBuilder`, `LocalRuntime`, `PythonCodeNode`, `ConnectionManager`              |
 | `kailash-ml`       | `>=0.9.0` | `PreprocessingPipeline`, `HyperparameterSearch`, `ModelRegistry`, `ExperimentTracker` |
-| `kailash-dataflow` | `>=2.0.6` | `@db.model`, `field()`, `db.express` — the only module that uses DataFlow directly    |
+| `kailash-dataflow` | `>=2.0.6` | `@db.model`, `db.express` — the only module that uses DataFlow directly               |
 
 M3 is the module where Core SDK and DataFlow both land. Before M3 students have only used kailash-ml engines; from M3 onwards they can build orchestrated pipelines and persist ML results.
 

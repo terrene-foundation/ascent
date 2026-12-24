@@ -47,24 +47,25 @@ QUIZ = {
             "type": "architecture_decision",
             "difficulty": "advanced",
             "question": (
-                "Exercise 1 fits Ridge, Lasso, and ElasticNet on the credit dataset and logs "
-                "the non-zero coefficient counts. Lasso produces 8 non-zero coefficients from "
-                "40 features while Ridge keeps all 40 active. A risk officer needs to submit a "
+                "Exercise 1 fits Ridge, Lasso, and ElasticNet on the credit data to predict how much "
+                "of their credit limit customers use, and counts the coefficients that are zero. "
+                "Lasso with α=0.001 keeps 10 of the 33 features, while Ridge keeps all 33, and "
+                "their errors are almost equal. A risk officer needs to submit a "
                 "model explanation to MAS (Monetary Authority of Singapore). "
                 "Which model family should you prefer, and what property makes it preferable for regulatory submission?"
             ),
             "options": [
                 "A) Ridge — keeping all features shows the model considered all available information",
                 "B) ElasticNet — the combination of L1 and L2 is always best for regulatory models",
-                "C) Lasso — its L1 penalty drives many coefficients to exactly zero, producing a sparse model with only 8 input variables. This sparsity makes the model interpretable: the regulator sees exactly which features drive creditworthiness decisions, satisfying MAS explainability requirements",
+                "C) Lasso — its L1 penalty drives many coefficients to exactly zero, producing a sparse model with only 10 input variables. This sparsity makes the model interpretable: the officer can show exactly which features the prediction uses",
                 "D) Neither — neural networks are required for credit scoring in Singapore",
             ],
             "answer": "C",
             "explanation": (
                 "Lasso's L1 geometry produces corners in the constraint region that coincide with sparse solutions. "
-                "A model with 8 features is auditable — a regulator can read and understand the coefficients. "
-                "Ridge retains all 40 features with small but non-zero weights, making it harder to explain "
-                "why feature X influenced a loan rejection when its coefficient is 0.003. "
+                "A model with 10 features is auditable — a regulator can read and understand the coefficients. "
+                "Ridge retains all 33 features with small but non-zero weights, making it harder to explain "
+                "what feature X contributes when its coefficient is 0.003. "
                 "Sparsity is a practical regulatory advantage in Singapore's financial services context."
             ),
             "learning_outcome": "Select Lasso for sparse interpretable models required in regulatory contexts",
@@ -83,7 +84,7 @@ QUIZ = {
                 "  credit_utilisation: +0.31\n"
                 "  annual_income: -0.09\n\n"
                 "(Positive SHAP = pushes toward default prediction)\n\n"
-                "Write the one-sentence adverse action notice MAS guidelines require, "
+                "Write one sentence that tells the customer the reason in plain language, "
                 "citing the top two factors that contributed to the decline."
             ),
             "options": [
@@ -96,11 +97,12 @@ QUIZ = {
             "explanation": (
                 "The two largest positive SHAP contributors (pushing toward default) are "
                 "debt_to_income_ratio (+0.42) and credit_utilisation (+0.31). "
-                "MAS guidelines require plain-language adverse action notices that name the actual factors, "
-                "not model scores or SHAP values. Option A translates SHAP outputs into "
+                "A useful reason names the actual factors, not model scores or SHAP values. This fits "
+                "the transparency principle of the MAS FEAT principles, which are guidance, not law. "
+                "Option A translates SHAP outputs into "
                 "customer-facing language while correctly identifying the top two drivers."
             ),
-            "learning_outcome": "Translate SHAP values into regulatory-compliant adverse action notices",
+            "learning_outcome": "Translate SHAP values into a reason that a customer can understand",
         },
         # ── Lesson 3: Class imbalance and calibration ─────────────────────
         {
@@ -245,35 +247,38 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student's DataFlow model for ML evaluation results has a bug that will "
-                "cause crashes in production. Identify the structural error."
+                "A student stores a result under the key 7. The create call works, but "
+                "read('EvalResult', '7') returns None. What is wrong with the model?"
             ),
             "code": (
-                "from kailash_dataflow import DataFlow, field\n"
+                "from dataflow import DataFlow\n"
                 "\n"
                 "db = DataFlow('sqlite:///ascent03_results.db')\n"
                 "\n"
                 "@db.model\n"
                 "class EvalResult:\n"
-                "    primary_key: int = field(primary_key=True)  # Bug: wrong field name\n"
+                "    primary_key: int  # meant as the primary key\n"
                 "    model_name: str\n"
                 "    roc_auc: float\n"
-                "    created_at: str  # Bug: wrong type for timestamp"
+                "\n"
+                "# later, inside an async function\n"
+                "await db.express.create('EvalResult',\n"
+                "    {'primary_key': 7, 'model_name': 'lgbm', 'roc_auc': 0.84})\n"
+                "row = await db.express.read('EvalResult', '7')  # None"
             ),
             "options": [
                 "A) DataFlow models must inherit from a base class",
                 "B) @db.model decorator must include the table name as a string argument",
-                "C) The primary key field must be named 'id', not 'primary_key'; and timestamps should use datetime, not str — DataFlow auto-manages created_at as datetime if the field is omitted entirely",
+                "C) DataFlow uses the field named 'id' as the primary key. This model has none, so DataFlow adds its own id (1, 2, 3, ...), and read() looks for id 7. Rename the field primary_key to id",
                 "D) float is not a supported DataFlow field type; use Decimal",
             ],
             "answer": "C",
             "explanation": (
-                "DataFlow requires the primary key field to be named 'id' — this is a hard constraint. "
-                "Using a different name causes DataFlow to not recognise the primary key, "
-                "breaking CRUD operations. "
-                "For timestamps, the correct pattern is to omit created_at entirely — "
-                "DataFlow auto-manages creation and update timestamps as datetime objects. "
-                "Storing them as str loses timezone information and prevents date-range queries."
+                "DataFlow recognises the primary key by its name: 'id'. "
+                "A field with any other name is an ordinary column, so the row above gets id 1 "
+                "and the value 7 sits in a column that read() never looks at. "
+                "DataFlow also adds created_at and updated_at and fills them in, "
+                "so leave both out of the model."
             ),
             "learning_outcome": "Define DataFlow @db.model with correct 'id' primary key naming",
         },
@@ -313,8 +318,8 @@ QUIZ = {
             "difficulty": "advanced",
             "question": (
                 "You use TrainingPipeline with EvalSpec to evaluate a credit model. "
-                "The spec includes roc_auc and average_precision as metrics. "
-                "After running, results['eval']['metrics'] shows:\n\n"
+                "The spec includes auc as a metric, and you compute the other two with scikit-learn. "
+                "On held-out rows you get:\n\n"
                 "  roc_auc: 0.847\n"
                 "  average_precision: 0.392\n"
                 "  brier_score: 0.089\n\n"
@@ -335,7 +340,7 @@ QUIZ = {
                 "(1) calibration check — does P(default | score=0.3) actually equal 30%? "
                 "(2) business threshold analysis — at the operational cut-off, did false positive rate change? "
                 "(3) fairness checks — did the improvement come at the cost of a demographic group? "
-                "ModelRegistry.promote() should only be called after these gates pass."
+                "Call ModelRegistry.promote_model() only after these gates pass."
             ),
             "learning_outcome": "Identify the full model promotion checklist beyond raw metrics",
         },
@@ -350,26 +355,32 @@ QUIZ = {
             ),
             "code": (
                 "# Script 1 — training\n"
-                "registry = ModelRegistry()  # in-memory, no persistence\n"
-                "registry.register(model, name='credit_v1', metrics={'roc_auc': 0.84})\n"
+                "conn = ConnectionManager('sqlite:///:memory:')\n"
+                "await conn.initialize()\n"
+                "registry = ModelRegistry(conn)\n"
+                "await registry.register_model(\n"
+                "    name='credit_v1', artifact=pickle.dumps(model),\n"
+                "    metrics=[MetricSpec(name='auc', value=0.84)])\n"
                 "\n"
                 "# Script 2 — serving (separate process)\n"
-                "registry2 = ModelRegistry()  # new in-memory instance\n"
-                "loaded = registry2.get('credit_v1')  # returns None"
+                "conn = ConnectionManager('sqlite:///:memory:')\n"
+                "await conn.initialize()\n"
+                "registry = ModelRegistry(conn)\n"
+                "loaded = await registry.get_model('credit_v1')  # ModelNotFoundError"
             ),
             "options": [
-                "A) get() should be load() in the ModelRegistry API",
+                "A) get_model() should be load_model() in the ModelRegistry API",
                 "B) ModelRegistry is session-scoped; both scripts must be in the same Python session",
-                "C) register() requires await; the model was never actually stored",
-                "D) ModelRegistry() without a connection or file path creates an in-memory store that is destroyed when the process ends — each script creates a fresh empty registry; pass a shared ConnectionManager or file path to persist across processes",
+                "C) register_model() stores only the metrics, so the model itself can never be found again",
+                "D) 'sqlite:///:memory:' keeps the registry's tables in the memory of one process. They are gone when script 1 ends, and script 2 starts with an empty registry. Give both scripts the address of the same file or database server",
             ],
             "answer": "D",
             "explanation": (
-                "An in-memory ModelRegistry exists only for the lifetime of the process. "
-                "To share models across scripts or services, pass a persistent backend: "
-                "registry = ModelRegistry(conn) where conn is a ConnectionManager pointing "
-                "to a shared SQLite or PostgreSQL database. "
-                "This pattern mirrors how ExperimentTracker and FeatureStore work in ASCENT02."
+                "A ModelRegistry keeps its records in the database behind the ConnectionManager. "
+                "An in-memory database lives only as long as its process. "
+                "To share models across scripts or services, point both to the same place, "
+                "for example ConnectionManager('sqlite:///ascent03_models.db') or a PostgreSQL server. "
+                "ExperimentTracker and FeatureStore take a ConnectionManager in the same way."
             ),
             "learning_outcome": "Configure ModelRegistry with persistent storage for cross-process model sharing",
         },
@@ -395,7 +406,7 @@ QUIZ = {
             "explanation": (
                 "kailash-ml provides the training lifecycle: TrainingPipeline runs experiments, "
                 "ModelRegistry versions and promotes models. "
-                "kailash-nexus provides production serving: Nexus() registers workflows as REST + CLI + MCP endpoints, "
+                "kailash-nexus provides production serving: Nexus() offers a registered workflow through a REST API and the command line, "
                 "with built-in session management, rate limiting, and auth. "
                 "InferenceServer (also kailash-ml) wraps the model for the Nexus endpoint. "
                 "Together: train → register → deploy via Nexus."
@@ -497,7 +508,7 @@ QUIZ = {
             "type": "process_doc",
             "difficulty": "advanced",
             "question": (
-                "After applying cost-sensitive learning in Exercise 3 (class_weight='balanced'), "
+                "After applying cost-sensitive learning as in Exercise 3 (scale_pos_weight), "
                 "your precision on the default class drops from 0.68 to 0.51 while recall "
                 "rises from 0.42 to 0.71. A bank risk manager says the lower precision is "
                 "unacceptable (too many false alarms). "
@@ -508,7 +519,7 @@ QUIZ = {
                 "A) Retrain with a lower class weight; threshold optimisation cannot increase precision",
                 "B) Threshold optimisation only works with uncalibrated models; calibrate first",
                 "C) Set threshold=0.65 directly; precision equals the threshold value",
-                "D) Generate the precision-recall curve from predict_proba(), find all threshold values where precision >= 0.65, then select the threshold with the highest recall in that region. In code: from sklearn.metrics import precision_recall_curve; precision, recall, thresholds = precision_recall_curve(y_test, y_scores); valid = thresholds[precision[:-1] >= 0.65]; optimal_threshold = valid[np.argmax(recall[np.where(precision[:-1] >= 0.65)])]",
+                "D) Generate the precision-recall curve from predict_proba(), find all threshold values where precision >= 0.65, then select the threshold with the highest recall in that region. In code: from sklearn.metrics import precision_recall_curve; precision, recall, thresholds = precision_recall_curve(y_val, y_scores); valid = thresholds[precision[:-1] >= 0.65]; optimal_threshold = valid[np.argmax(recall[np.where(precision[:-1] >= 0.65)])]",
             ],
             "answer": "D",
             "explanation": (
@@ -516,7 +527,8 @@ QUIZ = {
                 "Filtering to precision >= 0.65 identifies the valid operating region. "
                 "Within that region, argmax(recall) finds the threshold that captures the most "
                 "true defaults while staying above the precision floor. "
-                "This is the business-constrained threshold optimisation covered in Exercise 3."
+                "Do this on validation rows (y_val): the test rows only check the choice afterwards. "
+                "Exercise 3 chooses its threshold in the same way, with the lowest cost as the goal."
             ),
             "learning_outcome": "Implement constraint-based threshold optimisation using the precision-recall curve",
         },
@@ -625,39 +637,34 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student uses TrainingPipeline but all model evaluations show identical "
-                "metrics. What is wrong?"
+                "A student trains a model with TrainingPipeline and writes in the report: "
+                "'AUC, average of five folds'. In kailash-ml 0.9.0, what is wrong?"
             ),
             "code": (
-                "from kailash_ml.engines.training_pipeline import TrainingPipeline, ModelSpec, EvalSpec\n"
+                "pipeline = TrainingPipeline(feature_store=None, registry=registry)\n"
+                "eval_spec = EvalSpec(\n"
+                "    metrics=['auc'], split_strategy='stratified_kfold', n_splits=5)\n"
                 "\n"
-                "tp = TrainingPipeline()\n"
-                "\n"
-                "spec1 = ModelSpec(model_type='lightgbm', params={'n_estimators': 100})\n"
-                "spec2 = ModelSpec(model_type='lightgbm', params={'n_estimators': 500})\n"
-                "\n"
-                "eval_spec = EvalSpec(metrics=['roc_auc', 'average_precision'])\n"
-                "\n"
-                "# Bug: same data split used for both — no seed set, but worse: same object\n"
-                "result1 = tp.run(X_train, y_train, X_test, y_test, spec=spec1, eval_spec=eval_spec)\n"
-                "result2 = tp.run(X_train, y_train, X_test, y_test, spec=spec2, eval_spec=eval_spec)\n"
-                "# Both return identical metrics — X_test/y_test was replaced by result1's transform"
+                "result = await pipeline.train(\n"
+                "    data=train_rows, schema=schema, model_spec=spec,\n"
+                "    eval_spec=eval_spec, experiment_name='credit_lgbm')\n"
+                "print(f\"AUC, average of five folds: {result.metrics['auc']:.3f}\")"
             ),
             "options": [
-                "A) ModelSpec params must be passed as keyword arguments, not a dict",
-                "B) TrainingPipeline.run() may mutate the eval data in-place if a preprocessing step is applied — use separate copies: X_test1, X_test2 = X_test.copy(), X_test.copy(); or pass raw DataFrames and let the pipeline handle splitting fresh each time",
-                "C) EvalSpec must be created separately for each run",
-                "D) tp.run() is not designed to be called twice on the same TrainingPipeline instance",
+                "A) Nothing: n_splits=5 trains five models and averages their scores",
+                "B) The pipeline cuts the rows into five folds, but it trains and scores on the first fold only. The number is one score on one fifth of the rows. For an average, use cross_val_score(model, X_train, y_train, cv=5, scoring='roc_auc')",
+                "C) AUC cannot be computed with stratified folds; use split_strategy='holdout'",
+                "D) The scores of five folds must be added, not averaged",
             ],
             "answer": "B",
             "explanation": (
-                "Some preprocessing steps (normalisation, encoding) operate in-place on numpy arrays. "
-                "If X_test is mutated by result1's pipeline (e.g., normalised in-place), "
-                "then X_test passed to result2 is already transformed — producing identical results. "
-                "The safest pattern: pass polars DataFrames to TrainingPipeline and let it "
-                "create its own numpy views, or explicitly copy arrays between runs."
+                "One fold gives one number, and you cannot see how much it would change with "
+                "other rows. Five folds give five numbers: report their mean and their spread. "
+                "HyperparameterSearch uses the same pipeline, so each of its trials is also "
+                "judged on one fold. That is why Exercise 7 checks the best settings again on "
+                "all five folds."
             ),
-            "learning_outcome": "Prevent in-place data mutation between sequential TrainingPipeline runs",
+            "learning_outcome": "Know what a TrainingPipeline score with k-fold settings stands for",
         },
         {
             "id": "3.4.2",
@@ -785,38 +792,37 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "advanced",
             "question": (
-                "A student's async function to query EvalResult records crashes with "
-                "'RuntimeError: no running event loop'. What is wrong?"
+                "A student's function should read the ModelRun records, but the last line "
+                "fails with \"TypeError: 'coroutine' object is not subscriptable\". "
+                "db and ModelRun are defined as in Exercise 6. Which two bugs do you see?"
             ),
             "code": (
-                "async def get_best_model():\n"
-                "    db = DataFlow('sqlite:///ascent03_results.db')\n"
-                "    # Missing: await db.connect()\n"
-                "    results = await db.express.list(\n"
-                "        'EvalResult',\n"
-                "        filters={'promoted_to_production': True},\n"
+                "async def get_best_models():\n"
+                "    await db.initialize()\n"
+                "    return await db.express.list(\n"
+                "        'ModelRun',\n"
+                "        filters={'is_production_candidate': True},\n"
                 "    )\n"
-                "    return results\n"
                 "\n"
-                "# Student calls it outside async context\n"
-                "best = get_best_model()  # not awaited"
+                "best = get_best_models()\n"
+                "print(best[0])  # TypeError"
             ),
             "options": [
-                "A) DataFlow must be imported with 'from kailash_dataflow import DataFlow'",
-                "B) db.express.list() does not support filters for boolean columns",
-                "C) Two bugs: (1) get_best_model() is an async function but called without await — it returns a coroutine object, not results; (2) DataFlow needs await db.connect() or async with db: before any express operations; fix: asyncio.run(get_best_model()) from sync context, and add async with db: wrapper",
-                "D) 'promoted_to_production' must be a string filter: filters={'promoted_to_production': 'true'}",
+                "A) DataFlow must be imported with 'from kailash_dataflow import DataFlow', and list() must be called without await",
+                "B) db.express.list() does not support boolean columns, and print() cannot show a record",
+                "C) (1) get_best_models() is an async function, so calling it only returns a coroutine object: run it with asyncio.run(get_best_models()). (2) The argument of list() is called filter, not filters",
+                "D) 'is_production_candidate' must be a string filter, and db.initialize() must come after list()",
             ],
             "answer": "C",
             "explanation": (
-                "Two separate async bugs: "
-                "(1) Calling an async function without await returns a coroutine that is never executed — "
-                "in a sync context use asyncio.run(get_best_model()). "
-                "(2) DataFlow requires connection setup before express operations — "
-                "either await db.connect() or use async with db: as the context manager. "
-                "Both are common patterns in the Module 3 exercises."
+                "(1) Calling an async function does not run it. In a normal script "
+                "asyncio.run(get_best_models()) runs it; in a notebook or inside another "
+                "async function you write await get_best_models(). "
+                "(2) The second bug shows only after the first is fixed, because the code inside "
+                "the function never ran: list() then stops with a TypeError about the unknown "
+                "argument 'filters'. Pass the dictionary as filter=... or as the second argument."
             ),
-            "learning_outcome": "Fix async function calling and DataFlow connection lifecycle in the same code review",
+            "learning_outcome": "Run an async DataFlow query correctly and find the bug that the first error hides",
         },
     ],
 }

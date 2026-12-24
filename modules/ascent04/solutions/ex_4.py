@@ -94,8 +94,10 @@ embedding_tsne = tsne.fit_transform(X_sample[:5000])  # t-SNE is slow on many ro
 
 print(f"t-SNE embedding: {embedding_tsne.shape}")
 print("\nUMAP vs t-SNE:")
-print("  UMAP: preserves global structure, faster, supports transform()")
-print("  t-SNE: better local structure, slower, no out-of-sample transform")
+print("  UMAP: faster, supports transform() for new rows")
+print("  t-SNE: slower, no out-of-sample transform")
+print("  Both keep near neighbours together. With both, distances between clusters are")
+print("  not reliable: the overall layout depends largely on the starting positions.")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -145,7 +147,7 @@ print(f"Average Precision: {lof_ap:.4f}")
 # TASK 5: Ensemble anomaly scores with EnsembleEngine.blend()
 # ══════════════════════════════════════════════════════════════════════
 # EnsembleEngine.blend() averages predictions from multiple estimators.
-# For supervised tasks, blend() also supports stack() and bag().
+# The engine also has stack(), bag() and boost() for supervised tasks.
 # For anomaly detection, we normalise scores to [0,1] and blend.
 
 
@@ -218,7 +220,9 @@ blend_result = engine.blend(
     method="soft",
 )
 
-# Use the ensemble model to predict on all data for evaluation
+# Do not use blend_result.metrics here. blend() shuffles the rows before it computes
+# them, but our wrapper returns stored scores in the original order. So scores and
+# labels would not belong together. We compute our own numbers on the whole table.
 blend_features = blend_df.drop("is_fraud")
 X_blend = blend_features.to_numpy()
 ensemble_scores = blend_result.ensemble_model.predict_proba(X_blend)[:, 1]

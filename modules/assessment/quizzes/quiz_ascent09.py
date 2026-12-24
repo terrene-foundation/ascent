@@ -869,22 +869,23 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "advanced",
             "question": (
-                "The small reward model of the capstone is right on 100% of the held-back "
-                "pairs. These are 4 different pairs, and in each one the better answer is "
-                "also the longer one. What should you test next?"
+                "The small reward model of the capstone is right on 79% of the 86 held-back "
+                "rows. These rows are copies of only 4 different pairs, and the model gets 3 "
+                "of the 4 right. In each pair the better answer is also the longer one. What "
+                "should you test next?"
             ),
             "options": [
                 "A) The same 4 pairs with another random seed",
                 "B) Pairs in which the better answer is shorter",
                 "C) The training pairs, because there are more of them",
-                "D) Nothing, because 100% cannot be improved",
+                "D) Nothing, because 79% is far better than guessing",
             ],
             "answer": "B",
             "explanation": (
-                "Two explanations fit the result: the model knows good answers, or it "
+                "Two explanations fit the three hits: the model knows good answers, or it "
                 "prefers long ones. Pairs with a short good answer and a long bad one tell "
-                "them apart. Four pairs are also far too few for a firm statement: one "
-                "mistake would already bring the result down to 75%."
+                "them apart. Four pairs are also far too few for a firm statement: with one "
+                "more mistake the model would be right on only 2 of 4, which is guessing."
             ),
             "learning_outcome": "Design a test that separates quality from length",
         },

@@ -25,7 +25,7 @@ Your system must use at least 3 Kailash packages from the following:
 | `kailash` (Core SDK) | Workflow orchestration | Data processing pipelines, task automation                 |
 | `kailash-ml`         | ML lifecycle           | Training, feature stores, drift monitoring, model registry |
 | `kailash-dataflow`   | Database operations    | Data ingestion, storage, query pipelines                   |
-| `kailash-nexus`      | Deployment             | API endpoints, CLI interface, MCP server                   |
+| `kailash-nexus`      | Deployment             | API endpoints, CLI interface                               |
 | `kailash-kaizen`     | AI agents              | Autonomous decision-making, multi-agent coordination       |
 | `kailash-pact`       | Governance             | D/T/R accountability, operating envelopes, audit trails    |
 | `kailash-align`      | LLM alignment          | Fine-tuning, adapter management, model serving             |
@@ -53,7 +53,7 @@ Every capstone must include all four of the following:
 - Working API endpoint that serves predictions
 - Input validation on the API
 - Health check endpoint
-- At least one additional channel (CLI or MCP) beyond the API
+- At least one additional channel beyond the API: the CLI, or an `MCPServer` from `kailash-mcp`
 
 #### 4. Governance OR Agents (choose one)
 

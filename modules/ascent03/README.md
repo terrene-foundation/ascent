@@ -21,4 +21,4 @@
 
 ## Datasets
 
-Singapore Credit Scoring (100K apps, 12% default, protected attributes, leakage trap), Lending Club (300K+)
+Singapore Credit Scoring: 100,000 synthetic loan applications, written by a program. About 13% default. The data has protected attributes and a column that leaks the answer, for you to find

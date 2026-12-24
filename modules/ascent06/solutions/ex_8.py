@@ -15,7 +15,7 @@
 #   1. Train and register a real model in ModelRegistry
 #   2. Deploy via InferenceServer
 #   3. Apply PACT governance (operating envelopes)
-#   4. Register the governed prediction with Nexus (API + CLI + MCP)
+#   4. Register the governed prediction with Nexus (API + CLI)
 #   5. End-to-end governed prediction through all layers
 # ════════════════════════════════════════════════════════════════════════
 """
@@ -313,10 +313,11 @@ app.register_handler(
 
 print(f"\n=== Nexus Multi-Channel ===")
 print(f"Registered handler: score_application")
-print(f"After app.start(), Nexus serves the same function in three ways:")
+print(f"After app.start(), you can call the same function in two ways:")
 print(f"  - API: POST /workflows/score_application/execute")
 print(f"  - CLI: the command line")
-print(f"  - MCP: a tool for AI agents (Model Context Protocol)")
+print(f"Nexus 2.0.1 does not offer it to AI agents over MCP, although its log prints")
+print(f"'MCP Tool'. For agents, use the MCPServer from Module 5.")
 print(f"This exercise does not start the server. Task 5 calls the function directly.")
 
 
@@ -375,7 +376,7 @@ async def end_to_end():
     print(
         """
     Used here:
-      Nexus    — one function registered for API, CLI and MCP
+      Nexus    — one function registered for API and CLI
       PACT     — envelope, clearance and audit trail
       ML       — ModelRegistry and InferenceServer
     Used in other exercises:
