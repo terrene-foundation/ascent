@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css">
 
   <!-- Highlight.js -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/styles/github.min.css">
 
   <!-- KaTeX -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
@@ -1489,7 +1489,7 @@ print(f"Brier: {brier_score_loss(y_test, p):.4f}")</code></pre>
     <thead><tr><th>Scaler</th><th>Formula</th><th>When</th></tr></thead>
     <tbody>
       <tr><td>StandardScaler</td><td><span class="katex-inline">(x - \mu)/\sigma</span></td><td>Default (roughly Gaussian)</td></tr>
-      <tr><td>MinMaxScaler</td><td><span class="katex-inline">(x - x_\min)/(x_\max - x_\min)</span></td><td>[0,1] range, no outliers</td></tr>
+      <tr><td>MinMaxScaler</td><td><span class="katex-inline">(x - x_{\min})/(x_{\max} - x_{\min})</span></td><td>[0,1] range, no outliers</td></tr>
       <tr><td>RobustScaler</td><td><span class="katex-inline">(x - Q_2)/(Q_3 - Q_1)</span></td><td>Outliers (median/IQR)</td></tr>
       <tr><td>PowerTransformer</td><td>Box-Cox / Yeo-Johnson</td><td>Skewed data</td></tr>
     </tbody>

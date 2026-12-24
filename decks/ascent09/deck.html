@@ -8,7 +8,7 @@
   <!-- Reveal.js 5.1.0 -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/plugin/highlight/monokai.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/styles/github.min.css">
 
   <!-- KaTeX -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
@@ -6057,8 +6057,8 @@ async for event in agent.run("Describe the Singapore housing market"):
 
 <!-- Reveal.js 5.1.0 -->
 <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/plugin/highlight/highlight.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
 
 <!-- KaTeX auto-render -->
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -6086,18 +6086,6 @@ async for event in agent.run("Describe the Singapore housing market"):
     // Render inline math in .katex-inline spans
     document.querySelectorAll('.katex-inline').forEach(el => {
       katex.render(el.textContent, el, { displayMode: false, throwOnError: false });
-    });
-  });
-
-  // Also render on slide change (for vertical slides loaded lazily)
-  Reveal.on('slidechanged', () => {
-    document.querySelectorAll('.katex-display:not(.katex-rendered)').forEach(el => {
-      katex.render(el.textContent, el, { displayMode: true, throwOnError: false });
-      el.classList.add('katex-rendered');
-    });
-    document.querySelectorAll('.katex-inline:not(.katex-rendered)').forEach(el => {
-      katex.render(el.textContent, el, { displayMode: false, throwOnError: false });
-      el.classList.add('katex-rendered');
     });
   });
 </script>

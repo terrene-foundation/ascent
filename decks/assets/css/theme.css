@@ -143,7 +143,13 @@
 }
 
 .reveal pre code {
-  max-height: 420px;
+  max-height: 430px;
+}
+
+/* The box around the code has its own padding and background */
+.reveal pre code.hljs {
+  padding: 0;
+  background: transparent;
 }
 
 .reveal p code, .reveal li code {

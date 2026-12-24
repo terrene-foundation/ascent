@@ -3271,10 +3271,7 @@ schema = FeatureSchema(
                      description="Floor area in square metres"),
         FeatureField("remaining_lease", dtype="float64", nullable=False,
                      description="Remaining lease in years"),
-        FeatureField("town", dtype="categorical",
-                     description="HDB town"),
-        FeatureField("storey_range", dtype="categorical",
-                     description="For example 01 TO 03"),
+        FeatureField("town", dtype="categorical", description="HDB town"),
     ],
     entity_id_column="flat_id",
     timestamp_column="transaction_date",
@@ -3356,8 +3353,7 @@ best = runs[0]         # best of the newest 100 runs</code></pre>
       <tr><td>Categorical encoding</td><td>PreprocessingPipeline</td><td><code>.setup(categorical_encoding="target")</code></td></tr>
       <tr><td>Temporal features</td><td>FeatureEngineer</td><td><code>.generate(strategies=["temporal"])</code></td></tr>
       <tr><td>Interaction features</td><td>FeatureEngineer</td><td><code>.generate(strategies=["interactions"])</code></td></tr>
-      <tr><td>Importance-based selection</td><td>FeatureEngineer</td><td><code>.select(method="importance")</code></td></tr>
-      <tr><td>MI selection</td><td>FeatureEngineer</td><td><code>.select(method="mutual_info")</code></td></tr>
+      <tr><td>Feature selection</td><td>FeatureEngineer</td><td><code>.select(method="importance")</code> or <code>"mutual_info"</code></td></tr>
       <tr><td>Point-in-time retrieval</td><td>FeatureStore</td><td><code>.get_features(ids, names, as_of=date)</code></td></tr>
       <tr><td>Feature versioning</td><td>FeatureStore</td><td><code>.register_features(schema_v2)</code></td></tr>
       <tr><td>Feature drift monitoring</td><td>DriftMonitor (Module 4)</td><td><code>.check_drift(name, data)</code></td></tr>
