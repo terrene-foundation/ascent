@@ -217,7 +217,7 @@ param_pct_ci = (
 
 # TODO: Run a Kolmogorov-Smirnov test of the Normal fit
 ks_stat, ks_p = (
-    ____  # Hint: stats.kstest(treatment_revenue, "norm", args=(norm_mu, norm_sigma))
+    ____  # Hint: stats.kstest(treatment_revenue, stats.norm(norm_mu, norm_sigma).cdf)
 )
 
 print(f"\n=== Parametric Bootstrap ===")

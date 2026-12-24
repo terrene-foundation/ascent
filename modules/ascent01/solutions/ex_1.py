@@ -5,8 +5,9 @@
 # ASCENT01 — Exercise 1: Your First Data Exploration
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Learn Python's core building blocks — variables, strings,
-#   numbers, and print() — then apply them immediately to real Singapore
-#   weather data using Polars, the data library we use throughout the course.
+#   numbers, and print() — then apply them immediately to synthetic
+#   (made-up) Singapore weather data using Polars, the data library we use
+#   throughout the course.
 #
 # TASKS:
 #   1. Store data in variables (strings, numbers, f-strings)

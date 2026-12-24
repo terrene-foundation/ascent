@@ -1,6 +1,6 @@
 # ASCENT01 — Foundations: Statistics, Probability & Data Fluency
 
-_Zero to productive. Learn Python by exploring real Singapore data._
+_Zero to productive. Learn Python with data from a Singapore setting._
 
 | Attribute     | Value                                                   |
 | ------------- | ------------------------------------------------------- |
