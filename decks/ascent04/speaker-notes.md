@@ -378,7 +378,7 @@ Numbers marked as an example on a slide are made up for teaching. All lab data i
 **Time**: ~1 min
 **Talking points**:
 
-- The numbers are an example. The lab prints the same kind of table for your best method.
+- The numbers are an example. The lab prints the same kind of table for the method it chooses.
 - The marks show differences of more than 10%.
 - The name is a judgement. Two people may choose different names, and someone who knows the customers should check it.
 - If beginners look confused: "The computer makes the piles. You write the labels on the boxes."

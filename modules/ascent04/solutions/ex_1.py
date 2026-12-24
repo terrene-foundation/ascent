@@ -123,6 +123,7 @@ print(f"  Max assignment probability: {gmm_probs.max(axis=1).mean():.3f} (avg)")
 # ══════════════════════════════════════════════════════════════════════
 
 results = {}
+smallest = {}  # share of rows in the smallest cluster of each method
 all_labels = {
     "K-means": km_labels,
     "Spectral": spectral_labels,
@@ -153,15 +154,17 @@ for name, labels in all_labels.items():
         "calinski_harabasz": calinski_harabasz_score(data_clean, labels_clean),
         "davies_bouldin": davies_bouldin_score(data_clean, labels_clean),
     }
+    _, sizes = np.unique(labels_clean, return_counts=True)
+    smallest[name] = sizes.min() / len(labels)
 
 print(f"\n=== Clustering Comparison ===")
 print("(Spectral and HDBSCAN use the first 10,000 rows, and HDBSCAN is scored without noise)")
-print(f"{'Method':<12} {'K':>4} {'Silhouette':>12} {'CH':>12} {'DB':>8}")
-print("─" * 52)
+print(f"{'Method':<12} {'K':>4} {'Silhouette':>12} {'CH':>12} {'DB':>8} {'Smallest':>9}")
+print("─" * 62)
 for name, r in results.items():
     print(
         f"{name:<12} {r['n_clusters']:>4} {r['silhouette']:>12.4f} "
-        f"{r['calinski_harabasz']:>12.0f} {r['davies_bouldin']:>8.4f}"
+        f"{r['calinski_harabasz']:>12.0f} {r['davies_bouldin']:>8.4f} {smallest[name]:>9.2%}"
     )
 
 
@@ -193,10 +196,22 @@ print(f"Best K by {sweep.criterion}: {sweep.optimal_k}")
 # TASK 5: Cluster profile analysis
 # ══════════════════════════════════════════════════════════════════════
 
-# Profile clusters using the best method
-best_method = max(results.items(), key=lambda x: x[1]["silhouette"])
+# The highest silhouette alone can mislead. Spectral clustering scores best here,
+# but it only separates 4 unusual customers from the other 9,996. That is a way
+# to find outliers, not customer groups that a team can use. So we first keep the
+# methods whose smallest cluster has at least 1% of the rows, then compare scores.
+# The 1% is our own choice, not a fixed rule: ask how small a group is still useful.
+top_score = max(results, key=lambda name: results[name]["silhouette"])
 print(
-    f"\nBest method: {best_method[0]} (silhouette={best_method[1]['silhouette']:.4f})"
+    f"\nHighest silhouette: {top_score} "
+    f"(smallest cluster: {smallest[top_score]:.2%} of the rows)"
+)
+
+usable = {name: r for name, r in results.items() if smallest[name] >= 0.01}
+best_method = max(usable.items(), key=lambda x: x[1]["silhouette"])
+print(
+    f"Method for the profiles: {best_method[0]} "
+    f"(silhouette={best_method[1]['silhouette']:.4f})"
 )
 
 best_labels = all_labels[best_method[0]]
