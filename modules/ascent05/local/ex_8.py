@@ -338,9 +338,10 @@ async def setup_drift_monitoring(app: Nexus) -> DriftMonitor:
 def add_model_info(app: Nexus) -> None:
     """Register credit_model_info as a handler, and keep notes in a session."""
     # TODO: Implement add_model_info():
-    #   1. Register an async function credit_model_info() -> dict with
-    #      @app.handler("credit_model_info", description="Which credit model is in use").
-    #      It returns {"model": MODEL_NAME, "inputs": FEATURES}.
+    #   1. Register an async function credit_model_info(show_inputs: bool = True) -> dict
+    #      with @app.handler("credit_model_info", description="Which credit model is in use").
+    #      Nexus refuses a handler that has no parameter. It returns {"model": MODEL_NAME,
+    #      "inputs": ...}: FEATURES if show_inputs is true, else an empty list.
     #   2. session_id = app.create_session(channel="api")
     #   3. app.sync_session(session_id, "api") returns the session, a dictionary. Store
     #      MODEL_NAME in its "data" dictionary under the key "model".
