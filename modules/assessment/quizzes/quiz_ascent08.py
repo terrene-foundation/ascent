@@ -739,13 +739,6 @@ QUIZ = {
 }
 
 if __name__ == "__main__":
-    for q in QUIZ["questions"]:
-        print(f"\n{'=' * 60}")
-        print(f"[{q['id']}] ({q['type']}) — Lesson {q['lesson']}  [{q['difficulty']}]")
-        print(f"{'=' * 60}")
-        print(q["question"])
-        if q.get("code"):
-            print(f"\n```python\n{q['code']}\n```")
-        for opt in q["options"]:
-            print(f"  {opt}")
-        print(f"\nAnswer: {q['answer']}")
+    from _quiz_runner import main
+
+    main(QUIZ)

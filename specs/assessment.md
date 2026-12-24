@@ -8,11 +8,13 @@ Assessments verify that students can apply Kailash SDK patterns to real ML engin
 
 ### Exercise-level (continuous)
 
-Every exercise is self-checking via `tests/test_solutions.py`. A student's exercise "passes" when their filled-in `local/ex_N.py` executes end-to-end and produces outputs matching the solution shape (exact values are NOT asserted — too brittle with real data).
+Students check their own exercises: they run the filled-in file and compare its output with the output of the solution. No test does this for them. `tests/test_solutions.py` runs only the files in `solutions/`, to show that every exercise can be solved. A student's exercise "passes" when their filled-in `local/ex_N.py` executes end-to-end and produces outputs matching the solution shape (exact values are NOT asserted — too brittle with real data).
 
 ### Module-level (certification gate)
 
 Each of the 10 modules has a quiz (`modules/assessment/quizzes/quiz_ascentNN.py`) that asks multiple-choice and short-answer questions gated on that module's learning outcomes. Module quiz scores feed the certificate decision.
+
+To take a quiz, a student runs its file, for example `uv run python modules/assessment/quizzes/quiz_ascent01.py`. It asks one question at a time, explains each answer, and shows the score and whether it reaches 70%; with `--answers` it prints the answer key for instructors.
 
 ## AI-Resilient Assessment
 
@@ -67,23 +69,31 @@ Awarded on:
 
 ## Quiz File Structure
 
-Quiz files live at `modules/assessment/quizzes/quiz_ascentNN.py`. Each file is a pure-Python module exporting a `QUESTIONS` list of typed dicts. The format is:
+Quiz files live at `modules/assessment/quizzes/quiz_ascentNN.py`. Each file has a dict `QUIZ` with the questions:
 
 ```python
-QUESTIONS = [
-    {
-        "id": "M4-Q1",
-        "outcome": "Use AutoMLEngine for clustering selection",
-        "type": "multiple-choice",
-        "prompt": "...",
-        "options": {"A": "...", "B": "...", "C": "...", "D": "..."},
-        "answer": "B",
-        "rationale": "...",
-        "distractors_explained": {...},
-    },
-    ...
-]
+QUIZ = {
+    "module": "ASCENT09",
+    "title": "...",
+    "questions": [
+        {
+            "id": "9.1.3",
+            "lesson": "9.1",
+            "type": "code_debug",
+            "difficulty": "advanced",
+            "question": "...",
+            "code": "...",  # only if the question shows code
+            "options": ["A) ...", "B) ...", "C) ...", "D) ..."],
+            "answer": "C",
+            "explanation": "...",
+            "learning_outcome": "Merge a LoRA adapter with the correct scaling",
+        },
+        ...
+    ],
+}
 ```
+
+Run as a script, each file passes `QUIZ` to `_quiz_runner.py` in the same folder, which asks the questions and counts the score. A question without `options` is a short-answer question: the runner shows `answer` as the model answer, and the student marks their own answer.
 
 `quiz-designer` is the authoring agent (lives in `.claude/agents/education/quiz-designer.md`).
 
@@ -95,4 +105,4 @@ This is the "context-specific application" design criterion above, operationalis
 
 ## Verification
 
-`tests/test_imports.py` imports every `quiz_ascentNN.py` and runs a schema check. `tests/test_datasets.py` asserts that every exercise referenced by a quiz question exists on disk in the three formats.
+`tests/test_quizzes.py` checks the structure of every quiz and plays each one. `tests/test_consistency.py` checks that every exercise exists on disk in the three formats.

@@ -239,7 +239,7 @@ param_pct_ci = (
 )
 
 # Goodness-of-fit to assess which is more appropriate
-ks_stat, ks_p = stats.kstest(treatment_revenue, "norm", args=(norm_mu, norm_sigma))
+ks_stat, ks_p = stats.kstest(treatment_revenue, stats.norm(norm_mu, norm_sigma).cdf)
 
 print(f"\n=== Parametric Bootstrap ===")
 print(f"Fitted Normal: μ={norm_mu:.2f}, σ={norm_sigma:.2f}")

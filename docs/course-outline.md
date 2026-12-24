@@ -208,7 +208,7 @@ All 41 data files are in the `data/` folder of the course repository. Nearly all
 
 ## Assessment and certificates
 
-Each module has a quiz with 24 to 32 questions, 270 in total. The questions ask you to find bugs, read results, choose a design or explain your steps. Some refer to your own exercise results.
+Each module has a quiz with 24 to 32 questions, 270 in total. The questions ask you to find bugs, read results, choose a design or explain your steps. Some refer to your own exercise results. To take a quiz, run its file, for example `uv run python modules/assessment/quizzes/quiz_ascent01.py`. It asks one question at a time, explains each answer, and shows at the end if you reached 70%.
 
 | Certificate    | Modules | Hours     | What you need                                                                                                             |
 | -------------- | ------- | --------- | ------------------------------------------------------------------------------------------------------------------------- |

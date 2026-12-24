@@ -14,6 +14,7 @@ You work with Python files in an editor such as VS Code.
 - [Git](https://git-scm.com/), which downloads the course
 - [uv](https://docs.astral.sh/uv/), a free tool that installs Python packages
 - 4GB+ RAM
+- About 8 GB of free disk space for the course and its packages
 
 ### Setup
 
@@ -87,13 +88,21 @@ No local setup required. Runs in browser with free GPU access.
 
 ### Setup
 
-1. Open any notebook from `modules/ascent*/colab/` in Google Colab
-2. Run the cells from top to bottom. You do not need any other file:
+1. Open [the course's notebooks in Colab](https://colab.research.google.com/github/terrene-foundation/ascent) and sign in with a Google account. A list of notebooks appears.
+2. Choose a notebook from a `colab` folder, for example `modules/ascent01/colab/ex_1.ipynb`. Do not use the `notebooks` folders: those notebooks need the installation of Option 1.
+3. Choose **File > Save a copy in Drive**. Without a copy, you lose your answers when you close the page.
+4. Run the cells from top to bottom. You do not need any other file:
    - The first cell installs the packages, with the SDK versions that the lessons use.
    - The second cell, "Helper files", saves the course's helper files next to the notebook.
-   - The exercise then downloads its own data from GitHub. You do not need to sign in to GitHub or connect Google Drive.
+   - The exercise then downloads its own data from GitHub. You do not need to sign in to GitHub or connect Google Drive for this.
+5. Module 5 and three notebooks of Module 9 (Exercises 2, 4 and 7) use an OpenAI model. OpenAI charges for this. Their first cell tells you how to add your key as a Colab secret named `OPENAI_API_KEY`.
 
-3. Module 5 and three notebooks of Module 9 (Exercises 2, 4 and 7) use an OpenAI model. OpenAI charges for this. Their first cell tells you how to add your key as a Colab secret named `OPENAI_API_KEY`.
+To take a quiz in Colab, run this in a new cell:
+
+```
+!git clone -q --depth 1 https://github.com/terrene-foundation/ascent.git
+%run ascent/modules/assessment/quizzes/quiz_ascent01.py
+```
 
 ### Limitations
 
