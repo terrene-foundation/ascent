@@ -18,35 +18,37 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "foundation",
             "question": (
-                "A student runs Delegate in Exercise 1 but ignores the mandatory cost budget. "
-                "The script runs for 20 minutes and incurs a $47 API charge. "
-                "What two things are wrong with this setup?"
+                "A student builds a data analysis chat with a Delegate. Users ask follow-up questions "
+                "all day, and in the evening the bill is $47. "
+                "Which two things in this setup break the rules of Module 5?"
             ),
             "code": (
                 "from kaizen_agents import Delegate\n"
-                "import os\n"
                 "\n"
                 "delegate = Delegate(\n"
-                "    model='gpt-4o',  # Bug 1: hardcoded model name\n"
-                "    # Bug 2: missing budget_usd\n"
+                "    model='gpt-4o',\n"
                 ")\n"
-                "async for event in delegate.run('Analyse this entire 500MB dataset in detail'):\n"
-                "    print(event)"
+                "\n"
+                "async def chat(questions):\n"
+                "    for question in questions:  # hundreds of questions a day\n"
+                "        async for event in delegate.run(question):\n"
+                "            print(event)"
             ),
             "options": [
                 "A) delegate.run() should be awaited, not iterated; Delegate does not support async for",
                 "B) The import path is wrong; Delegate should be imported from kaizen.agents",
-                "C) (1) Model name is hardcoded; must use os.environ['DEFAULT_LLM_MODEL']; (2) budget_usd is missing; every Delegate in Module 5 sets one to limit the spending",
-                "D) 500MB datasets cannot be processed by Delegate; use DataExplorer first",
+                "C) (1) The model name is hardcoded; read it from os.environ['DEFAULT_LLM_MODEL']; (2) budget_usd is missing; every Delegate in Module 5 sets one, and the Delegate refuses the next question once the budget is used up",
+                "D) A Delegate can answer only one question; create it with multi_turn=True",
             ],
             "answer": "C",
             "explanation": (
-                "Two violations from the Module 5 mandatory setup: "
-                "(1) Hardcoded model names are prohibited — use os.environ.get('DEFAULT_LLM_MODEL'). "
-                "This is a zero-tolerance rule per env-models.md. "
-                "(2) budget_usd limits the spending over several runs. "
-                "For an agent with tools, also set max_turns, which limits the model calls in one run. "
-                "Correct: Delegate(model=os.environ['DEFAULT_LLM_MODEL'], budget_usd=2.0, max_turns=15)"
+                "(1) With the model name in the environment, you can change to a cheaper model without "
+                "changing the code. "
+                "(2) The Delegate adds up the estimated cost of its runs. Once the total reaches budget_usd, "
+                "the next run gives a BudgetExhausted event and no answer. "
+                "The budget cannot stop one long run halfway. For an agent with tools, also set max_turns, "
+                "which limits the model calls in one run. "
+                "Correct: Delegate(model=os.environ['DEFAULT_LLM_MODEL'], budget_usd=2.0)"
             ),
             "learning_outcome": "Apply mandatory Delegate setup: env-based model name and cost budget",
         },
@@ -56,28 +58,27 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "intermediate",
             "question": (
-                "In Exercise 1, you compare Delegate (autonomous) vs SimpleQAAgent "
-                "(built-in Signature). Running both on the same data analysis question, "
-                "Delegate takes 8 API calls and returns a comprehensive answer, "
-                "while SimpleQAAgent takes 1 API call and returns a structured dict. "
-                "For a production system that answers 10,000 customer queries per day about "
-                "their account data, which approach is preferable and why?"
+                "Exercise 1 uses a Delegate and a SimpleQAAgent (built-in Signature). "
+                "Suppose you give a Delegate some data tools and ask both agents the same question. "
+                "The Delegate makes 8 model calls and writes a long answer, "
+                "while SimpleQAAgent makes 1 call and returns a dictionary with named fields. "
+                "For a production system that answers 10,000 similar customer questions per day, "
+                "with the account data already in the prompt, which approach is preferable and why?"
             ),
             "options": [
-                "A) SimpleQAAgent — 1 API call per query vs 8 means ~8× lower cost at 10,000 queries/day. Its fixed Signature also asks for the same named fields every time, so code can read the answer after a check. Delegate's autonomous multi-step reasoning is valuable for complex one-off analysis, not high-volume standardised queries",
-                "B) Delegate — more API calls means more thorough analysis",
-                "C) Delegate — structured output is not important for customer queries",
-                "D) Both are identical in cost; Delegate just shows its work",
+                "A) SimpleQAAgent — 1 model call per question instead of 8 means far lower cost at 10,000 questions/day. Its fixed Signature also asks for the same named fields every time, so code can read the answer after a check. A Delegate with tools is worth its cost for complex one-off analysis, not for high-volume standard questions",
+                "B) Delegate — more model calls always mean a more correct answer",
+                "C) Delegate — named fields are of no use when a program reads the answer",
+                "D) Both cost the same; the Delegate just shows its work",
             ],
             "answer": "A",
             "explanation": (
-                "Delegate's TAOD loop (Think-Act-Observe-Decide) is designed for autonomous exploration "
-                "of open-ended problems — it deliberately uses multiple calls to build context. "
-                "For a standardised question with a known answer structure, SimpleQAAgent's "
-                "fixed Signature is 8× cheaper and returns a dictionary with named fields. "
+                "A Delegate with tools works in a loop: it calls a tool, reads the result and decides what to do next. "
+                "This suits open-ended problems, and every step is another model call. "
+                "At 10,000 questions/day: Delegate ≈ 80,000 model calls, SimpleQAAgent ≈ 10,000. "
+                "SimpleQAAgent's fixed Signature returns a dictionary with named fields. "
                 "Kaizen does not check the types of these fields, so your own code checks them before use. "
-                "At 10,000 queries/day: Delegate ≈ 80,000 API calls vs SimpleQAAgent ≈ 10,000. "
-                "This is the core trade-off between Delegate (autonomy) and Signature agents (efficiency)."
+                "This is the core trade-off between a Delegate (autonomy) and Signature agents (efficiency)."
             ),
             "learning_outcome": "Choose between Delegate and Signature agents based on query volume and structure",
         },
@@ -120,13 +121,13 @@ QUIZ = {
             "question": (
                 "An agent that follows the ReAct pattern, as in Exercise 3, produces this trace:\n\n"
                 "  Thought: I need to understand the data distribution first\n"
-                "  Action: profile_data('sg_credit_scoring')\n"
+                "  Action: profile_data('loan_applications')\n"
                 "  Observation: 15,000 rows, default_rate=8.2%, 12 features, 3 alerts\n"
                 "  Thought: I should check for highly correlated features before recommending engineering\n"
                 "  Action: check_correlations(threshold=0.8)\n"
                 "  Observation: income x employment_income corr=0.91 (HIGH)\n"
                 "  Thought: One of the pair should be removed or combined\n"
-                "  Answer: Remove employment_income; it is 91% correlated with income...\n\n"
+                "  Answer: Remove employment_income; its correlation with income is 0.91...\n\n"
                 "What does this trace demonstrate about ReAct vs one model call without tools, "
                 "and when would you choose ReAct?"
             ),
@@ -157,20 +158,21 @@ QUIZ = {
                 "The agent always responds with generic analysis. What is wrong?"
             ),
             "code": (
+                "import os\n"
                 "from kaizen_agents import Delegate\n"
                 "\n"
                 "async def tool_profile_data(dataset_name: str) -> str:\n"
                 '    """Profile a dataset using DataExplorer."""\n'
-                "    # ... implementation ...\n"
-                "    return profile_summary\n"
+                "    ...  # returns the profile as text\n"
                 "\n"
-                "agent = Delegate(\n"
-                "    model=os.environ['DEFAULT_LLM_MODEL'],\n"
-                "    budget_usd=3.0,\n"
-                "    # Bug: the agent is never given the tool\n"
-                ")\n"
-                "async for event in agent.run('Analyse the credit dataset'):\n"
-                "    ..."
+                "async def main():\n"
+                "    agent = Delegate(\n"
+                "        model=os.environ['DEFAULT_LLM_MODEL'],\n"
+                "        budget_usd=3.0,\n"
+                "        max_turns=15,\n"
+                "    )\n"
+                "    async for event in agent.run('Analyse the credit dataset'):\n"
+                "        print(event)"
             ),
             "options": [
                 "A) tool_profile_data must be decorated with @agent.tool to be registered",
@@ -197,22 +199,23 @@ QUIZ = {
                 "You are building a RAG system to answer questions about Singapore financial "
                 "regulations from a 2,000-page PDF corpus. Your colleague suggests "
                 "chunking all documents into 512-token chunks with 50-token overlap. "
-                "What problem does overlap solve, and what is the risk of chunks that are too small?"
+                "What problem does overlap reduce, and what is the risk of chunks that are too small?"
             ),
             "options": [
                 "A) Overlap reduces storage requirements; small chunks are always more precise",
                 "B) Smaller chunks are always better because retrieval precision increases",
                 "C) Overlap is only needed for code documents; regulatory PDFs do not need it",
-                "D) Overlap prevents context loss at chunk boundaries — a sentence about 'the penalty' makes no sense if 'the regulation' was in the previous chunk. Chunks that are too small (e.g., 100 tokens) cause the retrieved context to lack enough information for the LLM to answer, leading to hallucination as the model fills in missing context",
+                "D) Overlap reduces the loss of context at chunk boundaries — a sentence about 'the penalty' is hard to use if the sentence that names the regulation ended the previous chunk. Chunks that are too small may hold too little information to answer from, and the model may then fill the gap with invented details",
             ],
             "answer": "D",
             "explanation": (
-                "Chunking with overlap ensures that concepts split across chunk boundaries "
-                "appear in at least one complete chunk. "
-                "For regulatory text, a provision might reference a definition from the previous paragraph — "
-                "without overlap, the retrieval system might return the provision but not its definition. "
-                "Very small chunks (< 200 tokens) also reduce the information density per retrieved chunk, "
-                "forcing the system to retrieve more chunks and increasing the chance of irrelevant context."
+                "With overlap, the end of one chunk is repeated at the start of the next, so a sentence at the boundary "
+                "is whole, or nearly whole, in one of them. "
+                "50 tokens are only one or two sentences. A definition on another page is still missing, "
+                "so regulatory texts are often split at their section headings as well. "
+                "The price of overlap is that some text is stored and searched twice. "
+                "Very small chunks match a question well but say little, "
+                "so the system must retrieve more of them to collect the full rule."
             ),
             "learning_outcome": "Explain chunk overlap trade-offs for RAG over long-form regulatory documents",
         },
@@ -248,7 +251,7 @@ QUIZ = {
             "explanation": (
                 "MCP tool discovery works by clients sending tools/list — the server returns its registry. "
                 "If no tools are registered, the server returns an empty list and agents have nothing to call. "
-                "The correct pattern from Exercise 5:\n"
+                "The correct pattern, as in Exercise 5:\n"
                 "@server.tool()\n"
                 "async def profile_data(dataset_name: str) -> str: ...\n"
                 "The name, description and parameters come from the function's name, docstring and type hints."
@@ -293,25 +296,26 @@ QUIZ = {
                 "You build an ML agent using Delegate that autonomously trains and evaluates "
                 "a credit model. The agent's task prompt includes 'choose the best model'. "
                 "After running, the agent reports AUC=0.91 on the training set. "
-                "What governance violation has occurred and what should the prompt "
+                "What is wrong with this result, and what should the prompt "
                 "have specified to prevent it?"
             ),
             "options": [
-                "A) The agent evaluated on training data, not a held-out test set — this is a data leakage violation. The prompt should specify: 'evaluate on the held-out test set only; training set performance is not a valid model selection criterion'. Without this constraint, the agent optimises in-sample fit, producing a model that is overfit and misleading",
-                "B) No violation — the agent correctly maximised the AUC metric",
-                "C) The violation is using AUC instead of F1-score; the prompt should specify F1",
-                "D) The violation is using Delegate for model training; only TrainingPipeline may train models",
+                "A) The agent scored the model on the rows it had learned from, so 0.91 says little about new customers. The prompt should specify: 'compare the models on validation data or with cross-validation, then report the score of the chosen model on a test set that you used for nothing else'",
+                "B) Nothing is wrong — the agent correctly maximised the AUC metric",
+                "C) The mistake is using AUC instead of F1-score; the prompt should specify F1",
+                "D) The mistake is using a Delegate; an agent must never start a training run",
             ],
             "answer": "A",
             "explanation": (
-                "An autonomous agent given a vague goal ('choose the best model') will optimise "
-                "whatever metric it can measure most easily. Training set AUC is trivially improvable "
-                "by overfitting. Agents need explicit constraints: 'use train/test split from PreprocessingPipeline', "
-                "'report test set metrics only', 'do not tune hyperparameters on the test set'. "
-                "This is a concrete example of why agent operating envelopes matter — "
-                "covered in Module 6's PACT governance exercises."
+                "An agent with a vague goal ('choose the best model') may report "
+                "whatever score is easiest to get. A model can reach a high AUC on its training rows "
+                "by memorising them (overfitting). "
+                "The test set must also stay out of the choice: if you pick the model with the best test score, "
+                "that score is too optimistic as well. "
+                "Write such rules into the prompt and check them in your own code, because a prompt is only a request. "
+                "Module 6 shows how to describe an agent's limits as an operating envelope."
             ),
-            "learning_outcome": "Identify data leakage risk in autonomous ML agent prompts and write corrective constraints",
+            "learning_outcome": "Identify evaluation on training data in autonomous ML agent output and write corrective constraints",
         },
         # ── Lesson 7: Multi-agent patterns ────────────────────────────────
         {
@@ -419,23 +423,24 @@ QUIZ = {
                 "  delegate.consumed_usd      0.19\n"
                 "  delegate.budget_remaining  1.81\n\n"
                 "The analysis quality is good. A manager asks: 'Can we run this for all "
-                "200 customer segments instead of 1?' "
-                "What is the estimated total cost and what governance change is needed?"
+                "200 customer segments instead of 1?' You plan a new Delegate for each segment. "
+                "What is the estimated total cost, and what limits it?"
             ),
             "options": [
-                "A) Cost = $0.19 × 200 = $38; no governance change needed",
-                "B) Estimated cost: $0.19 × 200 = $38 if each segment requires similar analysis. The current budget_usd=2.0 is insufficient — a human operator must explicitly authorise a higher budget (e.g., budget_usd=50.0) before scaling to 200 runs. The budget is a governance gate, not just a soft limit",
-                "C) Delegate automatically scales; no cost estimation is possible before running",
-                "D) Run all 200 segments in one call by passing all data in a single prompt",
+                "A) $0.19 × 200 = $38, and budget_usd=2.0 stops the whole job at $2.00",
+                "B) About $0.19 × 200 = $38, if the segments need similar work. budget_usd counts for one Delegate only, so 200 Delegates with $2.00 each could together spend about $400. Ask the person responsible to approve a total, add up consumed_usd after each run in your own code, and stop when the total is reached",
+                "C) A Delegate shares its budget with all other Delegates; no estimate is needed",
+                "D) $0.19 in total, because the model remembers the first analysis",
             ],
             "answer": "B",
             "explanation": (
-                "Linear cost scaling: $0.19 × 200 = $38. "
-                "A budget of $2.00 is used up after about 10 segments ($2.00 / $0.19 ≈ 10). "
-                "consumed_usd is a rough estimate from the tokens and the model name, so plan a margin. "
-                "The budget_usd parameter is a governance gate — "
-                "the Delegate refuses further runs once the budget is used up. "
-                "A human must explicitly set the higher budget: the agent cannot self-authorise."
+                "Linear estimate: $0.19 × 200 = $38. "
+                "Every Delegate counts only its own runs, so the budget of $2.00 starts again with each new one: "
+                "200 × $2.00 = $400 in the worst case, and a single long run can go past its budget. "
+                "One Delegate for all segments would stop after 11 of them at the latest, and probably sooner, "
+                "because it sends all earlier segments to the model again each time. "
+                "consumed_usd is a rough estimate from the tokens and the model name, so plan a margin "
+                "and set a spending limit in your provider account as well."
             ),
             "learning_outcome": "Estimate LLM cost at scale and identify when human budget authorisation is required",
         },
@@ -471,40 +476,39 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student's RAGResearchAgent returns hallucinated answers for regulatory questions. "
-                "The retrieval step finds relevant documents but the LLM ignores them. "
-                "What common prompt construction error causes this?"
+                "A student writes their own RAG prompt for regulatory questions. "
+                "The retrieval step works. But when the retrieved documents do not hold the answer, "
+                "the model still gives a confident answer with invented details. "
+                "What is missing from the prompt?"
             ),
             "code": (
-                "context_docs = retriever.search(query, top_k=5)\n"
-                "context_text = '\\n'.join([doc.content for doc in context_docs])\n"
+                "context_docs = store.search(query, top_k=5)\n"
+                "context_text = '\\n'.join(doc['content'] for doc in context_docs)\n"
                 "\n"
-                "# Bug: context is appended after the question\n"
                 'prompt = f"""\n'
-                "Answer the following question about Singapore financial regulations:\n"
-                "{query}\n"
-                "\n"
-                "Here are some relevant documents:\n"
+                "Here are some documents:\n"
                 "{context_text}\n"
+                "\n"
+                "Answer this question about Singapore financial regulations:\n"
+                "{query}\n"
                 '"""'
             ),
             "options": [
-                "A) top_k=5 is too many documents; reduce to top_k=1",
-                "B) The question appears before the context — LLMs generate the answer token-by-token and may begin answering before reading the context. Place the context before the question: 'Here are relevant documents:\\n{context_text}\\n\\nBased ONLY on the above, answer: {query}'",
-                "C) context_text must be formatted as JSON, not plain text",
-                "D) RAGResearchAgent handles prompt construction internally; never build prompts manually",
+                "A) top_k=5 is too many documents; with top_k=1 the model cannot invent anything",
+                "B) The prompt never says that the answer must come from the documents, or what to do when they do not hold it. Add: 'Use only the documents above. If they do not contain the answer, say that you cannot find it.'",
+                "C) context_text must be formatted as JSON; a model ignores plain text",
+                "D) The question must come first, because the model starts to answer before it has read the whole prompt",
             ],
             "answer": "B",
             "explanation": (
-                "Large language models generate autoregressively — the answer tokens are influenced "
-                "by what came before them in the prompt. "
-                "If the question appears first, the model may begin generating a plausible-sounding "
-                "answer from its parametric memory before encountering the retrieved context. "
-                "Placing context first and using an explicit grounding instruction "
-                "('based ONLY on the above') reduces hallucination by anchoring the model "
-                "to the retrieved documents."
+                "Without this instruction, the model may mix the documents with what it learned in training, "
+                "and it tries to answer even when the documents say nothing about the question. "
+                "The instruction makes invented answers less likely, but it cannot rule them out, "
+                "so also show the sources and check that they support the answer. "
+                "Option D is wrong: the model reads the whole prompt before it writes the first word. "
+                "With long documents, putting the question last often works better."
             ),
-            "learning_outcome": "Structure RAG prompts with context before question to reduce hallucination",
+            "learning_outcome": "Write a RAG prompt that ties the answer to the retrieved documents to reduce hallucination",
         },
         {
             "id": "5.6.2",
@@ -519,7 +523,7 @@ QUIZ = {
                 "prevent self-promotion?"
             ),
             "options": [
-                "A) A PACT role envelope that does not allow the action promote_model, and a check in your tool: call engine.verify_action(role_address, 'promote_model') and call ModelRegistry.promote_model() only when verdict.allowed is True. Removing the tool also helps, but the envelope keeps the rule in one place, for every tool, and records each decision",
+                "A) A PACT role envelope that does not allow the action promote_model, and a check in your tool: call engine.verify_action(role_address, 'promote_model') and call ModelRegistry.promote_model() only when verdict.allowed is True. Removing the tool also helps, but the envelope keeps the rule in one place, for every tool, and can log each decision in an audit trail",
                 "B) Remove ModelRegistry.promote_model() from the agent's tool list. Nothing else is worth doing, because no other code could ever promote a model",
                 "C) Use DriftMonitor to detect if the agent is promoting models too frequently",
                 "D) The agent should be trusted to make promotion decisions autonomously",
@@ -528,7 +532,7 @@ QUIZ = {
             "explanation": (
                 "Removing the tool limits what the agent can call. It is a good first step. "
                 "A role envelope limits what the role may do: set_role_envelope() stores the allowed and blocked "
-                "actions, and verify_action() answers with a verdict and records it. "
+                "actions, and verify_action() answers with a verdict. An engine with an audit chain also records it. "
                 "PACT does not watch your code by itself: the rule works only where your code calls "
                 "verify_action() and obeys the verdict. Put the check inside the promotion tool."
             ),
@@ -581,17 +585,17 @@ QUIZ = {
             "options": [
                 "A) The agent is correct; correlation is the only relevant feature selection criterion",
                 "B) The agent should have run more correlation checks with different thresholds",
-                "C) Without profiling first, the agent does not know: (1) null rates — a feature with 40% nulls should be dropped regardless of correlation; (2) cardinality — a near-unique identifier column is harmful even if not correlated; (3) DataExplorer alerts that might flag other issues. The complete ReAct trace should profile_data → interpret alerts → check_correlations → synthesise",
+                "C) Without a profile, the agent does not know: (1) null rates — perhaps income is the column with many gaps, and employment_income is the better one to keep; (2) cardinality — an identifier column should go even though it correlates with nothing; (3) other alerts, such as constant columns. A complete trace: profile_data → interpret alerts → check_correlations → synthesise",
                 "D) profile_data is optional; the agent chose the more efficient path",
             ],
             "answer": "C",
             "explanation": (
-                "Feature selection requires holistic data understanding, not just correlation. "
-                "A proper ReAct trace profiles first: DataExplorer identifies nulls, high-cardinality columns, "
-                "constant features, and distribution alerts. "
-                "Only after understanding the full data quality picture does correlation analysis "
-                "make sense. The agent's shortcut might recommend keeping a feature that has "
-                "60% nulls (unacceptable for training) because it appeared uncorrelated."
+                "Feature selection requires an understanding of the whole dataset, not just of correlation. "
+                "A correlation check finds pairs that say the same thing. It does not say which of the two is better, "
+                "and it says nothing about the other 13 features. "
+                "DataExplorer reports nulls, high-cardinality columns, constant features and skewed columns. "
+                "A high null rate alone is no reason to drop a feature: imputation or a missing indicator "
+                "may keep its information. But the agent must know about it to decide."
             ),
             "learning_outcome": "Design complete ReAct tool sequences that profile before performing feature selection",
         },
@@ -601,27 +605,27 @@ QUIZ = {
             "type": "context_apply",
             "difficulty": "intermediate",
             "question": (
-                "After deploying the MCP server in Exercise 5, you notice the profile_data tool "
-                "is being called 500 times per minute by a runaway agent loop. "
+                "Several agents share one MCP server like the one in Exercise 5. "
+                "Some of them are stuck in a loop and together call profile_dataset 500 times per minute, "
+                "always with the same arguments. "
                 "The DataExplorer computation is expensive (2 seconds per call). "
-                "Which two changes to the MCPServer configuration address this?"
+                "Which two changes address this, one on the server and one in the agents?"
             ),
             "options": [
-                "A) Increase the server's max_workers to handle more concurrent calls",
-                "B) Restart the MCP server to clear the runaway agent's connection",
-                "C) (1) Give the server a login provider (auth_provider=...) and a rate limit for the tool: MCPServer applies rate limits only when a login provider is set; (2) Add result caching: @server.tool(cache_key='profile', cache_ttl=300) returns cached results for repeated identical inputs within 5 minutes — the DataExplorer result for the same dataset does not change within seconds",
-                "D) Change the transport to stdio to limit concurrent connections",
+                "A) Run a second server, and give every agent a larger budget_usd",
+                "B) Restart the MCP server every minute, and set a longer timeout in the agents",
+                "C) (1) Cache the results: @server.tool(cache_key='profile', cache_ttl=300) returns the stored result when a call repeats the same arguments within 5 minutes; (2) limit the loop: Delegate(..., max_turns=20) stops an agent after 20 model calls in one run",
+                "D) Remove the tool's docstring so that the agents do not find it, and raise max_turns",
             ],
             "answer": "C",
             "explanation": (
-                "Rate limiting (calls/minute per client) prevents a single misbehaving agent from "
-                "monopolising the server. The client receives a rate limit error and must back off. "
-                "Result caching returns the cached DataExplorer output for repeated calls on the "
-                "same dataset within the TTL window — 500 identical calls cost the same as 1. "
-                "The rate limit needs a login provider. Caching works without one. Rate limiting addresses abuse, "
-                "caching addresses inefficiency."
+                "With the cache, the server computes the profile once, and the repeated calls get the stored answer. "
+                "The cache looks at the arguments, so another dataset or sample_size is computed separately. "
+                "Choose cache_ttl to suit the data: for up to 5 minutes, agents may see an old profile. "
+                "The cache makes the calls cheap for the server, but each agent still pays for its model calls. "
+                "max_turns ends the loop itself. Use both, and find out why the agents repeat the call."
             ),
-            "learning_outcome": "Apply MCPServer rate limiting and result caching to prevent runaway agent tool abuse",
+            "learning_outcome": "Apply MCPServer result caching and an agent turn limit to stop runaway tool calls",
         },
         {
             "id": "5.8.3",
@@ -657,8 +661,8 @@ QUIZ = {
             "type": "code_debug",
             "difficulty": "intermediate",
             "question": (
-                "A student builds a Kaizen agent with a custom Signature but the agent "
-                "always returns the same answer regardless of the input. "
+                "A student builds a Kaizen agent with a custom Signature, but the agent "
+                "always returns a generic answer that fits no customer. "
                 "What is the structural bug?"
             ),
             "code": (
@@ -701,23 +705,23 @@ QUIZ = {
                 "retrieval returns 5 chunks per query. "
                 "A compliance officer asks: 'How do you ensure the answer cites the exact "
                 "regulation section, not just a paraphrase?' "
-                "Which metadata field must be stored with each chunk, "
-                "and how does the agent include it in the response?"
+                "What must be stored with each chunk, "
+                "and how does the citation get into the response?"
             ),
             "options": [
                 "A) Store chunk_text only; regulation sections can be inferred from the content",
                 "B) Use a reranker to put the most authoritative chunk first; the first chunk's source is the citation",
                 "C) Citations are the compliance officer's responsibility; RAG only needs to answer correctly",
-                "D) Store source_url, page_number, and section_heading with each chunk as metadata. Configure the RAG agent's Signature with an OutputField for citations: List[Citation] where Citation includes source, section, and excerpt. Instruct the agent to populate citations from the retrieved chunk metadata, not to generate them from parametric memory",
+                "D) Store an id, the source, the page number and the section heading with each chunk. Put the id next to each passage in the prompt, and give the Signature an OutputField for the ids the answer relies on. Your code checks that each id is one of the retrieved chunks and takes the section and page from the stored metadata",
             ],
             "answer": "D",
             "explanation": (
-                "Citations must be grounded in retrieved metadata, not LLM-generated guesses. "
-                "If source metadata is not stored with each chunk, the agent cannot cite accurately — "
-                "it would hallucinate plausible-sounding section references. "
-                "A typed Citation OutputField in the Signature ensures every answer includes "
-                "structured citation data, which your code can check against the stored metadata. "
-                "The agent is instructed: 'cite only from the provided document metadata'."
+                "Citations must come from stored metadata, not from the model's memory. "
+                "Without metadata, the model can only guess, and it may invent section numbers that look right. "
+                "An OutputField asks for the ids but does not check them: an id can be missing or wrong. "
+                "Your code can check the ids, because it knows which chunks were retrieved. "
+                "A correct id still does not prove that the passage supports the answer, "
+                "so show the passage next to the answer for the officer to read."
             ),
             "learning_outcome": "Design RAG chunk metadata schema to enable accurate regulation section citations",
         },
@@ -727,27 +731,28 @@ QUIZ = {
             "type": "output_interpret",
             "difficulty": "intermediate",
             "question": (
-                "Your ML agent uses DataExplorer as a tool and receives this alert:\n\n"
-                "  ALERT [CORRELATION] column_pair=('income', 'employment_income') r=0.91\n"
-                "  ALERT [MISSING] column='credit_score' null_fraction=0.34\n"
-                "  ALERT [CONSTANT] column='currency' unique_values=1\n\n"
+                "Your ML agent uses DataExplorer as a tool and receives these alerts:\n\n"
+                "  high_correlation  columns=['income', 'employment_income']  value=0.91\n"
+                "  high_nulls        column=credit_score  value=0.34\n"
+                "  constant          column=currency\n\n"
                 "The agent must recommend feature engineering actions for each alert. "
-                "What is the correct recommendation for each alert type?"
+                "What is a sensible recommendation for each alert type?"
             ),
             "options": [
                 "A) Drop all flagged columns; alerts always mean the feature is useless",
-                "B) CORRELATION (r=0.91): keep income, drop employment_income (or create ratio feature). MISSING (34%): add binary indicator is_credit_score_null; impute with median. CONSTANT (currency=1): drop immediately — a constant feature has zero information and will cause issues in some models",
-                "C) CORRELATION: keep both columns. MISSING: drop the column. CONSTANT: encode as ordinal",
-                "D) Only the CONSTANT alert requires action; the others are informational",
+                "B) high_correlation (0.91): keep one of the two, for example the more complete one, or combine them. high_nulls (34%): add a binary indicator credit_score_is_null and impute the gaps, for example with the median. constant: drop the column — it has the same value in every row, so it carries no information",
+                "C) high_correlation: keep both columns unchanged. high_nulls: drop the rows. constant: encode as ordinal",
+                "D) Only the constant alert requires a decision; the others are informational",
             ],
             "answer": "B",
             "explanation": (
-                "CORRELATION: keeping both correlated features is redundant and inflates the feature space. "
-                "For income/employment_income, keep the more complete/interpretable one or engineer a ratio. "
-                "MISSING (34%): dropping would lose all information. A binary indicator preserves "
-                "the MNAR signal (missing = no credit history). Median imputation handles the rest. "
-                "CONSTANT: a feature with one unique value has zero variance — it contributes nothing "
-                "to any model and may cause division-by-zero in normalisation."
+                "high_correlation: two features that say nearly the same thing add little, "
+                "and they make the coefficients of a linear model unstable. "
+                "high_nulls: dropping the column would lose the 66% of values that are there. "
+                "The indicator keeps the fact that a score is missing, which may mean "
+                "that the customer has no credit history. "
+                "constant: a feature with one value cannot separate any customers. "
+                "These are starting points: a person or a validation score should confirm them."
             ),
             "learning_outcome": "Map DataExplorer alert types to correct feature engineering actions",
         },
@@ -761,6 +766,7 @@ QUIZ = {
                 "no results from the workers. What is the bug?"
             ),
             "code": (
+                "import os\n"
                 "from kaizen_agents.patterns.patterns import create_supervisor_worker_pattern\n"
                 "\n"
                 "as_json = {'response_format': {'type': 'json_object'}}\n"
