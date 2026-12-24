@@ -1,2 +1,6 @@
-data/**/*.parquet filter=lfs diff=lfs merge=lfs -text
-data/**/*.csv filter=lfs diff=lfs merge=lfs -text
+# The files in data/ are ordinary git files. Do NOT put them back in Git LFS:
+# GitHub limits LFS downloads each month, students would need git-lfs, and the
+# Colab notebooks download these files one by one from raw.githubusercontent.com,
+# which serves only a short text pointer for an LFS file.
+# "-text" keeps every byte as it is, also on Windows.
+data/** -text

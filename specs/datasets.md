@@ -49,9 +49,10 @@ Every data file under `data/` is synthetic, apart from the reference tables list
 
 ## Hosting
 
-- **Small datasets** (<10 MB): committed to the repo under `data/ascentNN/` with Git LFS. After cloning, run `git lfs install` and `git lfs pull`. Without that, the files are small text pointers, and `ASCENTDataLoader` stops with a message telling you to run `git lfs pull`.
-- **Medium datasets** (10-200 MB): hosted on the Terrene Foundation Google Drive, downloaded via `gdown` on first access. The `ASCENTDataLoader` caches locally after first download.
-- **Large datasets** (>200 MB): hosted on the Terrene Foundation Google Drive, with `ASCENTDataLoader` supporting partial downloads and column-selective reads.
+- **Under 10 MB**: ordinary git files under `data/ascentNN/`. Every current dataset is stored this way. Do not use Git LFS: `.gitattributes` says why.
+- **10 MB or more**: none today. Such a file needs a public download address, and `shared/data_loader.py` must learn to read it.
+
+Outside the repository, as on Colab, `ASCENTDataLoader` downloads each file from GitHub once and keeps it in `.data_cache/`.
 
 ## Dataset Size Status (updated 2026-04-14)
 
@@ -78,20 +79,20 @@ Every data file under `data/` is synthetic, apart from the reference tables list
 1. Run `scripts/source_real_datasets.py --dataset <name>` for each dataset. It only writes to `data/.real_staging/`, which must never be committed.
 2. Clear rights and privacy before the data goes anywhere else. Record in the table under "Licensing" the licence or terms, who checked them and when, and whether the data holds personal information, including names or free text people wrote.
 3. If either check fails or is unclear, keep the synthetic file.
-4. Only after clearance, choose storage by size: under 10 MB, replace the synthetic file in `data/ascentNN/` through Git LFS; larger files go to the shared Google Drive folder that `shared/data_loader.py` reads.
-5. `ASCENTDataLoader` reads the local file first and uses Drive only when no local file exists.
+4. Only after clearance, choose storage by size: under 10 MB, replace the synthetic file in `data/ascentNN/`; larger files need a public download address (see "Hosting").
+5. `ASCENTDataLoader` reads the local file first and downloads from GitHub only when no local file exists.
 
 ## Licensing
 
 The generated files are the Foundation's own synthetic data. Real sources have **not** been cleared for redistribution. Status of each candidate:
 
-| Candidate source                            | Rights to redistribute                                                                                  | Personal data                          | Cleared |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------- |
-| data.gov.sg HDB resale                      | Not yet checked against the site's current terms                                                        | None expected                          | No      |
-| Kaggle mlg-ulb/creditcardfraud              | Not yet checked; look for share-alike terms                                                             | Anonymised by the publisher            | No      |
-| parleh-mate/singapore-parliament-speeches   | Not yet checked, for the repo and for the underlying Hansard text                                       | Named speakers, public record          | No      |
-| McAuley-Lab/Amazon-Reviews-2023             | The maintainers say they cannot assign a licence ([discussion](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/discussions/1)) | Free text written by reviewers         | No      |
-| CommonCrawl news, .sg domains               | Not yet checked; publishers hold the copyright                                                          | Named people in articles               | No      |
+| Candidate source                          | Rights to redistribute                                                                                                                         | Personal data                  | Cleared |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------- |
+| data.gov.sg HDB resale                    | Not yet checked against the site's current terms                                                                                               | None expected                  | No      |
+| Kaggle mlg-ulb/creditcardfraud            | Not yet checked; look for share-alike terms                                                                                                    | Anonymised by the publisher    | No      |
+| parleh-mate/singapore-parliament-speeches | Not yet checked, for the repo and for the underlying Hansard text                                                                              | Named speakers, public record  | No      |
+| McAuley-Lab/Amazon-Reviews-2023           | The maintainers say they cannot assign a licence ([discussion](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/discussions/1)) | Free text written by reviewers | No      |
+| CommonCrawl news, .sg domains             | Not yet checked; publishers hold the copyright                                                                                                 | Named people in articles       | No      |
 
 MIMIC data must never be used here: it is available only under PhysioNet's credentialed access terms, which restrict sharing.
 

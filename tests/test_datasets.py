@@ -160,14 +160,13 @@ class TestDatasetCompleteness:
         )
 
 
-def test_lfs_pointer_raises_with_instructions(tmp_path: Path) -> None:
-    """An unfetched Git LFS pointer must explain itself, not fail as bad Parquet."""
-    from shared.data_loader import _read_file
-
-    pointer = tmp_path / "icu_patients.parquet"
-    pointer.write_text(
-        "version https://git-lfs.github.com/spec/v1\n"
-        "oid sha256:" + "0" * 64 + "\nsize 80441\n"
-    )
-    with pytest.raises(RuntimeError, match="git lfs pull"):
-        _read_file(pointer)
+def test_data_files_are_ordinary_git_files() -> None:
+    """Git LFS would leave short text pointers here and at the download address."""
+    pointers = [
+        f"{module}/{name}"
+        for module, name, path in _ALL_DATASETS
+        if path.read_bytes().startswith(b"version https://git-lfs")
+    ]
+    assert not pointers
+    rules = (REPO_ROOT / ".gitattributes").read_text(encoding="utf-8")
+    assert "filter=lfs" not in rules
