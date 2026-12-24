@@ -155,7 +155,7 @@ loader = ASCENTDataLoader()
 df = loader.load("ascent01", "hdb_resale.parquet")
 ```
 
-Auto-detects environment (local vs Colab) and pulls from Google Drive when needed.
+Reads the `data/` folder when you work inside this repository. Elsewhere, such as on Colab, it downloads each file from this repository on GitHub.
 
 ---
 
@@ -168,7 +168,7 @@ ascent/
       solutions/        Complete runnable solutions (instructor reference)
       local/            Python exercises (fill-in-the-blank)
       notebooks/        Jupyter notebooks
-      colab/            Colab notebooks (Drive mount)
+      colab/            Colab notebooks (each one runs alone)
   decks/
     ascent01-10/        10 Reveal.js lecture decks (1,333 slides)
     assets/css/         Custom theme (teal/indigo, three-layer markers)

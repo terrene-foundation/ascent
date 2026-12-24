@@ -8,7 +8,7 @@ Every ASCENT exercise MUST exist in three delivery formats. The exercise code is
 | ------- | --------------------------------------- | ------------------------------- | -------------------- |
 | Local   | `modules/ascentNN/local/ex_N.py`        | Students with local Python/venv | `shared.data_loader` |
 | Jupyter | `modules/ascentNN/notebooks/ex_N.ipynb` | Students with local JupyterLab  | `shared.data_loader` |
-| Colab   | `modules/ascentNN/colab/ex_N.ipynb`     | Students using Google Colab     | Drive mount + gdown  |
+| Colab   | `modules/ascentNN/colab/ex_N.ipynb`     | Students using Google Colab     | `shared.data_loader` |
 
 The fourth, invisible-to-students format is the **solution**: `modules/ascentNN/solutions/ex_N.py`. Solutions are the source of truth for every exercise; the three student-facing formats are derived from the solution by stripping scaffolding.
 
@@ -39,18 +39,12 @@ Same as local, but wrapped in cells. The first cell contains the environment set
 
 ### Colab notebook
 
-Colab setup installs the Kailash stack, mounts Google Drive, and downloads the dataset via `gdown` (or the `ASCENTDataLoader` Colab path, which handles this internally).
+A Colab notebook runs alone, without the repository. `scripts/py_to_notebook.py` puts two cells in front of the exercise:
 
-```python
-# Colab setup cell — format-specific
-!pip install -q kailash kailash-ml kailash-dataflow kailash-nexus kailash-kaizen kailash-pact kailash-align kailash-mcp
-from google.colab import drive
-drive.mount('/content/drive')
+1. **Setup**: installs every package that the exercise and its helper files import. The Kailash packages have the versions in `uv.lock`. In a notebook that uses an OpenAI model, it also reads the key from Colab Secrets.
+2. **Helper files**: saves exact copies of the `shared/` files that the exercise needs next to the notebook, and makes Python import those.
 
-from shared import ASCENTDataLoader
-loader = ASCENTDataLoader(environment="colab")
-df = loader.load("ascentNN", "dataset.csv")
-```
+`ASCENTDataLoader` downloads each file from the `data/` folder of the public repository, without a login. If the user has connected Google Drive and it holds a folder `ascent_data`, the loader reads that first. `tests/test_colab_notebooks.py` checks this contract.
 
 ## Shared Data Loader
 

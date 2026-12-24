@@ -24,7 +24,7 @@ Every exercise must exist in three formats:
 | ------- | --------------------------------------- | -------------------- |
 | Local   | `modules/ascentNN/local/ex_N.py`        | `shared.data_loader` |
 | Jupyter | `modules/ascentNN/notebooks/ex_N.ipynb` | `shared.data_loader` |
-| Colab   | `modules/ascentNN/colab/ex_N.ipynb`     | Drive mount + gdown  |
+| Colab   | `modules/ascentNN/colab/ex_N.ipynb`     | Download from GitHub |
 
 Data loading via `shared/data_loader.py`. Setup differs by format; exercise code is identical.
 

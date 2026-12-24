@@ -40,8 +40,6 @@ dependencies = [
     "pyarrow>=14.0",
     # Visualization
     "plotly>=5.18",
-    # Data loading from Google Drive
-    "gdown>=5.0",
     # Environment
     "python-dotenv>=1.0",
 ]
