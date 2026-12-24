@@ -50,6 +50,7 @@ All data is synthetic unless noted (see `datasets.md`, "What is committed today"
 
 | Package      | Floor     | Used for                                                                                |
 | ------------ | --------- | --------------------------------------------------------------------------------------- |
+| `kailash`    | `>=2.8.5` | `ConnectionManager` for stored models                                                   |
 | `kailash-ml` | `>=0.9.0` | `TrainingPipeline`, `ModelRegistry`, `OnnxBridge`, `InferenceServer`, `ModelVisualizer` |
 
 M7 is deliberately framework-light until 7.7-7.8. The teaching strategy is **manual implementation → framework wrapper**: students build backprop from scratch in 7.5, then hand the whole thing to `TrainingPipeline` in 7.8 and see how the framework packages what they just built.

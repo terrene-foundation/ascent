@@ -49,11 +49,12 @@ All data is synthetic unless noted (see `datasets.md`, "What is committed today"
 
 | Package          | Floor     | Used for                                                              |
 | ---------------- | --------- | --------------------------------------------------------------------- |
+| `kailash`        | `>=2.8.5` | `ConnectionManager`, `JWTValidator` (5.8)                             |
 | `kailash-kaizen` | `>=2.7.3` | `Signature`, `InputField`, `OutputField`, `BaseAgent`                 |
 | `kaizen-agents`  | `>=0.9.2` | `Delegate`, `ToolRegistry`, `ChainOfThoughtAgent`, `RAGResearchAgent` |
 | `kailash-ml`     | `>=0.9.0` | 6 ML agents, `DataExplorer`, `DriftMonitor`, `InferenceServer`        |
 | `kailash-mcp`    | `>=0.2.3` | `MCPServer`, tool registration                                        |
-| `kailash-nexus`  | `>=2.0.1` | Protected web API, second channel and session (5.8 capstone)           |
+| `kailash-nexus`  | `>=2.0.1` | Protected web API, second channel and session (5.8 capstone)          |
 
 ## API Contracts (Locked)
 

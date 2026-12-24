@@ -49,7 +49,7 @@ All lessons use one synthetic dataset (see `datasets.md`, "What is committed tod
 | ------------------ | --------- | ------------------------------------------------------------------------------------- |
 | `kailash`          | `>=2.8.5` | `WorkflowBuilder`, `LocalRuntime`, `PythonCodeNode`, `ConnectionManager`              |
 | `kailash-ml`       | `>=0.9.0` | `PreprocessingPipeline`, `HyperparameterSearch`, `ModelRegistry`, `ExperimentTracker` |
-| `kailash-dataflow` | `>=2.0.6` | `@db.model`, `db.express` — the only module that uses DataFlow directly               |
+| `kailash-dataflow` | `>=2.0.7` | `@db.model`, `db.express` — used again only in 10.7                                   |
 
 M3 is the module where Core SDK and DataFlow both land. Before M3 students have only used kailash-ml engines; from M3 onwards they can build orchestrated pipelines and persist ML results.
 

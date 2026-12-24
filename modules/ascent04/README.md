@@ -1,4 +1,4 @@
-# Module 4: Unsupervised ML, NLP & Deep Learning
+# Module 4: Unsupervised ML, Anomaly Detection & NLP
 
 **Kailash**: kailash-ml (ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer), Nexus | **Scaffolding**: 40%
 
