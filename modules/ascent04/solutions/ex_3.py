@@ -350,22 +350,23 @@ if UMAP_AVAILABLE:
             random_state=42,
             metric="euclidean",
         )
-        # Fit on subsample, then transform full dataset (out-of-sample extension)
+        # Fit on a sample, then place rows that UMAP has not seen on the same map
+        # (out-of-sample extension). We place 10,000 rows: all 100,000 take minutes.
         reducer.fit(X_pca[idx_tsne])
-        embedding_full = reducer.transform(X_pca)  # All samples
+        embedding_new = reducer.transform(X_pca[:10_000])
         elapsed = time.time() - t0
 
         km_labels = KMeans(n_clusters=4, random_state=42, n_init=5).fit_predict(
-            embedding_full
+            embedding_new
         )
         sil = (
-            silhouette_score(embedding_full, km_labels)
+            silhouette_score(embedding_new, km_labels)
             if len(set(km_labels)) > 1
             else -1.0
         )
 
         umap_results[cfg["label"]] = {
-            "embedding": embedding_full,
+            "embedding": embedding_new,
             "silhouette": sil,
             "time": elapsed,
         }
@@ -387,7 +388,11 @@ else:
     km_labels = KMeans(n_clusters=4, random_state=42, n_init=5).fit_predict(
         embedding_2d
     )
-    sil = silhouette_score(embedding_2d, km_labels) if len(set(km_labels)) > 1 else -1.0
+    sil = (
+        silhouette_score(embedding_2d, km_labels, sample_size=10_000, random_state=42)
+        if len(set(km_labels)) > 1
+        else -1.0
+    )
     print(f"  PCA 2D fallback: silhouette={sil:.4f}")
 
     umap_results = {
@@ -449,7 +454,7 @@ for label, res in umap_results.items():
 
 km_pca_labels = KMeans(n_clusters=4, random_state=42, n_init=5).fit_predict(X_pca)
 method_silhouettes[f"PCA {n_for_embedding}d"] = {
-    "Silhouette": silhouette_score(X_pca, km_pca_labels)
+    "Silhouette": silhouette_score(X_pca, km_pca_labels, sample_size=10_000, random_state=42)
 }
 
 fig_methods = viz.metric_comparison(method_silhouettes)

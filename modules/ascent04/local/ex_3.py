@@ -282,23 +282,23 @@ if UMAP_AVAILABLE:
         # TODO: Build umap_lib.UMAP with n_components=2, the cfg's n_neighbors and
         #       min_dist, random_state=42, metric="euclidean"
         reducer = ____
-        # TODO: Fit on X_pca[idx_tsne], then transform full X_pca
-        # Hint: reducer.fit(X_pca[idx_tsne]); embedding_full = reducer.transform(X_pca)
+        # TODO: Fit on X_pca[idx_tsne], then transform X_pca[:10_000]: this places rows that
+        #       UMAP has not seen on the same map. All 100,000 rows would take minutes.
         ____
-        embedding_full = ____
+        embedding_new = ____
         elapsed = time.time() - t0
 
         km_labels = KMeans(n_clusters=4, random_state=42, n_init=5).fit_predict(
-            embedding_full
+            embedding_new
         )
         sil = (
-            silhouette_score(embedding_full, km_labels)
+            silhouette_score(embedding_new, km_labels)
             if len(set(km_labels)) > 1
             else -1.0
         )
 
         umap_results[cfg["label"]] = {
-            "embedding": embedding_full,
+            "embedding": embedding_new,
             "silhouette": sil,
             "time": elapsed,
         }
@@ -317,7 +317,11 @@ else:
     km_labels = KMeans(n_clusters=4, random_state=42, n_init=5).fit_predict(
         embedding_2d
     )
-    sil = silhouette_score(embedding_2d, km_labels) if len(set(km_labels)) > 1 else -1.0
+    sil = (
+        silhouette_score(embedding_2d, km_labels, sample_size=10_000, random_state=42)
+        if len(set(km_labels)) > 1
+        else -1.0
+    )
     print(f"  PCA 2D fallback: silhouette={sil:.4f}")
 
     umap_results = {
@@ -375,7 +379,7 @@ for label, res in umap_results.items():
 
 km_pca_labels = KMeans(n_clusters=4, random_state=42, n_init=5).fit_predict(X_pca)
 method_silhouettes[f"PCA {n_for_embedding}d"] = {
-    "Silhouette": silhouette_score(X_pca, km_pca_labels)
+    "Silhouette": silhouette_score(X_pca, km_pca_labels, sample_size=10_000, random_state=42)
 }
 
 fig_methods = viz.metric_comparison(method_silhouettes)
