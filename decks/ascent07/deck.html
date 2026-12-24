@@ -94,6 +94,11 @@
     .small { font-size: 0.75em; }
     .smaller { font-size: 0.65em; }
     .muted { color: #64748B; }
+    /* Slides with many formulas: less empty space around each formula */
+    .reveal .tight .katex-display { margin: 0.2em 0; }
+    .reveal .tight .katex-display > .katex-display { margin: 0; }
+    /* A column cuts off what stands left of it: keep list bullets inside */
+    .reveal .col ul, .reveal .col ol { margin-left: 1.2em; }
   </style>
 </head>
 <body>
@@ -117,9 +122,6 @@
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SLIDES 2-5: RECAP
-     ═══════════════════════════════════════════════════════════ -->
 <section>
   <h2>Recap: Your Journey So Far</h2>
   <span class="marker marker-foundations">Foundations</span>
@@ -130,7 +132,7 @@
     <tr><td>M3</td><td>Supervised ML, theory to production</td><td>TrainingPipeline, HyperparameterSearch, ModelRegistry</td></tr>
     <tr><td>M4</td><td>Unsupervised ML, anomaly detection, NLP</td><td>ClusteringEngine, EnsembleEngine, DriftMonitor, InferenceServer</td></tr>
     <tr><td>M5</td><td>LLMs, AI Agents &amp; RAG Systems</td><td>Delegate, BaseAgent, Signature, MCPServer</td></tr>
-    <tr><td>M6</td><td>Alignment, Governance, RL &amp; Production</td><td>AlignmentPipeline, RLTrainer, GovernanceEngine</td></tr>
+    <tr><td>M6</td><td>Fine-tuning, alignment, RL, governed agents</td><td>AlignmentPipeline, AdapterRegistry, RLTrainer, GovernanceEngine, PactGovernedAgent</td></tr>
   </table>
   <aside class="notes">
     Time: ~2 min. Quick orientation. Students who missed modules can see the full progression. Emphasise that M4 introduced USML (unsupervised feature learning) and now we go deeper.
@@ -142,34 +144,43 @@
   <span class="marker marker-foundations">Foundations</span>
   <div class="columns">
     <div class="col">
-      <h3>Part A: The DL Bridge</h3>
+      <h3>7.1 Neural Network Foundations</h3>
       <ul>
-        <li>7.1 Linear Regression as a Neural Network</li>
-        <li>7.2 Interaction Terms and Hidden Layers</li>
-        <li>7.3 Where DL's Power Comes From</li>
+        <li>Linear regression as one neuron, gradient descent</li>
       </ul>
-      <h3>Part B: Neural Network Foundations</h3>
+      <h3>7.2 Hidden Layers &amp; XOR</h3>
       <ul>
-        <li>7.4 Architecture and Activations</li>
-        <li>7.5 Loss Functions and Initialization</li>
+        <li>Interactions, matrices, depth and width</li>
+      </ul>
+      <h3>7.3 Activation Functions</h3>
+      <ul>
+        <li>Sigmoid, ReLU, GELU, softmax, dead neurons</li>
+      </ul>
+      <h3>7.4 Loss &amp; Initialisation</h3>
+      <ul>
+        <li>Cross-entropy, Xavier and He</li>
       </ul>
     </div>
     <div class="col">
-      <h3>Part C: Backpropagation</h3>
+      <h3>7.5 Backpropagation</h3>
       <ul>
-        <li>7.6 Chain Rule and Backprop Algorithm</li>
-        <li>7.7 Gradient Problems and Solutions</li>
-        <li>7.8 Parallelised Backpropagation</li>
+        <li>Chain rule, gradient problems, many GPUs</li>
       </ul>
-      <h3>Part D: Training Mastery</h3>
+      <h3>7.6 Optimisers &amp; Scheduling</h3>
       <ul>
-        <li>7.9 Optimizers</li>
-        <li>7.10 Regularization</li>
-        <li>7.11 CNNs</li>
-        <li>7.12 Embeddings and Advanced Topics</li>
+        <li>From SGD to AdamW, learning rate schedules</li>
+      </ul>
+      <h3>7.7 CNNs</h3>
+      <ul>
+        <li>Convolution, dropout, architectures, embeddings, ONNX export</li>
+      </ul>
+      <h3>7.8 DL Pipeline Capstone</h3>
+      <ul>
+        <li>Training loop, debugging, registry, serving</li>
       </ul>
     </div>
   </div>
+  <p class="small muted">Each lesson has one exercise with the same number.</p>
   <aside class="notes">
     Time: ~2 min. Give students the map. This is the largest single module because DL is both deep and wide. Reassure: we build everything from first principles.
   </aside>
@@ -253,9 +264,6 @@
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SLIDES 6-8: OPENING CASE — AlexNet Moment
-     ═══════════════════════════════════════════════════════════ -->
 <section>
   <h2>Opening Case: The AlexNet Moment</h2>
   <span class="marker marker-foundations">Foundations</span>
@@ -330,20 +338,17 @@
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION A: THE DL BRIDGE — FROM USML TO NEURAL NETWORKS
-     ═══════════════════════════════════════════════════════════ -->
+<!-- LESSON 7.1 Neural Network Foundations -->
 <section>
-  <h1>A. The DL Bridge</h1>
-  <p class="subtitle">From Unsupervised Feature Learning to Neural Networks</p>
+  <h1>7.1 Neural Network Foundations</h1>
+  <p class="subtitle">From linear regression to one trained neuron</p>
   <aside class="notes">
-    Time: ~1 min. Section divider. This is the conceptual bridge that makes DL feel like a natural extension of what they already know, not a completely new topic.
+    Time: ~30 sec. Section divider. This is the conceptual bridge that makes DL feel like a natural extension of what they already know, not a completely new topic.
   </aside>
 </section>
 
-<!-- ── A1: Linear Regression as a Neural Network ────────── -->
 <section>
-  <h2>7.1 Linear Regression as a Neural Network</h2>
+  <h2>Linear Regression as a Neural Network</h2>
   <span class="marker marker-foundations">Foundations</span>
   <p>You already know linear regression from M3:</p>
   <div class="equation-box">
@@ -400,7 +405,7 @@
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>Training: Gradient Descent</h2>
   <span class="marker marker-theory">Theory</span>
   <p>We want to find weights that minimise the loss:</p>
@@ -419,6 +424,28 @@
   <p class="small muted">When the learning rate <span class="katex-inline">\eta</span> is set correctly and we use all data, this recovers the OLS solution.</p>
   <aside class="notes">
     Time: ~3 min. Walk through the gradient computation. The key point: gradient descent is just "take a small step in the direction that reduces the error". For linear regression with MSE, this converges to the exact same answer as the closed-form OLS solution. The neural network framing gives us a GENERAL optimisation method that works even when there is no closed-form solution.
+  </aside>
+</section>
+
+<section>
+  <h2>Standardise the Inputs First</h2>
+  <span class="marker marker-foundations">Foundations</span>
+  <p>The gradient of a weight contains the input itself. Very large inputs make very large steps.</p>
+  <div class="equation-box">
+    <span class="katex-display">x' = \frac{x - \text{mean}}{\text{standard deviation}}</span>
+    <div class="annotation">Afterwards the column has mean 0 and standard deviation 1</div>
+  </div>
+  <table>
+    <tr><th>Yearly income (mean 84,000, standard deviation 28,000)</th><th>Standardised</th></tr>
+    <tr><td>S$56,000</td><td>&minus;1</td></tr>
+    <tr><td>S$84,000</td><td>0</td></tr>
+    <tr><td>S$140,000</td><td>+2</td></tr>
+  </table>
+  <div class="callout callout-warning">
+    <strong>Same numbers for new data:</strong> take the mean and the standard deviation from the training data, and use these two numbers for every new row.
+  </div>
+  <aside class="notes">
+    Time: ~2 min. The first step of Exercise 7.1, before any training. Work out one row with the class: 140,000 minus 84,000 is 56,000, and that is 2 times 28,000. Standardising changes the scale. The rows and the pattern in them stay the same.
   </aside>
 </section>
 
@@ -490,9 +517,43 @@ for epoch in range(1000):
   </aside>
 </section>
 
-<!-- ── A2: Interaction Terms and Hidden Layers ────────── -->
 <section>
-  <h2>7.2 The Interaction Problem</h2>
+  <h2>The Neuron</h2>
+  <span class="marker marker-foundations">Foundations</span>
+  <p>A single neuron does two things:</p>
+  <div class="columns">
+    <div class="col">
+      <h3>Step 1: Weighted sum</h3>
+      <div class="equation-box">
+        <span class="katex-display">z = \sum_{i=1}^{n} w_i x_i + b</span>
+      </div>
+      <p class="small">"How important is each input?"</p>
+    </div>
+    <div class="col">
+      <h3>Step 2: Activation</h3>
+      <div class="equation-box">
+        <span class="katex-display">a = \sigma(z)</span>
+      </div>
+      <p class="small">"Should this neuron fire?"</p>
+    </div>
+  </div>
+  <p>Think of it as a tiny decision-maker: it weighs evidence (step 1), then decides yes/no/how much (step 2).</p>
+  <aside class="notes">
+    Time: ~2 min. The biological analogy: a neuron receives signals (inputs), integrates them (weighted sum), and fires if the total exceeds a threshold (activation). The artificial neuron does the same thing with math. The activation function is what makes it non-linear.
+  </aside>
+</section>
+
+<!-- LESSON 7.2 Hidden Layers & XOR -->
+<section>
+  <h1>7.2 Hidden Layers &amp; XOR</h1>
+  <p class="subtitle">What one straight line cannot do</p>
+  <aside class="notes">
+    Time: ~30 sec. Section divider. One neuron can only draw a straight line. Here we see what a hidden layer adds, write it as a matrix, and count its parameters.
+  </aside>
+</section>
+
+<section>
+  <h2>The Interaction Problem</h2>
   <span class="marker marker-foundations">Foundations</span>
   <p>Linear regression cannot capture <strong>interactions</strong> between features unless you manually create them:</p>
   <div class="columns">
@@ -619,9 +680,92 @@ for epoch in range(1000):
   </aside>
 </section>
 
-<!-- ── A3: Where DL's Power Comes From ────────── -->
+<section class="tight">
+  <h2>Layers as Matrix Operations</h2>
+  <span class="marker marker-theory">Theory</span>
+  <p>A layer with <em>m</em> neurons taking <em>n</em> inputs is a matrix multiply:</p>
+  <div class="equation-box">
+    <span class="katex-display">\mathbf{a} = \sigma(\mathbf{W}\mathbf{x} + \mathbf{b})</span>
+    <div class="annotation">
+      <span class="term-param">W</span> &isin; R<sup>m&times;n</sup> &nbsp;|&nbsp;
+      <span class="term-input">x</span> &isin; R<sup>n</sup> &nbsp;|&nbsp;
+      <span class="term-bias">b</span> &isin; R<sup>m</sup> &nbsp;|&nbsp;
+      <span class="term-output">a</span> &isin; R<sup>m</sup>
+    </div>
+  </div>
+  <p><strong>Forward pass</strong> through a 3-layer network:</p>
+  <div class="derivation-step">
+    <div class="step-label">Layer 1</div>
+    <span class="katex-display">\mathbf{h}_1 = \sigma(\mathbf{W}_1 \mathbf{x} + \mathbf{b}_1)</span>
+  </div>
+  <div class="derivation-step">
+    <div class="step-label">Layer 2</div>
+    <span class="katex-display">\mathbf{h}_2 = \sigma(\mathbf{W}_2 \mathbf{h}_1 + \mathbf{b}_2)</span>
+  </div>
+  <div class="derivation-step">
+    <div class="step-label">Output</div>
+    <span class="katex-display">\hat{\mathbf{y}} = \mathbf{W}_3 \mathbf{h}_2 + \mathbf{b}_3</span>
+  </div>
+  <aside class="notes">
+    Time: ~3 min. Emphasise the dimensions. If layer 1 has 64 neurons and the input has 10 features, W1 is 64x10 (64 neurons, each looking at 10 inputs). The output is a 64-dimensional vector -- 64 learned features. This is the feature engineering happening inside the network.
+  </aside>
+</section>
+
 <section>
-  <h2>7.3 Where DL's Power Comes From</h2>
+  <h2>Parameter Count</h2>
+  <span class="marker marker-theory">Theory</span>
+  <p>For a network with layers [n, h&#x2081;, h&#x2082;, ..., h&#x2096;, m]:</p>
+  <div class="equation-box">
+    <span class="katex-display">\text{Parameters} = \sum_{l=1}^{L} (n_{l-1} \times n_l + n_l) = \sum_{l=1}^{L} n_l(n_{l-1} + 1)</span>
+    <div class="annotation">weights + biases for each layer</div>
+  </div>
+  <h3>Example: [784, 256, 128, 10]</h3>
+  <table>
+    <tr><th>Layer</th><th>Shape</th><th>Weights</th><th>Biases</th><th>Total</th></tr>
+    <tr><td>1</td><td>784 &rarr; 256</td><td>200,704</td><td>256</td><td>200,960</td></tr>
+    <tr><td>2</td><td>256 &rarr; 128</td><td>32,768</td><td>128</td><td>32,896</td></tr>
+    <tr><td>3</td><td>128 &rarr; 10</td><td>1,280</td><td>10</td><td>1,290</td></tr>
+    <tr><td colspan="4" style="text-align: right; font-weight: 700;">Total</td><td style="font-weight: 700;">235,146</td></tr>
+  </table>
+  <aside class="notes">
+    Time: ~2 min. Understanding parameter counts is essential for estimating memory, training time, and overfitting risk. A simple 3-layer network on MNIST already has 235K parameters. GPT-3 has 175 billion. The explosion in parameters is what drives the need for parallelised training (lesson 7.5).
+  </aside>
+</section>
+
+<section>
+  <h2>The Start Matters: Random Weights</h2>
+  <span class="marker marker-foundations">Foundations</span>
+  <div class="columns">
+    <div class="col">
+      <h3>All weights zero</h3>
+      <ul>
+        <li>Every hidden neuron computes the same value</li>
+        <li>Every hidden neuron gets the same gradient</li>
+        <li>After every update they are still copies</li>
+      </ul>
+      <p class="small" style="color: var(--ascent-error);">Many neurons do the work of one.</p>
+    </div>
+    <div class="col">
+      <h3>Small random weights</h3>
+      <ul>
+        <li>The neurons start in different places</li>
+        <li>They get different gradients</li>
+        <li>Each can learn its own feature</li>
+      </ul>
+      <p class="small" style="color: var(--ascent-success);">Randomness makes the neurons different.</p>
+    </div>
+  </div>
+  <pre><code class="language-python">random.seed(7)  # the same random start in every run</code></pre>
+  <div class="callout callout-foundations">
+    <strong>Some starts are unlucky.</strong> A very small network can get stuck: the loss stops falling although the answers are still wrong. Fix the seed so that you can repeat a run, and try several seeds before you judge a network.
+  </div>
+  <aside class="notes">
+    Time: ~2 min. In Exercise 7.2 the network has only two hidden neurons, so the random start decides a lot. Let students change the seed and compare. How large the random weights should be is the topic of lesson 7.4.
+  </aside>
+</section>
+
+<section>
+  <h2>Where DL's Power Comes From</h2>
   <span class="marker marker-foundations">Foundations</span>
   <p>If we stack layers WITHOUT activation functions:</p>
   <div class="derivation-step">
@@ -740,97 +884,15 @@ for epoch in range(1000):
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION B: NEURAL NETWORK FOUNDATIONS
-     ═══════════════════════════════════════════════════════════ -->
+<!-- LESSON 7.3 Activation Functions -->
 <section>
-  <h1>B. Neural Network Foundations</h1>
-  <p class="subtitle">Architecture, Activations, Losses, and Initialisation</p>
+  <h1>7.3 Activation Functions</h1>
+  <p class="subtitle">How a neuron responds</p>
   <aside class="notes">
-    Time: ~1 min. Section divider. Now we formalise what we built intuitively in Section A.
+    Time: ~30 sec. Section divider. Without an activation function, a deep network is only linear regression. Which function we choose decides how well the gradient flows.
   </aside>
 </section>
 
-<!-- ── B1: Architecture ────────── -->
-<section>
-  <h2>7.4 The Neuron</h2>
-  <span class="marker marker-foundations">Foundations</span>
-  <p>A single neuron does two things:</p>
-  <div class="columns">
-    <div class="col">
-      <h3>Step 1: Weighted sum</h3>
-      <div class="equation-box">
-        <span class="katex-display">z = \sum_{i=1}^{n} w_i x_i + b</span>
-      </div>
-      <p class="small">"How important is each input?"</p>
-    </div>
-    <div class="col">
-      <h3>Step 2: Activation</h3>
-      <div class="equation-box">
-        <span class="katex-display">a = \sigma(z)</span>
-      </div>
-      <p class="small">"Should this neuron fire?"</p>
-    </div>
-  </div>
-  <p>Think of it as a tiny decision-maker: it weighs evidence (step 1), then decides yes/no/how much (step 2).</p>
-  <aside class="notes">
-    Time: ~2 min. The biological analogy: a neuron receives signals (inputs), integrates them (weighted sum), and fires if the total exceeds a threshold (activation). The artificial neuron does the same thing with math. The activation function is what makes it non-linear.
-  </aside>
-</section>
-
-<section>
-  <h2>Layers as Matrix Operations</h2>
-  <span class="marker marker-theory">Theory</span>
-  <p>A layer with <em>m</em> neurons taking <em>n</em> inputs is a matrix multiply:</p>
-  <div class="equation-box">
-    <span class="katex-display">\mathbf{a} = \sigma(\mathbf{W}\mathbf{x} + \mathbf{b})</span>
-    <div class="annotation">
-      <span class="term-param">W</span> &isin; R<sup>m&times;n</sup> &nbsp;|&nbsp;
-      <span class="term-input">x</span> &isin; R<sup>n</sup> &nbsp;|&nbsp;
-      <span class="term-bias">b</span> &isin; R<sup>m</sup> &nbsp;|&nbsp;
-      <span class="term-output">a</span> &isin; R<sup>m</sup>
-    </div>
-  </div>
-  <p><strong>Forward pass</strong> through a 3-layer network:</p>
-  <div class="derivation-step">
-    <div class="step-label">Layer 1</div>
-    <span class="katex-display">\mathbf{h}_1 = \sigma(\mathbf{W}_1 \mathbf{x} + \mathbf{b}_1)</span>
-  </div>
-  <div class="derivation-step">
-    <div class="step-label">Layer 2</div>
-    <span class="katex-display">\mathbf{h}_2 = \sigma(\mathbf{W}_2 \mathbf{h}_1 + \mathbf{b}_2)</span>
-  </div>
-  <div class="derivation-step">
-    <div class="step-label">Output</div>
-    <span class="katex-display">\hat{\mathbf{y}} = \mathbf{W}_3 \mathbf{h}_2 + \mathbf{b}_3</span>
-  </div>
-  <aside class="notes">
-    Time: ~3 min. Emphasise the dimensions. If layer 1 has 64 neurons and the input has 10 features, W1 is 64x10 (64 neurons, each looking at 10 inputs). The output is a 64-dimensional vector -- 64 learned features. This is the feature engineering happening inside the network.
-  </aside>
-</section>
-
-<section>
-  <h2>Parameter Count</h2>
-  <span class="marker marker-theory">Theory</span>
-  <p>For a network with layers [n, h&#x2081;, h&#x2082;, ..., h&#x2096;, m]:</p>
-  <div class="equation-box">
-    <span class="katex-display">\text{Parameters} = \sum_{l=1}^{L} (n_{l-1} \times n_l + n_l) = \sum_{l=1}^{L} n_l(n_{l-1} + 1)</span>
-    <div class="annotation">weights + biases for each layer</div>
-  </div>
-  <h3>Example: [784, 256, 128, 10]</h3>
-  <table>
-    <tr><th>Layer</th><th>Shape</th><th>Weights</th><th>Biases</th><th>Total</th></tr>
-    <tr><td>1</td><td>784 &rarr; 256</td><td>200,704</td><td>256</td><td>200,960</td></tr>
-    <tr><td>2</td><td>256 &rarr; 128</td><td>32,768</td><td>128</td><td>32,896</td></tr>
-    <tr><td>3</td><td>128 &rarr; 10</td><td>1,280</td><td>10</td><td>1,290</td></tr>
-    <tr><td colspan="4" style="text-align: right; font-weight: 700;">Total</td><td style="font-weight: 700;">235,146</td></tr>
-  </table>
-  <aside class="notes">
-    Time: ~2 min. Understanding parameter counts is essential for estimating memory, training time, and overfitting risk. A simple 3-layer network on MNIST already has 235K parameters. GPT-3 has 175 billion. The explosion in parameters is what drives the need for parallelised training (Section C4).
-  </aside>
-</section>
-
-<!-- ── B2: Activation Functions ────────── -->
 <section>
   <h2>Activation Functions: The Complete Catalog</h2>
   <span class="marker marker-foundations">Foundations</span>
@@ -898,11 +960,11 @@ for epoch in range(1000):
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. Show why sigmoid causes vanishing gradients. Maximum gradient is 0.25. Through 10 layers: 0.25^10 = 9.5e-7. The gradient signal from the loss barely reaches early layers. Tanh is better (max gradient 1.0) but still saturates. Both were used historically; ReLU replaced them for hidden layers.
+    Time: ~3 min. Show why sigmoid causes vanishing gradients. Maximum gradient is 0.25. Through 8 layers: 0.25^8 = 1.5e-5. The gradient signal from the loss barely reaches early layers. Tanh is better (max gradient 1.0) but still saturates. Both were used historically; ReLU replaced them for hidden layers.
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>ReLU and Variants</h2>
   <span class="marker marker-theory">Theory</span>
   <div class="columns">
@@ -937,6 +999,37 @@ for epoch in range(1000):
   </div>
   <aside class="notes">
     Time: ~3 min. ReLU is the workhorse. Its gradient is either 0 or 1 -- perfect for gradient flow. The "dying ReLU" problem is real: if a neuron gets a very negative input, it will output 0 and never recover because the gradient is also 0. Leaky ReLU fixes this cheaply. ELU is smoother. Swish/SiLU is used in many modern architectures.
+  </aside>
+</section>
+
+<section>
+  <h2>Dead Neurons (Dying ReLU)</h2>
+  <span class="marker marker-foundations">Foundations</span>
+  <div class="columns">
+    <div class="col">
+      <h3>The problem</h3>
+      <p>If a neuron's pre-activation z becomes very negative:</p>
+      <ul style="font-size: 0.85em;">
+        <li>ReLU output = 0</li>
+        <li>ReLU gradient = 0</li>
+        <li>No gradient &rarr; no learning &rarr; permanently dead</li>
+      </ul>
+      <p class="small muted">Can happen with large learning rates that push weights too far negative.</p>
+    </div>
+    <div class="col">
+      <h3>Solutions</h3>
+      <ul style="font-size: 0.85em;">
+        <li><strong>Leaky ReLU:</strong> small gradient (0.01) for negative inputs</li>
+        <li><strong>ELU:</strong> exponential curve for negative inputs</li>
+        <li><strong>Lower learning rate:</strong> prevent extreme weight updates</li>
+        <li><strong>Batch normalisation:</strong> keeps pre-activations near zero</li>
+      </ul>
+      <pre><code class="language-python"># Use Leaky ReLU to prevent dead neurons
+nn.LeakyReLU(negative_slope=0.01)</code></pre>
+    </div>
+  </div>
+  <aside class="notes">
+    Time: ~2 min. In practice, dying ReLU is rarely a catastrophic problem for well-initialised networks with reasonable learning rates. But students should know it exists and how to diagnose it (check for layers where a large fraction of activations are always zero).
   </aside>
 </section>
 
@@ -1004,9 +1097,46 @@ for epoch in range(1000):
   </aside>
 </section>
 
-<!-- ── B3: Loss Functions ────────── -->
 <section>
-  <h2>7.5 Loss Functions for Regression</h2>
+  <h2>ModelVisualizer: Comparing Activation Functions</h2>
+  <span class="marker marker-foundations">Foundations</span>
+  <pre><code class="language-python" style="max-height: none;">from kailash_ml import ModelVisualizer
+
+z_range = [i * 0.1 for i in range(-50, 51)]   # -5.0 to 5.0
+
+viz = ModelVisualizer()
+
+# One list of values per line; sigmoid, relu and gelu are your own functions
+fig = viz.training_history(
+    metrics={
+        "sigmoid": [sigmoid(z) for z in z_range],
+        "relu": [relu(z) for z in z_range],
+        "gelu": [gelu(z) for z in z_range],
+    },
+    x_label="z", y_label="Output",
+)
+fig.update_traces(x=z_range)   # without this line, the axis counts points: 1, 2, 3, ...
+fig.update_layout(title="Three activation functions")
+fig.write_html("activations.html")</code></pre>
+  <div class="callout callout-kailash">
+    <strong>What to look for:</strong> Sigmoid is flat at both ends. ReLU is 0 for every negative z. GELU follows ReLU, but without the sharp corner at 0.
+  </div>
+  <aside class="notes">
+    Time: ~2 min. training_history() draws any lists of numbers as lines, not only training curves. Here the lines are the three activation functions from this lesson, as in Exercise 7.3. Let students find the flat parts first: where a curve is flat, its gradient is close to zero.
+  </aside>
+</section>
+
+<!-- LESSON 7.4 Loss & Initialisation -->
+<section>
+  <h1>7.4 Loss &amp; Initialisation</h1>
+  <p class="subtitle">What to minimise, and where to start</p>
+  <aside class="notes">
+    Time: ~30 sec. Section divider. The loss says how wrong the network is. The starting weights decide whether the signal survives until the last layer.
+  </aside>
+</section>
+
+<section>
+  <h2>Loss Functions for Regression</h2>
   <span class="marker marker-theory">Theory</span>
   <table>
     <tr><th>Loss</th><th>Formula</th><th>When to use</th></tr>
@@ -1051,7 +1181,7 @@ for epoch in range(1000):
       <div class="equation-box" style="font-size: 0.9em;">
         <span class="katex-display">L = -\sum_{k=1}^{K} y_k \log(\hat{y}_k)</span>
       </div>
-      <p class="small">For K-class problems. Output: softmax.</p>
+      <p class="small">For K-class problems. Output: softmax. Together, the gradient for the raw scores is simply <span class="katex-inline">\hat{y}_k - y_k</span>.</p>
     </div>
     <div class="col">
       <h3>Focal Loss (Lin et al., 2017)</h3>
@@ -1096,11 +1226,41 @@ for epoch in range(1000):
     <strong>Why these matter:</strong> Embedding losses are how networks learn to create <strong>feature representations</strong> where similar items are close together. This is the heart of transfer learning and the foundation of text/image search.
   </div>
   <aside class="notes">
-    Time: ~2 min. Preview for the embeddings section (Section G). Students don't need to memorise these yet. The key insight: these losses train the network to produce useful embeddings, not classifications. The embeddings ARE the learned features.
+    Time: ~2 min. Preview for the embeddings later in lesson 7.7. Students don't need to memorise these yet. The key insight: these losses train the network to produce useful embeddings, not classifications. The embeddings ARE the learned features.
   </aside>
 </section>
 
-<!-- ── B4: Weight Initialization ────────── -->
+<section>
+  <h2>Reading Loss Curves with ModelVisualizer</h2>
+  <span class="marker marker-foundations">Foundations</span>
+  <pre><code class="language-python">from kailash_ml import ModelVisualizer
+
+viz = ModelVisualizer()
+
+# Plot training curves (one list of values per line)
+fig = viz.training_history(
+    metrics={
+        "train_loss": train_losses,
+        "val_loss": val_losses,
+    },
+    x_label="Epoch", y_label="Loss",
+)
+fig.update_layout(title="Training and validation loss")
+fig.write_html("loss_curves.html")
+
+# Diagnose from the curves:
+# - Gap between train/val → overfitting
+# - Both high → underfitting
+# - Plateaus → learning rate too low or capacity saturated
+# - Spikes → learning rate too high or bad batch</code></pre>
+  <div class="callout callout-kailash">
+    <strong>Theory &rarr; Engine mapping:</strong> Activation functions (7.3), loss curves (7.4), learning rate schedules (7.6) and overfitting (7.7) &mdash; all visualised through <code>ModelVisualizer</code>.
+  </div>
+  <aside class="notes">
+    Time: ~2 min. ModelVisualizer turns the theoretical concepts from this module (loss functions, overfitting, learning rate schedules) into visual diagnostics. Students should learn to "read" training curves: a widening gap between train and val loss means overfitting, flat curves mean the learning rate is too low, spikes mean the learning rate is too high.
+  </aside>
+</section>
+
 <section>
   <h2>Weight Initialisation: Why It Matters</h2>
   <span class="marker marker-theory">Theory</span>
@@ -1147,20 +1307,17 @@ for epoch in range(1000):
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION C: BACKPROPAGATION — FULL TREATMENT
-     ═══════════════════════════════════════════════════════════ -->
+<!-- LESSON 7.5 Backpropagation -->
 <section>
-  <h1>C. Backpropagation</h1>
+  <h1>7.5 Backpropagation</h1>
   <p class="subtitle">The algorithm that makes learning possible</p>
   <aside class="notes">
-    Time: ~1 min. Section divider. This is the mathematical core of the module. We will derive backpropagation from the chain rule, work through a complete example, and then show how it is parallelised across GPUs.
+    Time: ~30 sec. Section divider. This is the mathematical core of the module. We will derive backpropagation from the chain rule, work through a complete example, and then show how it is parallelised across GPUs.
   </aside>
 </section>
 
-<!-- ── C1: The Chain Rule ────────── -->
 <section>
-  <h2>7.6 The Chain Rule</h2>
+  <h2>The Chain Rule</h2>
   <span class="marker marker-theory">Theory</span>
   <p>If <span class="katex-inline">y = f(g(x))</span>, then:</p>
   <div class="equation-box">
@@ -1177,7 +1334,7 @@ for epoch in range(1000):
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>Worked Example: 2-Layer Network</h2>
   <span class="marker marker-theory">Theory</span>
   <p>Forward pass (storing all intermediate values):</p>
@@ -1199,7 +1356,7 @@ for epoch in range(1000):
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>Backward Pass: Computing Every Gradient</h2>
   <span class="marker marker-theory">Theory</span>
   <div class="derivation-step">
@@ -1262,7 +1419,7 @@ for batch in dataloader:
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>Jacobians and Vector-Jacobian Products</h2>
   <span class="marker marker-advanced">Advanced</span>
   <p>For a function <span class="katex-inline">\mathbf{f}: \mathbb{R}^n \to \mathbb{R}^m</span>, the Jacobian is:</p>
@@ -1279,7 +1436,7 @@ for batch in dataloader:
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>Gradient Checking: Debugging Backpropagation</h2>
   <span class="marker marker-theory">Theory</span>
   <p>Numerical gradient approximation (for debugging only):</p>
@@ -1299,9 +1456,8 @@ for batch in dataloader:
   </aside>
 </section>
 
-<!-- ── C3: Gradient Problems ────────── -->
 <section>
-  <h2>7.7 Vanishing Gradients</h2>
+  <h2>Vanishing Gradients</h2>
   <span class="marker marker-theory">Theory</span>
   <p>The gradient of the loss w.r.t. an early layer's weights:</p>
   <div class="equation-box">
@@ -1313,7 +1469,7 @@ for batch in dataloader:
       <table>
         <tr><th>Layers</th><th>Sigmoid max</th><th>Gradient magnitude</th></tr>
         <tr><td>5</td><td>0.25<sup>5</sup></td><td>~10<sup>-3</sup></td></tr>
-        <tr><td>10</td><td>0.25<sup>10</sup></td><td>~10<sup>-6</sup></td></tr>
+        <tr><td>8</td><td>0.25<sup>8</sup></td><td>~10<sup>-5</sup></td></tr>
         <tr><td>20</td><td>0.25<sup>20</sup></td><td>~10<sup>-12</sup></td></tr>
       </table>
     </div>
@@ -1332,7 +1488,7 @@ for batch in dataloader:
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>Exploding Gradients and Gradient Clipping</h2>
   <span class="marker marker-theory">Theory</span>
   <p>If each factor <span class="katex-inline">|\frac{\partial a_l}{\partial a_{l-1}}| > 1</span>, the product explodes:</p>
@@ -1364,39 +1520,7 @@ torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</code></pre>
 </section>
 
 <section>
-  <h2>Dead Neurons (Dying ReLU)</h2>
-  <span class="marker marker-foundations">Foundations</span>
-  <div class="columns">
-    <div class="col">
-      <h3>The problem</h3>
-      <p>If a neuron's pre-activation z becomes very negative:</p>
-      <ul style="font-size: 0.85em;">
-        <li>ReLU output = 0</li>
-        <li>ReLU gradient = 0</li>
-        <li>No gradient &rarr; no learning &rarr; permanently dead</li>
-      </ul>
-      <p class="small muted">Can happen with large learning rates that push weights too far negative.</p>
-    </div>
-    <div class="col">
-      <h3>Solutions</h3>
-      <ul style="font-size: 0.85em;">
-        <li><strong>Leaky ReLU:</strong> small gradient (0.01) for negative inputs</li>
-        <li><strong>ELU:</strong> exponential curve for negative inputs</li>
-        <li><strong>Lower learning rate:</strong> prevent extreme weight updates</li>
-        <li><strong>Batch normalisation:</strong> keeps pre-activations near zero</li>
-      </ul>
-      <pre><code class="language-python"># Use Leaky ReLU to prevent dead neurons
-nn.LeakyReLU(negative_slope=0.01)</code></pre>
-    </div>
-  </div>
-  <aside class="notes">
-    Time: ~2 min. In practice, dying ReLU is rarely a catastrophic problem for well-initialised networks with reasonable learning rates. But students should know it exists and how to diagnose it (check for layers where a large fraction of activations are always zero).
-  </aside>
-</section>
-
-<!-- ── C4: Parallelised Backpropagation ────────── -->
-<section>
-  <h2>7.8 Parallelised Backpropagation</h2>
+  <h2>Parallelised Backpropagation</h2>
   <span class="marker marker-foundations">Foundations</span>
   <p>Modern models are too large for a single GPU. How do we train them across multiple GPUs?</p>
   <div class="svg-diagram">
@@ -1647,19 +1771,17 @@ scaler.update()</code></pre>
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION D: OPTIMIZERS
-     ═══════════════════════════════════════════════════════════ -->
+<!-- LESSON 7.6 Optimisers & Scheduling -->
 <section>
-  <h1>D. Optimizers</h1>
+  <h1>7.6 Optimisers &amp; Scheduling</h1>
   <p class="subtitle">How to navigate the loss landscape efficiently</p>
   <aside class="notes">
-    Time: ~1 min. Section divider. The optimiser is what actually updates the weights using the gradients computed by backpropagation. The choice of optimiser affects convergence speed, final accuracy, and generalisation.
+    Time: ~30 sec. Section divider. The optimiser is what actually updates the weights using the gradients computed by backpropagation. The choice of optimiser affects convergence speed, final accuracy, and generalisation.
   </aside>
 </section>
 
 <section>
-  <h2>7.9 SGD: Stochastic Gradient Descent</h2>
+  <h2>SGD: Stochastic Gradient Descent</h2>
   <span class="marker marker-foundations">Foundations</span>
   <div class="equation-box">
     <span class="katex-display">w \leftarrow w - \eta \nabla L(w; x_{\text{batch}})</span>
@@ -1690,7 +1812,7 @@ scaler.update()</code></pre>
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>SGD with Momentum</h2>
   <span class="marker marker-theory">Theory</span>
   <p>Physical analogy: a ball rolling downhill with momentum.</p>
@@ -1755,7 +1877,7 @@ scaler.update()</code></pre>
   </aside>
 </section>
 
-<section>
+<section class="tight">
   <h2>Adam: The Default Optimiser</h2>
   <span class="marker marker-theory">Theory</span>
   <p>Adam combines momentum (first moment) with RMSProp (second moment):</p>
@@ -1834,7 +1956,6 @@ scaler.update()</code></pre>
   </aside>
 </section>
 
-<!-- ── Learning Rate Schedules ────────── -->
 <section>
   <h2>Learning Rate Schedules</h2>
   <span class="marker marker-theory">Theory</span>
@@ -1854,157 +1975,17 @@ scaler.update()</code></pre>
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION E: REGULARIZATION
-     ═══════════════════════════════════════════════════════════ -->
+<!-- LESSON 7.7 CNNs -->
 <section>
-  <h1>E. Regularisation</h1>
-  <p class="subtitle">Preventing overfitting in powerful models</p>
-  <aside class="notes">
-    Time: ~1 min. Section divider. Deep networks have millions of parameters -- they can memorise the training data. Regularisation prevents this.
-  </aside>
-</section>
-
-<section>
-  <h2>7.10 Dropout</h2>
-  <span class="marker marker-foundations">Foundations</span>
-  <div class="columns">
-    <div class="col">
-      <h3>The idea</h3>
-      <p>During training, randomly set each neuron's output to zero with probability <em>p</em>.</p>
-      <ul style="font-size: 0.85em;">
-        <li>Forces the network to not rely on any single neuron</li>
-        <li>Like training an ensemble of sub-networks</li>
-        <li>Prevents co-adaptation of features</li>
-      </ul>
-      <h3>At inference</h3>
-      <p class="small">Use all neurons, but scale outputs by (1-p). Or use <strong>inverted dropout</strong>: scale by 1/(1-p) during training, no scaling at inference.</p>
-    </div>
-    <div class="col">
-      <pre><code class="language-python">class MyModel(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.fc1 = nn.Linear(784, 256)
-        self.drop = nn.Dropout(p=0.5)
-        self.fc2 = nn.Linear(256, 10)
-
-    def forward(self, x):
-        x = F.relu(self.fc1(x))
-        x = self.drop(x)  # 50% zeroed
-        return self.fc2(x)</code></pre>
-      <p class="small muted">Typical: p=0.1-0.3 for small layers, p=0.5 for large layers.</p>
-    </div>
-  </div>
-  <aside class="notes">
-    Time: ~3 min. Dropout is the most widely used regularisation technique in DL. Srivastava et al. (2014). The ensemble interpretation: with p=0.5 and n neurons, dropout samples from 2^n possible sub-networks during training. At test time, the full network approximates the ensemble average. Inverted dropout (multiply by 1/(1-p) during training) is the standard implementation because it means no modification is needed at inference time.
-  </aside>
-</section>
-
-<section>
-  <h2>Batch Normalisation</h2>
-  <span class="marker marker-theory">Theory</span>
-  <div class="derivation-step">
-    <div class="step-label">Normalise</div>
-    <span class="katex-display">\hat{x}_i = \frac{x_i - \mu_B}{\sqrt{\sigma_B^2 + \epsilon}}</span>
-  </div>
-  <div class="derivation-step">
-    <div class="step-label">Scale and shift (learnable)</div>
-    <span class="katex-display">y_i = \gamma \hat{x}_i + \beta</span>
-  </div>
-  <div class="columns">
-    <div class="col">
-      <h3>Training</h3>
-      <p class="small"><span class="katex-inline">\mu_B, \sigma_B^2</span> computed per mini-batch. Running averages tracked for inference.</p>
-    </div>
-    <div class="col">
-      <h3>Inference</h3>
-      <p class="small">Uses running mean/variance (fixed, not computed from current batch).</p>
-    </div>
-  </div>
-  <div class="callout callout-advanced">
-    <strong>Does it really fix "internal covariate shift"?</strong> Santurkar et al. (2018) showed BatchNorm works mainly because it makes the loss landscape smoother (Lipschitz continuous gradients), not because it reduces covariate shift.
-  </div>
-  <aside class="notes">
-    Time: ~3 min. Batch normalisation (Ioffe & Szegedy, 2015) was a breakthrough that enabled training of much deeper networks. The learnable gamma and beta allow the network to undo the normalisation if needed. The controversy: the original paper's explanation (reducing internal covariate shift) was challenged by Santurkar et al. (2018), who showed the real benefit is a smoother optimisation landscape.
-  </aside>
-</section>
-
-<section>
-  <h2>Layer Normalisation</h2>
-  <span class="marker marker-theory">Theory</span>
-  <div class="columns">
-    <div class="col">
-      <h3>BatchNorm vs LayerNorm</h3>
-      <table style="font-size: 0.8em;">
-        <tr><th></th><th>BatchNorm</th><th>LayerNorm</th></tr>
-        <tr><td>Normalise across</td><td>Batch dimension</td><td>Feature dimension</td></tr>
-        <tr><td>Depends on batch size</td><td>Yes</td><td>No</td></tr>
-        <tr><td>Different train/inference</td><td>Yes</td><td>No</td></tr>
-        <tr><td>Best for</td><td>CNNs</td><td>Transformers, RNNs</td></tr>
-      </table>
-    </div>
-    <div class="col">
-      <div class="equation-box">
-        <span class="katex-display">\hat{x}_i = \frac{x_i - \mu_{\text{features}}}{\sqrt{\sigma_{\text{features}}^2 + \epsilon}}</span>
-      </div>
-      <p class="small">Normalise across all features within a single sample. No batch dependency. Identical at train and inference time.</p>
-    </div>
-  </div>
-  <div class="callout callout-kailash">
-    <strong>Why LayerNorm dominates transformers:</strong> Transformers process variable-length sequences with variable batch sizes. BatchNorm would need running statistics per position, which is impractical. LayerNorm works identically regardless of batch or sequence length.
-  </div>
-  <aside class="notes">
-    Time: ~3 min. LayerNorm is the standard for transformers. The key difference: BatchNorm normalises each feature across the batch (needs multiple samples), while LayerNorm normalises all features within each sample (batch-independent). In transformers, the pre-LayerNorm variant (norm before attention/FFN) is more stable than post-LayerNorm.
-  </aside>
-</section>
-
-<section>
-  <h2>Other Regularisation Techniques</h2>
-  <span class="marker marker-theory">Theory</span>
-  <div class="columns">
-    <div class="col">
-      <h3>Weight Decay</h3>
-      <p class="small">Penalise large weights: add <span class="katex-inline">\lambda\|w\|^2</span> to loss. Bayesian interpretation: Gaussian prior on weights. Keeps model simple.</p>
-
-      <h3>Early Stopping</h3>
-      <p class="small">Monitor validation loss. Stop when it increases for N epochs (patience). Implicit regularisation -- limits the effective number of training iterations.</p>
-
-      <h3>Data Augmentation</h3>
-      <p class="small">Images: flip, rotate, crop, colour jitter, Mixup, CutMix. Text: synonym replacement, back-translation. Increases effective dataset size.</p>
-    </div>
-    <div class="col">
-      <div class="arch-card">
-        <h3>Label Smoothing</h3>
-        <p class="small">Replace hard targets [0, 1] with soft targets [&epsilon;/K, 1-&epsilon;+&epsilon;/K]. Prevents overconfidence. Default &epsilon;=0.1.</p>
-      </div>
-      <div class="arch-card" style="margin-top: 8px;">
-        <h3>Stochastic Depth</h3>
-        <p class="small">Randomly skip entire residual blocks during training. Survival probability decreases linearly with depth. Reduces training time and acts as regulariser.</p>
-      </div>
-      <div class="arch-card" style="margin-top: 8px;">
-        <h3>SAM (Sharpness-Aware Minimisation)</h3>
-        <p class="small">Seek parameters in flat loss regions: <span class="katex-inline">\min_w \max_{\|\epsilon\| \le \rho} L(w + \epsilon)</span>. Flat minima generalise better. 2x compute cost.</p>
-      </div>
-    </div>
-  </div>
-  <aside class="notes">
-    Time: ~3 min. Survey of additional techniques. Weight decay and early stopping are used in almost every training run. Data augmentation is essential for vision (CutMix especially). Label smoothing and stochastic depth are used in most modern architectures. SAM finds flat minima (which generalise better) at the cost of 2x compute. Recent variants like GCSAM (2025) combine gradient centralisation with SAM for better stability.
-  </aside>
-</section>
-
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION F: CONVOLUTIONAL NEURAL NETWORKS
-     ═══════════════════════════════════════════════════════════ -->
-<section>
-  <h1>F. Convolutional Neural Networks</h1>
+  <h1>7.7 CNNs</h1>
   <p class="subtitle">Architecture-driven feature engineering for spatial data</p>
   <aside class="notes">
-    Time: ~1 min. Section divider. CNNs are the first major example of ARCHITECTURE driving feature learning. The convolution operation constrains the network to learn local, translation-invariant features -- exactly the right inductive bias for images.
+    Time: ~30 sec. Section divider. CNNs are the first major example of ARCHITECTURE driving feature learning. The convolution operation constrains the network to learn local, translation-invariant features -- exactly the right inductive bias for images.
   </aside>
 </section>
 
 <section>
-  <h2>7.11 The Convolution Operation</h2>
+  <h2>The Convolution Operation</h2>
   <span class="marker marker-foundations">Foundations</span>
   <p>Think of it as sliding a small detector across the image:</p>
   <div class="svg-diagram">
@@ -2121,13 +2102,140 @@ scaler.update()</code></pre>
 
       <pre><code class="language-python"># Common CNN block
 nn.Conv2d(64, 128, kernel_size=3, padding=1)
-nn.BatchNorm2d(128)
+nn.BatchNorm2d(128)  # explained on slide 73
 nn.ReLU()
 nn.MaxPool2d(kernel_size=2, stride=2)</code></pre>
     </div>
   </div>
   <aside class="notes">
     Time: ~3 min. Pooling reduces spatial resolution and increases the effective receptive field. Max pooling keeps the strongest activation (most prominent feature). Global average pooling (Lin et al., 2013) replaced the massive FC layers at the end of CNNs, reducing parameters and overfitting. 1x1 convolutions (Network in Network) are channel mixers -- they allow the network to combine features across channels without looking at spatial context.
+  </aside>
+</section>
+
+<section>
+  <h2>Dropout</h2>
+  <span class="marker marker-foundations">Foundations</span>
+  <div class="columns">
+    <div class="col">
+      <h3>The idea</h3>
+      <p>During training, randomly set each neuron's output to zero with probability <em>p</em>.</p>
+      <ul style="font-size: 0.85em;">
+        <li>Forces the network to not rely on any single neuron</li>
+        <li>Like training an ensemble of sub-networks</li>
+        <li>Prevents co-adaptation of features</li>
+      </ul>
+      <h3>At inference</h3>
+      <p class="small">Use all neurons, but scale outputs by (1-p). Or use <strong>inverted dropout</strong>: scale by 1/(1-p) during training, no scaling at inference.</p>
+    </div>
+    <div class="col">
+      <pre><code class="language-python">class MyModel(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.fc1 = nn.Linear(784, 256)
+        self.drop = nn.Dropout(p=0.5)
+        self.fc2 = nn.Linear(256, 10)
+
+    def forward(self, x):
+        x = F.relu(self.fc1(x))
+        x = self.drop(x)  # 50% zeroed
+        return self.fc2(x)</code></pre>
+      <p class="small muted">Typical: p=0.1-0.3 for small layers, p=0.5 for large layers.</p>
+    </div>
+  </div>
+  <aside class="notes">
+    Time: ~3 min. Deep networks have millions of parameters and can memorise the training data. Regularisation prevents this. Dropout is the most widely used regularisation technique in DL. Srivastava et al. (2014). The ensemble interpretation: with p=0.5 and n neurons, dropout samples from 2^n possible sub-networks during training. At test time, the full network approximates the ensemble average. Inverted dropout (multiply by 1/(1-p) during training) is the standard implementation because it means no modification is needed at inference time.
+  </aside>
+</section>
+
+<section>
+  <h2>Batch Normalisation</h2>
+  <span class="marker marker-theory">Theory</span>
+  <div class="derivation-step">
+    <div class="step-label">Normalise</div>
+    <span class="katex-display">\hat{x}_i = \frac{x_i - \mu_B}{\sqrt{\sigma_B^2 + \epsilon}}</span>
+  </div>
+  <div class="derivation-step">
+    <div class="step-label">Scale and shift (learnable)</div>
+    <span class="katex-display">y_i = \gamma \hat{x}_i + \beta</span>
+  </div>
+  <div class="columns">
+    <div class="col">
+      <h3>Training</h3>
+      <p class="small"><span class="katex-inline">\mu_B, \sigma_B^2</span> computed per mini-batch. Running averages tracked for inference.</p>
+    </div>
+    <div class="col">
+      <h3>Inference</h3>
+      <p class="small">Uses running mean/variance (fixed, not computed from current batch).</p>
+    </div>
+  </div>
+  <div class="callout callout-advanced">
+    <strong>Does it really fix "internal covariate shift"?</strong> Santurkar et al. (2018) showed BatchNorm works mainly because it makes the loss landscape smoother (Lipschitz continuous gradients), not because it reduces covariate shift.
+  </div>
+  <aside class="notes">
+    Time: ~3 min. Batch normalisation (Ioffe & Szegedy, 2015) was a breakthrough that enabled training of much deeper networks. The learnable gamma and beta allow the network to undo the normalisation if needed. The controversy: the original paper's explanation (reducing internal covariate shift) was challenged by Santurkar et al. (2018), who showed the real benefit is a smoother optimisation landscape.
+  </aside>
+</section>
+
+<section>
+  <h2>Layer Normalisation</h2>
+  <span class="marker marker-theory">Theory</span>
+  <div class="columns">
+    <div class="col">
+      <h3>BatchNorm vs LayerNorm</h3>
+      <table style="font-size: 0.8em;">
+        <tr><th></th><th>BatchNorm</th><th>LayerNorm</th></tr>
+        <tr><td>Normalise across</td><td>Batch dimension</td><td>Feature dimension</td></tr>
+        <tr><td>Depends on batch size</td><td>Yes</td><td>No</td></tr>
+        <tr><td>Different train/inference</td><td>Yes</td><td>No</td></tr>
+        <tr><td>Best for</td><td>CNNs</td><td>Transformers, RNNs</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="equation-box">
+        <span class="katex-display">\hat{x}_i = \frac{x_i - \mu_{\text{features}}}{\sqrt{\sigma_{\text{features}}^2 + \epsilon}}</span>
+      </div>
+      <p class="small">Normalise across all features within a single sample. No batch dependency. Identical at train and inference time.</p>
+    </div>
+  </div>
+  <div class="callout callout-kailash">
+    <strong>Why LayerNorm dominates transformers:</strong> Transformers process variable-length sequences with variable batch sizes. BatchNorm would need running statistics per position, which is impractical. LayerNorm works identically regardless of batch or sequence length.
+  </div>
+  <aside class="notes">
+    Time: ~3 min. LayerNorm is the standard for transformers. The key difference: BatchNorm normalises each feature across the batch (needs multiple samples), while LayerNorm normalises all features within each sample (batch-independent). In transformers, the pre-LayerNorm variant (norm before attention/FFN) is more stable than post-LayerNorm.
+  </aside>
+</section>
+
+<section>
+  <h2>Other Regularisation Techniques</h2>
+  <span class="marker marker-theory">Theory</span>
+  <div class="columns">
+    <div class="col">
+      <h3>Weight Decay</h3>
+      <p class="small">Penalise large weights: add <span class="katex-inline">\lambda\|w\|^2</span> to loss. Bayesian interpretation: Gaussian prior on weights. Keeps model simple.</p>
+
+      <h3>Early Stopping</h3>
+      <p class="small">Monitor validation loss. Stop when it increases for N epochs (patience). Implicit regularisation -- limits the effective number of training iterations.</p>
+
+      <h3>Data Augmentation</h3>
+      <p class="small">Images: flip, rotate, crop, colour jitter, Mixup, CutMix. Text: synonym replacement, back-translation. Increases effective dataset size.</p>
+    </div>
+    <div class="col">
+      <div class="arch-card">
+        <h3>Label Smoothing</h3>
+        <p class="small">Replace hard targets [0, 1] with soft targets [&epsilon;/K, 1-&epsilon;+&epsilon;/K]. Prevents overconfidence. Default &epsilon;=0.1.</p>
+      </div>
+      <div class="arch-card" style="margin-top: 8px;">
+        <h3>Stochastic Depth</h3>
+        <p class="small">Randomly skip entire residual blocks during training. Survival probability decreases linearly with depth. Reduces training time and acts as regulariser.</p>
+      </div>
+      <div class="arch-card" style="margin-top: 8px;">
+        <h3>SAM (Sharpness-Aware Minimisation)</h3>
+        <p class="small">Seek parameters in flat loss regions: <span class="katex-inline">\min_w \max_{\|\epsilon\| \le \rho} L(w + \epsilon)</span>. Flat minima generalise better. 2x compute cost.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    Time: ~3 min. Survey of additional techniques. Weight decay and early stopping are used in almost every training run. Data augmentation is essential for vision (CutMix especially). Label smoothing and stochastic depth are used in most modern architectures. SAM finds flat minima (which generalise better) at the cost of 2x compute. Recent variants like GCSAM (2025) combine gradient centralisation with SAM for better stability.
   </aside>
 </section>
 
@@ -2244,19 +2352,16 @@ for param in model.layer1.parameters():
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION G: EMBEDDINGS AS FEATURE ENGINEERING
-     ═══════════════════════════════════════════════════════════ -->
 <section>
-  <h1>G. Embeddings as Feature Engineering</h1>
+  <h1>Embeddings as Feature Engineering</h1>
   <p class="subtitle">The DL &rarr; Feature Engineering connection</p>
   <aside class="notes">
-    Time: ~1 min. Section divider. This section ties the entire module together. Embeddings ARE learned features. Every time you use a pretrained model's intermediate representation, you are doing DL-powered feature engineering.
+    Time: ~30 sec. Section divider. This section ties the entire module together. Embeddings ARE learned features. Every time you use a pretrained model's intermediate representation, you are doing DL-powered feature engineering.
   </aside>
 </section>
 
 <section>
-  <h2>7.12 From Networks to Embeddings</h2>
+  <h2>From Networks to Embeddings</h2>
   <span class="marker marker-foundations">Foundations</span>
   <p>Take a trained network. Remove the last layer. What's left?</p>
   <div class="svg-diagram">
@@ -2353,14 +2458,11 @@ for img in dataset:
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION H: ADVANCED TOPICS
-     ═══════════════════════════════════════════════════════════ -->
 <section>
-  <h1>H. Advanced Topics</h1>
+  <h1>Other Architectures</h1>
   <p class="subtitle">GANs, Autoencoders, GNNs, and State Space Models</p>
   <aside class="notes">
-    Time: ~1 min. Section divider. These are advanced architectures that extend the core DL concepts. Students should understand the concepts and know when to use each, but won't implement them from scratch in this module.
+    Time: ~30 sec. Section divider. These are advanced architectures that extend the core DL concepts. Students should understand the concepts and know when to use each, but won't implement them from scratch in this module.
   </aside>
 </section>
 
@@ -2491,14 +2593,87 @@ for img in dataset:
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION I: PRACTICAL DL ENGINEERING
-     ═══════════════════════════════════════════════════════════ -->
 <section>
-  <h1>I. Practical DL Engineering</h1>
-  <p class="subtitle">From theory to working models</p>
+  <h2>TrainingPipeline: Train and Register</h2>
+  <span class="marker marker-foundations">Foundations</span>
+  <pre><code class="language-python" style="max-height: none;">from kailash_ml import TrainingPipeline
+from kailash_ml.engines.training_pipeline import EvalSpec, ModelSpec
+from kailash_ml.types import FeatureField, FeatureSchema
+
+schema = FeatureSchema(          # which columns are inputs
+    name="image_pixels",
+    features=[FeatureField(name=c, dtype="float64") for c in pixel_cols],
+    entity_id_column="image_id")
+model_spec = ModelSpec(          # which model
+    model_class="sklearn.neural_network.MLPClassifier",
+    hyperparameters={"hidden_layer_sizes": (64,), "activation": "relu"},
+    framework="sklearn")
+eval_spec = EvalSpec(            # how to test it
+    metrics=["accuracy", "f1"], split_strategy="holdout", test_size=0.2)
+
+pipeline = TrainingPipeline(feature_store=None, registry=registry)
+result = await pipeline.train(
+    data=data, schema=schema, model_spec=model_spec,
+    eval_spec=eval_spec, experiment_name="image-classifier")
+print(result.metrics)</code></pre>
+  <div class="callout callout-kailash">
+    <strong>An MLP, not a CNN:</strong> TrainingPipeline trains scikit-learn and LightGBM models. A CNN is your own PyTorch class, so you train it with your own loop (lesson 7.8).
+  </div>
   <aside class="notes">
-    Time: ~1 min. Section divider. Now we put everything together into practical engineering skills.
+    Time: ~3 min. Exercises 7.7 and 7.8 both use this call. Three descriptions, one train() call: the pipeline splits the data, trains, scores and registers the model. The column that is neither the identifier nor in the schema, here the label, is the target.
+  </aside>
+</section>
+
+<section>
+  <h2>OnnxBridge: Export and Validate</h2>
+  <span class="marker marker-foundations">Foundations</span>
+  <div class="columns">
+    <div class="col">
+      <h3>What is ONNX?</h3>
+      <p class="small">Open Neural Network Exchange. A standard format for neural network models. Train in one framework, export to ONNX, run anywhere.</p>
+      <pre><code class="language-python">from pathlib import Path
+from kailash_ml import OnnxBridge
+
+bridge = OnnxBridge()
+path = Path("model.onnx")
+
+# Export a trained scikit-learn model
+result = bridge.export(
+    model=trained_model,   # MLPClassifier
+    framework="sklearn",
+    n_features=784,
+    output_path=path)
+print(result.success, result.onnx_status)
+
+# Compare ONNX with the original
+check = bridge.validate(
+    trained_model, path, sample_batch)
+print(check.valid, check.max_diff)</code></pre>
+    </div>
+    <div class="col">
+      <h3>Why ONNX?</h3>
+      <ul style="font-size: 0.85em;">
+        <li><strong>Framework agnostic:</strong> Run PyTorch models without PyTorch installed</li>
+        <li><strong>Optimised inference:</strong> Graph optimisation, operator fusion</li>
+        <li><strong>Hardware acceleration:</strong> CUDA, TensorRT, OpenVINO, CoreML</li>
+        <li><strong>Smaller deployment:</strong> No Python runtime needed for serving</li>
+      </ul>
+      <div class="callout callout-kailash" style="margin-top: 12px; font-size: 0.85em;">
+        <strong>Kailash OnnxBridge</strong> exports scikit-learn and LightGBM models, and checks that the ONNX model gives the same outputs. For a PyTorch network, use PyTorch's own <code>torch.onnx.export</code>. ONNX Runtime does the graph optimisation.
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    Time: ~3 min. ONNX is the bridge between training and production (optimised inference). OnnxBridge exports the model and validates that the export is correct (outputs match within tolerance). In this version it exports scikit-learn and LightGBM models only, so a PyTorch network goes through torch.onnx.export. ONNX Runtime optimises the graph when it loads the file. This is a standard path for deploying models in production.
+  </aside>
+</section>
+
+<!-- LESSON 7.8 DL Pipeline Capstone -->
+<section>
+  <h1>7.8 DL Pipeline Capstone</h1>
+  <p class="subtitle">From theory to a model in production</p>
+  <aside class="notes">
+    Time: ~30 sec. Section divider. Now we put everything together: the training loop, debugging, versions and serving.
   </aside>
 </section>
 
@@ -2542,7 +2717,7 @@ loader = DataLoader(dataset, batch_size=32,
 <section>
   <h2>The Complete Training Loop</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">model = MyModel().to('cuda')
+  <pre><code class="language-python" style="max-height: none;">model = MyModel().to('cuda')
 optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
 scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=100)
 criterion = nn.CrossEntropyLoss()
@@ -2593,58 +2768,30 @@ for epoch in range(100):
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION J: KAILASH INTEGRATION
-     ═══════════════════════════════════════════════════════════ -->
 <section>
-  <h1>J. Kailash Integration</h1>
-  <p class="subtitle">From trained models to production serving</p>
-  <aside class="notes">
-    Time: ~1 min. Section divider. The bridge from DL training to production deployment using Kailash engines.
-  </aside>
-</section>
-
-<section>
-  <h2>OnnxBridge: Export and Validate</h2>
+  <h2>ModelRegistry: Versions and Stages</h2>
   <span class="marker marker-foundations">Foundations</span>
-  <div class="columns">
-    <div class="col">
-      <h3>What is ONNX?</h3>
-      <p class="small">Open Neural Network Exchange. A standard format for neural network models. Train in one framework, export to ONNX, run anywhere.</p>
-      <pre><code class="language-python">from pathlib import Path
-from kailash_ml import OnnxBridge
+  <pre><code class="language-python">import pickle
 
-bridge = OnnxBridge()
-path = Path("model.onnx")
+# Every training run adds a version; the newest comes first
+versions = await registry.get_model_versions("image-classifier")
+latest = versions[0]
 
-# Export a trained scikit-learn model
-result = bridge.export(
-    model=trained_model,   # MLPClassifier
-    framework="sklearn",
-    n_features=784,
-    output_path=path)
-print(result.success, result.onnx_status)
+# Move this version to the next stage
+await registry.promote_model(
+    name="image-classifier", version=latest.version,
+    target_stage="shadow")
 
-# Compare ONNX with the original
-check = bridge.validate(
-    trained_model, path, sample_batch)
-print(check.valid, check.max_diff)</code></pre>
-    </div>
-    <div class="col">
-      <h3>Why ONNX?</h3>
-      <ul style="font-size: 0.85em;">
-        <li><strong>Framework agnostic:</strong> Run PyTorch models without PyTorch installed</li>
-        <li><strong>Optimised inference:</strong> Graph optimisation, operator fusion</li>
-        <li><strong>Hardware acceleration:</strong> CUDA, TensorRT, OpenVINO, CoreML</li>
-        <li><strong>Smaller deployment:</strong> No Python runtime needed for serving</li>
-      </ul>
-      <div class="callout callout-kailash" style="margin-top: 12px; font-size: 0.85em;">
-        <strong>Kailash OnnxBridge</strong> exports scikit-learn and LightGBM models, and checks that the ONNX model gives the same outputs. For a PyTorch network, use PyTorch's own <code>torch.onnx.export</code>. ONNX Runtime does the graph optimisation.
-      </div>
-    </div>
-  </div>
+# Load the trained model again, for example to export it
+artifact = await registry.load_artifact(
+    name="image-classifier", version=latest.version)
+model = pickle.loads(artifact)</code></pre>
+  <table>
+    <tr><th>staging</th><th>shadow</th><th>production</th><th>archived</th></tr>
+    <tr><td>Every new version starts here</td><td>Runs beside the live model, for comparison</td><td>Answers real requests</td><td>Replaced, but kept</td></tr>
+  </table>
   <aside class="notes">
-    Time: ~3 min. ONNX is the bridge between training and production (optimised inference). OnnxBridge exports the model and validates that the export is correct (outputs match within tolerance). In this version it exports scikit-learn and LightGBM models only, so a PyTorch network goes through torch.onnx.export. ONNX Runtime optimises the graph when it loads the file. This is a standard path for deploying models in production.
+    Time: ~2 min. The registry is the memory of the capstone. TrainingPipeline writes a version into it, OnnxBridge exports what you load from it, and InferenceServer serves from it. Promoting a version is a decision by a person: look at the metrics first.
   </aside>
 </section>
 
@@ -2678,44 +2825,10 @@ print(info["version"], info["metrics"])</code></pre>
 </section>
 
 <section>
-  <h2>ModelVisualizer: Training History</h2>
-  <span class="marker marker-foundations">Foundations</span>
-  <pre><code class="language-python">from kailash_ml import ModelVisualizer
-
-viz = ModelVisualizer()
-
-# Plot training curves (one list of values per line)
-fig = viz.training_history(
-    metrics={
-        "train_loss": train_losses,
-        "val_loss": val_losses,
-    },
-    x_label="Epoch", y_label="Loss",
-)
-fig.update_layout(title="ResNet-50 Fine-tuning")
-fig.write_html("training_history.html")
-
-# Diagnose from the curves:
-# - Gap between train/val → overfitting
-# - Both high → underfitting
-# - Plateaus → learning rate too low or capacity saturated
-# - Spikes → learning rate too high or bad batch</code></pre>
-  <div class="callout callout-kailash">
-    <strong>Theory &rarr; Engine mapping:</strong> Loss curves (Section B), learning rate schedules (Section D), overfitting diagnosis (Section E) &mdash; all visualised through <code>ModelVisualizer</code>.
-  </div>
-  <aside class="notes">
-    Time: ~3 min. ModelVisualizer turns the theoretical concepts from this module (loss functions, overfitting, learning rate schedules) into visual diagnostics. Students should learn to "read" training curves: a widening gap between train and val loss means overfitting, flat curves mean the learning rate is too low, spikes mean the learning rate is too high.
-  </aside>
-</section>
-
-<!-- ═══════════════════════════════════════════════════════════
-     SECTION K: SYNTHESIS AND NEXT STEPS
-     ═══════════════════════════════════════════════════════════ -->
-<section>
-  <h1>K. Synthesis</h1>
+  <h1>Synthesis</h1>
   <p class="subtitle">Bringing it all together</p>
   <aside class="notes">
-    Time: ~1 min. Section divider.
+    Time: ~30 sec. Section divider.
   </aside>
 </section>
 
@@ -2821,9 +2934,6 @@ fig.write_html("training_history.html")
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     LAB SETUP
-     ═══════════════════════════════════════════════════════════ -->
 <section>
   <h2>Lab Setup</h2>
   <span class="marker marker-foundations">Foundations</span>
@@ -2858,9 +2968,6 @@ python ex_1.py</code></pre>
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     DISCUSSION PROMPTS
-     ═══════════════════════════════════════════════════════════ -->
 <section>
   <h2>Discussion Prompts</h2>
   <span class="marker marker-foundations">Foundations</span>
@@ -2891,9 +2998,6 @@ python ex_1.py</code></pre>
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     ASSESSMENT PREVIEW
-     ═══════════════════════════════════════════════════════════ -->
 <section>
   <h2>Assessment Preview</h2>
   <span class="marker marker-foundations">Foundations</span>
@@ -2910,7 +3014,7 @@ python ex_1.py</code></pre>
     </div>
     <div class="col">
       <h3>Capstone connection</h3>
-      <p class="small">The ONNX export and InferenceServer skills from Exercises 7 and 8 connect directly to the M8-M10 capstone pipeline where you will deploy a full NLP model.</p>
+      <p class="small">The TrainingPipeline and OnnxBridge skills from Exercises 7 and 8 connect directly to the M8 capstone, where you train, register and export a full NLP pipeline.</p>
       <div class="callout callout-kailash" style="font-size: 0.85em;">
         <strong>Assessment approach:</strong> Questions require running code and interpreting outputs, not memorising formulas. "Given this training curve, what would you change and why?"
       </div>
@@ -2921,9 +3025,6 @@ python ex_1.py</code></pre>
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     PREVIEW OF M8
-     ═══════════════════════════════════════════════════════════ -->
 <section>
   <h2>Preview: Module 8 &mdash; NLP &amp; Transformers</h2>
   <span class="marker marker-foundations">Foundations</span>
@@ -2931,6 +3032,7 @@ python ex_1.py</code></pre>
     <div class="col">
       <h3>The next step in learned features</h3>
       <ul>
+        <li>Text as numbers: tokenisation, TF-IDF, word embeddings</li>
         <li>Recurrent Neural Networks (RNNs) and LSTMs</li>
         <li>The attention mechanism from first principles</li>
         <li>Transformers: encoder, decoder, self-attention</li>
@@ -2952,9 +3054,6 @@ python ex_1.py</code></pre>
   </aside>
 </section>
 
-<!-- ═══════════════════════════════════════════════════════════
-     CLOSING
-     ═══════════════════════════════════════════════════════════ -->
 <section class="title-slide">
   <h1>Module 7 Complete</h1>
   <h2 style="border: none;">Deep Learning</h2>

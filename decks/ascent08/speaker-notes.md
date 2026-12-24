@@ -4,7 +4,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 1: NLP & Transformers (Title)
+## Slide 1: Module 8
 
 **Time**: ~1 min
 **Talking points**:
@@ -23,7 +23,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Quick table: M1-M7. Do not re-teach. Key message: "Module 7 gave us neural networks. Module 8 applies them to the most important data type: language."
+- Quick table: four ideas from Module 7 and where they return today. Do not re-teach. Key message: "Module 7 gave us neural networks. Module 8 applies them to the most important data type: language."
 - If beginners look confused: "Everything we built before was for structured tables. Today we handle text."
 - If experts look bored: "We move from fixed-size input MLPs and CNNs to variable-length sequence models with dynamic context."
 
@@ -50,7 +50,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~1 min
 **Talking points**:
 
-- Walk through sections A through H plus Kailash synthesis. "Each section is a complete conceptual unit."
+- Walk through the eight lessons, 8.1 to 8.8. "Each lesson is a complete conceptual unit, and has one exercise with the same number."
 - If beginners look confused: "Think of it as layers — we start with text as characters and end with models that understand meaning."
 
 **Transition**: "First, the bridge from deep learning to language..."
@@ -112,7 +112,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 9: A. Text Preprocessing (Section Header)
+## Slide 9: 8.1 Text Preprocessing
 
 **Time**: ~1 min
 **Talking points**:
@@ -338,11 +338,11 @@ Total time: ~180 minutes (3 hours)
 - "Every mistake here silently degrades model performance — no error, just worse results."
 - If experts look bored: "The multilingual stop word mistake is particularly pernicious — 'not' in French is 'ne...pas', split across the clause."
 
-**Transition**: "Three key takeaways from Section A..."
+**Transition**: "Three key takeaways from lesson 8.1..."
 
 ---
 
-## Slide 26: Section A: Key Takeaways
+## Slide 26: 8.1 Key Takeaways
 
 **Time**: ~1 min
 **Talking points**:
@@ -354,7 +354,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 27: B. Bag of Words & TF-IDF (Section Header)
+## Slide 27: 8.2 BoW & TF-IDF
 
 **Time**: ~1 min
 **Talking points**:
@@ -485,11 +485,11 @@ Total time: ~180 minutes (3 hours)
 - "Do not reach for BERT when TF-IDF is faster, interpretable, and achieves 95% of the performance."
 - If experts look bored: "A 100x inference speedup means you can use 100x larger batch sizes with the same infrastructure."
 
-**Transition**: "Key takeaways from Section B..."
+**Transition**: "Key takeaways from lesson 8.2..."
 
 ---
 
-## Slide 37: Section B: Key Takeaways
+## Slide 37: 8.2 Key Takeaways
 
 **Time**: ~1 min
 **Talking points**:
@@ -497,17 +497,17 @@ Total time: ~180 minutes (3 hours)
 - Three points: (1) TF-IDF rewards rare but locally frequent terms; (2) BM25 adds saturation and length normalisation; (3) BoW/TF-IDF remains competitive for high-speed, interpretable, small-data scenarios.
 - Check: "What does a high IDF score mean for a word?" (Rare across documents — carries distinctive information.)
 
-**Transition**: "Section C: from sparse counts to dense meaning — word embeddings..."
+**Transition**: "Lesson 8.3: from sparse counts to dense meaning — word embeddings..."
 
 ---
 
-## Slide 38: C. Word Embeddings (Section Header)
+## Slide 38: 8.3 Word Embeddings
 
 **Time**: ~1 min
 **Talking points**:
 
 - "The breakthrough idea: represent words as points in geometric space, where similar words are nearby."
-- Section C covers: distributional hypothesis, Word2Vec, GloVe, FastText, contextual embeddings with ELMo.
+- Lesson 8.3 covers: distributional hypothesis, Word2Vec, GloVe, FastText, contextual embeddings with ELMo.
 - If experts look bored: "We will derive the skip-gram objective and analyse negative sampling, plus the connection between PMI and GloVe."
 
 **Transition**: "The foundation is the distributional hypothesis..."
@@ -745,11 +745,25 @@ Total time: ~180 minutes (3 hours)
 - "Intrinsic scores often do not predict extrinsic performance — always evaluate on your target task."
 - If experts look bored: "SimLex-999 correlation doesn't generalise across domains — always benchmark on domain-relevant analogical reasoning."
 
+**Transition**: "How do we look at vectors with so many numbers?"
+
+---
+
+## Slide 56: Drawing Embeddings in 2D: t-SNE
+
+**Time**: ~2 min
+**Talking points**:
+
+- Nobody can look at 50 dimensions. t-SNE makes a flat map that keeps close neighbours close.
+- "It is not a city map. The space between two groups tells you almost nothing."
+- Ask: "What would change with another seed?" The places of the groups; most neighbours stay together.
+- If experts look bored: "The perplexity setting is roughly the number of neighbours that each point pays attention to."
+
 **Transition**: "How to use pre-trained embeddings in practice..."
 
 ---
 
-## Slide 56: Pre-trained Embeddings: When and How
+## Slide 57: Pre-trained Embeddings: When and How
 
 **Time**: ~2 min
 **Talking points**:
@@ -759,11 +773,11 @@ Total time: ~180 minutes (3 hours)
 - To use frozen embeddings with kailash-ml: average the word vectors of each document, put the numbers in columns, and give them to TrainingPipeline like any other features.
 - If experts look bored: "ULMFiT (Howard & Ruder, 2018) introduced discriminative fine-tuning and slanted triangular LR — these techniques directly preceded BERT fine-tuning."
 
-**Transition**: "Section C key takeaways..."
+**Transition**: "Lesson 8.3 key takeaways..."
 
 ---
 
-## Slide 57: Section C: Key Takeaways
+## Slide 58: 8.3 Key Takeaways
 
 **Time**: ~1 min
 **Talking points**:
@@ -771,24 +785,24 @@ Total time: ~180 minutes (3 hours)
 - Three points: (1) embeddings place similar words nearby — meaning emerges from co-occurrence statistics; (2) Word2Vec/GloVe are static; ELMo/transformers are contextual; (3) embeddings inherit societal biases — audit before deployment.
 - Check: "What is the distributional hypothesis?" (Words in similar contexts have similar meanings.)
 
-**Transition**: "Section D: Recurrent Neural Networks — the first serious sequence models..."
+**Transition**: "Lesson 8.4: Recurrent Neural Networks — the first serious sequence models..."
 
 ---
 
-## Slide 58: D. Recurrent Neural Networks (Section Header)
+## Slide 59: 8.4 Sequence Models
 
 **Time**: ~1 min
 **Talking points**:
 
 - "Before transformers, RNNs were the dominant sequence model. Understanding them is required to appreciate why attention replaced them."
-- Section D: vanilla RNN, BPTT, vanishing gradient, LSTM, GRU, bidirectional, seq2seq.
+- Lesson 8.4: vanilla RNN, BPTT, vanishing gradient, LSTM, GRU, bidirectional, seq2seq.
 - If experts look bored: "We will derive the LSTM gates from the vanishing gradient problem, not just state the equations."
 
 **Transition**: "Let us start with the basic RNN equation..."
 
 ---
 
-## Slide 59: Vanilla RNN: The Equation
+## Slide 60: Vanilla RNN: The Equation
 
 **Time**: ~3 min
 **Talking points**:
@@ -803,7 +817,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 60: RNN Types
+## Slide 61: RNN Types
 
 **Time**: ~2 min
 **Talking points**:
@@ -817,7 +831,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 61: Backpropagation Through Time (BPTT)
+## Slide 62: Backpropagation Through Time (BPTT)
 
 **Time**: ~3 min
 **Talking points**:
@@ -832,7 +846,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 62: The Vanishing Gradient Problem
+## Slide 63: The Vanishing Gradient Problem
 
 **Time**: ~3 min
 **Talking points**:
@@ -846,7 +860,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 63: LSTM: Long Short-Term Memory
+## Slide 64: LSTM: Long Short-Term Memory
 
 **Time**: ~3 min
 **Talking points**:
@@ -861,7 +875,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 64: LSTM: Forget Gate
+## Slide 65: LSTM: Forget Gate
 
 **Time**: ~1 min
 **Talking points**:
@@ -874,7 +888,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 65: LSTM: Input Gate & Candidate
+## Slide 66: LSTM: Input Gate & Candidate
 
 **Time**: ~1 min
 **Talking points**:
@@ -887,7 +901,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 66: LSTM: Cell State Update
+## Slide 67: LSTM: Cell State Update
 
 **Time**: ~1 min
 **Talking points**:
@@ -899,7 +913,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 67: LSTM: Output Gate & Hidden State
+## Slide 68: LSTM: Output Gate & Hidden State
 
 **Time**: ~1 min
 **Talking points**:
@@ -912,7 +926,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 68: LSTM: Complete Equations
+## Slide 69: LSTM: Complete Equations
 
 **Time**: ~2 min
 **Talking points**:
@@ -921,11 +935,24 @@ Total time: ~180 minutes (3 hours)
 - Optimisation: concatenate all four gate computations into one 4x GEMM then split — what every GPU-optimised implementation does.
 - If beginners look confused: "The key equation is the cell state update — the rest are controllers for it."
 
+**Transition**: "How far does this memory reach?"
+
+---
+
+## Slide 70: How Long Does an LSTM Remember?
+
+**Time**: ~2 min
+**Talking points**:
+
+- Let the class guess first: "The gate keeps 90% in each step. How much is left after 50 steps?" About half a percent.
+- The difference from a plain RNN: the LSTM can learn to hold the gate near 1.
+- Exercise 8.4 draws the influence of each input for an RNN, a new LSTM, and an LSTM with an open gate.
+
 **Transition**: "GRU is a streamlined variant..."
 
 ---
 
-## Slide 69: GRU: Gated Recurrent Unit
+## Slide 71: GRU: Gated Recurrent Unit
 
 **Time**: ~2 min
 **Talking points**:
@@ -939,7 +966,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 70: Bidirectional RNNs
+## Slide 72: Bidirectional RNNs
 
 **Time**: ~1 min
 **Talking points**:
@@ -952,7 +979,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 71: Multi-Layer and Deep RNNs
+## Slide 73: Multi-Layer and Deep RNNs
 
 **Time**: ~1 min
 **Talking points**:
@@ -964,7 +991,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 72: Seq2Seq: Encoder-Decoder
+## Slide 74: Seq2Seq: Encoder-Decoder
 
 **Time**: ~3 min
 **Talking points**:
@@ -979,7 +1006,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 73: RNNs in Practice: Sentiment Analysis
+## Slide 75: RNNs in Practice: Sentiment Analysis
 
 **Time**: ~2 min
 **Talking points**:
@@ -992,7 +1019,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 74: Teacher Forcing
+## Slide 76: Teacher Forcing
 
 **Time**: ~1 min
 **Talking points**:
@@ -1005,7 +1032,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 75: Gradient Clipping for RNNs
+## Slide 77: Gradient Clipping for RNNs
 
 **Time**: ~1 min
 **Talking points**:
@@ -1018,7 +1045,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 76: RNN Limitations Summary
+## Slide 78: RNN Limitations Summary
 
 **Time**: ~2 min
 **Talking points**:
@@ -1027,11 +1054,11 @@ Total time: ~180 minutes (3 hours)
 - "All four of these limitations are solved by the transformer. That is why we moved on."
 - If experts look bored: "LSTM training on 1M tokens is 10-100x slower than a transformer — every time step depends on the previous one. This bottleneck prevented scaling."
 
-**Transition**: "Section D key takeaways..."
+**Transition**: "Lesson 8.4 key takeaways..."
 
 ---
 
-## Slide 77: Section D: Key Takeaways
+## Slide 79: 8.4 Key Takeaways
 
 **Time**: ~1 min
 **Talking points**:
@@ -1039,11 +1066,11 @@ Total time: ~180 minutes (3 hours)
 - Three points: (1) RNNs process sequences with a hidden state but suffer from vanishing gradients; (2) LSTM solves this with gated additive cell state; (3) seq2seq enables variable-length I/O but the fixed bottleneck limits quality.
 - Check: "What makes LSTM better than vanilla RNN?" (Additive cell state update — gradients do not vanish.)
 
-**Transition**: "Section E: attention — the breakthrough that made transformers possible..."
+**Transition**: "Lesson 8.5: attention — the breakthrough that made transformers possible..."
 
 ---
 
-## Slide 78: E. Attention Mechanisms (Section Header)
+## Slide 80: 8.5 Attention Mechanisms
 
 **Time**: ~1 min
 **Talking points**:
@@ -1055,7 +1082,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 79: Bahdanau Attention (2015)
+## Slide 81: Bahdanau Attention (2015)
 
 **Time**: ~3 min
 **Talking points**:
@@ -1071,7 +1098,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 80: Attention Visualised
+## Slide 82: Attention Visualised
 
 **Time**: ~1 min
 **Talking points**:
@@ -1084,7 +1111,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 81: Self-Attention: Q, K, V
+## Slide 83: Self-Attention: Q, K, V
 
 **Time**: ~4 min
 **Talking points**:
@@ -1100,7 +1127,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 82: Scaled Dot-Product Attention
+## Slide 84: Scaled Dot-Product Attention
 
 **Time**: ~3 min
 **Talking points**:
@@ -1115,7 +1142,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 83: Why Scale by sqrt(d_k)?
+## Slide 85: Why Scale by $\sqrt{d_k}$?
 
 **Time**: ~2 min
 **Talking points**:
@@ -1130,9 +1157,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 84: Self-Attention: Worked Example
+## Slide 86: Self-Attention: Worked Example
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - Walk through the 3-token example numerically: Q, K, V matrices → Q K^T → scale → softmax → × V.
@@ -1140,26 +1167,48 @@ Total time: ~180 minutes (3 hours)
 - "Each output vector is a unique combination of all input vectors — this is how information mixes."
 - If experts look bored: "In practice d_k = 64 per head for BERT-base (12 heads, d_model = 768). Numerically identical."
 
+**Transition**: "The same calculation as a picture, for a longer sentence..."
+
+---
+
+## Slide 87: Self-Attention: The Output as a Weighted Sum
+
+**Time**: ~1 min
+**Talking points**:
+
+- Read the red row: "sat" gives "cat" the weight 0.55. The bars show the same five weights.
+- "Each row adds up to 1. The output is an average of all value vectors, weighted by the row."
+
 **Transition**: "Multi-head attention runs several attention operations in parallel..."
 
 ---
 
-## Slide 85: Multi-Head Attention
+## Slide 88: Multi-Head Attention
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - h heads in parallel, each with different learned W_Q, W_K, W_V. Concatenate and project.
+- If beginners look confused: "Multi-head is like 12 different attention patterns running simultaneously."
+
+**Transition**: "What do the heads learn, and how many are there?"
+
+---
+
+## Slide 89: Multi-Head Attention: Roles and Sizes
+
+**Time**: ~1 min
+**Talking points**:
+
 - "Different heads learn different types of relationships: syntax, coreference, positional proximity."
 - BERT-base: 12 heads × 64-dim = 768-dim total. GPT-3: 96 heads × 128-dim = 12288-dim.
-- If beginners look confused: "Multi-head is like 12 different attention patterns running simultaneously."
 - If experts look bored: "Clark et al. (2019) found specific BERT heads correspond to specific syntactic relations — remarkable emergence without explicit syntactic supervision."
 
 **Transition**: "Why is attention fundamentally better than RNN?"
 
 ---
 
-## Slide 86: Attention vs RNN: The Key Advantages
+## Slide 90: Attention vs RNN: The Key Advantages
 
 **Time**: ~2 min
 **Talking points**:
@@ -1172,7 +1221,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 87: Cross-Attention vs Self-Attention
+## Slide 91: Cross-Attention vs Self-Attention
 
 **Time**: ~1 min
 **Talking points**:
@@ -1185,7 +1234,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 88: Attention Types: A Taxonomy
+## Slide 92: Attention Types: A Taxonomy
 
 **Time**: ~1 min
 **Talking points**:
@@ -1198,7 +1247,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 89: Attention as Soft Dictionary Lookup
+## Slide 93: Attention as Soft Dictionary Lookup
 
 **Time**: ~2 min
 **Talking points**:
@@ -1212,20 +1261,31 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 90: Attention Complexity Analysis
+## Slide 94: Attention Complexity Analysis
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
-- Time: O(n² d). Memory: O(n²) for the attention matrix. For n = 1024: 1M floats × 4 bytes = 4 MB per head, per layer, per batch element.
-- "This is why Flash Attention (Section F) is so important."
-- If experts look bored: "The bottleneck is HBM bandwidth, not compute. Flash Attention's tile-based approach reduces memory from O(n²) to O(n) at the cost of recomputation in the backward pass."
+- Time: O(n² d). Memory: O(n²) for the attention matrix. For n = 4096: 16.8M floats × 4 bytes = 64 MB per head, per layer, per batch element.
 
-**Transition**: "Section E key takeaways..."
+**Transition**: "How do other methods grow?"
 
 ---
 
-## Slide 91: Section E: Key Takeaways
+## Slide 95: Memory Growth: Full Attention and Its Alternatives
+
+**Time**: ~1 min
+**Talking points**:
+
+- Both axes are logarithmic: every method is a straight line, and the slope shows how fast the memory grows.
+- "This is why Flash Attention (lesson 8.6) is so important."
+- If experts look bored: "The bottleneck is HBM bandwidth, not compute. Flash Attention's tile-based approach reduces memory from O(n²) to O(n) at the cost of recomputation in the backward pass."
+
+**Transition**: "Lesson 8.5 key takeaways..."
+
+---
+
+## Slide 96: 8.5 Key Takeaways
 
 **Time**: ~1 min
 **Talking points**:
@@ -1233,11 +1293,11 @@ Total time: ~180 minutes (3 hours)
 - Three points: (1) self-attention allows every position to directly attend to every other; (2) multi-head attention runs h parallel patterns; (3) O(1) path length between any two tokens — long-range dependency problem solved.
 - Check: "What are Q, K, V?" (Query: what I'm looking for; Key: what I advertise; Value: what I share.)
 
-**Transition**: "Section F: putting it all together — the Transformer architecture..."
+**Transition**: "Lesson 8.6: putting it all together — the Transformer architecture..."
 
 ---
 
-## Slide 92: F. The Transformer (Section Header)
+## Slide 97: 8.6 Transformer Architecture
 
 **Time**: ~1 min
 **Talking points**:
@@ -1249,7 +1309,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 93: Transformer: High-Level Architecture
+## Slide 98: Transformer: High-Level Architecture
 
 **Time**: ~4 min
 **Talking points**:
@@ -1265,22 +1325,33 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 94: Encoder Block: Detailed
+## Slide 99: Encoder Block: Detailed
 
-**Time**: ~3 min
+**Time**: ~1 min
 **Talking points**:
 
 - Two sublayers: multi-head self-attention and position-wise FFN. Each has residual + layer norm.
 - "Self-attention mixes information across positions. FFN processes each position independently."
-- Residual: output = sublayer(x) + x. "The original input is always preserved."
 - If beginners look confused: "Each encoder block is a refinement step."
-- If experts look bored: "No masking in encoder — fully bidirectional. One change: add causal masking and you have a decoder."
+- If experts look bored: "No masking in encoder — fully bidirectional. Add causal masking and you have the block of a decoder-only model such as GPT."
+
+**Transition**: "The same block as four formulas..."
+
+---
+
+## Slide 100: Encoder Block: The Four Steps
+
+**Time**: ~2 min
+**Talking points**:
+
+- Go through the four steps in order. Each formula uses the result of the one before.
+- Residual: output = sublayer(x) + x. "The original input is always preserved."
 
 **Transition**: "Residual connections deserve special attention..."
 
 ---
 
-## Slide 95: Residual Connections
+## Slide 101: Residual Connections
 
 **Time**: ~2 min
 **Talking points**:
@@ -1293,7 +1364,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 96: Layer Normalisation
+## Slide 102: Layer Normalisation
 
 **Time**: ~2 min
 **Talking points**:
@@ -1302,17 +1373,29 @@ Total time: ~180 minutes (3 hours)
 - "Why not BatchNorm? Variable-length sequences make batch statistics noisy. LayerNorm normalises each sample independently."
 - If experts look bored: "RMSNorm (Llama): drops mean-centering. Slightly faster, identical performance — a free win adopted by all modern models."
 
+**Transition**: "How do we get from the encoder to a decision about a whole text?"
+
+---
+
+## Slide 103: From Word Vectors to One Document Vector
+
+**Time**: ~1 min
+**Talking points**:
+
+- "The encoder gives us ten vectors for ten words. The classifier wants one row per document."
+- Two ways: the average, as in Exercise 8.6, or the [CLS] token of BERT.
+
 **Transition**: "The decoder's special ingredient: masked self-attention..."
 
 ---
 
-## Slide 97: Decoder Block: Masked Self-Attention
+## Slide 104: Decoder Block: Masked Self-Attention
 
 **Time**: ~2 min
 **Talking points**:
 
 - Causal masking: set attention scores to -infinity for positions j > i before softmax. No information from the future.
-- "This is the only difference between an encoder and a decoder: the masking pattern."
+- "The mask is the only difference between an encoder block and the block of a decoder-only model such as GPT. The original decoder also has cross-attention."
 - If beginners look confused: "Imagine writing a sentence and only being allowed to look at words you have already written."
 - If experts look bored: "Causal masking at training time enables parallel computation — all positions computed simultaneously with mask enforcing autoregressive structure."
 
@@ -1320,20 +1403,33 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 98: Positional Encoding: Why We Need It
+## Slide 105: Positional Encoding: Why We Need It
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
 - Self-attention is permutation-equivariant. "Without positional encoding, 'dog bites man' and 'man bites dog' are identical."
 - Three approaches: fixed sinusoidal (original), learned absolute, relative/rotary (modern).
 - If experts look bored: "Permutation equivariance is a feature for set transformers. For language, it is a bug."
 
+**Transition**: "What do these numbers look like?"
+
+---
+
+## Slide 106: Positional Encoding: What the Pattern Looks Like
+
+**Time**: ~1 min
+**Talking points**:
+
+- Each row of the heat map is one position, each column one dimension.
+- Left columns change fast from row to row, right columns change slowly. Together every row is unique.
+- The encoding is added to the token embedding, not joined to it.
+
 **Transition**: "Why sinusoidal encoding?"
 
 ---
 
-## Slide 99: Positional Encoding: Why Sin/Cos?
+## Slide 107: Positional Encoding: Why Sin/Cos?
 
 **Time**: ~2 min
 **Talking points**:
@@ -1347,7 +1443,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 100: RoPE: Rotary Position Embeddings
+## Slide 108: RoPE: Rotary Position Embeddings
 
 **Time**: ~2 min
 **Talking points**:
@@ -1361,7 +1457,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 101: ALiBi: Attention with Linear Biases
+## Slide 109: ALiBi: Attention with Linear Biases
 
 **Time**: ~1 min
 **Talking points**:
@@ -1374,7 +1470,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 102: Feed-Forward Network (FFN)
+## Slide 110: Feed-Forward Network (FFN)
 
 **Time**: ~2 min
 **Talking points**:
@@ -1388,7 +1484,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 103: Parameter Count
+## Slide 111: Parameter Count
 
 **Time**: ~2 min
 **Talking points**:
@@ -1401,7 +1497,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 104: Training: Warmup + Cosine Decay
+## Slide 112: Training: Warmup + Cosine Decay
 
 **Time**: ~2 min
 **Talking points**:
@@ -1414,7 +1510,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 105: Training Techniques
+## Slide 113: Training Techniques
 
 **Time**: ~2 min
 **Talking points**:
@@ -1427,7 +1523,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 106: Flash Attention
+## Slide 114: Flash Attention
 
 **Time**: ~3 min
 **Talking points**:
@@ -1442,7 +1538,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 107: Grouped-Query Attention (GQA)
+## Slide 115: Grouped-Query Attention (GQA)
 
 **Time**: ~2 min
 **Talking points**:
@@ -1455,7 +1551,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 108: Sparse Attention
+## Slide 116: Sparse Attention
 
 **Time**: ~2 min
 **Talking points**:
@@ -1468,7 +1564,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 109: Pre-LayerNorm vs Post-LayerNorm
+## Slide 117: Pre-LayerNorm vs Post-LayerNorm
 
 **Time**: ~1 min
 **Talking points**:
@@ -1481,20 +1577,20 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 110: The Transformer: Why It Won
+## Slide 118: The Transformer: Why It Won
 
 **Time**: ~2 min
 **Talking points**:
 
 - Four reasons: parallelism, direct path length, scalability (consistent power-law improvement), transfer learning.
 - "The transformer won because it was the first architecture that could be scaled efficiently with compute."
-- If experts look bored: "The scalability argument is decisive. CNNs and RNNs exhibit diminishing returns with scale. Transformers show consistent power-law improvement — the Chinchilla scaling law in Section G."
+- If experts look bored: "The scalability argument is decisive. CNNs and RNNs exhibit diminishing returns with scale. Transformers show consistent power-law improvement — the Chinchilla scaling law in lesson 8.7."
 
 **Transition**: "Encoder-only vs decoder-only vs full encoder-decoder..."
 
 ---
 
-## Slide 111: Encoder-Only vs Decoder-Only vs Full
+## Slide 119: Encoder-Only vs Decoder-Only vs Full
 
 **Time**: ~2 min
 **Talking points**:
@@ -1508,7 +1604,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 112: KV Cache: Why Transformers Are Fast at Inference
+## Slide 120: KV Cache: Why Transformers Are Fast at Inference
 
 **Time**: ~2 min
 **Talking points**:
@@ -1521,7 +1617,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 113: Transformer Training at Scale
+## Slide 121: Transformer Training at Scale
 
 **Time**: ~2 min
 **Talking points**:
@@ -1534,7 +1630,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 114: The Original Transformer: "Attention Is All You Need"
+## Slide 122: The Original Transformer: "Attention Is All You Need"
 
 **Time**: ~2 min
 **Talking points**:
@@ -1544,11 +1640,11 @@ Total time: ~180 minutes (3 hours)
 - Training time: 3.5 days on 8 P100 GPUs. GPT-3 would take 355 GPU-years.
 - If experts look bored: "Look at the paper's Table 3. It varies the number of heads, the key size, the depth and the dropout, and shows what each one contributes."
 
-**Transition**: "Section F key takeaways..."
+**Transition**: "Lesson 8.6 key takeaways..."
 
 ---
 
-## Slide 115: Section F: Key Takeaways
+## Slide 123: 8.6 Key Takeaways
 
 **Time**: ~1 min
 **Talking points**:
@@ -1556,15 +1652,16 @@ Total time: ~180 minutes (3 hours)
 - Three points: (1) transformer = multi-head attention + FFN + residual + layer norm, repeated N times; (2) positional encoding (sinusoidal or RoPE) injects order; (3) modern improvements — Flash Attention, GQA, Pre-LN — are production requirements.
 - Check: "What does the decoder's causal mask do?" (Prevents attending to future tokens.)
 
-**Transition**: "Section G: pre-training — how do we get powerful models cheaply..."
+**Transition**: "Lesson 8.7: a TF-IDF baseline and an AutoMLEngine search. First, how would a pre-trained transformer do the job?"
 
 ---
 
-## Slide 116: G. Pre-training Paradigms (Section Header)
+## Slide 124: 8.7 TF-IDF Baseline + AutoMLEngine Search
 
 **Time**: ~1 min
 **Talking points**:
 
+- The lesson has the name of what students run: a TF-IDF baseline and an AutoMLEngine search. The first part explains how pre-trained transformers would do the same job.
 - "Pre-training is why a single training run produces a model useful for thousands of different tasks."
 - If experts look bored: "We cover Chinchilla's derivation of optimal token-to-parameter ratios and the implications for training compute allocation."
 
@@ -1572,7 +1669,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 117: The Three Paradigms
+## Slide 125: The Three Paradigms
 
 **Time**: ~2 min
 **Talking points**:
@@ -1585,7 +1682,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 118: BERT: Masked Language Model
+## Slide 126: BERT: Masked Language Model
 
 **Time**: ~3 min
 **Talking points**:
@@ -1600,7 +1697,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 119: BERT: Fine-tuning
+## Slide 127: BERT: Fine-tuning
 
 **Time**: ~2 min
 **Talking points**:
@@ -1614,7 +1711,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 120: BERT Variants
+## Slide 128: BERT Variants
 
 **Time**: ~2 min
 **Talking points**:
@@ -1628,7 +1725,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 121: GPT: Causal Language Model
+## Slide 129: GPT: Causal Language Model
 
 **Time**: ~3 min
 **Talking points**:
@@ -1643,7 +1740,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 122: GPT Evolution
+## Slide 130: GPT Evolution
 
 **Time**: ~2 min
 **Talking points**:
@@ -1655,7 +1752,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 123: T5: Text-to-Text
+## Slide 131: T5: Text-to-Text
 
 **Time**: ~2 min
 **Talking points**:
@@ -1669,7 +1766,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 124: Scaling Laws: Chinchilla
+## Slide 132: Scaling Laws: Chinchilla
 
 **Time**: ~3 min
 **Talking points**:
@@ -1684,7 +1781,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 125: Mixture of Experts (MoE)
+## Slide 133: Mixture of Experts (MoE)
 
 **Time**: ~3 min
 **Talking points**:
@@ -1699,7 +1796,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 126: In-Context Learning: How GPT-3 Changed Everything
+## Slide 134: In-Context Learning: How GPT-3 Changed Everything
 
 **Time**: ~3 min
 **Talking points**:
@@ -1713,7 +1810,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 127: Transfer Learning Pipeline
+## Slide 135: Transfer Learning Pipeline
 
 **Time**: ~2 min
 **Talking points**:
@@ -1726,7 +1823,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 128: Instruction Tuning and RLHF
+## Slide 136: Instruction Tuning and RLHF
 
 **Time**: ~3 min
 **Talking points**:
@@ -1742,7 +1839,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 129: The Pre-training Data Pipeline
+## Slide 137: The Pre-training Data Pipeline
 
 **Time**: ~2 min
 **Talking points**:
@@ -1752,11 +1849,11 @@ Total time: ~180 minutes (3 hours)
 - Singapore relevance: "For APAC applications, include local-language corpus and Singapore government corpus."
 - If experts look bored: "MinHash LSH deduplication at 13T-token scale found extraordinary Web duplication — removing duplicates improves every benchmark tested."
 
-**Transition**: "Section G key takeaways..."
+**Transition**: "Lesson 8.7 key takeaways..."
 
 ---
 
-## Slide 130: Section G: Key Takeaways
+## Slide 138: 8.7 Key Takeaways: Pre-training
 
 **Time**: ~1 min
 **Talking points**:
@@ -1764,23 +1861,23 @@ Total time: ~180 minutes (3 hours)
 - Three points: (1) pre-train on large unlabelled corpus, fine-tune on small labelled set — the dominant paradigm; (2) Chinchilla: tokens = 20 × parameters for compute-optimal training; (3) RLHF / instruction tuning converts a language model into an assistant.
 - Check: "What pre-training objective does BERT use?" (MLM — predict masked tokens bidirectionally.)
 
-**Transition**: "Section H: what do we actually do with NLP models — tasks and decoding..."
+**Transition**: "Still lesson 8.7: what do we actually do with these models? Tasks and decoding..."
 
 ---
 
-## Slide 131: H. NLP Tasks & Decoding (Section Header)
+## Slide 139: NLP Tasks & Decoding
 
 **Time**: ~1 min
 **Talking points**:
 
-- "We have the models. Section H covers how to use them for real tasks and how to generate good output."
+- "We have the models. This part of lesson 8.7 covers how to use them for real tasks and how to generate good output. The baseline that you build yourself comes after it."
 - If experts look bored: "We cover BLEU in detail plus modern alternatives (ROUGE, BERTScore, BLEURT) and when each is appropriate."
 
 **Transition**: "A map of NLP tasks..."
 
 ---
 
-## Slide 132: NLP Task Taxonomy
+## Slide 140: NLP Task Taxonomy
 
 **Time**: ~2 min
 **Talking points**:
@@ -1793,7 +1890,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 133: Decoding: Greedy and Beam Search
+## Slide 141: Decoding: Greedy and Beam Search
 
 **Time**: ~3 min
 **Talking points**:
@@ -1807,7 +1904,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 134: Decoding: Sampling Strategies
+## Slide 142: Decoding: Sampling Strategies
 
 **Time**: ~2 min
 **Talking points**:
@@ -1821,7 +1918,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 135: Top-k and Top-p (Nucleus) Sampling
+## Slide 143: Top-k and Top-p (Nucleus) Sampling
 
 **Time**: ~2 min
 **Talking points**:
@@ -1836,7 +1933,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 136: NLP Metrics
+## Slide 144: NLP Metrics
 
 **Time**: ~2 min
 **Talking points**:
@@ -1850,7 +1947,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 137: BLEU Score: Detailed
+## Slide 145: BLEU Score: Detailed
 
 **Time**: ~2 min
 **Talking points**:
@@ -1864,7 +1961,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 138: NER: Named Entity Recognition
+## Slide 146: NER: Named Entity Recognition
 
 **Time**: ~2 min
 **Talking points**:
@@ -1878,7 +1975,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 139: Machine Translation: A Success Story
+## Slide 147: Machine Translation: A Success Story
 
 **Time**: ~3 min
 **Talking points**:
@@ -1892,7 +1989,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 140: Summarisation and Generation
+## Slide 148: Summarisation and Generation
 
 **Time**: ~2 min
 **Talking points**:
@@ -1906,7 +2003,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 141: Repetition and Length Control
+## Slide 149: Repetition and Length Control
 
 **Time**: ~2 min
 **Talking points**:
@@ -1915,11 +2012,11 @@ Total time: ~180 minutes (3 hours)
 - Hallucination: "The most dangerous failure mode — plausible-sounding but factually wrong."
 - If experts look bored: "Hallucination mitigation: retrieval augmentation, contrastive decoding, calibration-based uncertainty. None fully solves it — active research area."
 
-**Transition**: "Section H key takeaways..."
+**Transition**: "Lesson 8.7 key takeaways..."
 
 ---
 
-## Slide 142: Section H: Key Takeaways
+## Slide 150: 8.7 Key Takeaways: Tasks and Decoding
 
 **Time**: ~1 min
 **Talking points**:
@@ -1927,23 +2024,11 @@ Total time: ~180 minutes (3 hours)
 - Three points: (1) task taxonomy determines architecture choice; (2) greedy for speed, beam for quality, nucleus for diversity; (3) BLEU/ROUGE measure surface overlap — use BERTScore for semantic quality.
 - Check: "When would you use beam search vs nucleus sampling?" (Beam: translation/summarisation. Nucleus: open-ended generation, dialogue.)
 
-**Transition**: "Section I: Kailash engines and synthesis..."
+**Transition**: "How do you classify text with Kailash? The engines..."
 
 ---
 
-## Slide 143: I. Kailash & Synthesis (Section Header)
-
-**Time**: ~1 min
-**Talking points**:
-
-- "Now we see which steps kailash-ml engines do for you, and which steps you write yourself."
-- If beginners look confused: "We will now see how all the theory connects to actual code you can run."
-
-**Transition**: "The Kailash engine map for NLP..."
-
----
-
-## Slide 144: Kailash Engines for NLP
+## Slide 151: Kailash Engines for NLP
 
 **Time**: ~3 min
 **Talking points**:
@@ -1952,25 +2037,40 @@ Total time: ~180 minutes (3 hours)
 - "The text step is yours. Once the text is a table of numbers, the engines take over."
 - If experts look bored: "ModelSpec takes the class name of a scikit-learn or LightGBM model as a string, so you change the model without changing the rest of the code. Hugging Face models are not covered by TrainingPipeline."
 
-**Transition**: "ModelVisualizer gives you interpretability for NLP models..."
+**Transition**: "First your part: from reviews to a table of numbers..."
 
 ---
 
-## Slide 145: ModelVisualizer for Text
+## Slide 152: From Reviews to a TF-IDF Table
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
-- Three charts: (1) embeddings: DimReductionEngine reduces them to 2D (t-SNE), then `viz.scatter()` draws them; (2) attention weights: `viz.training_history()` draws one line per head; (3) `viz.confusion_matrix()` for a classifier.
-- ModelVisualizer draws the numbers you give it. It takes no model or text, and has no attention heatmap or topic plot in this version.
-- If beginners look confused: "Each line shows how much one word looks at every other word. A high point means a strong link."
-- If experts look bored: "Integrated gradients is more reliable than raw attention for attribution — measures causal importance, not attention magnitude."
+- This is the start of Exercise 8.7. The TF-IDF formula is the one from lesson 8.2.
+- The order matters: put the test reviews aside first, then choose the words and compute their IDF from the training reviews.
+- Every review gets a row, also the held-back ones, always with the same 200 words and the same weights.
+- If beginners look confused: "Each review becomes one row of a spreadsheet. Each column belongs to one word."
+- If experts look bored: "Most of the 200 values in a row are 0, because a review is short. Large systems store such tables in a sparse format."
 
-**Transition**: "AutoMLEngine compares models once the text is a table of numbers..."
+**Transition**: "The table is ready. Now the simplest model that could work..."
 
 ---
 
-## Slide 146: AutoMLEngine for Text Classification
+## Slide 153: The Baseline with TrainingPipeline
+
+**Time**: ~2 min
+**Talking points**:
+
+- Three objects, three questions: FeatureSchema (which columns?), ModelSpec (which model?), EvalSpec (how is it scored?).
+- `train()` holds out 20% of the training table for its own score. The reviews that we put aside before are a second test, and no model has seen them.
+- "Logistic regression gives each word a weight. You can read which words push a review towards positive."
+- If experts look bored: "`model_class` is a string, so a LightGBM model needs only another ModelSpec."
+
+**Transition**: "Would another model do better? AutoMLEngine compares three..."
+
+---
+
+## Slide 154: AutoMLEngine for Text Classification
 
 **Time**: ~3 min
 **Talking points**:
@@ -1980,11 +2080,74 @@ Total time: ~180 minutes (3 hours)
 - "AutoMLEngine gives you a strong baseline quickly. Compare any larger model with it."
 - If experts look bored: "`search_n_trials` in AutoMLConfig limits the tuning. There is no time budget, so keep the number of trials small on large data."
 
+**Transition**: "ModelVisualizer draws the results..."
+
+---
+
+## Slide 155: ModelVisualizer for Text
+
+**Time**: ~3 min
+**Talking points**:
+
+- Three charts: (1) embeddings: DimReductionEngine reduces them to 2D (t-SNE), then `viz.scatter()` draws them; (2) attention weights: `viz.training_history()` draws one line per head; (3) `viz.confusion_matrix()` for a classifier.
+- ModelVisualizer draws the numbers you give it. It takes no model or text, and has no attention heatmap or topic plot in this version.
+- If beginners look confused: "Each line shows how much one word looks at every other word. A high point means a strong link."
+- If experts look bored: "Integrated gradients is more reliable than raw attention for attribution — measures causal importance, not attention magnitude."
+
+**Transition**: "Lesson 8.7 key takeaways, part three..."
+
+---
+
+## Slide 156: 8.7 Key Takeaways: TF-IDF Baseline + AutoMLEngine Search
+
+**Time**: ~1 min
+**Talking points**:
+
+- Three points: (1) you turn text into a TF-IDF table; (2) TrainingPipeline gives the baseline, AutoMLEngine compares three models and tunes the best; (3) held-back reviews decide.
+- Check: "When is a pre-trained transformer worth its cost?" (When it clearly beats the baseline on reviews that no model has seen.)
+
+**Transition**: "Lesson 8.8: the capstone puts everything into one pipeline..."
+
+---
+
+## Slide 157: 8.8 NLP Pipeline Capstone
+
+**Time**: ~1 min
+**Talking points**:
+
+- "Now we see which steps kailash-ml engines do for you, and which steps you write yourself."
+- If beginners look confused: "We will now see how all the theory connects to actual code you can run."
+
+**Transition**: "What are the steps?"
+
+---
+
+## Slide 158: The Capstone in Six Steps
+
+**Time**: ~2 min
+**Talking points**:
+
+- Steps 1 and 2 repeat lessons 8.1 and 8.2. Steps 3 to 5 are Kailash engines. Step 6 decides whether the result can be trusted.
+- Ask: "One category has 40% of the articles. Which accuracy do you get without any model?" 40%.
+
+**Transition**: "Steps 4 and 5 in code..."
+
+---
+
+## Slide 159: Kailash: Promote and Export
+
+**Time**: ~2 min
+**Talking points**:
+
+- The calls are the same as in Module 7. Only the columns are new: TF-IDF words instead of pixels.
+- "n_features must match the number of columns in training."
+- Remind students that the ONNX file holds the classifier only. The step from text to columns is still your own code.
+
 **Transition**: "The grand synthesis: everything connects..."
 
 ---
 
-## Slide 147: The Grand Synthesis
+## Slide 160: The Grand Synthesis
 
 **Time**: ~4 min
 **Talking points**:
@@ -1998,12 +2161,13 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 148: Cumulative Kailash Engine Map
+## Slide 161: Cumulative Kailash Engine Map
 
 **Time**: ~2 min
 **Talking points**:
 
 - Full engine map M1-M8: DataExplorer, PreprocessingPipeline, FeatureEngineer/FeatureStore, TrainingPipeline, AutoMLEngine, ModelVisualizer, ExperimentTracker, ModelRegistry, DriftMonitor, InferenceServer, OnnxBridge.
+- Point at ModelVisualizer and ModelRegistry: students used them in most modules. The numbers show the modules whose exercises or lessons use the engine.
 - "You have now met most of the engines in kailash-ml. This is your toolkit for production ML."
 - If experts look bored: "To run these steps as one workflow, you can call them from nodes in a Kailash Core SDK workflow, built with WorkflowBuilder."
 
@@ -2011,12 +2175,12 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 149: Preview: Module 9 — Fine-Tuning, Alignment & RL
+## Slide 162: Preview: Module 9 — Fine-Tuning, Alignment & RL
 
 **Time**: ~2 min
 **Talking points**:
 
-- Module 9 builds directly on today: LoRA, DPO, GRPO, Constitutional AI, quantisation, reward hacking and red-teaming, with Kailash Align.
+- Module 6 set up SFT and DPO; Module 9 derives them. It builds directly on today: LoRA, DPO, GRPO, Constitutional AI, quantisation, reward hacking and red-teaming, with Kailash Align.
 - "Module 8 gave you the architecture. Module 9 is about changing what a trained model does."
 - If beginners look confused: "Module 9 is about teaching a model that already works to do your task, and to do it safely."
 - If experts look bored: "Module 9 derives LoRA from low-rank decomposition and DPO from RLHF. The attention and transformer concepts from today are prerequisites. Agents and RAG were in Module 5."
@@ -2025,12 +2189,12 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 150: NLP & Transformers (Closing Title)
+## Slide 163: Module 8 Complete
 
 **Time**: ~2 min
 **Talking points**:
 
-- Recap the journey: preprocessing → BoW/TF-IDF → word embeddings → RNNs → attention → transformers → pre-training → NLP tasks.
+- Recap the journey: preprocessing → BoW/TF-IDF → word embeddings → RNNs → attention → transformers → pre-training → NLP tasks → TF-IDF baseline and AutoMLEngine search.
 - "The transformer is the general-purpose learning machine for sequences. Everything you see in modern AI builds on it."
 - Exercise assignments: (1) build the text preprocessing function in Exercise 1; (2) run Exercise 7, where TrainingPipeline trains a TF-IDF baseline and AutoMLEngine compares three models; (3) plot the attention weights in Exercise 5 with ModelVisualizer and write a one-page interpretation report.
 - If experts look bored: "Open research questions: efficient long-context attention, mechanistic interpretability, closing the gap between in-context learning and gradient-based learning."
@@ -2041,26 +2205,27 @@ Total time: ~180 minutes (3 hours)
 
 ## Time Budget
 
-| Section                       | Slides  | Time         |
-| ----------------------------- | ------- | ------------ |
-| Title + Recap + Case Study    | 1-8     | ~13 min      |
-| 8.1 Text Preprocessing        | 9-26    | ~31 min      |
-| 8.2 BoW & TF-IDF              | 27-37   | ~21 min      |
-| 8.3 Word Embeddings           | 38-57   | ~38 min      |
-| 8.4 Recurrent Neural Networks | 58-77   | ~35 min      |
-| 8.5 Attention Mechanisms      | 78-91   | ~29 min      |
-| 8.6 The Transformer           | 92-115  | ~50 min      |
-| 8.7 Pre-training Paradigms    | 116-130 | ~34 min      |
-| 8.8 NLP Tasks & Decoding      | 131-142 | ~24 min      |
-| 8.9 Kailash & Synthesis       | 143-150 | ~20 min      |
-| **Total**                     |         | **~295 min** |
+| Lesson                                    | Slides  | Time         |
+| ----------------------------------------- | ------- | ------------ |
+| Opening                                   | 1-8     | ~13 min      |
+| 8.1 Text Preprocessing                    | 9-26    | ~31 min      |
+| 8.2 BoW & TF-IDF                          | 27-37   | ~21 min      |
+| 8.3 Word Embeddings                       | 38-58   | ~40 min      |
+| 8.4 Sequence Models                       | 59-79   | ~37 min      |
+| 8.5 Attention Mechanisms                  | 80-96   | ~29 min      |
+| 8.6 Transformer Architecture              | 97-123  | ~49 min      |
+| 8.7 TF-IDF Baseline + AutoMLEngine Search | 124-156 | ~72 min      |
+| 8.8 NLP Pipeline Capstone                 | 157-159 | ~5 min       |
+| Synthesis and close                       | 160-163 | ~10 min      |
+| **Total**                                 |         | **~307 min** |
 
 **Note**: To fit 180 minutes:
 
-- Skip all ADVANCED slides (51, 100, 101, 106, 107, 108, 109, 113, 125): saves ~19 min
-- Skip deep THEORY derivations (7, 15, 16, 17, 21, 30, 31, 33, 39, 40, 41, 42, 43, 45, 46, 50, 53, 59, 61, 62, 63, 72, 79, 81, 82, 84, 85, 93, 94, 118, 121, 124, 126, 128, 133): saves ~96 min
-- Total savings: ~115 min, bringing it to ~180 min.
+- Skip all ADVANCED slides (51, 108, 109, 114, 115, 116, 117, 121, 133): saves ~19 min
+- Skip deep THEORY derivations (7, 15, 16, 17, 21, 30, 31, 33, 39, 40, 41, 42, 43, 45, 46, 50, 53, 54, 60, 62, 63, 64, 74, 76, 81, 83, 84, 86, 87, 88, 89, 98, 99, 100, 126, 129, 132, 134, 136, 141, 145, 147): saves ~102 min
+- Skip slides that repeat an idea (35, 151): saves ~5 min. The baseline code of slide 35 comes back on slide 153.
+- Total savings: ~126 min, bringing it to ~181 min.
 
-**Mark as skippable**: Slides 7 (Why Domain-Specific Models Win), 15 (BPE Algorithm: Step by Step), 16 (BPE: Detailed Merge Example), 17 (WordPiece and Unigram), 21 (N-grams), 30 (TF-IDF: The Formula), 31 (TF-IDF: Worked Example), 33 (BM25: The Search Engine Standard), 39 (The Distributional Hypothesis), 40 (From Sparse to Dense), 41 (Word2Vec: Skip-gram), 42 (Skip-gram: The Objective), 43 (Negative Sampling), 45 (GloVe: Global Vectors), 46 (FastText: Subword Embeddings), 50 (Debiasing Approaches), 51 (ELMo: Contextual Embeddings), 53 (Training Word2Vec: Practical Details), 59 (Vanilla RNN: The Equation), 61 (Backpropagation Through Time), 62 (The Vanishing Gradient Problem), 63 (LSTM: Long Short-Term Memory), 72 (Seq2Seq: Encoder-Decoder), 79 (Bahdanau Attention), 81 (Self-Attention: Q, K, V), 82 (Scaled Dot-Product Attention), 84 (Self-Attention: Worked Example), 85 (Multi-Head Attention), 93 (Transformer: High-Level Architecture), 94 (Encoder Block: Detailed), 100 (RoPE), 101 (ALiBi), 106 (Flash Attention), 107 (GQA), 108 (Sparse Attention), 109 (Pre-LayerNorm vs Post-LayerNorm), 113 (Transformer Training at Scale), 118 (BERT: Masked Language Model), 121 (GPT: Causal Language Model), 124 (Scaling Laws: Chinchilla), 125 (Mixture of Experts), 126 (In-Context Learning), 128 (Instruction Tuning and RLHF), 133 (Decoding: Greedy and Beam Search).
+**Mark as skippable**: Slides 7 (Why Domain-Specific Models Win), 15 (BPE Algorithm: Step by Step), 16 (BPE: Detailed Merge Example), 17 (WordPiece and Unigram), 21 (N-grams), 30 (TF-IDF: The Formula), 31 (TF-IDF: Worked Example), 33 (BM25: The Search Engine Standard), 35 (BoW/TF-IDF in Practice), 39 (The Distributional Hypothesis), 40 (From Sparse to Dense), 41 (Word2Vec: Skip-gram), 42 (Skip-gram: The Objective), 43 (Negative Sampling), 45 (GloVe: Global Vectors), 46 (FastText: Subword Embeddings), 50 (Debiasing Approaches), 51 (ELMo: Contextual Embeddings), 53 (Training Word2Vec: Practical Details), 54 (GloVe: Co-occurrence Ratios), 60 (Vanilla RNN: The Equation), 62 (Backpropagation Through Time (BPTT)), 63 (The Vanishing Gradient Problem), 64 (LSTM: Long Short-Term Memory), 74 (Seq2Seq: Encoder-Decoder), 76 (Teacher Forcing), 81 (Bahdanau Attention (2015)), 83 (Self-Attention: Q, K, V), 84 (Scaled Dot-Product Attention), 86 (Self-Attention: Worked Example), 87 (Self-Attention: The Output as a Weighted Sum), 88 (Multi-Head Attention), 89 (Multi-Head Attention: Roles and Sizes), 98 (Transformer: High-Level Architecture), 99 (Encoder Block: Detailed), 100 (Encoder Block: The Four Steps), 108 (RoPE: Rotary Position Embeddings), 109 (ALiBi: Attention with Linear Biases), 114 (Flash Attention), 115 (Grouped-Query Attention (GQA)), 116 (Sparse Attention), 117 (Pre-LayerNorm vs Post-LayerNorm), 121 (Transformer Training at Scale), 126 (BERT: Masked Language Model), 129 (GPT: Causal Language Model), 132 (Scaling Laws: Chinchilla), 133 (Mixture of Experts (MoE)), 134 (In-Context Learning: How GPT-3 Changed Everything), 136 (Instruction Tuning and RLHF), 141 (Decoding: Greedy and Beam Search), 145 (BLEU Score: Detailed), 147 (Machine Translation: A Success Story), 151 (Kailash Engines for NLP).
 
-**Best break point**: After Slide 45 (~80 minutes in, end of 8.3 Word Embeddings first half). Second option: after Slide 91 (~145 minutes in, end of 8.5 Attention Mechanisms).
+**Best break point**: After Slide 45 (~80 minutes in, first half of lesson 8.3). Second option: after Slide 96 (~171 minutes in, end of lesson 8.5).

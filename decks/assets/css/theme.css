@@ -335,6 +335,7 @@
 /* ── Lists ────────────────────────────────────────────── */
 
 .reveal ul, .reveal ol {
+  display: block; /* Reveal's inline-block squeezes a list into the text around it */
   margin-left: 0.6em;
 }
 

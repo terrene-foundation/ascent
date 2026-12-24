@@ -26,16 +26,16 @@ On completing M8 a student can:
 
 ## Lesson Inventory
 
-| #   | Lesson                   | Theory                                                                | Kailash SDK                                     | Exercise                                  |
-| --- | ------------------------ | --------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------- |
-| 8.1 | Text Preprocessing       | Tokenisation (word, BPE, WordPiece), stemming, lemmatisation, n-grams | `PreprocessingPipeline`                         | Text preprocessing pipeline               |
-| 8.2 | BoW & TF-IDF             | Bag of Words, TF-IDF formula, BM25, document search                   | `DataExplorer`                                  | BoW and TF-IDF on document corpus         |
-| 8.3 | Word Embeddings          | Word2Vec (skip-gram, CBOW), GloVe, analogy tasks                      | `DimReductionEngine` (t-SNE), `ModelVisualizer` | Word2Vec training and visualisation       |
-| 8.4 | Sequence Models          | RNNs, LSTMs, gating mechanisms, bidirectional models                  | `ModelVisualizer`                               | RNN / LSTM gradient flow                  |
-| 8.5 | Attention Mechanisms     | Scaled dot-product, multi-head attention, visualisation               | `ModelVisualizer`                               | Attention mechanism implementation        |
-| 8.6 | Transformer Architecture | Positional encoding, encoder / decoder, LayerNorm                     | Manual implementation                           | Build transformer encoder from components |
-| 8.7 | Transfer Learning        | BERT, GPT, fine-tuning, decoding strategies                           | `AutoMLEngine`, `ModelRegistry`                 | TF-IDF Baseline + AutoMLEngine Search     |
-| 8.8 | NLP Pipeline Capstone    | End-to-end: preprocess → TF-IDF → classify → export                   | Full M8 toolkit                                 | Full NLP pipeline with ONNX export        |
+| #   | Lesson                                | Theory                                                                | Kailash SDK                                     | Exercise                                  |
+| --- | ------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------- |
+| 8.1 | Text Preprocessing                    | Tokenisation (word, BPE, WordPiece), stemming, lemmatisation, n-grams | `PreprocessingPipeline`                         | Text preprocessing pipeline               |
+| 8.2 | BoW & TF-IDF                          | Bag of Words, TF-IDF formula, BM25, document search                   | `DataExplorer`                                  | BoW and TF-IDF on document corpus         |
+| 8.3 | Word Embeddings                       | Word2Vec (skip-gram, CBOW), GloVe, analogy tasks                      | `DimReductionEngine` (t-SNE), `ModelVisualizer` | Word2Vec training and visualisation       |
+| 8.4 | Sequence Models                       | RNNs, LSTMs, gating mechanisms, bidirectional models                  | `ModelVisualizer`                               | RNN / LSTM gradient flow                  |
+| 8.5 | Attention Mechanisms                  | Scaled dot-product, multi-head attention, visualisation               | `ModelVisualizer`                               | Attention mechanism implementation        |
+| 8.6 | Transformer Architecture              | Positional encoding, encoder / decoder, LayerNorm                     | Manual implementation                           | Build transformer encoder from components |
+| 8.7 | TF-IDF Baseline + AutoMLEngine Search | BERT, GPT, fine-tuning, decoding strategies                           | `AutoMLEngine`, `ModelRegistry`                 | TF-IDF Baseline + AutoMLEngine Search     |
+| 8.8 | NLP Pipeline Capstone                 | End-to-end: preprocess → TF-IDF → classify → export                   | Full M8 toolkit                                 | Full NLP pipeline with ONNX export        |
 
 ## Datasets
 

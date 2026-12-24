@@ -4,7 +4,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 1: Deep Learning
+## Slide 1: Module 7
 
 **Time**: ~2 min
 **Talking points**:
@@ -24,7 +24,7 @@ Total time: ~180 minutes (3 hours)
 **Time**: ~2 min
 **Talking points**:
 
-- Quick sweep: M1 statistics and data fluency, M2 feature engineering, M3 supervised ML, M4 unsupervised ML, M5 LLMs and agents, M6 alignment and governance.
+- Quick sweep: M1 statistics and data fluency, M2 feature engineering, M3 supervised ML, M4 unsupervised ML, M5 LLMs and agents, M6 fine-tuning, alignment, RL and governed agents.
 - Do not re-teach. This is an anchor, not a lecture.
 - Point out the gap: "You can build a full ML pipeline, but the feature engineering step is still manual. Today we automate it."
 - If beginners look confused: "Think of everything we have done as building the foundations. Today we build the tower."
@@ -40,7 +40,7 @@ Total time: ~180 minutes (3 hours)
 
 - New concepts: neurons, layers, backpropagation, CNNs, embeddings, optimizers, regularization.
 - Kailash engines in focus: OnnxBridge, InferenceServer, ModelVisualizer (plus TrainingPipeline and ModelRegistry from M3 used in new ways).
-- This is the longest module — 12 sections. Reassure students: "We move from first principles to production in one session."
+- Eight lessons, 7.1 to 7.8. Each has one exercise with the same number. Reassure students: "We move from first principles to production in one session."
 - If beginners look confused: "We start from linear regression — something you already know — and grow it into a full deep learning system step by step."
 
 **Transition**: "Here is the full engine map so you can see how everything fits together..."
@@ -53,8 +53,8 @@ Total time: ~180 minutes (3 hours)
 **Talking points**:
 
 - Show the map: M1 through M7 engines side by side.
-- Highlight the M7 additions: OnnxBridge, InferenceServer, ModelVisualizer.
-- "Every engine you learned before is still in play. We are adding the final layer: model export and serving."
+- Highlight the M7 engines: OnnxBridge, InferenceServer, ModelVisualizer and TrainingPipeline. Students met them before; today they work with neural networks.
+- "Every engine you learned before is still in play. Today we use them to train, export and serve a neural network."
 - If experts look bored: "OnnxBridge takes a trained scikit-learn or LightGBM model to any runtime that reads ONNX. For a PyTorch network, use PyTorch's own ONNX export. The pattern is the same."
 
 **Transition**: "Let me situate deep learning on the broader feature engineering spectrum..."
@@ -118,11 +118,22 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "Deep learning is a powerful tool, but it is not the only tool. We will teach you when to use it."
 - If experts look bored: "The modern practitioner's dilemma: a 3-layer MLP on good features often beats a ResNet on raw data. The decision is data-regime dependent."
 
-**Transition**: "Now let us build from the ground up. Section 7.1: linear regression as a neural network..."
+**Transition**: "Now let us build from the ground up. Lesson 7.1: linear regression as a neural network..."
 
 ---
 
-## Slide 9: 7.1 Linear Regression as a Neural Network
+## Slide 9: 7.1 Neural Network Foundations
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Say the bridge in one sentence: deep learning continues what they know about features. It is not a new topic.
+
+**Transition**: "Let us start with a model you already know..."
+
+---
+
+## Slide 10: Linear Regression as a Neural Network
 
 **Time**: ~2 min
 **Talking points**:
@@ -135,7 +146,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 10: Linear Regression IS a Neural Network
+## Slide 11: Linear Regression IS a Neural Network
 
 **Time**: ~4 min
 **Talking points**:
@@ -151,7 +162,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 11: Training: Gradient Descent
+## Slide 12: Training: Gradient Descent
 
 **Time**: ~4 min
 **Talking points**:
@@ -163,11 +174,25 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "Imagine you are blindfolded on a hillside. To find the valley (minimum loss), you feel which direction is steepest downhill and take a small step. That is gradient descent."
 - If experts look bored: "The loss surface for linear regression is convex — one global minimum, guaranteed convergence. Non-convex surfaces (deep networks) are why we need momentum, adaptive rates, and careful initialisation."
 
+**Transition**: "One thing comes before training: the scale of the inputs..."
+
+---
+
+## Slide 13: Standardise the Inputs First
+
+**Time**: ~2 min
+**Talking points**:
+
+- The gradient of w is an average of error times input. If the input is in the tens of thousands, one step can jump far past the minimum.
+- Work out one row: (140,000 - 84,000) / 28,000 = 2.
+- Only the scale changes. No row is removed, and the order of the rows stays the same.
+- If experts look bored: "With several features, different scales stretch the loss surface into a narrow valley. Standardising makes it rounder, so one learning rate fits all weights."
+
 **Transition**: "But wait — we already have an exact solution for linear regression. Why use gradient descent at all?"
 
 ---
 
-## Slide 12: From OLS to Gradient Descent: Why Bother?
+## Slide 14: From OLS to Gradient Descent: Why Bother?
 
 **Time**: ~3 min
 **Talking points**:
@@ -183,7 +208,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 13: Code: Linear Regression as a Neural Network
+## Slide 15: Code: Linear Regression as a Neural Network
 
 **Time**: ~4 min
 **Talking points**:
@@ -193,13 +218,39 @@ Total time: ~180 minutes (3 hours)
 - Show the connection: the nn.Linear definition maps directly to the mathematical notation on the previous slide.
 - PAUSE. Ask: "What would we change to make this logistic regression?" (add sigmoid activation, change loss to BCE)
 - If beginners look confused: "The code is just the math written in Python. Weight, bias, forward pass, loss, gradient step — each line has a direct mathematical counterpart."
-- If experts look bored: "loss.backward() hides the gradient computation. Under the hood it is PyTorch autograd. We will see exactly how that works in section 7.6."
+- If experts look bored: "loss.backward() hides the gradient computation. Under the hood it is PyTorch autograd. We will see exactly how that works in lesson 7.5."
 
-**Transition**: "Linear regression can only learn linear relationships. What if the world is non-linear? Section 7.2..."
+**Transition**: "This neuron has no activation function. What does a complete neuron look like?"
 
 ---
 
-## Slide 14: 7.2 The Interaction Problem
+## Slide 16: The Neuron
+
+**Time**: ~2 min
+**Talking points**:
+
+- Section marker. We now formalise everything we have been saying informally.
+- A neuron: takes a vector of inputs, computes a weighted sum plus bias, applies an activation function.
+- z = w^T x + b, output = activation(z).
+- If beginners look confused: "A neuron is just a little function. Inputs go in, it mixes them with weights, applies a squish function, and outputs a number."
+
+**Transition**: "One neuron draws one straight line. What if the world is not a straight line? Lesson 7.2..."
+
+---
+
+## Slide 17: 7.2 Hidden Layers & XOR
+
+**Time**: ~30 sec
+**Talking points**:
+
+- One neuron can only draw a straight line. A hidden layer changes that.
+- We go from interactions to XOR, then to matrices, parameters, depth and width.
+
+**Transition**: "What can linear regression not see?"
+
+---
+
+## Slide 18: The Interaction Problem
 
 **Time**: ~2 min
 **Talking points**:
@@ -213,7 +264,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 15: Hidden Layers: Automatic Interaction Discovery
+## Slide 19: Hidden Layers: Automatic Interaction Discovery
 
 **Time**: ~4 min
 **Talking points**:
@@ -229,7 +280,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 16: The XOR Problem: Why Hidden Layers Matter
+## Slide 20: The XOR Problem: Why Hidden Layers Matter
 
 **Time**: ~4 min
 **Talking points**:
@@ -245,7 +296,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 17: What the Hidden Layer Actually Learns
+## Slide 21: What the Hidden Layer Actually Learns
 
 **Time**: ~3 min
 **Talking points**:
@@ -257,11 +308,58 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "The hidden layer re-draws the picture so the classes become separable. Then the output layer just draws a straight line in the new picture."
 - If experts look bored: "The hidden layer implements a learned manifold. For XOR, the optimal hidden representation is the NAND gate — which the network discovers without being told."
 
+**Transition**: "How do we write such a layer, and a whole network?"
+
+---
+
+## Slide 22: Layers as Matrix Operations
+
+**Time**: ~4 min
+**Talking points**:
+
+- A layer with n inputs and m neurons: weight matrix W of shape (m, n), bias vector b of shape (m,).
+- Forward pass: Z = W \* X + b, A = activation(Z).
+- "Everything in deep learning is matrix multiplication. GPUs are fast because they are matrix multiplication machines."
+- Walk through the shapes carefully. Dimension errors are the number-one debugging problem for students.
+- If beginners look confused: "Think of the weight matrix as a scoreboard. Each row scores a different neuron. Matrix multiplication fills the scoreboard for all inputs at once."
+- If experts look bored: "The batched forward pass is Z = XW^T + b — (batch x input) @ (input x output) = (batch x output). Getting comfortable with shape algebra is the single most important debugging skill in DL."
+
+**Transition**: "How many parameters does a network actually have?"
+
+---
+
+## Slide 23: Parameter Count
+
+**Time**: ~3 min
+**Talking points**:
+
+- Walk through the formula: each layer has (inputs x outputs) weights plus outputs biases.
+- Example: input 784 → hidden 256 → hidden 128 → output 10.
+- Layer 1: 784 x 256 + 256 = 200,960. Layer 2: 256 x 128 + 128 = 32,896. Layer 3: 128 x 10 + 10 = 1,290. Total: ~235K.
+- Compare: GPT-2 has 117M, GPT-3 has 175B. Scale this intuition.
+- PAUSE. Let students calculate a small network parameter count on paper. Takes 2 minutes but cements the concept.
+- If beginners look confused: "For each connection between neurons, we have one number (weight). Plus one number per neuron (bias). Count the connections, add the neurons, that is your parameter count."
+- If experts look bored: "Flop count scales differently from parameter count. For inference, parameters dominate memory; flops dominate latency. The parameter/flop ratio is an important architecture efficiency metric."
+
+**Transition**: "These parameters need starting values. Does it matter which?"
+
+---
+
+## Slide 24: The Start Matters: Random Weights
+
+**Time**: ~2 min
+**Talking points**:
+
+- If all weights are equal, all neurons of a layer stay equal. Random numbers break this tie.
+- A seed makes the random start repeatable. It does not make it a good start.
+- Exercise 7.2 lets students change the seed and see a different result.
+- "How large should the random numbers be? That comes in lesson 7.4."
+
 **Transition**: "Now that we understand hidden layers, let us ask: where does DL's real power come from?"
 
 ---
 
-## Slide 18: 7.3 Where DL's Power Comes From
+## Slide 25: Where DL's Power Comes From
 
 **Time**: ~2 min
 **Talking points**:
@@ -274,7 +372,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 19: The Power Hierarchy
+## Slide 26: The Power Hierarchy
 
 **Time**: ~3 min
 **Talking points**:
@@ -290,7 +388,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 20: Depth = Hierarchical Feature Learning
+## Slide 27: Depth = Hierarchical Feature Learning
 
 **Time**: ~4 min
 **Talking points**:
@@ -310,7 +408,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 21: Width vs Depth
+## Slide 28: Width vs Depth
 
 **Time**: ~4 min
 **Talking points**:
@@ -323,58 +421,22 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "Width makes the network smarter in parallel. Depth makes it smarter in stages. For some problems, stages are better."
 - If experts look bored: "The theoretical analysis (Raghu et al., 2017) shows that deep ReLU networks have trajectory length that grows exponentially with depth but only polynomially with width. This is why depth generalises better on structured data."
 
-**Transition**: "Now let us get precise. Section 7.4: the neuron..."
+**Transition**: "Now the most important design decision in a layer: the activation function. Lesson 7.3..."
 
 ---
 
-## Slide 22: 7.4 The Neuron
+## Slide 29: 7.3 Activation Functions
 
-**Time**: ~2 min
+**Time**: ~30 sec
 **Talking points**:
 
-- Section marker. We now formalise everything we have been saying informally.
-- A neuron: takes a vector of inputs, computes a weighted sum plus bias, applies an activation function.
-- z = w^T x + b, output = activation(z).
-- If beginners look confused: "A neuron is just a little function. Inputs go in, it mixes them with weights, applies a squish function, and outputs a number."
+- We have seen that layers without activation functions collapse to linear regression. Now we compare the functions themselves.
 
-**Transition**: "Now stack neurons into layers, and think about the matrix operations..."
+**Transition**: "First, an overview of all of them..."
 
 ---
 
-## Slide 23: Layers as Matrix Operations
-
-**Time**: ~4 min
-**Talking points**:
-
-- A layer with n inputs and m neurons: weight matrix W of shape (m, n), bias vector b of shape (m,).
-- Forward pass: Z = W \* X + b, A = activation(Z).
-- "Everything in deep learning is matrix multiplication. GPUs are fast because they are matrix multiplication machines."
-- Walk through the shapes carefully. Dimension errors are the number-one debugging problem for students.
-- If beginners look confused: "Think of the weight matrix as a scoreboard. Each row scores a different neuron. Matrix multiplication fills the scoreboard for all inputs at once."
-- If experts look bored: "The batched forward pass is Z = XW^T + b — (batch x input) @ (input x output) = (batch x output). Getting comfortable with shape algebra is the single most important debugging skill in DL."
-
-**Transition**: "How many parameters does a network actually have?"
-
----
-
-## Slide 24: Parameter Count
-
-**Time**: ~3 min
-**Talking points**:
-
-- Walk through the formula: each layer has (inputs x outputs) weights plus outputs biases.
-- Example: input 784 → hidden 256 → hidden 128 → output 10.
-- Layer 1: 784 x 256 + 256 = 200,960. Layer 2: 256 x 128 + 128 = 32,896. Layer 3: 128 x 10 + 10 = 1,290. Total: ~235K.
-- Compare: GPT-2 has 117M, GPT-3 has 175B. Scale this intuition.
-- PAUSE. Let students calculate a small network parameter count on paper. Takes 2 minutes but cements the concept.
-- If beginners look confused: "For each connection between neurons, we have one number (weight). Plus one number per neuron (bias). Count the connections, add the neurons, that is your parameter count."
-- If experts look bored: "Flop count scales differently from parameter count. For inference, parameters dominate memory; flops dominate latency. The parameter/flop ratio is an important architecture efficiency metric."
-
-**Transition**: "Now the most important design decision in a layer: the activation function..."
-
----
-
-## Slide 25: Activation Functions: The Complete Catalog
+## Slide 30: Activation Functions: The Complete Catalog
 
 **Time**: ~3 min
 **Talking points**:
@@ -388,23 +450,23 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 26: Sigmoid and Tanh: The Originals
+## Slide 31: Sigmoid and Tanh: The Originals
 
 **Time**: ~3 min
 **Talking points**:
 
 - Sigmoid: outputs (0, 1). Used in binary classification output layers and gates (LSTM).
 - Tanh: outputs (-1, 1). Zero-centred — better gradient flow than sigmoid.
-- The problem with both: saturation. At extreme inputs, gradients approach 0. This is vanishing gradients (preview of 7.7).
+- The problem with both: saturation. At extreme inputs, gradients approach 0. This is vanishing gradients (more in lesson 7.5).
 - "Sigmoid and tanh are not wrong — they are just slow. ReLU solves the speed problem."
 - If beginners look confused: "Sigmoid squishes any number into 0 to 1 — good for probabilities. Tanh squishes to -1 to 1. Both flatten out at the extremes, which causes problems when training deep networks."
-- If experts look bored: "The saturation problem is not just slow convergence — it is catastrophic for deep networks. The maximum derivative of sigmoid is 0.25. With 10 layers, gradient magnitude is bounded by 0.25^10 which is approximately 10^-6."
+- If experts look bored: "The saturation problem is not just slow convergence — it is catastrophic for deep networks. The maximum derivative of sigmoid is 0.25. With 8 layers, gradient magnitude is bounded by 0.25^8 which is approximately 10^-5."
 
 **Transition**: "The solution was ReLU..."
 
 ---
 
-## Slide 27: ReLU and Variants
+## Slide 32: ReLU and Variants
 
 **Time**: ~4 min
 **Talking points**:
@@ -412,15 +474,31 @@ Total time: ~180 minutes (3 hours)
 - ReLU: max(0, x). Dead simple. Computationally trivial. Gradient is either 0 or 1 — no vanishing in the positive range.
 - Why it works: sparse activations (roughly half the neurons are zero at any time), faster training, better generalisation.
 - Variants: Leaky ReLU (small negative slope), ELU (smooth negative part), PReLU (learned slope).
-- The tradeoff: dying ReLU problem. Neurons can get stuck in the zero region and never recover. (Preview of 7.7.)
+- The tradeoff: dying ReLU problem. Neurons can get stuck in the zero region and never recover.
 - If beginners look confused: "ReLU says: if the input is negative, output 0. If positive, pass it through unchanged. That is it. But this simple rule makes training much faster."
 - If experts look bored: "The sparsity induced by ReLU is a form of implicit regularisation — the network is forced to use a subset of neurons for any given input, which is equivalent to a learned ensemble."
+
+**Transition**: "What exactly happens when a ReLU neuron dies?"
+
+---
+
+## Slide 33: Dead Neurons (Dying ReLU)
+
+**Time**: ~3 min
+**Talking points**:
+
+- Dead neurons: ReLU outputs 0 for all inputs. Gradient is 0. Weights never update. Neuron is permanently dead.
+- Cause: weights initialised too negative, learning rate too high (overshoot), large negative bias.
+- Detection: monitor the fraction of zero activations per layer. Above 50% is a warning sign.
+- Solutions: Leaky ReLU (never truly zero), ELU, careful initialisation, lower learning rate.
+- If beginners look confused: "Imagine a neuron that has given up. It outputs zero for everything, learns nothing, and can never recover. The fix is to use a slightly different activation function that never truly turns off."
+- If experts look bored: "Dead neuron fraction is a useful diagnostic. A healthy ReLU network has approximately 50% sparsity per layer — if you see 80%+ zeros in a layer, investigate. The dead fraction correlates with effective capacity loss."
 
 **Transition**: "The most important modern variant: GELU..."
 
 ---
 
-## Slide 28: GELU: The Transformer Activation
+## Slide 34: GELU: The Transformer Activation
 
 **Time**: ~3 min
 **Talking points**:
@@ -436,7 +514,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 29: Softmax: The Output Activation
+## Slide 35: Softmax: The Output Activation
 
 **Time**: ~3 min
 **Talking points**:
@@ -448,11 +526,37 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "Softmax takes the network's raw scores for each class and converts them into percentages. The highest score gets the biggest percentage, but every class gets some."
 - If experts look bored: "The connection to temperature: softmax(z/T). T approaching 0 gives argmax (hard), T approaching infinity gives uniform. Temperature scaling is used in knowledge distillation and sampling from language models."
 
-**Transition**: "We have the architecture. Now we need to measure how wrong we are. Section 7.5: loss functions..."
+**Transition**: "How do we compare activation functions in a picture? With ModelVisualizer..."
 
 ---
 
-## Slide 30: 7.5 Loss Functions for Regression
+## Slide 36: ModelVisualizer: Comparing Activation Functions
+
+**Time**: ~2 min
+**Talking points**:
+
+- `training_history()` draws one line per list of values. The lists do not have to come from training: here they are the outputs of sigmoid, ReLU and GELU for z from -5 to 5. Exercise 7.3 makes the same picture.
+- The function numbers the points 1, 2, 3, ... on the axis. `update_traces(x=z_range)` puts the real z values there.
+- Ask: "Where is each curve flat?" Sigmoid at both ends, ReLU for every negative z.
+- If beginners look confused: "Each line answers one question: if this number goes into the neuron, what comes out?"
+- If experts look bored: "Add the three derivatives to the same picture. The derivative decides how much of the error signal gets through."
+
+**Transition**: "We have the architecture. Now we need to measure how wrong we are. Lesson 7.4: loss and initialisation..."
+
+---
+
+## Slide 37: 7.4 Loss & Initialisation
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Two choices before training starts: the number that we minimise, and the weights that we start with.
+
+**Transition**: "Losses for numbers first..."
+
+---
+
+## Slide 38: Loss Functions for Regression
 
 **Time**: ~4 min
 **Talking points**:
@@ -469,7 +573,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 31: Loss Functions for Classification
+## Slide 39: Loss Functions for Classification
 
 **Time**: ~4 min
 **Talking points**:
@@ -486,7 +590,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 32: Embedding Losses (Preview)
+## Slide 40: Embedding Losses (Preview)
 
 **Time**: ~2 min
 **Talking points**:
@@ -498,11 +602,27 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "These losses teach the network to group similar things together in the hidden space. Useful for search, recommendation, and matching problems."
 - If experts look bored: "InfoNCE is the contrastive learning workhorse. It is equivalent to cross-entropy on negative samples — understanding this connection makes CLIP's training objective trivial to derive."
 
+**Transition**: "How do you see during training whether the loss behaves well? Draw it..."
+
+---
+
+## Slide 41: Reading Loss Curves with ModelVisualizer
+
+**Time**: ~2 min
+**Talking points**:
+
+- ModelVisualizer: visual analysis of training runs. training_history() draws one line per list of values that you pass in, such as train and validation loss.
+- You collect the values in your training loop. Nothing is logged automatically.
+- Key visualisations: (1) train/val loss curves with training_history() — diagnose overfitting, (2) gradient norm per epoch, also with training_history() — diagnose vanishing/exploding gradients, (3) weight values with histogram() — diagnose initialisation issues.
+- Comparison: pass one list per run to overlay multiple runs for hyperparameter comparison.
+- If beginners look confused: "ModelVisualizer turns the numbers you saved during training into a picture. A curve shows a problem much faster than a list of losses."
+- If experts look bored: "A gradient flow plot (gradient magnitude per layer) is the single most informative diagnostic for deep networks. A healthy network shows roughly uniform gradient magnitude across layers. Exponential decay = vanishing gradients. Exponential growth = exploding gradients."
+
 **Transition**: "Before we can minimise the loss, we need to initialise the weights correctly..."
 
 ---
 
-## Slide 33: Weight Initialisation: Why It Matters
+## Slide 42: Weight Initialisation: Why It Matters
 
 **Time**: ~4 min
 **Talking points**:
@@ -518,7 +638,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 34: Fixup Initialisation for Deep ResNets
+## Slide 43: Fixup Initialisation for Deep ResNets
 
 **Time**: ~3 min
 **Talking points**:
@@ -530,11 +650,22 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "As networks get very deep, even careful initialisation is not enough. Fixup is a more precise formula for extreme depths."
 - If experts look bored: "Fixup is important because it decouples the question of whether BatchNorm is needed for training stability from whether it is needed for generalisation — they are separate concerns."
 
-**Transition**: "We have the network, the loss, and the init. Now: how do gradients actually flow backwards? Section 7.6: the chain rule..."
+**Transition**: "We have the network, the loss, and the init. Now: how do gradients actually flow backwards? Lesson 7.5: backpropagation..."
 
 ---
 
-## Slide 35: 7.6 The Chain Rule
+## Slide 44: 7.5 Backpropagation
+
+**Time**: ~30 sec
+**Talking points**:
+
+- The mathematical core of the module: the chain rule, one complete example, then backpropagation across many GPUs.
+
+**Transition**: "First, the chain rule..."
+
+---
+
+## Slide 45: The Chain Rule
 
 **Time**: ~3 min
 **Talking points**:
@@ -550,7 +681,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 36: Worked Example: 2-Layer Network
+## Slide 46: Worked Example: 2-Layer Network
 
 **Time**: ~5 min
 **Talking points**:
@@ -566,7 +697,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 37: Backward Pass: Computing Every Gradient
+## Slide 47: Backward Pass: Computing Every Gradient
 
 **Time**: ~4 min
 **Talking points**:
@@ -582,7 +713,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 38: Backpropagation: The Algorithm
+## Slide 48: Backpropagation: The Algorithm
 
 **Time**: ~4 min
 **Talking points**:
@@ -597,7 +728,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 39: Jacobians and Vector-Jacobian Products
+## Slide 49: Jacobians and Vector-Jacobian Products
 
 **Time**: ~3 min
 **Talking points**:
@@ -613,7 +744,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 40: Gradient Checking: Debugging Backpropagation
+## Slide 50: Gradient Checking: Debugging Backpropagation
 
 **Time**: ~3 min
 **Talking points**:
@@ -625,27 +756,27 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "We can check our math by approximating the derivative with a tiny change. If our formula gives the same answer as the approximation, our formula is correct."
 - If experts look bored: "Finite difference only works for small networks because it requires 2 forward passes per parameter — O(n) cost for n parameters. For production debugging, use PyTorch anomaly detection mode: torch.autograd.set_detect_anomaly(True)."
 
-**Transition**: "Now we know how gradients flow. What if they disappear? Section 7.7: vanishing gradients..."
+**Transition**: "Now we know how gradients flow. What if they disappear? Vanishing gradients..."
 
 ---
 
-## Slide 41: 7.7 Vanishing Gradients
+## Slide 51: Vanishing Gradients
 
 **Time**: ~4 min
 **Talking points**:
 
-- The problem: in deep networks with sigmoid/tanh, gradients get multiplied by derivatives less than 1 at every layer. After 10 layers: 0.25^10 is approximately 10^-6.
+- The problem: in deep networks with sigmoid/tanh, gradients get multiplied by derivatives less than 1 at every layer. After 8 layers: 0.25^8 is approximately 10^-5.
 - The symptom: first layers stop learning. Loss plateau. Monitoring early layer gradients shows near-zero values.
 - The solutions: ReLU activations, batch normalisation, residual connections.
 - Draw the gradient magnitude plot: x-axis = layer depth, y-axis = gradient magnitude. Show the exponential decay.
 - If beginners look confused: "Imagine passing a message through 20 people, each one whispering it slightly quieter. By the time it reaches the last person, there is no message. Vanishing gradients are the same problem for training signals."
-- If experts look bored: "The Lipschitz constant of the gradient is the key quantity. For sigmoid with derivative max 0.25, the product of 10 Lipschitz constants bounds the gradient magnitude. ResNets solve this by adding a skip connection with Lipschitz constant 1."
+- If experts look bored: "The Lipschitz constant of the gradient is the key quantity. For sigmoid with derivative max 0.25, the product of the Lipschitz constants of all layers bounds the gradient magnitude. ResNets solve this by adding a skip connection with Lipschitz constant 1."
 
 **Transition**: "The opposite problem: exploding gradients..."
 
 ---
 
-## Slide 42: Exploding Gradients and Gradient Clipping
+## Slide 52: Exploding Gradients and Gradient Clipping
 
 **Time**: ~3 min
 **Talking points**:
@@ -657,27 +788,11 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "If vanishing gradients are too quiet a signal, exploding gradients are too loud — they cause the training to overshoot in wild directions. Clipping puts a volume limit on the signal."
 - If experts look bored: "Global gradient norm clipping vs per-layer clipping: global is the industry standard. The max_norm hyperparameter interacts with learning rate — reducing one often requires tuning the other."
 
-**Transition**: "One more failure mode specific to ReLU networks: dead neurons..."
+**Transition**: "Now let us scale up. How do we train on multiple GPUs?"
 
 ---
 
-## Slide 43: Dead Neurons (Dying ReLU)
-
-**Time**: ~3 min
-**Talking points**:
-
-- Dead neurons: ReLU outputs 0 for all inputs. Gradient is 0. Weights never update. Neuron is permanently dead.
-- Cause: weights initialised too negative, learning rate too high (overshoot), large negative bias.
-- Detection: monitor the fraction of zero activations per layer. Above 50% is a warning sign.
-- Solutions: Leaky ReLU (never truly zero), ELU, careful initialisation, lower learning rate.
-- If beginners look confused: "Imagine a neuron that has given up. It outputs zero for everything, learns nothing, and can never recover. The fix is to use a slightly different activation function that never truly turns off."
-- If experts look bored: "Dead neuron fraction is a useful diagnostic. A healthy ReLU network has approximately 50% sparsity per layer — if you see 80%+ zeros in a layer, investigate. The dead fraction correlates with effective capacity loss."
-
-**Transition**: "Now let us scale up. Section 7.8: how do we train on multiple GPUs?"
-
----
-
-## Slide 44: 7.8 Parallelised Backpropagation
+## Slide 53: Parallelised Backpropagation
 
 **Time**: ~3 min
 **Talking points**:
@@ -692,7 +807,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 45: Data Parallelism in Detail
+## Slide 54: Data Parallelism in Detail
 
 **Time**: ~4 min
 **Talking points**:
@@ -708,7 +823,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 46: Model Parallelism and the Bubble Problem
+## Slide 55: Model Parallelism and the Bubble Problem
 
 **Time**: ~4 min
 **Talking points**:
@@ -724,7 +839,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 47: Pipeline Parallelism: Filling the Bubbles
+## Slide 56: Pipeline Parallelism: Filling the Bubbles
 
 **Time**: ~3 min
 **Talking points**:
@@ -740,7 +855,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 48: Tensor Parallelism
+## Slide 57: Tensor Parallelism
 
 **Time**: ~3 min
 **Talking points**:
@@ -756,7 +871,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 49: ZeRO: Zero Redundancy Optimiser
+## Slide 58: ZeRO: Zero Redundancy Optimiser
 
 **Time**: ~3 min
 **Talking points**:
@@ -772,7 +887,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 50: Mixed Precision Training
+## Slide 59: Mixed Precision Training
 
 **Time**: ~3 min
 **Talking points**:
@@ -785,11 +900,23 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "We do the heavy lifting in a compressed format (FP16) which is twice as fast, and only keep the exact numbers (FP32) where precision really matters."
 - If experts look bored: "The numerical stability argument for BF16 over FP16: BF16 has the same 8 exponent bits as FP32, so the dynamic range is identical. FP16's limited range causes overflow in activations and gradients without loss scaling."
 
-**Transition**: "We have the infrastructure for training at scale. Now let us choose how to descend the loss surface. Section 7.9: optimisers..."
+**Transition**: "We have the infrastructure for training at scale. Now let us choose how to descend the loss surface. Lesson 7.6: optimisers..."
 
 ---
 
-## Slide 51: 7.9 SGD: Stochastic Gradient Descent
+## Slide 60: 7.6 Optimisers & Scheduling
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Backpropagation gives the gradients. The optimiser uses them to change the weights.
+- The choice affects speed, final accuracy and how well the model generalises.
+
+**Transition**: "The simplest optimiser first: SGD..."
+
+---
+
+## Slide 61: SGD: Stochastic Gradient Descent
 
 **Time**: ~4 min
 **Talking points**:
@@ -806,7 +933,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 52: SGD with Momentum
+## Slide 62: SGD with Momentum
 
 **Time**: ~3 min
 **Talking points**:
@@ -816,13 +943,13 @@ Total time: ~180 minutes (3 hours)
 - Physics analogy: momentum prevents a ball from stopping in a shallow valley and helps it roll through to the deeper one.
 - Two effects: smoother updates (reduces oscillation), faster progress in consistent directions.
 - If beginners look confused: "Momentum is like pushing a shopping cart. Even if there is a small bump, the cart keeps rolling. It smooths out the jerky movements of plain SGD."
-- If experts look bored: "Nesterov momentum (NAG) computes the gradient at the lookahead position: v = beta*v + gradient_at(w - beta*v), w = w - lr\*v. This gives slightly better convergence rates and is the default when using SGD with momentum in modern practice."
+- If experts look bored: "Nesterov momentum (NAG) computes the gradient at the lookahead position: v = beta*v + gradient_at(w - lr\*beta\*v), w = w - lr\*v. This gives slightly better convergence rates."
 
 **Transition**: "What about adapting the learning rate per parameter? AdaGrad and RMSProp..."
 
 ---
 
-## Slide 53: AdaGrad and RMSProp
+## Slide 63: AdaGrad and RMSProp
 
 **Time**: ~4 min
 **Talking points**:
@@ -838,7 +965,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 54: Adam: The Default Optimiser
+## Slide 64: Adam: The Default Optimiser
 
 **Time**: ~4 min
 **Talking points**:
@@ -857,7 +984,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 55: AdamW: Decoupled Weight Decay
+## Slide 65: AdamW: Decoupled Weight Decay
 
 **Time**: ~3 min
 **Talking points**:
@@ -874,7 +1001,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 56: Cutting-Edge Optimisers
+## Slide 66: Cutting-Edge Optimisers
 
 **Time**: ~2 min
 **Talking points**:
@@ -889,7 +1016,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 57: Learning Rate Schedules
+## Slide 67: Learning Rate Schedules
 
 **Time**: ~4 min
 **Talking points**:
@@ -903,77 +1030,22 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "The learning rate is like the stride of a person looking for their keys. Start with big strides to cover ground, then take small steps to search carefully near the likely spot."
 - If experts look bored: "The warmup is theoretically motivated by the variance of the Adam estimators in early training: with t small, the bias-corrected second moment estimate has high variance, and large LR magnifies this. Warmup keeps the effective LR small until the estimates stabilise."
 
-**Transition**: "We can train well. Now how do we prevent overfitting? Section 7.10: regularisation..."
+**Transition**: "We can train well. Now the most important architecture for images. Lesson 7.7: CNNs..."
 
 ---
 
-## Slide 58: 7.10 Dropout
+## Slide 68: 7.7 CNNs
 
-**Time**: ~4 min
+**Time**: ~30 sec
 **Talking points**:
 
-- Dropout: randomly zero out neurons with probability p during training. p=0.5 is common for FC layers, p=0.1-0.2 for transformer attention.
-- At inference: disable dropout, scale activations by (1-p). Or use inverted dropout (scale during training by 1/(1-p)).
-- Interpretation 1: ensemble of 2^n sub-networks. Inference = averaging them.
-- Interpretation 2: prevents co-adaptation. Each neuron must work independently.
-- If beginners look confused: "During training, we randomly mute half the neurons on each pass. This forces the network to not rely on any single neuron — each must learn something useful on its own."
-- If experts look bored: "The ensemble interpretation (Srivastava et al., 2014): geometric mean of 2^n networks with shared weights. Inference uses the full network as an approximation to the full ensemble. This connects dropout to Bayesian model averaging."
+- The first major example of an architecture that drives feature learning: local patterns, found anywhere in the image.
 
-**Transition**: "Dropout is less common in CNNs. Batch normalisation is more important there..."
+**Transition**: "What does a convolution do?"
 
 ---
 
-## Slide 59: Batch Normalisation
-
-**Time**: ~4 min
-**Talking points**:
-
-- BatchNorm: normalise activations within a mini-batch (zero mean, unit variance), then scale and shift with learned parameters gamma and beta.
-- Two benefits: (1) reduces internal covariate shift — each layer sees a stable distribution, (2) acts as regularisation (the batch statistics introduce noise).
-- At inference: use running mean/variance computed during training (not batch statistics).
-- Placement: after linear/conv layer, before activation. Or after activation — empirically both work, before is more common.
-- If beginners look confused: "BatchNorm is like a thermostat for activations. Each layer's output gets normalised to a standard range before being passed on. This keeps the scale stable as gradients flow."
-- If experts look bored: "The 'reduces internal covariate shift' explanation is contested (Santurkar et al., 2018 showed it does not actually reduce covariate shift). The actual mechanism appears to be smoothing the loss landscape — BatchNorm constrains the gradient norm, making the loss surface more Lipschitz."
-
-**Transition**: "BatchNorm does not work for small batches or sequence models. LayerNorm does..."
-
----
-
-## Slide 60: Layer Normalisation
-
-**Time**: ~3 min
-**Talking points**:
-
-- LayerNorm: normalise across the feature dimension for each sample, not across the batch.
-- Does not depend on batch size. Works identically at training and inference. No running statistics needed.
-- Used in transformers (BERT, GPT, and almost all modern architectures).
-- Comparison: BatchNorm = normalise each feature across the batch. LayerNorm = normalise all features for each sample.
-- If beginners look confused: "LayerNorm normalises each sample's activations independently. It does not need to look at the whole batch, so it works even for batch size of 1 — important for inference."
-- If experts look bored: "The architectural choice between BatchNorm and LayerNorm has practical implications: BatchNorm requires synchronisation across GPUs, while LayerNorm is trivially parallelisable. For distributed training, LayerNorm is strictly easier."
-
-**Transition**: "Other regularisation techniques that every practitioner should know..."
-
----
-
-## Slide 61: Other Regularisation Techniques
-
-**Time**: ~4 min
-**Talking points**:
-
-- L2 weight decay (AdamW): penalises large weights. The most universal regulariser.
-- Data augmentation: artificially expand the training set. Random crop, flip, colour jitter for images; synonym replacement for text.
-- Early stopping: stop when validation loss stops improving. Simple and effective.
-- Label smoothing: replace hard targets (0/1) with soft targets. Prevents overconfident predictions.
-- Mixup: train on linear interpolations of training examples. Forces the model to learn smooth decision boundaries.
-- "Regularisation is not one technique — it is a family. Stack them appropriately."
-- If beginners look confused: "All regularisation techniques share one goal: prevent the model from memorising training data. They just do it in different ways — shrinking weights, augmenting data, or softening targets."
-- If experts look bored: "Label smoothing has a calibration interpretation: it matches the confidence of the model's predictions to the actual accuracy. Hard labels push the model to be maximally confident, which leads to overconfidence. Smooth labels are the maximum entropy solution conditional on the correct class probability."
-
-**Transition**: "Now the most important architecture for images. Section 7.11: convolutional neural networks..."
-
----
-
-## Slide 62: 7.11 The Convolution Operation
+## Slide 69: The Convolution Operation
 
 **Time**: ~5 min
 **Talking points**:
@@ -990,7 +1062,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 63: Convolution Parameters
+## Slide 70: Convolution Parameters
 
 **Time**: ~3 min
 **Talking points**:
@@ -1007,12 +1079,12 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 64: CNN Architecture Components
+## Slide 71: CNN Architecture Components
 
 **Time**: ~4 min
 **Talking points**:
 
-- Standard block: Conv → BatchNorm → ReLU → (optional Pool).
+- Standard block: Conv → BatchNorm → ReLU → (optional Pool). BatchNorm has its own slide, two slides from here: "For now, read it as a step that keeps the numbers in a stable range."
 - Pooling: max pool (take the maximum in a window) or average pool. Reduces spatial dimensions, introduces translation invariance.
 - Global average pooling: reduce entire spatial map to a single number per channel. Replaces the flatten-then-FC approach.
 - Feature pyramid: early layers have high spatial resolution but few channels; deep layers have low resolution but many channels.
@@ -1020,11 +1092,78 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "As we go deeper in a CNN, the image gets smaller but the number of filters grows. We trade spatial detail for richer feature abstractions."
 - If experts look bored: "The information bottleneck at the end (global average pooling) is a form of invariance: the final representation is invariant to where in the image the feature appears, only encoding what features are present and their strength."
 
+**Transition**: "A CNN has many parameters. How do we prevent overfitting? Dropout..."
+
+---
+
+## Slide 72: Dropout
+
+**Time**: ~4 min
+**Talking points**:
+
+- Deep networks have millions of parameters and can memorise the training data. Regularisation prevents this.
+- Dropout: randomly zero out neurons with probability p during training. p=0.5 is common for FC layers, p=0.1-0.2 for transformer attention.
+- At inference: disable dropout, scale activations by (1-p). Or use inverted dropout (scale during training by 1/(1-p)).
+- Interpretation 1: ensemble of 2^n sub-networks. Inference = averaging them.
+- Interpretation 2: prevents co-adaptation. Each neuron must work independently.
+- If beginners look confused: "During training, we randomly mute half the neurons on each pass. This forces the network to not rely on any single neuron — each must learn something useful on its own."
+- If experts look bored: "The ensemble interpretation (Srivastava et al., 2014): geometric mean of 2^n networks with shared weights. Inference uses the full network as an approximation to the full ensemble. This connects dropout to Bayesian model averaging."
+
+**Transition**: "Dropout is less common in CNNs. Batch normalisation is more important there..."
+
+---
+
+## Slide 73: Batch Normalisation
+
+**Time**: ~4 min
+**Talking points**:
+
+- BatchNorm: normalise activations within a mini-batch (zero mean, unit variance), then scale and shift with learned parameters gamma and beta.
+- Two benefits: (1) reduces internal covariate shift — each layer sees a stable distribution, (2) acts as regularisation (the batch statistics introduce noise).
+- At inference: use running mean/variance computed during training (not batch statistics).
+- Placement: after linear/conv layer, before activation. Or after activation — empirically both work, before is more common.
+- If beginners look confused: "BatchNorm is like a thermostat for activations. Each layer's output gets normalised to a standard range before being passed on. This keeps the scale stable as gradients flow."
+- If experts look bored: "The 'reduces internal covariate shift' explanation is contested (Santurkar et al., 2018 showed it does not actually reduce covariate shift). The actual mechanism appears to be smoothing the loss landscape — BatchNorm constrains the gradient norm, making the loss surface more Lipschitz."
+
+**Transition**: "BatchNorm does not work for small batches or sequence models. LayerNorm does..."
+
+---
+
+## Slide 74: Layer Normalisation
+
+**Time**: ~3 min
+**Talking points**:
+
+- LayerNorm: normalise across the feature dimension for each sample, not across the batch.
+- Does not depend on batch size. Works identically at training and inference. No running statistics needed.
+- Used in transformers (BERT, GPT, and almost all modern architectures).
+- Comparison: BatchNorm = normalise each feature across the batch. LayerNorm = normalise all features for each sample.
+- If beginners look confused: "LayerNorm normalises each sample's activations independently. It does not need to look at the whole batch, so it works even for batch size of 1 — important for inference."
+- If experts look bored: "The architectural choice between BatchNorm and LayerNorm has practical implications: BatchNorm requires synchronisation across GPUs, while LayerNorm is trivially parallelisable. For distributed training, LayerNorm is strictly easier."
+
+**Transition**: "Other regularisation techniques that every practitioner should know..."
+
+---
+
+## Slide 75: Other Regularisation Techniques
+
+**Time**: ~4 min
+**Talking points**:
+
+- L2 weight decay (AdamW): penalises large weights. The most universal regulariser.
+- Data augmentation: artificially expand the training set. Random crop, flip, colour jitter for images; synonym replacement for text.
+- Early stopping: stop when validation loss stops improving. Simple and effective.
+- Label smoothing: replace hard targets (0/1) with soft targets. Prevents overconfident predictions.
+- Mixup: train on linear interpolations of training examples. Forces the model to learn smooth decision boundaries.
+- "Regularisation is not one technique — it is a family. Stack them appropriately."
+- If beginners look confused: "All regularisation techniques share one goal: prevent the model from memorising training data. They just do it in different ways — shrinking weights, augmenting data, or softening targets."
+- If experts look bored: "Label smoothing has a calibration interpretation: it matches the confidence of the model's predictions to the actual accuracy. Hard labels push the model to be maximally confident, which leads to overconfidence. Smooth labels are the maximum entropy solution conditional on the correct class probability."
+
 **Transition**: "How have CNN architectures evolved?"
 
 ---
 
-## Slide 65: Classic Architectures: The Evolution
+## Slide 76: Classic Architectures: The Evolution
 
 **Time**: ~3 min
 **Talking points**:
@@ -1041,7 +1180,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 66: ResNet: The Skip Connection Revolution
+## Slide 77: ResNet: The Skip Connection Revolution
 
 **Time**: ~5 min
 **Talking points**:
@@ -1058,7 +1197,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 67: Pre-Activation ResNet
+## Slide 78: Pre-Activation ResNet
 
 **Time**: ~2 min
 **Talking points**:
@@ -1074,7 +1213,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 68: Beyond Image Classification
+## Slide 79: Beyond Image Classification
 
 **Time**: ~4 min
 **Talking points**:
@@ -1087,11 +1226,22 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "Classification says 'there is a cat in this photo.' Detection says 'there is a cat and it is in the top-right corner.' Segmentation says 'these exact pixels are the cat.' Each is progressively harder."
 - If experts look bored: "U-Net's skip connections between encoder and decoder are different from ResNet's — they concatenate features rather than adding them. This preserves both high-level semantics (from the bottleneck) and low-level spatial detail (from the encoder). Essential for dense prediction tasks."
 
-**Transition**: "We have deep networks. What do their intermediate representations look like? Section 7.12: embeddings..."
+**Transition**: "We have deep networks. What do their intermediate representations look like? Embeddings..."
 
 ---
 
-## Slide 69: 7.12 From Networks to Embeddings
+## Slide 80: Embeddings as Feature Engineering
+
+**Time**: ~30 sec
+**Talking points**:
+
+- This section ties the module together: embeddings are learned features.
+
+**Transition**: "How does a network give us an embedding?"
+
+---
+
+## Slide 81: From Networks to Embeddings
 
 **Time**: ~3 min
 **Talking points**:
@@ -1106,7 +1256,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 70: Types of Embeddings
+## Slide 82: Types of Embeddings
 
 **Time**: ~4 min
 **Talking points**:
@@ -1124,7 +1274,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 71: Using Embeddings Downstream
+## Slide 83: Using Embeddings Downstream
 
 **Time**: ~4 min
 **Talking points**:
@@ -1137,11 +1287,22 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "Once you have embeddings, you can measure similarity by distance. Close = similar. Far = different. This powers search, recommendations, and anomaly detection."
 - If experts look bored: "Approximate nearest neighbour (ANN) search — FAISS, ScaNN, HNSW — is the production-scale solution for embedding lookup. Exact cosine search is O(n\*d); ANN achieves O(log n) with small accuracy loss. This is the engineering backbone of RAG (Module 5)."
 
-**Transition**: "A landmark in generative deep learning: GANs..."
+**Transition**: "CNNs are not the only architecture. A short tour of four others..."
 
 ---
 
-## Slide 72: Generative Adversarial Networks (GANs)
+## Slide 84: Other Architectures
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Goal: know what each architecture is for. Nobody builds these from scratch in this module.
+
+**Transition**: "First, two networks that compete: GANs..."
+
+---
+
+## Slide 85: Generative Adversarial Networks (GANs)
 
 **Time**: ~4 min
 **Talking points**:
@@ -1158,7 +1319,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 73: Autoencoders
+## Slide 86: Autoencoders
 
 **Time**: ~3 min
 **Talking points**:
@@ -1175,7 +1336,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 74: Graph Neural Networks
+## Slide 87: Graph Neural Networks
 
 **Time**: ~3 min
 **Talking points**:
@@ -1191,7 +1352,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 75: State Space Models
+## Slide 88: State Space Models
 
 **Time**: ~3 min
 **Talking points**:
@@ -1203,11 +1364,54 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "SSMs are like a very fast summariser. They maintain a running state that captures the important information from everything they have seen so far, updating it efficiently as new input arrives."
 - If experts look bored: "Mamba's selectivity mechanism is the key innovation: the discretisation parameters are input-dependent, giving the model content-aware gating similar to attention but at O(1) per step for autoregressive inference. This is why it is compelling for long-context tasks."
 
-**Transition**: "How do we actually implement all of this? PyTorch essentials..."
+**Transition**: "Back to the exercise: how do we train a classifier with Kailash?"
 
 ---
 
-## Slide 76: PyTorch Essentials
+## Slide 89: TrainingPipeline: Train and Register
+
+**Time**: ~3 min
+**Talking points**:
+
+- Three descriptions: the inputs (FeatureSchema), the model (ModelSpec) and the test (EvalSpec). Then one call to train().
+- The pipeline splits the data, trains, scores the held-back part and registers the model.
+- In Exercise 7.7 you do the convolution by hand and train a plain network, an MLP. "Why not a CNN? Because the pipeline accepts models from libraries that it knows, not a class of your own."
+
+**Transition**: "The trained model is in the registry. How do we export it?"
+
+---
+
+## Slide 90: OnnxBridge: Export and Validate
+
+**Time**: ~5 min
+**Talking points**:
+
+- ONNX (Open Neural Network Exchange): framework-agnostic model format. Train in one framework, deploy anywhere.
+- OnnxBridge handles: export of scikit-learn and LightGBM models, and validation that the outputs match. It does not export PyTorch networks in this version: use `torch.onnx.export` for those.
+- Optimisation and quantisation (FP32 → INT8, about 4x smaller) are done with ONNX Runtime, not OnnxBridge. Quantisation types: post-training quantisation (easy), quantisation-aware training (better quality, more work).
+- Deployment targets: ONNX Runtime (CPU/GPU/NPU), TensorRT (NVIDIA), CoreML (Apple), TFLite (mobile).
+- Kailash pattern: TrainingPipeline trains → ModelRegistry stores → OnnxBridge exports → InferenceServer serves.
+- PAUSE. Draw the full pipeline on the board: training → ONNX export → deployment.
+- If beginners look confused: "ONNX is like a universal file format for AI models — like PDF for documents. OnnxBridge is the tool that converts your scikit-learn or LightGBM model to this format and checks the result."
+- If experts look bored: "The ONNX graph optimisation passes include: constant folding, common subexpression elimination, operator fusion. For a ResNet-50, fusing Conv+BN+ReLU reduces latency. You set the level with `graph_optimization_level` on onnxruntime's SessionOptions."
+
+**Transition**: "All parts are ready. Lesson 7.8 puts them together..."
+
+---
+
+## Slide 91: 7.8 DL Pipeline Capstone
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Now we put everything together: the training loop, debugging, versions and serving.
+- Exercise 7.8 runs the whole path: train, register, export, serve.
+
+**Transition**: "The PyTorch pieces you need..."
+
+---
+
+## Slide 92: PyTorch Essentials
 
 **Time**: ~4 min
 **Talking points**:
@@ -1225,7 +1429,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 77: The Complete Training Loop
+## Slide 93: The Complete Training Loop
 
 **Time**: ~5 min
 **Talking points**:
@@ -1242,7 +1446,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 78: Debugging DL Models
+## Slide 94: Debugging DL Models
 
 **Time**: ~4 min
 **Talking points**:
@@ -1258,29 +1462,24 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "Think of debugging DL as diagnosing a patient. Each symptom (NaN, plateau, oscillation) points to a different root cause. Learn the symptoms and their causes."
 - If experts look bored: "The loss landscape perspective: NaN = gradient overflow past the landscape boundary; plateau = stuck in a flat region or saddle; oscillation = too large step size causing bouncing. Each diagnosis has a precise geometric interpretation."
 
-**Transition**: "Model trained. Now let us take it to production. OnnxBridge..."
+**Transition**: "The model is trained. Where does it live? In the registry..."
 
 ---
 
-## Slide 79: OnnxBridge: Export and Validate
+## Slide 95: ModelRegistry: Versions and Stages
 
-**Time**: ~5 min
+**Time**: ~2 min
 **Talking points**:
 
-- ONNX (Open Neural Network Exchange): framework-agnostic model format. Train in one framework, deploy anywhere.
-- OnnxBridge handles: export of scikit-learn and LightGBM models, and validation that the outputs match. It does not export PyTorch networks in this version: use `torch.onnx.export` for those.
-- Optimisation and quantisation (FP32 → INT8, about 4x smaller) are done with ONNX Runtime, not OnnxBridge. Quantisation types: post-training quantisation (easy), quantisation-aware training (better quality, more work).
-- Deployment targets: ONNX Runtime (CPU/GPU/NPU), TensorRT (NVIDIA), CoreML (Apple), TFLite (mobile).
-- Kailash pattern: TrainingPipeline trains → ModelRegistry stores → OnnxBridge exports → InferenceServer serves.
-- PAUSE. Draw the full pipeline on the board: training → ONNX export → deployment.
-- If beginners look confused: "ONNX is like a universal file format for AI models — like PDF for documents. OnnxBridge is the tool that converts your scikit-learn or LightGBM model to this format and checks the result."
-- If experts look bored: "The ONNX graph optimisation passes include: constant folding, common subexpression elimination, operator fusion. For a ResNet-50, fusing Conv+BN+ReLU reduces latency. You set the level with `graph_optimization_level` on onnxruntime's SessionOptions."
+- The registry connects all steps of Exercise 7.8: TrainingPipeline writes to it, OnnxBridge exports a model from it, InferenceServer serves from it.
+- Explain the four stages from left to right.
+- "Promoting a model is a decision. Look at the metrics before you make it."
 
-**Transition**: "Once exported, how do we serve it?"
+**Transition**: "The model is registered. How do we serve it?"
 
 ---
 
-## Slide 80: InferenceServer: Serving Models
+## Slide 96: InferenceServer: Serving Models
 
 **Time**: ~4 min
 **Talking points**:
@@ -1293,27 +1492,22 @@ Total time: ~180 minutes (3 hours)
 - If beginners look confused: "InferenceServer is the waiter at a restaurant. You name the dish (the model) and hand over the order (the features). The waiter fetches the model from the registry and brings back the prediction."
 - If experts look bored: "Dynamic batching, which you would build in front of the server, is a queuing theory problem. Under Poisson arrival, the optimal dynamic batching policy depends on the distribution of request latency requirements. The trade-off: larger batch = higher throughput but higher P99 latency. Set batch size to match your SLA."
 
-**Transition**: "How do we monitor training and diagnose model quality?"
-
----
-
-## Slide 81: ModelVisualizer: Training History
-
-**Time**: ~4 min
-**Talking points**:
-
-- ModelVisualizer: visual analysis of training runs. training_history() draws one line per list of values that you pass in, such as train and validation loss.
-- You collect the values in your training loop. Nothing is logged automatically.
-- Key visualisations: (1) train/val loss curves with training_history() — diagnose overfitting, (2) gradient norm per epoch, also with training_history() — diagnose vanishing/exploding gradients, (3) weight values with histogram() — diagnose initialisation issues.
-- Comparison: pass one list per run to overlay multiple runs for hyperparameter comparison.
-- If beginners look confused: "ModelVisualizer turns the numbers you saved during training into a picture. A curve shows a problem much faster than a list of losses."
-- If experts look bored: "A gradient flow plot (gradient magnitude per layer) is the single most informative diagnostic for deep networks. A healthy network shows roughly uniform gradient magnitude across layers. Exponential decay = vanishing gradients. Exponential growth = exploding gradients."
-
 **Transition**: "Let us wrap up. Module 7 summary by level..."
 
 ---
 
-## Slide 82: Module 7 Summary by Level
+## Slide 97: Synthesis
+
+**Time**: ~30 sec
+**Talking points**:
+
+- No new content from here. We collect what each group should take home.
+
+**Transition**: "The summary, level by level..."
+
+---
+
+## Slide 98: Module 7 Summary by Level
 
 **Time**: ~3 min
 **Talking points**:
@@ -1328,7 +1522,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 83: The Feature Engineering Spectrum: Complete
+## Slide 99: The Feature Engineering Spectrum: Complete
 
 **Time**: ~3 min
 **Talking points**:
@@ -1343,7 +1537,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 84: Theory-to-Engine Map: Module 7
+## Slide 100: Theory-to-Engine Map: Module 7
 
 **Time**: ~2 min
 **Talking points**:
@@ -1357,7 +1551,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 85: Lab Setup
+## Slide 101: Lab Setup
 
 **Time**: ~5 min
 **Talking points**:
@@ -1374,7 +1568,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 86: Discussion Prompts
+## Slide 102: Discussion Prompts
 
 **Time**: ~5 min
 **Talking points**:
@@ -1390,7 +1584,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 87: Assessment Preview
+## Slide 103: Assessment Preview
 
 **Time**: ~3 min
 **Talking points**:
@@ -1406,14 +1600,14 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 88: Preview: Module 8 — NLP & Transformers
+## Slide 104: Preview: Module 8 — NLP & Transformers
 
 **Time**: ~3 min
 **Talking points**:
 
-- Module 8 takes the DL foundations from M7 and applies them to text.
+- Module 8 takes the DL foundations from M7 and applies them to text. It starts with tokenisation, TF-IDF and word embeddings, then goes from RNNs to attention and transformers.
 - The transformer is a deep network with a specific architecture: attention mechanisms instead of convolutions.
-- GELU activation (learned in 7.4), LayerNorm (7.10), embeddings (7.12), and AdamW (7.9) all reappear in M8.
+- GELU activation (learned in 7.3), AdamW (7.6), LayerNorm and embeddings (7.7) all reappear in M8.
 - Engines in M8: AutoMLEngine on TF-IDF columns that you build from text, ModelVisualizer to plot attention weights.
 - "Everything from today was not just DL theory. It was the foundation for transformers. M8 is where it pays off."
 - If beginners look excited: "The attention mechanism is the innovation that made BERT and modern language models possible. We will derive it from scratch in M8."
@@ -1423,7 +1617,7 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 89: Deep Learning (Back Cover)
+## Slide 105: Module 7 Complete
 
 **Time**: ~1 min
 **Talking points**:
@@ -1437,35 +1631,26 @@ Total time: ~180 minutes (3 hours)
 
 ## Time Budget Summary
 
-| Section                              | Slides | Time         |
-| ------------------------------------ | ------ | ------------ |
-| Title + Recap                        | 1-4    | ~8 min       |
-| Opening (Feature Spectrum + AlexNet) | 5-8    | ~12 min      |
-| 7.1 Neural Networks                  | 9-13   | ~17 min      |
-| 7.2 Hidden Layers                    | 14-17  | ~13 min      |
-| 7.3 Where DL's Power Comes From      | 18-21  | ~13 min      |
-| 7.4 The Neuron                       | 22-24  | ~9 min       |
-| 7.5 Activations & Loss Functions     | 25-34  | ~33 min      |
-| 7.6 Chain Rule & Backpropagation     | 35-40  | ~22 min      |
-| 7.7 Vanishing Gradients              | 41-43  | ~10 min      |
-| 7.8 Parallelised Backpropagation     | 44-50  | ~23 min      |
-| 7.9 Optimisers                       | 51-57  | ~24 min      |
-| 7.10 Regularisation                  | 58-61  | ~15 min      |
-| 7.11 Convolutional Neural Networks   | 62-68  | ~26 min      |
-| 7.12 Embeddings & Generative Models  | 69-75  | ~24 min      |
-| PyTorch + Training Loop              | 76-78  | ~13 min      |
-| Production (OnnxBridge + Inference)  | 79-81  | ~13 min      |
-| Synthesis + Assessment               | 82-84  | ~8 min       |
-| Lab + Discussion                     | 85-86  | ~10 min      |
-| Preview + Close                      | 87-89  | ~7 min       |
-| **Total**                            |        | **~300 min** |
+| Lesson                         | Slides | Time         |
+| ------------------------------ | ------ | ------------ |
+| Opening                        | 1-8    | ~20 min      |
+| 7.1 Neural Network Foundations | 9-16   | ~22 min      |
+| 7.2 Hidden Layers & XOR        | 17-28  | ~36 min      |
+| 7.3 Activation Functions       | 29-36  | ~22 min      |
+| 7.4 Loss & Initialisation      | 37-43  | ~20 min      |
+| 7.5 Backpropagation            | 44-59  | ~52 min      |
+| 7.6 Optimisers & Scheduling    | 60-67  | ~24 min      |
+| 7.7 CNNs                       | 68-90  | ~74 min      |
+| 7.8 DL Pipeline Capstone       | 91-96  | ~20 min      |
+| Synthesis, lab and close       | 97-105 | ~26 min      |
+| **Total**                      |        | **~314 min** |
 
 **Note**: To fit 180 minutes:
 
-- Skip all ADVANCED slides (16): 22 (The Neuron), 30 (Loss Functions for Regression), 35 (The Chain Rule), 36 (Worked Example: 2-Layer Network), 42 (Exploding Gradients and Gradient Clipping), 50 (Mixed Precision Training), 51 (SGD), 52 (SGD with Momentum), 53 (AdaGrad and RMSProp), 60 (Layer Normalisation), 64 (CNN Architecture Components), 73 (Autoencoders), 80 (InferenceServer), 81 (ModelVisualizer: Training History), 82 (Module 7 Summary by Level), 83 (The Feature Engineering Spectrum: Complete): saves ~55 min
-- Skip THEORY slides (18): 12 (From OLS to Gradient Descent), 13 (Code: Linear Regression as a Neural Network), 20 (Depth = Hierarchical Feature Learning), 25 (Activation Functions: The Complete Catalog), 26 (Sigmoid and Tanh), 28 (GELU: The Transformer Activation), 29 (Softmax: The Output Activation), 31 (Loss Functions for Classification), 33 (Weight Initialisation), 34 (Fixup Initialisation for Deep ResNets), 38 (Backpropagation: The Algorithm), 45 (Data Parallelism in Detail), 57 (Learning Rate Schedules), 58 (Dropout), 59 (Batch Normalisation), 61 (Other Regularisation Techniques), 66 (ResNet: The Skip Connection Revolution), 72 (Generative Adversarial Networks): saves ~67 min
-- Total savings: ~122 min, bringing it to ~178 min.
+- Skip these slides first (21): 16 (The Neuron), 28 (Width vs Depth), 36 (ModelVisualizer: Comparing Activation Functions), 38 (Loss Functions for Regression), 41 (Reading Loss Curves with ModelVisualizer), 45 (The Chain Rule), 46 (Worked Example: 2-Layer Network), 49 (Jacobians and Vector-Jacobian Products), 52 (Exploding Gradients and Gradient Clipping), 59 (Mixed Precision Training), 61 (SGD: Stochastic Gradient Descent), 62 (SGD with Momentum), 63 (AdaGrad and RMSProp), 71 (CNN Architecture Components), 74 (Layer Normalisation), 78 (Pre-Activation ResNet), 86 (Autoencoders), 87 (Graph Neural Networks), 96 (InferenceServer: Serving Models), 98 (Module 7 Summary by Level), 99 (The Feature Engineering Spectrum: Complete): saves ~67 min
+- Then skip these THEORY slides (18): 14 (From OLS to Gradient Descent: Why Bother?), 15 (Code: Linear Regression as a Neural Network), 27 (Depth = Hierarchical Feature Learning), 30 (Activation Functions: The Complete Catalog), 31 (Sigmoid and Tanh: The Originals), 34 (GELU: The Transformer Activation), 35 (Softmax: The Output Activation), 39 (Loss Functions for Classification), 42 (Weight Initialisation: Why It Matters), 43 (Fixup Initialisation for Deep ResNets), 48 (Backpropagation: The Algorithm), 54 (Data Parallelism in Detail), 67 (Learning Rate Schedules), 72 (Dropout), 73 (Batch Normalisation), 75 (Other Regularisation Techniques), 77 (ResNet: The Skip Connection Revolution), 85 (Generative Adversarial Networks (GANs)): saves ~67 min
+- Total savings: ~134 min, bringing it to ~180 min.
 
-**Mark as skippable**: Slides 12, 13, 20, 22, 25, 26, 28, 29, 30, 31, 33, 34, 35, 36, 38, 42, 45, 50, 51, 52, 53, 57, 58, 59, 60, 61, 64, 66, 72, 73, 80, 81, 82, 83.
+**Mark as skippable**: Slides 14, 15, 16, 27, 28, 30, 31, 34, 35, 36, 38, 39, 41, 42, 43, 45, 46, 48, 49, 52, 54, 59, 61, 62, 63, 67, 71, 72, 73, 74, 75, 77, 78, 85, 86, 87, 96, 98, 99.
 
-**Best break point**: After Slide 27 — ReLU and Variants (~82 minutes in, ~63 minutes with skips). Second option: after Slide 43 — Dead Neurons (~132 minutes in, ~92 minutes with skips).
+**Best break point**: After Slide 36, the end of lesson 7.3 (~98 minutes in, ~68 minutes with skips). Second option: after Slide 52, Exploding Gradients and Gradient Clipping (~148 minutes in, ~82 minutes with skips).
