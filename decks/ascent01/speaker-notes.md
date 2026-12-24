@@ -1,18 +1,18 @@
 # Module 1: Foundations — Statistics, Probability & Data — Speaker Notes
 
-Total time: ~180 minutes (3 hours)
+Total time: ~178 minutes (3 hours), without the lab
 
 ---
 
-## Slide 1: Title
+## Slide 1: Module 1
 
-**Time**: ~1 min
+**Time**: ~30 sec
 **Talking points**:
 
 - Welcome to Module 1 of the ASCENT — ML Engineering from Foundations to Mastery at Terrene Open Academy.
 - Read the provocation aloud: "Can you trust a number you didn't explore yourself?"
 - Let it sit for a moment. This is the theme of the entire module.
-- If beginners look confused: "Today you will go from zero Python to loading a dataset with 15 million rows. By the end, you will have skills no spreadsheet can match."
+- If beginners look confused: "Today you will go from zero Python to loading a dataset with 150,750 rows. By the end, you will have skills no spreadsheet can match."
 - If experts look bored: "Even experienced practitioners will find the Kailash engine integrations and the Polars-native approach worth their attention. The theory sections include information geometry and exponential families."
   **Transition**: "Let me show you exactly what you will be able to do by the end of today."
 
@@ -20,7 +20,7 @@ Total time: ~180 minutes (3 hours)
 
 ## Slide 2: What You Will Learn Today
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - Walk through the left column — these are concrete skills, not abstract concepts.
@@ -34,19 +34,19 @@ Total time: ~180 minutes (3 hours)
 
 ## Slide 3: Your Journey: 8 Lessons
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
 - Walk through the table quickly — do not read every cell. Highlight the progression: start with basics, end with a full pipeline.
 - Note that Lessons 1.1-1.3 are pure Python and Polars. Lessons 1.4-1.6 are data manipulation at scale. Lessons 1.7-1.8 introduce Kailash engines.
-- "By Lesson 1.8, you will run a complete exploratory data analysis on a real dataset — the same workflow a professional data scientist uses."
+- "By Lesson 1.8, you will run a complete exploratory data analysis on a messy dataset — the same workflow a professional data scientist uses."
   **Transition**: "To do all that, you will use three Kailash ML engines."
 
 ---
 
 ## Slide 4: Kailash Engines You Will Meet
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
 - Introduce each engine briefly: DataExplorer profiles your data. PreprocessingPipeline cleans it. ModelVisualizer creates charts. ConnectionManager stores results.
@@ -58,7 +58,7 @@ Total time: ~180 minutes (3 hours)
 
 ## Slide 5: Tools and Setup
 
-**Time**: ~3 min
+**Time**: ~1.5 min
 **Talking points**:
 
 - Show the three exercise formats. Emphasise: everyone picks ONE format and sticks with it today.
@@ -66,52 +66,53 @@ Total time: ~180 minutes (3 hours)
 - Common question: "Which format should I use?" Answer: "Local .py if you want the developer experience. Jupyter if you prefer cells. Colab if you do not want to install anything."
   **Transition**: "Now let me tell you a story about why everything we are about to learn matters."
 
-**[PAUSE FOR QUESTIONS — 2 min]**
+**[PAUSE FOR QUESTIONS — 1 min]**
 
 ---
 
-## Slide 6: The Story That Starts Everything — HDB Flash Crash
+## Slide 6: The Story That Starts Everything
 
-**Time**: ~4 min
+**Time**: ~2.5 min
 **Talking points**:
 
+- Say first: "An invented story, but the mistake in it is common." The numbers are examples, not real statistics.
 - Tell this as a story, not a lecture. Build tension: prices rising 10 quarters straight, then a sudden anomaly nobody saw.
-- Key point: dashboards showed nothing unusual because they used aggregated monthly medians.
-- "The anomaly was only caught by someone who did what we are about to learn — loaded the raw data and explored it themselves."
+- Key point: dashboards showed nothing unusual because they used city-wide monthly medians.
+- "In the story, the anomaly was only caught by someone who did what we are about to learn — loaded the raw data and explored it themselves."
 - If beginners look confused: "A dashboard is like a weather report. It tells you the average temperature. But it does not tell you that it hailed in your neighbourhood."
 - If experts look bored: "This is a textbook example of aggregation masking distributional anomalies. We will formalise this when we cover bimodal distributions."
   **Transition**: "So what exactly went wrong?"
 
 ---
 
-## Slide 7: What Went Wrong? — Dashboard Blindness
+## Slide 7: What Went Wrong?
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - Walk through the three failure modes: aggregation hides outliers, pre-built charts cannot ask new questions, no distribution view.
 - The right column shows what EDA would have caught: bimodal distribution, temporal clustering, correlation with flat type.
 - "This is why the module is called Foundations — Statistics, Probability and Data. Foundations means you can find things nobody asked you to look for."
-  **Transition**: "And this was not an abstract problem."
+  **Transition**: "And this is not an abstract problem."
 
 ---
 
-## Slide 8: This Affected YOUR Property Value
+## Slide 8: This Could Affect YOUR Property Value
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
-- Make it personal. "If you own an HDB flat in Queenstown, Toa Payoh, or Ang Mo Kio, your valuation was affected."
-- Point to the code snippet. "Three lines of Polars. That is all it took to find the anomaly. By the end of today, you will be able to write these three lines yourself."
+- Make it personal, but keep it a story. "Imagine that you own a flat in one of the three towns. Your valuation is affected."
+- Point to the code snippet. "Three lines of Polars. That is all it takes to see the monthly median of one town. By the end of today, you will be able to write these three lines yourself."
 - If beginners look confused: "Do not worry about the code yet. We will build up to it step by step."
-- If experts look bored: "The root cause — subsidised transfers entering the public dataset without classification — is a data governance failure. Module 6 covers the governance side."
+- If experts look bored: "The root cause in the story — subsidised transfers entering the dataset without classification — is a data governance failure. Module 6 covers the governance side."
   **Transition**: "Let us start with the absolute basics. What IS data?"
 
 ---
 
 ## Slide 9: What Is Data?
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - Start extremely simple. "Every time someone buys an HDB flat, a record is created. That record is one row in a table."
@@ -124,11 +125,11 @@ Total time: ~180 minutes (3 hours)
 
 ## Slide 10: What Is Python?
 
-**Time**: ~4 min
+**Time**: ~2.5 min
 **Talking points**:
 
 - Emphasise Python is plain English-like syntax. Read the code example aloud.
-- The Excel comparison table is powerful for this audience. Let the numbers speak: 1M row limit in Excel vs unlimited in Python. 2 seconds to load the HDB dataset vs "Cannot open."
+- The Excel comparison table is powerful for this audience. Let the numbers speak: about 1M rows in an Excel sheet vs as many as fit in memory in Python. Our HDB file loads in under a second.
 - If beginners look confused: "You do not need to memorise anything. The exercises guide you step by step. Just follow along."
 - If experts look bored: "If you already know Python, use this time to glance ahead at the theory slides."
   **Transition**: "Let us write our first Python."
@@ -137,7 +138,7 @@ Total time: ~180 minutes (3 hours)
 
 ## Slide 11: Variables, Strings, and Numbers
 
-**Time**: ~4 min
+**Time**: ~2.5 min
 **Talking points**:
 
 - Walk through the code slowly. Explain: variables are named containers. Strings are text in quotes. Numbers are integers and decimals.
@@ -145,20 +146,20 @@ Total time: ~180 minutes (3 hours)
 - Arithmetic: price per square metre is a real calculation a property agent would do.
 - If beginners look confused: "A variable is like a labelled jar. You put something in it, and later you can get it back by name."
 
-**[SWITCH TO LIVE CODING — 5 min]**
+**[SWITCH TO LIVE CODING — 3 min]**
 
 - Demonstrate: create variables, compute price per sqm, print results.
-  **Transition**: "Now let us load real data."
+  **Transition**: "Now let us load a dataset."
 
 ---
 
 ## Slide 12: What Is Polars?
 
-**Time**: ~4 min
+**Time**: ~2.5 min
 **Talking points**:
 
 - "Polars is what we use instead of pandas. It is faster, uses less memory, and the entire ASCENT programme uses it."
-- Walk through: `pl.read_csv()`, `.shape`, `.columns`, `.head()`, `.describe()`.
+- Walk through: `pl.read_parquet()`, `.shape`, `.columns`, `.head()`, `.describe()`.
 - "describe() is your first diagnostic on any dataset. Run it before anything else."
 - Kailash connection callout: DataExplorer does describe() plus 50 more diagnostics. But first you need to know what each one means.
 - If beginners look confused: "A DataFrame is just a table. Rows and columns, like a spreadsheet but in code."
@@ -168,23 +169,23 @@ Total time: ~180 minutes (3 hours)
 
 ## Slide 13: What Is a Distribution?
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - "A distribution answers: if I pick a random HDB transaction, what price am I likely to see?"
 - Walk through the three shapes: bell curve, right-skewed, bimodal.
-- Connect back to the opening case: "The HDB flash crash created a bimodal distribution. The mean looked normal; the histogram screamed. This is why you ALWAYS plot before you compute."
+- Connect back to the opening case: "In our invented story, the flash crash created a bimodal distribution. The mean looked normal; the histogram screamed. This is why you ALWAYS plot before you compute."
   **Transition**: "Once you can see the shape, you need to measure its centre."
 
 ---
 
 ## Slide 14: Mean, Median, Mode
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - Walk through the code example with the outlier ($2.5M penthouse).
-- "The mean is $772K — that is misleading. The median is $370K — that is representative."
+- "The mean is $792K — that is misleading. The median is $370K — that is representative."
 - "Singapore property reports use the median. Now you know why."
 - If beginners look confused: "Mean is the average. Median is the middle value when you sort. For income and property prices, always use median."
   **Transition**: "Do two things move together? That is correlation."
@@ -193,19 +194,28 @@ Total time: ~180 minutes (3 hours)
 
 ## Slide 15: What Is Correlation?
 
-**Time**: ~3 min
+**Time**: ~1 min
 **Talking points**:
 
 - Positive: bigger flat = higher price. Negative: older lease = lower price. No correlation: block number tells you nothing.
 - "Correlation is NOT causation. Ice cream and drowning are correlated because of hot weather, not because one causes the other."
+  **Transition**: "How do you see a correlation? You plot it."
+
+---
+
+## Slide 16: Scatter Plot: The Visual Test
+
+**Time**: ~30 sec
+**Talking points**:
+
 - Show the scatter plot code. "Always plot first, compute later."
   **Transition**: "Now let us see how Kailash automates what we just learned."
 
 ---
 
-## Slide 16: What Is Kailash?
+## Slide 17: What Is Kailash?
 
-**Time**: ~3 min
+**Time**: ~1.5 min
 **Talking points**:
 
 - "Kailash is the Terrene Foundation's open-source SDK. It is not a tool — it is a platform for building ML systems."
@@ -215,9 +225,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 17: Booleans and Filtering
+## Slide 18: Booleans and Filtering
 
-**Time**: ~4 min
+**Time**: ~2.5 min
 **Talking points**:
 
 - Booleans are yes/no answers. Comparison operators are how you ask questions of your data.
@@ -225,16 +235,16 @@ Total time: ~180 minutes (3 hours)
 - "The ampersand & means AND — both conditions must be true. The pipe | means OR — either condition."
 - If beginners look confused: "Think of filtering as asking a question. 'Show me only the rows where town is Queenstown AND price is above $500K.'"
 
-**[SWITCH TO LIVE CODING — 5 min]**
+**[SWITCH TO LIVE CODING — 3 min]**
 
 - Demonstrate: filter by town, filter by price range, combine conditions.
   **Transition**: "Now let us create new columns from existing ones."
 
 ---
 
-## Slide 18: Transforming Data with with_columns()
+## Slide 19: Transforming Data with with_columns()
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - `with_columns()` adds new columns. `.alias()` names them.
@@ -244,9 +254,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 19: Functions: Reusable Code
+## Slide 20: Functions: Reusable Code
 
-**Time**: ~4 min
+**Time**: ~2.5 min
 **Talking points**:
 
 - "A function is a recipe. You write it once, then call it with different ingredients."
@@ -257,9 +267,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 20: Aggregation: group_by() + agg()
+## Slide 21: Aggregation: group_by() + agg()
 
-**Time**: ~4 min
+**Time**: ~2.5 min
 **Talking points**:
 
 - "For each town, what is the median resale price? That is a group_by question."
@@ -267,19 +277,20 @@ Total time: ~180 minutes (3 hours)
 - Show the table of available aggregations. "mean, median, std, min, max, count, sum, quantile — these are your basic toolkit."
 - If beginners look confused: "Group-by is like sorting papers into piles by category, then counting each pile."
 
-**[SWITCH TO LIVE CODING — 5 min]**
+**[SWITCH TO LIVE CODING — 3 min]**
 
 - Demonstrate: group by town, compute stats, sort by median price.
   **Transition**: "What if your data lives in multiple tables?"
 
 ---
 
-## Slide 21: Joins: Combining Datasets
+## Slide 22: Joins: Combining Datasets
 
-**Time**: ~4 min
+**Time**: ~2.5 min
 **Talking points**:
 
-- "HDB prices in one table, MRT distances in another. To ask 'Do flats near MRT cost more?', you must join."
+- "HDB prices in one table, MRT stations in another. To ask 'Do flats cost more in towns where MRT stations are close together?', you must join."
+- `mrt_by_town` has one row per town. Students build it in Exercise 4.
 - Left join keeps all HDB rows. Inner join keeps only matching rows.
 - "Think of a join like VLOOKUP in Excel, but it works on millions of rows in under a second."
 - If beginners look confused: "Imagine two address books. A join finds everyone who appears in both."
@@ -287,9 +298,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 22: Window Functions: Trends Over Time
+## Slide 23: Window Functions: Trends Over Time
 
-**Time**: ~4 min
+**Time**: ~2.5 min
 **Talking points**:
 
 - "A window function computes a value for each row based on a group of related rows — without collapsing the data."
@@ -297,15 +308,15 @@ Total time: ~180 minutes (3 hours)
 - Rolling average, year-on-year change, rank within group — three essential window operations.
 - If beginners look confused: "Group-by collapses your data into one row per group. Window functions keep all rows but add a computed column."
 
-**[PAUSE FOR QUESTIONS — 3 min]**
+**[PAUSE FOR QUESTIONS — 2 min]**
 
 **Transition**: "We have covered the foundations. Now let us see the mathematics behind these ideas."
 
 ---
 
-## Slide 23: From Histograms to Probability (THEORY)
+## Slide 24: From Histograms to Probability
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
 - "The histogram is a rough draft. As you increase bins and data, it converges to a smooth curve — the probability density function."
@@ -317,9 +328,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 24: The Normal Distribution (THEORY)
+## Slide 25: The Normal Distribution
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
 - Show the formula. "Two parameters: mu shifts left/right, sigma stretches/compresses."
@@ -329,9 +340,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 25: Poisson and Exponential (THEORY)
+## Slide 26: Beyond Normal: Poisson and Exponential
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
 - Poisson: "How many HDB transactions per day?" Counts of events in fixed intervals.
@@ -344,9 +355,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 26: The Exponential Family (THEORY)
+## Slide 27: The Exponential Family
 
-**Time**: ~4 min
+**Time**: ~2.5 min (THEORY)
 **Talking points**:
 
 - "One formula covers Normal, Poisson, Exponential, Bernoulli, Gamma, Beta."
@@ -360,9 +371,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 27: Sufficient Statistics (THEORY)
+## Slide 28: Sufficient Statistics: A Deeper Look
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - "A sufficient statistic captures all information about the parameter. Once you know T(x), the raw data adds nothing."
@@ -375,9 +386,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 28: Maximum Likelihood Estimation (THEORY)
+## Slide 29: Maximum Likelihood Estimation (MLE)
 
-**Time**: ~4 min
+**Time**: ~2.5 min (THEORY)
 **Talking points**:
 
 - "MLE asks: which parameter values make this exact data most likely to have occurred?"
@@ -388,9 +399,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 29: MLE for the Normal — Step by Step (THEORY)
+## Slide 30: MLE for the Normal Distribution — Step by Step
 
-**Time**: ~4 min
+**Time**: ~2.5 min (THEORY)
 **Talking points**:
 
 - Walk through Steps 1-2 slowly. The log-likelihood, differentiation, setting to zero.
@@ -400,9 +411,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 30: MLE for the Normal (continued) (THEORY)
+## Slide 31: MLE for the Normal (continued)
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
 - "The MLE for variance divides by n, not n-1. It is biased — slightly underestimates true variance."
@@ -412,9 +423,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 31: Fisher Information (THEORY)
+## Slide 32: Fisher Information
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - "Fisher Information measures how sharp the likelihood peak is. Sharp = data strongly points to one parameter."
@@ -427,9 +438,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 32: MLE Properties (THEORY)
+## Slide 33: MLE Properties
 
-**Time**: ~2 min
+**Time**: ~1 min (THEORY)
 **Talking points**:
 
 - Consistent, asymptotically normal, asymptotically efficient, invariant.
@@ -441,13 +452,13 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 33: Information Geometry (ADVANCED)
+## Slide 34: Information Geometry
 
-**Time**: ~3 min
+**Time**: ~2 min (ADVANCED)
 **Talking points**:
 
 - "Distributions live on a curved surface. The Fisher Information Matrix defines the natural distance on this surface."
-- KL divergence is the local quadratic approximation of this Riemannian distance.
+- For nearby distributions, KL divergence is half the square of this Riemannian distance.
 - "Natural gradient descent, used in modern RL and deep learning, follows the Fisher metric instead of the Euclidean gradient."
 - Connection to Module 6: PPO and TRPO use KL divergence constraints.
 
@@ -456,9 +467,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 34: Bayesian Thinking: Prior to Posterior (THEORY)
+## Slide 35: Bayesian Thinking: Prior to Posterior
 
-**Time**: ~4 min
+**Time**: ~2.5 min (THEORY)
 **Talking points**:
 
 - "You have a belief about HDB prices before looking at data. You observe data. Your updated belief is the posterior."
@@ -469,9 +480,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 35: Conjugate Priors (THEORY)
+## Slide 36: Conjugate Priors: When the Math Works Out
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - Normal-Normal: posterior mean is a precision-weighted average. "The formula looks complex, but the idea is simple — the posterior is a weighted average of what you believed and what the data shows."
@@ -483,9 +494,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 36: MAP Estimation (THEORY)
+## Slide 37: MAP Estimation
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - "MAP = MLE + regularisation from the prior."
@@ -495,9 +506,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 37: Bayesian Predictive Distribution (THEORY)
+## Slide 38: Bayesian Predictive Distribution
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - "MLE says the next HDB price will be $450K. Bayesian says $450K plus or minus $35K with 95% probability."
@@ -508,9 +519,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 38: Hypothesis Testing (THEORY)
+## Slide 39: Hypothesis Testing: Making Decisions from Data
 
-**Time**: ~4 min
+**Time**: ~2.5 min (THEORY)
 **Talking points**:
 
 - Tell the story: "Are Queenstown HDB prices really higher than Yishun, or is the difference just random noise?"
@@ -522,9 +533,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 39: The Neyman-Pearson Framework (THEORY)
+## Slide 40: The Neyman-Pearson Framework
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - The likelihood ratio test is the most powerful test at any significance level.
@@ -535,21 +546,21 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 40: Power Analysis (THEORY)
+## Slide 41: Power Analysis
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
 - Walk through the formula and the Singapore example.
-- "To detect a $20K price difference between towns, you need about 126 transactions per group."
+- "To detect a $20K price difference between towns, you need about 251 transactions per group."
 - FDR correction: "If you test many towns at once, Benjamini-Hochberg controls the false discovery rate."
   **Transition**: "When distributional assumptions fail, there is another approach."
 
 ---
 
-## Slide 41: Permutation Tests (ADVANCED)
+## Slide 42: Permutation Tests vs Parametric Tests
 
-**Time**: ~3 min
+**Time**: ~2 min (ADVANCED)
 **Talking points**:
 
 - "If there is no real difference, shuffling the labels should not change the result."
@@ -561,9 +572,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 42: Bootstrap (THEORY)
+## Slide 43: Bootstrap: Estimating Uncertainty Without Formulas
 
-**Time**: ~4 min
+**Time**: ~2.5 min (THEORY)
 **Talking points**:
 
 - "Cannot get more data? Pretend you can by resampling with replacement."
@@ -574,9 +585,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 43: BCa Bootstrap Intervals (THEORY)
+## Slide 44: BCa Bootstrap Intervals
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - "The simple percentile method assumes the bootstrap distribution is symmetric. BCa fixes both bias and skewness."
@@ -585,15 +596,15 @@ Total time: ~180 minutes (3 hours)
 
 **[CAN SKIP IF RUNNING SHORT]**
 
-**[PAUSE FOR QUESTIONS — 3 min]**
+**[PAUSE FOR QUESTIONS — 2 min]**
 
 **Transition**: "Let us move to one of the most important skills: data visualisation."
 
 ---
 
-## Slide 44: Data Visualisation: Seeing Patterns (THEORY)
+## Slide 45: Data Visualisation: Seeing Patterns
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - "Anscombe's quartet: four datasets with identical summary statistics but completely different shapes. Only a plot reveals the truth."
@@ -603,52 +614,52 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 45: Plotly: Interactive Charts (THEORY)
+## Slide 46: Plotly: Interactive Charts in Python
 
-**Time**: ~4 min
+**Time**: ~2.5 min (THEORY)
 **Talking points**:
 
 - Walk through the histogram and scatter plot code.
 - "Plotly charts are interactive — hover, zoom, pan, select. They export to HTML for sharing."
 
-**[SWITCH TO LIVE CODING — 5 min]**
+**[SWITCH TO LIVE CODING — 3 min]**
 
 - Demonstrate: histogram of resale prices, scatter plot of area vs price coloured by town.
   **Transition**: "Line charts for trends and heatmaps for correlations."
 
 ---
 
-## Slide 46: Plotly: Time Series and Heatmaps (THEORY)
+## Slide 47: Plotly: Time Series and Heatmaps
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
 - Monthly median price by town as a line chart.
 - Correlation heatmap: "Values near 0 mean no linear relationship. Check scatter plots for non-linear patterns."
 
-**[SWITCH TO LIVE CODING — 3 min]**
+**[SWITCH TO LIVE CODING — 2 min]**
 
 - Demonstrate: line chart of price trends, correlation heatmap.
   **Transition**: "For large data, Polars has an optimisation trick."
 
 ---
 
-## Slide 47: Lazy Frames: Processing at Scale (THEORY)
+## Slide 48: Lazy Frames: Processing at Scale
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
 - Eager vs Lazy: eager runs immediately, lazy builds a query plan and optimises before executing.
-- "scan_csv instead of read_csv. Add your operations. Then .collect() runs everything."
-- "Polars optimises the query plan: predicate pushdown, projection pushdown. The 15M-row dataset processes in seconds."
-- If beginners look confused: "Just know that for large data, use scan_csv instead of read_csv and add .collect() at the end."
+- "scan_parquet instead of read_parquet. Add your operations. Then .collect() runs everything."
+- "Polars optimises the query plan: predicate pushdown, projection pushdown. The HDB dataset processes in under a second."
+- If beginners look confused: "Just know that for large data, use scan_parquet instead of read_parquet and add .collect() at the end."
   **Transition**: "Now let us automate the entire profiling process."
 
 ---
 
-## Slide 48: Automated Data Profiling (THEORY)
+## Slide 49: Automated Data Profiling
 
-**Time**: ~4 min
+**Time**: ~2.5 min (THEORY)
 **Talking points**:
 
 - Walk through what profiling checks: missing values, outliers, duplicates, type mismatches, cardinality, distributions, correlations, imbalance.
@@ -657,9 +668,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 49: Data Cleaning: The 80% Problem (THEORY)
+## Slide 50: Data Cleaning: The 80% Problem
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
 - "Data scientists spend 80% of their time cleaning. The other 20% is complaining about it."
@@ -669,9 +680,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 50: Imputation Strategies (THEORY)
+## Slide 51: Imputation Strategies: When Values Are Missing
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - Three types of missingness: MCAR, MAR, MNAR. The type determines the strategy.
@@ -681,9 +692,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 51: Kailash Bridge: Theory Meets Engine (THEORY)
+## Slide 52: Kailash Bridge: Theory Meets Engine
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - Walk through the three theory-to-engine mappings.
@@ -693,21 +704,21 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 52: DataExplorer: Automated Profiling
+## Slide 53: DataExplorer: Automated Profiling
 
-**Time**: ~4 min
+**Time**: ~2.5 min
 **Talking points**:
 
 - Walk through the API: create explorer with alert config, profile the dataset, inspect results.
-- 8 alert types: missing data, outliers, high correlation, low variance, class imbalance, duplicates, type mismatch, skewness.
-- "DataExplorer implements everything from the profiling section in a single call."
+- 8 alert types: missing data, many zeros, high correlation, constant column, class imbalance, duplicates, high cardinality, skewness.
+- "DataExplorer computes distributions, correlations, outlier counts and missing data in a single call."
   **Transition**: "You can also compare datasets before and after cleaning."
 
 ---
 
-## Slide 53: DataExplorer: Compare Datasets
+## Slide 54: DataExplorer: Compare Datasets
 
-**Time**: ~3 min
+**Time**: ~1.5 min
 **Talking points**:
 
 - "Did cleaning introduce new problems? Did imputation change the distribution? Always compare before and after."
@@ -718,21 +729,21 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 54: PreprocessingPipeline: Automated Cleaning
+## Slide 55: PreprocessingPipeline: Automated Cleaning
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - "Auto-detect types and transform. Three lines instead of thirty."
-- Walk through the auto-detection table: numeric = scale, low-cardinality categorical = one-hot, high-cardinality = target encoding, temporal = extract year/month/day.
+- Walk through the auto-detection table: numeric = scale, categorical = one-hot, more than 50 categories = ordinal, dates = left as they are.
 - "The decisions are the same as manual cleaning. The code is just shorter."
   **Transition**: "ModelVisualizer provides consistent charts."
 
 ---
 
-## Slide 55: ModelVisualizer: Consistent Charts
+## Slide 56: ModelVisualizer: Consistent Charts
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - "One API for quick histograms, scatter and box plots; Plotly for bar charts and heatmaps. Polars-native — no .to_pandas() conversion."
@@ -741,34 +752,34 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 56: ConnectionManager: Where Results Live
+## Slide 57: ConnectionManager: Where Results Live
 
-**Time**: ~3 min
+**Time**: ~1.5 min
 **Talking points**:
 
-- "Every profile and transformation is persisted in a database. Reproducibility, comparison, audit trail."
+- "ConnectionManager opens the database for engines that store results. DataExplorer and PreprocessingPipeline only return them. Why store: reproducibility, comparison, audit trail."
 - "Module 3 preview: ConnectionManager becomes central when you persist model results and SHAP values."
   **Transition**: "Let us see how all the engines fit together."
 
 ---
 
-## Slide 57: Architecture: How the Engines Fit Together
+## Slide 58: Architecture: How the Engines Fit Together
 
-**Time**: ~3 min
+**Time**: ~1.5 min
 **Talking points**:
 
 - Walk through the table: Load (ASCENTDataLoader) -> Profile (DataExplorer) -> Clean (PreprocessingPipeline) -> Visualise (ModelVisualizer) -> Persist (ConnectionManager).
 - "You learn both paths: manual and engine. The manual knowledge lets you debug when the engine gives unexpected results."
 
-**[PAUSE FOR QUESTIONS — 3 min]**
+**[PAUSE FOR QUESTIONS — 2 min]**
 
 **Transition**: "Let us go deeper into some additional theory before the lab."
 
 ---
 
-## Slide 58: Variance: Measuring Spread (THEORY)
+## Slide 59: Variance: Measuring Spread
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - "The mean tells you where the centre is. Variance tells you how spread out the data is."
@@ -780,9 +791,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 59: Skewness and Kurtosis (THEORY)
+## Slide 60: Skewness and Kurtosis
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - "HDB prices are right-skewed. Most are $300K-$600K, but a few reach $1.5M+."
@@ -793,9 +804,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 60: Correlation: Beyond Pearson (THEORY)
+## Slide 61: Correlation: Beyond Pearson
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - "Pearson misses non-linear relationships. A perfect parabola has r=0."
@@ -806,9 +817,9 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 61: The Central Limit Theorem (THEORY)
+## Slide 62: The Central Limit Theorem
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - "Take ANY distribution. Sample from it repeatedly. The average of your samples will be approximately Normal."
@@ -820,38 +831,99 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slides 62-66: Advanced Theory (LLN, BIC/WAIC, FDR, Wild Bootstrap)
+## Slide 63: Quantiles and Box Plots
 
-**Time**: ~8 min total (or skip entirely)
+**Time**: ~30 sec (THEORY)
+**Talking points**:
+
+- Quantiles and Box Plots: IQR, whiskers, outliers.
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 64: Box Plots and Quartiles in Python
+
+**Time**: ~30 sec (THEORY)
+**Talking points**:
+
+- Show the two code blocks: a box plot for each flat type, and the three quartiles in Polars.
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 65: Covariance and the Covariance Matrix
+
+**Time**: ~30 sec (THEORY)
+**Talking points**:
+
+- Covariance Matrix: foundation for PCA in Module 4.
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 66: Law of Large Numbers
+
+**Time**: ~30 sec (THEORY)
 **Talking points**:
 
 - Law of Large Numbers: sample average converges to population average.
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 67: Bayesian Model Comparison
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
 - Bayesian Model Comparison: BIC vs WAIC vs LOO-CV.
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 68: False Discovery Rate
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
 - False Discovery Rate: Benjamini-Hochberg procedure.
-- Quantiles and Box Plots: IQR, whiskers, outliers.
-- Covariance Matrix: foundation for PCA in Module 4.
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 69: Wild Bootstrap for Heteroscedastic Data
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
 - Wild Bootstrap: for heteroscedastic data like HDB prices varying by town.
 
-**[CAN SKIP ALL IF RUNNING SHORT]**
+**[CAN SKIP IF RUNNING SHORT]**
 **Transition**: "Let us look at some production gotchas before we start the lab."
 
 ---
 
-## Slide 67: Simpson's Paradox
+## Slide 70: Production Gotcha: Simpson's Paradox
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
-- "Prices appear to be falling overall but rising in every town. How? The mix shifted — more transactions in cheaper towns."
+- An invented example: "Prices appear to be falling overall but rising in every town. How? The mix shifted — more transactions in cheaper towns."
 - "Always stratify. An aggregate trend can be the opposite of every subgroup trend."
-- Show the Polars code. This is a live demo opportunity.
+- Show the Polars code. This is a live demo opportunity: the code runs on our file, but do not expect the paradox in our data.
   **Transition**: "Another common trap."
 
 ---
 
-## Slide 68: Survivorship Bias
+## Slide 71: Production Gotcha: Survivorship Bias
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
 - "You only see data that survived. HDB dataset only includes completed transactions — withdrawn listings are invisible."
@@ -862,13 +934,24 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slides 69-71: Advanced Polars (when/then, struct, list columns)
+## Slide 72: Polars: Advanced Expressions
 
-**Time**: ~5 min total
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
 - when/then/otherwise: conditional columns.
 - String operations: extracting year from date strings.
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 73: Polars: Struct and List Columns
+
+**Time**: ~1 min (THEORY)
+**Talking points**:
+
+- List columns: split a text into a list, then count its items.
 - Expressions as first-class objects: define reusable expressions.
 - "Polars expressions are composable. Define once, use everywhere."
 
@@ -877,39 +960,40 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 72: ASCENTDataLoader
+## Slide 74: Data Loading: The ASCENTDataLoader
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
 - "One loader for all formats. Auto-detects environment — local, Jupyter, Colab."
 - "Never hardcode file paths."
-- Walk through available M1 datasets: weather, HDB, economic indicators, taxi trips.
+- Walk through available M1 datasets: weather, HDB, consumer prices, employment, exchange rates, taxi trips.
+- All of them are synthetic. Do not present the numbers as real market data.
   **Transition**: "Now let us start the lab."
 
-**[PAUSE FOR QUESTIONS — 3 min]**
+**[PAUSE FOR QUESTIONS — 2 min]**
 
 ---
 
-## Slide 73: Lab Exercises Overview
+## Slide 75: Lab Exercises: Overview
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - Walk through the 8 exercises. "Each exercise builds on the previous one. Start with 1.1 and work through."
 - "~70% of the code is provided. You fill in the TODO blanks."
 - "Solutions are in modules/ascent01/solutions/ — but try the exercise first."
 
-**[SWITCH TO EXERCISE DEMO — 5 min]**
+**[SWITCH TO EXERCISE DEMO — 3 min]**
 
-- Open ex_1_1.py. Walk through the structure: header, imports, data loading, TODO markers.
+- Open ex_1.py. Walk through the structure: header, imports, data loading, TODO markers.
   **Transition**: "For exercises 1.7 and 1.8, you will use the Kailash engines."
 
 ---
 
-## Slide 74: Exercise 1.1: Your First Data Exploration
+## Slide 76: Exercise 1.1: Your First Data Exploration
 
-**Time**: ~3 min
+**Time**: ~1.5 min
 **Talking points**:
 
 - Walk through the four tasks: variables, load CSV, inspect, answer a question.
@@ -919,49 +1003,81 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 75: Exercises 1.7-1.8: Kailash Engines in Action
+## Slide 77: Exercise 1.7-1.8: Kailash Engines in Action
 
-**Time**: ~3 min
+**Time**: ~2 min
 **Talking points**:
 
 - "1.7: configure DataExplorer alerts, run profiling, interpret the results."
 - "1.8: full pipeline — load taxi data, profile, clean, visualise, compare before/after. This is your Module 1 capstone."
 
-**[BEGIN LAB — allocate remaining time]**
+**[BEGIN LAB — not part of the lecture time]**
 
 ---
 
-## Slides 76-78: Discussion Prompts
+## Slide 78: Discussion: Data Quality Decisions
 
-**Time**: ~10 min total (after lab, or interleaved)
+**Time**: ~2.5 min
 **Talking points**:
 
 - **Missing Data Dilemma**: "12% of remaining_lease is missing, concentrated in pre-1990. Is this MCAR, MAR, or MNAR?" (Answer: MAR — missingness depends on date, which is observed.)
 - **Outlier Question**: "200 transactions above $1.2M are real penthouses. Are they errors?" Let the room debate. (Answer: real but extreme. Keep for distribution analysis, possibly remove for modelling.)
-- **Correlation Trap**: "Schools correlate with price at r=0.82. Does building schools increase prices?" (Answer: confounding variable is town — mature estates have more schools AND higher prices.)
-- **p-value Problem**: "26 tests at alpha=0.05 = 1.3 false positives expected." Bonferroni vs BH.
-- **Flash Crash Revisited**: What Polars commands and which DataExplorer alerts would catch it?
-
-**[PAUSE FOR QUESTIONS — 5 min]**
 
 ---
 
-## Slides 79-80: Synthesis
+## Slide 79: Discussion: When Statistics Mislead
 
-**Time**: ~5 min
+**Time**: ~2 min
+**Talking points**:
+
+- **Correlation Trap**: "Schools correlate with price at r=0.82. Does building schools increase prices?" (Answer: confounding variable is town — mature estates have more schools AND higher prices.)
+- **p-value Problem**: "26 tests at alpha=0.05 = 1.3 false positives expected." Bonferroni vs BH.
+
+---
+
+## Slide 80: Discussion: Real-World EDA
+
+**Time**: ~2 min
+**Talking points**:
+
+- **Flash Crash Revisited** (the invented story from slide 6): What Polars commands and which DataExplorer alerts would catch it?
+
+**[PAUSE FOR QUESTIONS — 3 min]**
+
+---
+
+## Slide 81: Synthesis: What You Learned
+
+**Time**: ~1 min
 **Talking points**:
 
 - Walk through the FOUNDATIONS summary: data types, distributions, mean vs median, correlation vs causation, four Polars patterns.
 - Walk through the THEORY summary: MLE, Fisher Information, conjugate priors, p-values, bootstrap.
-- Walk through the ADVANCED summary: exponential family, information geometry, BIC/WAIC/LOO-CV, wild bootstrap.
-- Show the Kailash engine map: DataExplorer, PreprocessingPipeline, ModelVisualizer, ConnectionManager.
-  **Transition**: "Next time, Module 2 — Statistical Mastery for ML and AI Success."
 
 ---
 
-## Slide 81: Connection to Module 2
+## Slide 82: Synthesis: Expert Takeaways
 
-**Time**: ~3 min
+**Time**: ~1 min
+**Talking points**:
+
+- Walk through the ADVANCED summary: exponential family, information geometry, BIC/WAIC/LOO-CV, wild bootstrap.
+
+---
+
+## Slide 83: Kailash Cumulative Map
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Show the Kailash engine map: DataExplorer, PreprocessingPipeline, ModelVisualizer, ConnectionManager.
+  **Transition**: "Next time, Module 2 — Feature Engineering & Experiment Design."
+
+---
+
+## Slide 84: Connection to Module 2 — Feature Engineering & Experiment Design
+
+**Time**: ~1.5 min
 **Talking points**:
 
 - "You learned to SEE data. Next, you will learn to REASON about it."
@@ -970,63 +1086,62 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 82: Assessment Preview
+## Slide 85: Key Equations: Your Reference Card
 
-**Time**: ~2 min
+**Time**: ~30 sec (THEORY)
+**Talking points**:
+
+- A reference card. Do not walk through it: tell the room that the six equations of the day are together here.
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 86: Assessment Preview
+
+**Time**: ~1 min
 **Talking points**:
 
 - Quiz topics: identify distribution shapes, choose mean vs median, write Polars filter, interpret DataExplorer alerts.
 - "AI-resilient: questions require running code and interpreting YOUR specific outputs."
   **Transition**: "That is Module 1 complete. Any final questions?"
 
-**[FINAL Q&A — 5 min]**
-
 ---
 
-## Timing Summary
+## Slide 87: Module 1 Complete
 
-| Section                                        | Slides    | Time                        |
-| ---------------------------------------------- | --------- | --------------------------- |
-| Title + Intro + Setup                          | 1-5       | ~11 min                     |
-| Opening Case (HDB Flash Crash)                 | 6-8       | ~10 min                     |
-| Foundations: Python + Polars                   | 9-22      | ~52 min (incl. live coding) |
-| Theory Block A: Probability + Distributions    | 23-37     | ~35 min                     |
-| Theory Block B: Hypothesis Testing + Bootstrap | 38-43     | ~20 min                     |
-| Visualisation + Profiling + Cleaning           | 44-57     | ~40 min (incl. live coding) |
-| Additional Theory + Production Gotchas         | 58-72     | ~15 min (most skippable)    |
-| Lab Setup + Exercises                          | 73-75     | ~9 min                      |
-| Discussion Prompts                             | 76-78     | ~10 min                     |
-| Synthesis + Closing                            | 79-82     | ~10 min                     |
-| Q&A buffers                                    | scattered | ~13 min                     |
-| **Total**                                      |           | **~180 min**                |
+**Time**: ~30 sec
+**Talking points**:
+
+- Read the closing line aloud: "The goal is not to have data. The goal is to have understanding."
+
+**[FINAL Q&A — 3 min]**
 
 ---
 
 ## Time Budget
 
-| Section                                        | Slides    | Time                        |
-| ---------------------------------------------- | --------- | --------------------------- |
-| Title + Intro + Setup                          | 1-5       | ~11 min                     |
-| Opening Case (HDB Flash Crash)                 | 6-8       | ~10 min                     |
-| Foundations: Python + Polars                   | 9-22      | ~52 min (incl. live coding) |
-| Theory Block A: Probability + Distributions    | 23-37     | ~35 min                     |
-| Theory Block B: Hypothesis Testing + Bootstrap | 38-43     | ~20 min                     |
-| Visualisation + Profiling + Cleaning           | 44-57     | ~40 min (incl. live coding) |
-| Additional Theory + Production Gotchas         | 58-72     | ~15 min (most skippable)    |
-| Lab Setup + Exercises                          | 73-75     | ~9 min                      |
-| Discussion Prompts                             | 76-78     | ~10 min                     |
-| Synthesis + Closing                            | 79-82     | ~10 min                     |
-| Q&A buffers                                    | scattered | ~13 min                     |
-| **Total (all slides)**                         |           | **~225 min**                |
+The total does not include the lab, which starts after slide 77.
 
-**Note**: To fit 180 minutes:
+| Section                                        | Slides                                                  | Time         |
+| ---------------------------------------------- | ------------------------------------------------------- | ------------ |
+| Title + Intro + Setup                          | 1-5                                                     | ~6 min       |
+| Opening Case (invented flash crash)            | 6-8                                                     | ~6.5 min     |
+| Foundations: Python + Polars                   | 9-23                                                    | ~31 min      |
+| Theory Block A: Probability + Distributions    | 24-38                                                   | ~28.5 min    |
+| Theory Block B: Hypothesis Testing + Bootstrap | 39-44                                                   | ~12 min      |
+| Visualisation + Profiling + Cleaning           | 45-58                                                   | ~26.5 min    |
+| Additional Theory + Production Gotchas         | 59-74                                                   | ~17.5 min    |
+| Lab Setup + Exercises                          | 75-77                                                   | ~5.5 min     |
+| Discussion Prompts                             | 78-80                                                   | ~6.5 min     |
+| Synthesis + Closing                            | 81-87                                                   | ~6 min       |
+| Pauses, live coding and Q&A                    | after 5, 11, 18, 21, 23, 44, 46, 47, 58, 74, 75, 80, 87 | ~32 min      |
+| **Total**                                      |                                                         | **~178 min** |
 
-- Skip all ADVANCED slides (2, 26, 32, 33, 37, 41, 43, 61, 67): saves ~27 min
-  - 2 (What You Will Learn Today), 26 (The Exponential Family), 32 (MLE Properties), 33 (Information Geometry), 37 (Bayesian Predictive Distribution), 41 (Permutation Tests), 43 (BCa Bootstrap Intervals), 61 (The Central Limit Theorem), 67 (Simpson's Paradox)
-- Compress THEORY slides 28, 29, 34 (show formula results only, skip derivations): saves ~10 min
-  - 28 (Maximum Likelihood Estimation), 29 (MLE for the Normal — Step by Step), 34 (Bayesian Thinking: Prior to Posterior)
-- Total savings: ~37 min, bringing total to ~178 min.
+**If you run short**:
 
-**Mark as skippable**: Slides 2 (What You Will Learn Today), 26 (The Exponential Family), 28 (Maximum Likelihood Estimation), 29 (MLE for the Normal — Step by Step), 32 (MLE Properties), 33 (Information Geometry), 34 (Bayesian Thinking: Prior to Posterior), 37 (Bayesian Predictive Distribution), 41 (Permutation Tests), 43 (BCa Bootstrap Intervals), 61 (The Central Limit Theorem), 67 (Simpson's Paradox).
+- Skip the ADVANCED slides (34, 42, 67, 68, 69): saves ~7 min.
+- Then skip the other slides marked "CAN SKIP" (26, 27, 28, 32, 33, 36, 38, 44, 54, 59, 60, 61, 62, 63, 64, 65, 66, 71, 72, 73, 85): saves up to ~26.5 min.
+- On slides 29, 30 and 35, show the formula results only and skip the derivations.
 
-**Best break point**: After Slide 25 (~80 minutes in).
+**Best break point**: after slide 38 (~84 minutes in), between the two theory blocks.

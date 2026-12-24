@@ -1,619 +1,1128 @@
-# Module 2: Statistical Mastery for ML and AI Success — Speaker Notes
+# Module 2: Feature Engineering & Experiment Design — Speaker Notes
 
-Total time: ~180 minutes (3 hours)
+Total time: ~177 minutes (3 hours), with the pauses for questions and without the lab
+
+One entry for each slide, in the same order as the deck.
 
 ---
 
-## Slide 1: Title
+## Slide 1: Module 2
 
-**Time**: ~1 min
+**Time**: ~30 sec
 **Talking points**:
 
-- Read the provocation aloud: "The feature that killed a clinical trial looked perfect in every metric."
-- Let it land. This is the cautionary theme of Module 2 — statistical rigour is not optional.
-- If beginners look confused: "Today we learn why getting the right answer from data is harder than it looks, and how to avoid the traps that catch even experienced teams."
-- If experts look bored: "We cover CUPED variance reduction, causal forests, Double ML, and BCa bootstrap — graduate-level material applied to Singapore data."
+- Open with the provocation — let it sink in.
+- "By the end of today, you will understand exactly how a perfectly-looking feature can destroy a model, and how to prevent it."
+- If beginners look confused: this sets up why we care about feature quality.
+- If experts look bored: hint that we will go deep into point-in-time correctness and causal inference.
   **Transition**: "Let us start by recapping where we left off."
 
 ---
 
 ## Slide 2: Recap: Where We Are
 
-**Time**: ~2 min
+**Time**: ~1.5 min
 **Talking points**:
 
-- Quick recap of M1: Polars, DataExplorer, PreprocessingPipeline, ModelVisualizer.
+- Quick recap — students should remember these engines. If beginners look lost, remind them: "DataExplorer is the engine that profiles your data automatically."
+- If experts look bored: "Today we go from exploratory to engineered features."
 - "In Module 1, you learned to SEE data. Now you will learn to REASON about it."
 - Do not linger here — the audience remembers M1. This is orientation, not review.
-  **Transition**: "Here is every engine you have used so far."
 
 ---
 
 ## Slide 3: Module 1 Engines — Cumulative Map
 
-**Time**: ~1 min
+**Time**: ~30 sec
 **Talking points**:
 
-- Point to the three M1 engines. "Today we add four new ones: FeatureSchema, FeatureStore, FeatureEngineer, ExperimentTracker."
-- This cumulative map will grow each module. By M6, students see the full picture.
-  **Transition**: "What exactly is new today?"
+- Show the cumulative map — this builds session by session.
+- "By the end of this programme, this map will have 13 engines. Today we add 4 more."
 
 ---
 
 ## Slide 4: What Is New Today
 
-**Time**: ~2 min
+**Time**: ~30 sec
 **Talking points**:
 
-- Left column: statistics and experiments — Bayesian thinking, MLE/MAP, hypothesis testing, bootstrap, CUPED, causal inference.
-- Right column: feature engineering — what is a feature, temporal leakage, selection methods, target encoding, feature stores.
+- Two big pillars today.
+- "Feature engineering is about making your data better BEFORE you train a model. Experiment design is about proving that something CAUSED a change, not just correlated with it."
 - "Two halves of the same coin. Statistics tells you whether your experiment worked. Feature engineering determines whether your model has the right inputs."
-  **Transition**: "Here is the lesson roadmap."
 
 ---
 
 ## Slide 5: Module 2 Roadmap
 
-**Time**: ~2 min
+**Time**: ~30 sec
 **Talking points**:
 
-- Walk through the 8 lessons briefly. Highlight the Kailash engine where a lesson uses one: ExperimentTracker for the experiments, FeatureStore for the features.
-- "Lessons 2.1-2.6 are statistics and experiments. Lessons 2.7-2.8 are feature engineering and the feature store."
+- "This is a big module — we cover the two most impactful skills in applied ML. Andrew Ng famously said that better features matter more than better algorithms. And experiment design is how you prove your model actually works."
+
+---
+
+## Slide 6: Three Depth Layers — How to Follow
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Remind students they can self-navigate.
+- "If a blue slide feels overwhelming, skip it — you will still follow the green slides perfectly. If the green slides feel too basic, jump to the purple callouts."
   **Transition**: "Let me tell you the story that motivates everything we do today."
 
 ---
 
-## Slide 6: Opening Case — The Feature That Killed a Clinical Trial
-
-**Time**: ~4 min
-**Talking points**:
-
-- Tell this as a story. "A major hospital built a readmission-prediction model. 0.97 AUC. Leadership approved a clinical trial. Three months later, it was halted. The model was useless."
-- Pause after the reveal. Let the audience guess.
-- "One of the input features was 'discharge medication list' — information that only exists AFTER the outcome has already happened."
-- "The model was predicting the past, not the future."
-- If beginners look confused: "Imagine predicting whether a student will fail the exam, but one of your inputs is 'what grade they received.' That information does not exist at prediction time."
-- If experts look bored: "This is a textbook case of target leakage through temporal violation. We will formalise the point-in-time correctness rule and show how FeatureStore helps with it."
-  **Transition**: "Let us see exactly what went wrong."
-
----
-
-## Slide 7: Feature Leakage — The Silent Killer
-
-**Time**: ~3 min
-**Talking points**:
-
-- Walk through the timeline: patient admitted, vitals recorded, lab results available, discharge meds decided (DANGER), readmitted or not (TARGET).
-- "At prediction time, you can only use information that EXISTED at that moment."
-- "This is why Module 2 exists. Statistical rigour and proper feature engineering are non-negotiable in production ML."
-  **Transition**: "Here is the lesson from this case."
-
----
-
-## Slide 8: The Lesson
+## Slide 7: Opening Case: The Feature That Killed a Clinical Trial
 
 **Time**: ~2 min
 **Talking points**:
 
-- Left: what went wrong — no temporal validation, train/test split ignored time, high AUC masked the problem.
-- Right: what we will learn — point-in-time correctness (2.7), FeatureStore reads features as of a date (2.8), sound experiment design (2.3), causal thinking (2.6).
+- Say first that the story is invented and its numbers are examples. Tell it slowly. Let the cost sink in.
+- "This story is invented, but the mistake in it is common. Feature leakage is one of the most expensive mistakes in applied ML. By the end of today, you will know exactly how to detect and prevent it."
+- If beginners look confused: "Think of it like taking a test where someone accidentally left the answer key on the desk."
+- If experts look bored: "We will formalize point-in-time correctness and show how FeatureStore helps: it can return each feature as it was known on a given date."
+- Pause after the reveal. Let the audience guess.
+- If beginners look confused: "Imagine predicting whether a student will fail the exam, but one of your inputs is 'what grade they received.' That information does not exist at prediction time."
+
+---
+
+## Slide 8: The Leakage Timeline
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- Walk through the timeline step by step.
+- "Notice how the blood test happens AFTER treatment begins. But the model was trained on data that included this information. So it was cheating."
+- Key insight: suspiciously high accuracy is a WARNING, not a success.
+- "At prediction time, you can only use information that EXISTED at that moment."
+
+---
+
+## Slide 9: Why This Module Matters
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "Andrew Ng has said repeatedly: spend 80% of your time on data and features, 20% on algorithms. Most teams do the opposite."
+- If experts look bored: "Feature stores exist because manual discipline fails at scale. We will see exactly how."
 - Kailash bridge: "FeatureStore can return features as they were known on a given date: pass as_of. It cannot tell whether a stored value was computed from future data. That check is yours."
-  **Transition**: "Let us build vocabulary before diving into the mathematics."
+  **Transition**: "Let us build the vocabulary first."
+
+---
+
+## Slide 10: A. What Is a Feature?
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- Start from absolute zero.
+- "If you have a spreadsheet of houses with columns for size, number of bedrooms, and price — size and bedrooms are features. Price is what you are predicting."
+- If experts look bored: "We will formalise this with FeatureSchema shortly."
+- "Target = what you predict. Features = the inputs that help you predict it."
+- If beginners look confused: "In the HDB case, the target is resale price. Everything else — area, town, floor level — are features."
+
+---
+
+## Slide 11: Features: A Visual Example
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- Point at the table.
+- "The coloured column is the target — what we predict. Every other column is a feature. The model's job is to learn the relationship between features and target."
+- If beginners look confused: "Think of features as clues and the target as the answer."
+
+---
+
+## Slide 12: Feature Types
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "Each type requires different treatment. You cannot feed the word 'Tampines' directly into a mathematical model — you need to convert it to numbers. That is what feature engineering does."
+- If experts look bored: "We will cover every encoding method and when each fails."
+
+---
+
+## Slide 13: Feature Quality: What Makes a Good Feature?
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "A feature that perfectly predicts the target is suspicious — it might be leaking. A feature that correlates 0.99 with another feature is redundant — keep one, drop the other."
+- If beginners look confused: "Think of features like witnesses in court. You want witnesses who saw different things, not witnesses who all saw the same thing."
+
+---
+
+## Slide 14: The Feature Engineering Spectrum
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "In 2026, the state of the art for tabular data is still manual + automated feature engineering with gradient boosting. Deep learning wins for images, text, and audio — but for spreadsheet-like data, features you engineer by hand still matter enormously."
+
+---
+
+## Slide 15: Why Features Matter More Than Algorithms
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "If you take away one thing from today: spend more time on your features, less time trying different algorithms. A logistic regression with great features will beat a neural network with bad features."
+- Cooking analogy: "The algorithm is your recipe. The features are your ingredients. Even the best chef cannot make a great meal from spoiled ingredients."
+
+---
+
+## Slide 16: Raw Data vs Engineered Features
+
+**Time**: ~1 min
+**Talking points**:
+
+- "Look at the difference. Raw data has dates as strings, town names, flat types. The model cannot use any of that directly. Engineered features extract the signal: remaining lease years, whether it is a mature estate, recent price trends."
+- If beginners look confused: "This is like translating from English to the language the model speaks: numbers."
+- "Each engineered feature captures domain knowledge that the raw data does not contain."
+
+---
+
+## Slide 17: The Feature Engineering Workflow
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "This is the workflow you will follow in every ML project. Step 1 is the most important — and it is the one no tool can fully automate. Domain knowledge is your superpower."
+
+---
+
+## Slide 18: Feature Contracts: Declaring What You Expect
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Feature contracts are like data types in programming. They catch errors early instead of late. This is especially important in teams where multiple people create features."
+- If beginners look confused: "Think of it like a form that rejects invalid entries."
+- If experts look bored: "This is the typed, versioned feature definition that FeatureStore records with the data."
+- "Feature contracts ensure everyone uses the same definition. No ambiguity."
+
+---
+
+## Slide 19: Feature Engineering in Kailash
+
+**Time**: ~30 sec
+**Talking points**:
+
+- "This is your Kailash map for today. Every concept we learn will connect back to one of these engines."
+- Quick bridge slide — move on.
+  **Transition**: "Now that you know what a feature is, let us make better ones."
+
+---
+
+## Slide 20: B. Feature Transformation
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Section header.
+- "This is the largest section of today's module. We will go through every major transformation technique, with the math for each, and when to use each one."
+
+---
+
+## Slide 21: Numeric Scaling: Why Scale at All?
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "Scaling does not change the information in your data — it changes the representation so that algorithms treat all features equally."
+- If beginners look confused: "Imagine measuring one thing in millimetres and another in kilometres — the model thinks the millimetre feature is more important just because the number is bigger."
+
+---
+
+## Slide 22: Scaling Methods: Standardization (Z-Score)
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Z-score standardization is the most common scaling method. It centres data at zero and scales by spread. After standardization, a value of +2 means 'two standard deviations above average'."
+- Walk through an example: if mean price is $500k and std is $200k, a $700k flat has z = (700-500)/200 = 1.0.
+
+---
+
+## Slide 23: Scaling Methods: Min-Max, Robust, MaxAbs
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "If you have outliers, use Robust. If you need [0,1] range, use Min-Max. If your data is mostly zeros with a few non-zero values (sparse), use MaxAbs."
+- If experts look bored: "Robust scaling is essentially the same as standardisation but with median and IQR replacing mean and std — giving breakdown point of 25%."
+
+---
+
+## Slide 24: Power Transforms: Box-Cox and Yeo-Johnson
+
+**Time**: ~2 min (THEORY)
+**Talking points**:
+
+- "Many real-world features — like income, house prices, transaction amounts — are right-skewed. Power transforms pull in the long tail and make the data more symmetric."
+- If beginners look confused: "Do not memorise the formula. Remember: skewed data -> power transform -> more symmetric."
+- If experts look bored: "The optimal lambda is found via profile likelihood. In practice, Yeo-Johnson almost always works and handles zeros and negatives."
+
+---
+
+## Slide 25: Log and Quantile Transforms
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Log transform is the most common — if you have prices or counts, try log first. Quantile transform is the nuclear option — forces everything into a bell curve, but at the cost of losing outlier information."
+- If experts look bored: "Quantile transform is non-parametric and handles multimodal distributions, but beware of information loss and overfitting on small datasets."
+
+---
+
+## Slide 26: Categorical Encoding: The Challenge
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "This is one of the most important practical skills in ML. Wrong encoding is silent — the model trains fine but learns the wrong thing. We will go through every method so you know exactly when to use each one."
+
+---
+
+## Slide 27: One-Hot Encoding
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "One-hot is the safest default for low-cardinality categorical data. Each category gets its own column — 1 if present, 0 if not. No false ordering."
+- Tip: "Drop one column to avoid the dummy variable trap (perfect multicollinearity)."
+
+---
+
+## Slide 28: Ordinal, Binary, and Frequency Encoding
+
+**Time**: ~1 min (THEORY)
+**Talking points**:
+
+- "Binary encoding is a clever compromise between one-hot (too many columns) and ordinal (false ordering). It uses binary representation — 5 columns can represent 32 categories."
+- If experts look bored: "Frequency encoding works well with tree-based models because they can split on the frequency threshold."
+
+---
+
+## Slide 29: Target Encoding
+
+**Time**: ~2 min (THEORY)
+**Talking points**:
+
+- "Target encoding is powerful for high-cardinality categoricals but it is the most dangerous encoding method. Without regularisation, you are literally using the answer to create the question."
+- Walk through the smoothing formula next slide.
+- "1,000 postcodes. One-hot creates 1,000 columns. Target encoding replaces each with the mean target — but naive encoding overfits."
+
+---
+
+## Slide 30: Target Encoding: Smoothing and Regularisation
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "The smoothing parameter m is like a prior sample size. Setting m=30 means you need at least 30 observations in a category before you start trusting its own mean over the global mean."
+- If experts look bored: "For 3+ categories, James-Stein has a lower total squared error than using each category's own mean (Stein's paradox)."
+- "A postcode with 3 observations at S$800K is unreliable. Shrink toward the global mean. A postcode with 3,000 keeps its own mean."
+- "This is exactly the Bayesian posterior mean under a Normal-Normal model."
+- If beginners look confused: "Categories with few examples get unreliable estimates. Shrinkage pulls them toward the overall average, which is more stable."
+
+---
+
+## Slide 31: Leave-One-Out and CatBoost Encoding
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
+- "LOO helps but does not fully solve leakage. CatBoost encoding is the state of the art — it processes data in order and only uses previously seen rows, which prevents any target leakage."
+- If experts look bored: "CatBoost uses random permutations of the data order to reduce variance from the ordering."
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 32: Weight of Evidence (WoE) Encoding
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "WoE comes from the banking industry where it has been a regulatory standard for decades. It directly measures how much each category separates events from non-events."
+- If experts look bored: "IV = sum of (Distribution of Events - Distribution of Non-Events) \* WoE across all categories. It is the symmetrised KL divergence between the event and non-event distributions."
+
+---
+
+## Slide 33: Hash Encoding
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
+- "Hash encoding is the go-to for production systems with millions of categories. It is the backbone of many recommendation systems."
+- If experts look bored: "The feature hashing trick (Weinberger et al., 2009) uses signed hashes to reduce collision bias."
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 34: Encoding Decision Guide
+
+**Time**: ~1 min
+**Talking points**:
+
+- "This is your cheat sheet. Photograph it. When you encounter a categorical feature, look up the cardinality, check what model you are using, and pick the right encoding."
+- Keep this slide up during labs.
+
+---
+
+## Slide 35: Temporal Feature Engineering
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Temporal features are the most powerful feature type for any time-series or event-based problem. But they are also the easiest place to introduce leakage."
+- If beginners look confused: "Lag features answer 'what happened last month?' Rolling features answer 'what has the trend been?'"
+
+---
+
+## Slide 36: Cyclical Encoding: Why sin/cos?
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "If you encode hour as a simple number (0-23), the model thinks midnight (0) and 11pm (23) are far apart. But they are one hour apart! Sin/cos encoding wraps the number line into a circle."
+- Draw a clock on the board.
+
+---
+
+## Slide 37: Fourier Features for Seasonality
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
+- "Fourier features are how Prophet and other forecasting tools model seasonality. They decompose complex periodic patterns into a sum of simple sine and cosine waves."
+- If experts look bored: "For irregular time series, consider using wavelet features instead of Fourier."
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 38: Interaction Features
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Interaction features are where domain knowledge shines. Price-per-square-metre is more informative than price and area separately. The model can learn this on its own with enough data, but giving it the ratio directly is faster and more robust."
+- If experts look bored: "Tree-based models learn interactions implicitly through sequential splits, but explicit interactions still help linear models enormously."
+- Interaction: floor area matters MORE in central locations. Multiply features together.
+- Polynomial: diminishing returns on floor area. Square and log transforms.
+
+---
+
+## Slide 39: Binning (Discretisation)
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Binning is a trade-off: you lose fine-grained information but gain robustness and interpretability. Decision tree-based binning is the most principled approach because it uses the target to find meaningful thresholds."
+
+---
+
+## Slide 40: Missing Value Indicators as Features
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "If you just impute missing values without recording which values were missing, you lose information. The fact that income is missing might be the most predictive feature."
+- If beginners look confused: "Think of it like marking 'no answer' on a survey — that is an answer in itself."
+
+---
+
+## Slide 41: Feature Transformation: Kailash Bridge
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "FeatureEngineer creates new columns. PreprocessingPipeline scales and encodes. Split the data first: setup() learns from every row you give it, so give it the training rows only, then call transform() on the test rows. Frequency, WoE and cyclical encoding are not built in: write them in Polars."
+- Bridge slide — connect theory to engine.
 
 **[PAUSE FOR QUESTIONS — 2 min]**
 
----
-
-## Slide 9: Foundations Section Header
-
-**Time**: ~0.5 min
-**Talking points**:
-
-- "Everyone follows these slides. We are building vocabulary and intuition."
+**Transition**: "We have many features now. Which ones do we keep?"
 
 ---
 
-## Slide 10: What Is a Feature?
+## Slide 42: C. Feature Selection
 
-**Time**: ~3 min
+**Time**: ~1.5 min
 **Talking points**:
 
-- "A feature is a measurable property of your data that you feed to a model. Think of it as a column in a spreadsheet that helps the model make decisions."
-- Walk through the HDB example: floor area, town, remaining lease, storey range, month of sale.
-- "Target = what you predict. Features = the inputs that help you predict it."
-- If beginners look confused: "In the HDB case, the target is resale price. Everything else — area, town, floor level — are features."
-  **Transition**: "Why does feature engineering matter so much?"
+- "We generated many features in Section B. Now we need to prune. More features is not always better — the curse of dimensionality means more features can actually hurt performance."
+- Section header.
 
 ---
 
-## Slide 11: Why Feature Engineering Matters
+## Slide 43: Filter: Variance Threshold
 
-**Time**: ~3 min
+**Time**: ~30 sec
 **Talking points**:
 
-- "A simple model with great features beats a complex model with bad features."
-- Cooking analogy: "The algorithm is your recipe. The features are your ingredients. Even the best chef cannot make a great meal from spoiled ingredients."
-- Walk through the progressive engineering examples: raw date to month/quarter/days_since_cooling_measure, distance_to_nearest_MRT, price_per_sqm_rolling_6m.
-- "Each engineered feature captures domain knowledge that the raw data does not contain."
-  **Transition**: "To know whether your features actually help, you need experiments."
+- "This is the simplest feature selection method. If a column barely changes, it cannot help distinguish between outcomes. Drop it."
+- Quick slide.
 
 ---
 
-## Slide 12: What Is an Experiment?
+## Slide 44: Filter: Correlation Threshold
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
-- "An experiment is a structured test where you change one thing and measure the effect."
-- Walk through the everyday example: balcony photo on HDB listings.
+- "Correlation is fast and intuitive, but it only catches linear relationships. Always pair with mutual information for a more complete picture."
+
+---
+
+## Slide 45: Filter: Mutual Information
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Mutual information is strictly more powerful than correlation — it captures any relationship, not just linear ones. The cost is slightly more computation and the need for binning or KDE for continuous variables."
+- If experts look bored: "MI estimation for continuous variables uses k-nearest neighbours (Kraskov estimator). The bin-based estimator is biased upward with few rows per bin."
+- "Why not just use correlation? Correlation only captures linear relationships. A feature with zero correlation can have high mutual information."
+- Walk through the formula. "If X and Y are independent, MI = 0. Higher MI = more useful feature."
+
+---
+
+## Slide 46: Filter: Chi-Squared and ANOVA F-Test
+
+**Time**: ~1 min (THEORY)
+**Talking points**:
+
+- "These are classical statistical tests repurposed for feature selection. They are fast and well-understood. The p-value tells you if the association is statistically significant."
+- If experts look bored: "Note that chi-squared requires non-negative features and assumes no ordering."
+
+---
+
+## Slide 47: Wrapper: Forward, Backward, and RFE
+
+**Time**: ~1 min (THEORY)
+**Talking points**:
+
+- "Wrappers are the most accurate selection method because they evaluate features in the context of the actual model. The price is computational cost."
+- If experts look bored: "Sequential Feature Selector with cross-validation is the production-grade version — it prevents overfitting the feature selection to a single train/test split."
+
+---
+
+## Slide 48: Embedded: L1 (Lasso) Regularisation
+
+**Time**: ~2 min (THEORY)
+**Talking points**:
+
+- "Lasso is the only linear model that does feature selection and prediction simultaneously. The lambda parameter controls how aggressively features are eliminated."
+- Draw the diamond vs circle geometry on the board.
+- "Imagine a ball rolling downhill (loss function) hitting a diamond-shaped wall (constraint). It hits a corner — that corner means some coefficients are zero."
+
+---
+
+## Slide 49: Embedded: Tree-Based Feature Importance
+
+**Time**: ~2 min (THEORY)
+**Talking points**:
+
+- "Tree-based importance is the most commonly used feature selection method in practice because tree models (Random Forest, XGBoost) are the most commonly used models for tabular data."
+- If experts look bored: "Gini importance is biased toward features with more categories or more unique values — this is a well-documented problem (Strobl et al., 2007)."
+
+---
+
+## Slide 50: Boruta Algorithm
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
+- "Boruta answers a different question than most methods. Instead of 'rank features by importance,' it asks 'is this feature more important than random?' That is a much more useful question."
+- If experts look bored: "The binomial test gives a p-value for each feature. The default uses Bonferroni correction for multiple testing."
+- "By comparing against the best random noise, Boruta finds ALL relevant features, not just the top-k."
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 51: Stability Selection
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
+- "Stability selection adds a layer of statistical rigour on top of any selection method. If a feature is only important on one particular subset of your data, you should not trust it."
+- If experts look bored: "The key insight is that subsampling + thresholding gives error control even when the base method (Lasso) has none."
+- "Run feature selection on many subsamples. Features consistently selected are truly important."
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 52: SHAP-Based Feature Selection
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
+- "SHAP is the gold standard for feature importance in 2026. It is the only method that satisfies all four Shapley axioms — efficiency, symmetry, dummy, and linearity."
+- Preview of M3 content.
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 53: Multicollinearity: VIF
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "VIF is essential for linear models. Tree models are immune to multicollinearity but still benefit from removing redundant features for speed and interpretability."
+- Walk through: "If floor_area and num_rooms have VIF > 10, they share so much information that keeping both confuses the linear model."
+
+---
+
+## Slide 54: The Curse of Dimensionality
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "This is the fundamental reason feature selection matters. More features is not always better. At some point, you are just adding noise dimensions that drown out the signal."
+- If beginners look confused: "Imagine trying to find a needle in a room. Now imagine the room is the size of a football field. Now imagine it is the size of the universe. That is what happens in high dimensions."
+
+---
+
+## Slide 55: Feature Selection Decision Guide
+
+**Time**: ~1 min
+**Talking points**:
+
+- "Another cheat sheet to photograph. In practice, use a pipeline: variance threshold first, then mutual information or correlation filter, then permutation importance or Boruta for final selection."
+
+---
+
+## Slide 56: Feature Selection: Kailash Bridge
+
+**Time**: ~30 sec
+**Talking points**:
+
+- "One call to select() uses one method and gives you a ranked list: which features were kept and which were dropped. Call it twice to compare two methods. Variance thresholds, VIF and Boruta are not built in: use Polars or scikit-learn for them."
+- Bridge slide.
+  **Transition**: "Selection keeps columns. Extraction makes new ones."
+
+---
+
+## Slide 57: D. Feature Extraction
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Section header.
+- "Selection chooses from what you have. Extraction creates something new."
+
+---
+
+## Slide 58: PCA as Feature Extraction (Preview)
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "PCA is a preview of Module 4. We mention it here because it is the most common feature extraction method. Full derivation — eigendecomposition, scree plots, variance explained — comes in the unsupervised ML module."
+
+---
+
+## Slide 59: Domain-Specific Feature Extraction
+
+**Time**: ~1 min
+**Talking points**:
+
+- "RFM features are the canonical example of domain-specific extraction. Three simple features — recency, frequency, monetary — capture most of the signal in customer behaviour data. These are features that a model COULD learn but would need 10x more data to discover."
+
+---
+
+## Slide 60: Polynomial Features
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Polynomial features are how linear models capture non-linear relationships. By adding x-squared and x1\*x2, a linear model can learn curves and interactions."
+- If experts look bored: "Polynomial features are the basis of kernel trick intuition — the kernel maps data to this higher-dimensional space implicitly."
+- "Be careful: feature explosion is real. p features with degree d creates many columns."
+
+---
+
+## Slide 61: Feature Extraction vs Selection vs Engineering
+
+**Time**: ~30 sec
+**Talking points**:
+
+- "These three approaches complement each other. In a production pipeline, you typically do all three, in this order."
+  **Transition**: "Now the mistake from the opening case, in detail."
+
+---
+
+## Slide 62: E. Data Leakage
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Section header — connect back to the opening case.
+- "Remember the invented story of the clinical trial? That was data leakage. We are now going to formalize exactly what leakage is, how it happens, and how to prevent it."
+
+---
+
+## Slide 63: What Is Data Leakage?
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "Leakage is invisible in your metrics. The model looks great on evaluation data. It only fails in production where the leaked information is not available."
+- If beginners look confused: "Imagine studying for a test with the answer key. You score 100%. Does that mean you learned the material? No."
+
+---
+
+## Slide 64: Target Leakage: Examples
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "For each example, ask yourself: would this information be available when I need to make the prediction? If the answer is no, it is leakage."
+- Go through each row.
+
+---
+
+## Slide 65: Temporal Leakage: Point-in-Time Correctness
+
+**Time**: ~2 min (THEORY)
+**Talking points**:
+
+- "This is the most important concept in this entire module. Draw a timeline on the board. Everything to the left of 'prediction made' is fair game. Everything to the right is leakage."
+- If experts look bored: "FeatureStore returns only rows stamped on or before the as_of date you pass. It cannot see that a stored value was computed from later data. You must check that."
+- Common leakage sources: rolling mean includes future data, target encoding uses all data, feature computed after the event, join brings future records.
+- Detection: suspiciously high accuracy, performance drops in production, one feature dominates importance.
+- If beginners look confused: "The rule is simple: at the moment you need the prediction, would this information actually exist? If not, you cannot use it."
+
+---
+
+## Slide 66: Train-Test Contamination
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "This is the most common form of leakage and the easiest to make. The rule is simple: SPLIT FIRST, then preprocess."
+- Show both code blocks side by side.
+
+---
+
+## Slide 67: Detecting Leakage
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Adversarial validation is a clever technique: you label train data as 0 and test data as 1, then train a classifier. If it can distinguish them, your train and test are drawn from different distributions — often because of drift, or a column such as a date or an ID."
+
+---
+
+## Slide 68: Prevention: The Feature Pipeline
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Manual discipline fails — someone forgets, someone is tired, someone does not know. FeatureStore makes the date filter one argument, as_of, instead of a join that everyone writes again. Without as_of it returns the latest values, so always pass it for training data."
+
+---
+
+## Slide 69: Opening Case Revisited
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "Full circle back to the opening case, our invented story. The team was brilliant — their model was state of the art. But one leaked feature destroyed $2.1 billion in value."
+- Let this sink in.
+
+**[PAUSE FOR QUESTIONS — 3 min]**
+
+**Transition**: "Next: values that are not there at all."
+
+---
+
+## Slide 70: F. Missing Data
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Section header.
+- "Missing data is everywhere in real-world datasets. How you handle it can dramatically affect your model's performance and fairness."
+
+---
+
+## Slide 71: Why Is Data Missing? Three Mechanisms
+
+**Time**: ~2 min (THEORY)
+**Talking points**:
+
+- "The mechanism determines the correct response. MCAR is rare in practice — most real-world missing data is MAR or MNAR."
+- If experts look bored: "Little's MCAR test: a chi-squared test on the pattern of missingness. If it rejects, data is not MCAR."
+
+---
+
+## Slide 72: Simple Imputation Methods
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "Mean/median imputation is the most common approach. It is fast and easy. But it underestimates variance — all imputed values are identical, which makes the feature look more concentrated than it really is."
+
+---
+
+## Slide 73: Advanced Imputation: KNN and MICE
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "MICE is the most principled imputation method. It creates multiple imputed datasets and combines them using Rubin's rules — this properly accounts for the uncertainty introduced by imputation."
+- If experts look bored: "MissForest uses random forests as the conditional model in MICE, which handles non-linear relationships."
+
+---
+
+## Slide 74: Multiple Imputation: Rubin's Rules
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
+- "The beauty of Rubin's rules is that they properly account for the fact that imputed values are uncertain. Single imputation pretends the imputed values are real. Multiple imputation says 'I am not sure what the missing value was — here are my best guesses, and here is how uncertain I am.'"
+- If experts look bored: "M=5 is sufficient for point estimates. M=20+ is needed for confidence interval coverage."
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 75: When to Drop vs Impute
+
+**Time**: ~1 min
+**Talking points**:
+
+- "There is no universal answer. The right approach depends on how much is missing, why it is missing, and what your model needs."
+
+---
+
+## Slide 76: Missing Data: Kailash Bridge
+
+**Time**: ~30 sec
+**Talking points**:
+
+- "PreprocessingPipeline fills missing values in the same call that scales and encodes. The key is setup() on training data, then transform() on test data with the same stored values. It does not add missing indicators, so we add that column in Polars first."
+- Bridge slide.
+  **Transition**: "The features are ready. To know whether they help, you need experiments."
+
+---
+
+## Slide 77: G. Experiment Design
+
+**Time**: ~30 sec
+**Talking points**:
+
+- "We now shift gears from feature engineering to experiment design. These are complementary skills: features help your model learn, experiments prove your model works."
+- Section header.
+
+---
+
+## Slide 78: Causation vs Correlation
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "This is perhaps the most important distinction in all of data science. Billions of dollars are wasted every year because teams confuse correlation with causation."
+- Use the ice cream example — it is memorable.
+- "ML models learn correlations. They cannot, by themselves, tell you what causes what. That is why causal inference in Section H matters."
+- If beginners look confused: "Just because two things happen together does not mean one causes the other."
+
+---
+
+## Slide 79: The Randomized Controlled Trial (RCT)
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "RCTs are the gold standard in medicine (drug trials), tech (A/B tests), and social science. The key insight is that randomisation makes the groups comparable on ALL variables — even ones you did not measure."
 - Five key ingredients: hypothesis, control, treatment, random assignment, metric.
 - If beginners look confused: "Think of cooking: you make two batches of the same recipe, changing only one ingredient. Then you taste both. That is an experiment."
-  **Transition**: "Correlation and causation are not the same thing."
 
 ---
 
-## Slide 13: Correlation vs. Causation
+## Slide 80: A/B Testing: The Tech Industry RCT
 
-**Time**: ~3 min
+**Time**: ~1.5 min
 **Talking points**:
 
-- Ice cream and drowning: correlated but not causal. Both caused by hot weather.
-- "ML models learn correlations. They cannot, by themselves, tell you what causes what. That is why causal inference in Lesson 2.6 matters."
-- If beginners look confused: "Just because two things happen together does not mean one causes the other."
-  **Transition**: "The simplest experiment is an A/B test."
-
----
-
-## Slide 14: What Is an A/B Test?
-
-**Time**: ~2 min
-**Talking points**:
-
-- Two groups see different versions, you measure which performs better.
+- "A/B testing is the most common form of experimentation in tech. Every major tech company runs thousands of A/B tests simultaneously. Google alone runs over 10,000 experiments per year."
 - "After enough people have seen each version, you use statistics to determine whether the difference is real or just random noise."
 - If beginners look confused: "It is like a taste test. Half the people get recipe A, half get recipe B, you count which gets more thumbs up."
-  **Transition**: "To understand A/B tests, you need probability."
 
 ---
 
-## Slide 15: What Is Probability?
+## Slide 81: Sample Size Calculation
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
-- Two views: frequentist (long-run frequency) and Bayesian (degree of belief).
-- "Both views are useful. Module 2 teaches you both."
-- If beginners look confused: "Frequentist: flip a coin many times, count heads. Bayesian: based on what I know, how confident am I?"
-  **Transition**: "Distributions describe the shape of uncertainty."
-
----
-
-## Slide 16: Distributions — The Shape of Uncertainty
-
-**Time**: ~3 min
-**Talking points**:
-
-- Normal: most values cluster around the average. Heights, test scores.
-- Beta: values between 0 and 1. Conversion rates, probabilities.
-- "You will use both today. Normal for prices, Beta for A/B test conversion rates."
-  **Transition**: "Bayes' theorem is the formula for updating beliefs."
-
----
-
-## Slide 17: Bayes' Theorem — Updating Beliefs
-
-**Time**: ~4 min
-**Talking points**:
-
-- Rain analogy: "You think 30% chance of rain. You see dark clouds. You update to 70%. Bayes' theorem is the formula for that update."
-- Walk through the equation: posterior = likelihood times prior divided by evidence.
-- "This is the most important equation in Module 2. Everything else builds on it."
-- If beginners look confused: "Prior = what you believed before. Data changes your mind. Posterior = what you believe after."
-- If experts look bored: "We will derive the full conjugate update, Fisher information, and Cramer-Rao bound in the theory section."
-  **Transition**: "Let us summarise the foundations before diving into the maths."
-
----
-
-## Slide 18: Foundations Summary
-
-**Time**: ~2 min
-**Talking points**:
-
-- Quick review of all seven concepts: feature, feature engineering, experiment, A/B test, correlation vs causation, probability, Bayes' theorem.
-- "Now let us see the mathematics behind these ideas."
-
-**[PAUSE FOR QUESTIONS — 3 min]**
-
-**Transition**: "Theory Block A: Bayesian Thinking, MLE/MAP, Hypothesis Testing."
-
----
-
-## Slide 19: Theory Block A Header
-
-**Time**: ~0.5 min
-
----
-
-## Slide 20: 2.1 Conjugate Priors — The Shortcut (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
-- "When the prior and likelihood belong to the same family, the posterior has a closed-form solution."
-- Beta-Binomial: add successes to alpha, failures to beta. Use case: conversion rates.
-- Normal-Normal: precision-weighted average. Use case: HDB price estimation with prior knowledge.
-- If beginners look confused: "The key takeaway is that sometimes the maths works out perfectly, and you get an exact answer without computers."
-  **Transition**: "Let us see a step-by-step Bayesian update."
-
----
-
-## Slide 21: Bayesian Update — Step by Step (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
-- Walk through all four steps: prior Beta(2,8), data 35/100 clicks, posterior Beta(37,73), 95% credible interval [25%, 42.8%].
-- "The posterior is a compromise between prior (20%) and data (35%). With more data, the posterior shifts toward the data."
-- If beginners look confused: "Before seeing data, we guessed 20%. After 100 visitors, 35 clicked. Our updated belief is about 34%. The more data we get, the less our initial guess matters."
-  **Transition**: "How much does the prior matter?"
-
----
-
-## Slide 22: Prior Sensitivity (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- Show the table: with n=10, prior matters a lot. With n=1000, all priors converge.
-- "Bernstein-von Mises theorem: as n goes to infinity, all priors converge to the same posterior."
-- "In practice, with n > 100, moderate priors barely matter."
-
-**[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "Now let us find the single best parameter value."
-
----
-
-## Slide 23: 2.2 Maximum Likelihood Estimation (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
-- "Find the parameter values that make the observed data most probable."
-- Product turns to sum via logarithm. "We take the log because products of small numbers underflow."
-- If beginners look confused: "MLE is like trying on different explanations and picking the one that fits the data best."
-  **Transition**: "Let us derive the MLE for the Normal distribution."
-
----
-
-## Slide 24: MLE for the Normal — Derivation (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
-- Walk through all four steps: log-likelihood, differentiate w.r.t. mu, solve, get sample mean.
-- "The MLE for the mean is the sample mean. Intuitive and optimal."
-- Variance MLE divides by n (biased), not n-1.
-  **Transition**: "How good can an estimator be?"
-
----
-
-## Slide 25: Fisher Information & Cramer-Rao Bound (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- "Fisher information = expected curvature of the log-likelihood. Sharp curvature = lots of information."
-- Cramer-Rao bound: "No unbiased estimator can have variance lower than 1/(n \* I(theta))."
-- "If the log-likelihood is flat, the data does not help you pin down theta."
-
-**[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "MAP adds a prior to MLE."
-
----
-
-## Slide 26: MAP Estimation (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- "MAP = MLE + regularisation from the prior."
-- When to use MLE: lots of data, no prior knowledge, simpler. When to use MAP: small datasets, domain knowledge, regularisation needed.
-- "Preview: L2 regularisation = Gaussian prior. You will see this in Module 3."
-  **Transition**: "When does MLE fail?"
-
----
-
-## Slide 27: When MLE Fails (THEORY)
-
-**Time**: ~2 min
-**Talking points**:
-
-- Small n, multimodal likelihood, model misspecification, infinite likelihood.
-- Bayesian model comparison: BIC, WAIC, LOO-CV.
-
-**[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "Now let us design experiments properly."
-
----
-
-## Slide 28: 2.3 Hypothesis Testing — The Framework (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
-- Neyman-Pearson framework: H0, H1, alpha, beta, power.
-- Walk through the decision table. "Type I = false alarm. Type II = missed effect. Power = probability of catching a real effect."
-- If beginners look confused: "H0 says 'nothing interesting happened.' H1 says 'something changed.' We collect evidence and decide which is more likely."
-  **Transition**: "What does the p-value actually mean?"
-
----
-
-## Slide 29: P-Value — What It Really Means (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
-- Read the warning callout carefully. "The p-value is NOT the probability that H0 is true."
-- "Correct interpretation: if there were truly no effect, how surprising would our observed data be?"
-- This is one of the most misunderstood concepts in all of statistics. Spend time on it.
-- If beginners look confused: "A small p-value means 'this result would be very unusual if there were no real effect.' That is all."
-  **Transition**: "Before running an experiment, how many observations do you need?"
-
----
-
-## Slide 30: Power Analysis (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- Walk through the formula and the Singapore example: testing whether new MRT increases HDB prices by S$10K, need ~393 flats per group.
+- "Always calculate sample size BEFORE running the experiment. Running until you see significance is called p-hacking — and it inflates your false positive rate far above 5%."
+- Walk through the formula with real numbers.
 - "Power analysis is how you avoid wasting time on an experiment that was never going to detect anything."
-  **Transition**: "Testing many things at once creates a problem."
 
 ---
 
-## Slide 31: Multiple Testing — The Bonferroni Trap (THEORY)
+## Slide 82: Minimum Detectable Effect (MDE)
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
+- "'No significant effect' and 'no effect' are completely different statements. If your MDE is 5% but the true effect is 2%, a non-significant result is expected — not evidence of no effect."
+
+---
+
+## Slide 83: Randomisation Strategies
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "Simple randomisation is fine for large experiments (10,000+ users). For smaller experiments, stratified randomisation ensures balance on important variables."
+
+---
+
+## Slide 84: Multiple Treatment Arms and Factorial Designs
+
+**Time**: ~1 min (THEORY)
+**Talking points**:
+
+- "Factorial designs are underutilised in industry. A 2x2 factorial gives you the effect of colour, the effect of copy length, AND their interaction — all in one experiment with the same sample size."
+
+---
+
+## Slide 85: Multi-Armed Bandits
+
+**Time**: ~2 min (THEORY)
+**Talking points**:
+
+- "Thompson sampling is generally considered the best bandit algorithm as of 2026. It naturally balances exploration and exploitation through Bayesian posterior sampling."
+- If experts look bored: "The regret bound for Thompson sampling matches the Lai-Robbins lower bound asymptotically."
+
+---
+
+## Slide 86: Experiment Metrics
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "SRM is the first check before analysing any experiment. If the split ratio is wrong, your randomisation is broken, and no amount of statistical analysis can save the results."
+- If experts look bored: "Common SRM causes: bot traffic, caching, redirect issues, session boundary problems."
+
+---
+
+## Slide 87: Common A/B Testing Mistakes
+
+**Time**: ~1.5 min
+**Talking points**:
+
+- "Peeking is the number one mistake. If you check your experiment daily and stop when you see p < 0.05, your actual false positive rate can be 30% or higher — not 5%."
+- Use this to motivate sequential testing (next section).
 - "Testing 20 features at alpha=0.05? You expect 1 false positive by pure chance."
 - Bonferroni: conservative, many real effects missed. Benjamini-Hochberg FDR: less conservative, preferred in practice.
-- Permutation tests: exact p-values when distributional assumptions fail.
+
+---
+
+## Slide 88: Novelty, Primacy, and Network Effects
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
+- "Network effects are the biggest challenge in modern A/B testing. If you show a new feature to half your marketplace sellers but they compete with the control sellers, you cannot cleanly separate the effects."
+- If experts look bored: "Graph cluster randomisation (GCR) partitions the social graph into clusters and randomises at the cluster level."
 
 **[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "ExperimentTracker keeps a record of all of this."
 
 ---
 
-## Slide 32: Kailash Bridge — ExperimentTracker (THEORY)
+## Slide 89: Switchback and Geo Experiments
 
-**Time**: ~3 min
+**Time**: ~1 min (ADVANCED)
 **Talking points**:
 
-- Walk through the code: open a run with tracker.run(), log parameters (alpha, power, MDE) with log_params, log metrics (p-value, effect size, CI) with log_metrics.
-- "Everything you log is saved and comparable. The tracker does not run the test for you."
-
-**[SWITCH TO LIVE CODING — 3 min]**
-
-- Demonstrate: create an experiment, log params and metrics.
-  **Transition**: "Theory Block B: Bootstrap, CUPED, Causal Inference."
-
-**[PAUSE FOR QUESTIONS — 3 min]**
-
----
-
-## Slide 33: Theory Block B Header
-
-**Time**: ~0.5 min
-
----
-
-## Slide 34: 2.4 Bootstrap — Efron's Insight (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
-- "Cannot collect more data? Resample with replacement from what you have."
-- Walk through the four steps. Show the standard error formula.
-- If beginners look confused: "Imagine putting all your data on slips of paper in a hat. Draw a slip, note it, put it back, repeat. Each draw gives you a slightly different estimate."
-  **Transition**: "The simple bootstrap can be improved."
-
----
-
-## Slide 35: BCa Bootstrap Confidence Intervals (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- Bias correction z0 and acceleration a-hat.
-- "BCa corrects for both bias and skewness in the bootstrap distribution."
+- "Switchback and geo experiments are the industry solutions for situations where user-level randomisation is impossible — marketplaces, ride-sharing, content platforms where users interact."
 
 **[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "When does bootstrap fail?"
 
 ---
 
-## Slide 36: When Bootstrap Fails (THEORY)
+## Slide 90: Experiment Design: Kailash Bridge
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
-- Extrema: cannot exceed observed range. Heavy tails: variance may not exist. Dependent data: breaks temporal structure. Small n: not enough variation.
-- Wild bootstrap for heteroscedastic data.
+- "ExperimentTracker gives you a structured record of every experiment: parameters, metrics, and comparison tools. You choose what to log. It does not run the test or calculate the p-value for you."
+- Bridge slide.
 
-**[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "CUPED is the single most impactful A/B testing technique."
+**[PAUSE FOR QUESTIONS — 2 min]**
+
+**Transition**: "What if you cannot run an experiment?"
 
 ---
 
-## Slide 37: 2.5 CUPED — Variance Reduction (THEORY)
+## Slide 91: H. Causal Inference
 
-**Time**: ~5 min
+**Time**: ~30 sec
 **Talking points**:
 
-- "CUPED uses pre-experiment data to reduce noise in your A/B test. Less noise = detect smaller effects with fewer observations."
-- Walk through the formula: adjusted metric = Y - theta \* (X - X_bar).
-- "This is the single most impactful technique in modern A/B testing. Microsoft, Netflix, and Airbnb all use it."
-- If beginners look confused: "If you know how each user behaved BEFORE the experiment, you can subtract out the predictable part, leaving only the treatment effect."
-  **Transition**: "Let us prove that CUPED actually reduces variance."
+- Section header.
+- "A/B tests are the gold standard, but you cannot always randomise. You cannot randomly assign people to smoke or not smoke. You cannot randomly assign cities to get a new policy. Causal inference methods let you estimate causal effects from observational data."
 
 ---
 
-## Slide 38: CUPED Variance Reduction — Full Derivation (THEORY)
+## Slide 92: Rubin's Potential Outcomes Framework
 
-**Time**: ~5 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
-- Walk through all four steps carefully. The key result: Var(Y_adj) = Var(Y)(1 - rho^2).
-- "If rho = 0.7, variance drops by 49%. If rho = 0.9, variance drops by 81%."
-- "The optimal theta is the OLS regression coefficient of Y on X."
-- If beginners look confused: "The bottom line: the more correlated the pre-experiment behaviour is with the post-experiment metric, the more variance we can remove."
-  **Transition**: "What does this mean in practice?"
-
----
-
-## Slide 39: CUPED — Practical Impact (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- Walk through the table: rho=0.5 gives 1.3x sample multiplier; rho=0.9 gives 5.3x; rho=0.95 gives 10x.
-- Singapore example: "Without CUPED: 50,000 users. With CUPED (rho=0.8): 18,000 users. You need 2.8x fewer users."
-  **Transition**: "Here is how to log a CUPED analysis with ExperimentTracker."
-
----
-
-## Slide 40: Kailash Bridge — ExperimentTracker + CUPED (THEORY)
-
-**Time**: ~2 min
-**Talking points**:
-
-- Walk through the code: log covariate, method, rho, variance reduction, adjusted p-value. You calculate CUPED yourself, as in Exercise 5; the tracker stores the results.
-- "Compare raw A/B test with CUPED-adjusted version using compare_runs."
-  **Transition**: "Now let us go beyond correlation to causation."
-
----
-
-## Slide 41: 2.6 Causal Inference — Beyond Correlation (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
+- "This is the foundational framework of modern causal inference. The fundamental problem is that we never see the counterfactual — what WOULD have happened if we had done something different."
+- If beginners look confused: "Imagine two parallel universes — in one you took the medicine, in the other you didn't. The treatment effect is the difference. But you only live in one universe."
 - "ML models predict. Causal inference tells you what would happen if you intervened."
-- Rubin's potential outcomes: Y(1) = outcome if treated, Y(0) = outcome if not treated.
-- "The Fundamental Problem: you can only observe ONE of the two potential outcomes. The other is the counterfactual."
 - If beginners look confused: "You cannot give someone a medicine AND not give them the medicine at the same time. One of those outcomes is always imaginary."
-  **Transition**: "Three types of treatment effects."
-
----
-
-## Slide 42: Treatment Effects — ATE, ATT, CATE (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- ATE: average effect across the entire population.
-- ATT: average effect among those actually treated.
-- CATE: effect for a specific subgroup.
 - Singapore example: "ATE of cooling measures on all HDB prices. ATT on affected flats. CATE for 3-room vs 5-room."
-  **Transition**: "Pearl's DAGs encode causal assumptions visually."
 
 ---
 
-## Slide 43: Pearl's DAGs (THEORY)
+## Slide 93: Propensity Score Methods
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
-- Confounder Z causes both treatment T and outcome Y. Must adjust for it.
+- "Propensity score methods answer: what if treatment and control groups were comparable? By matching on the probability of treatment, we create a pseudo-randomised comparison."
+- If experts look bored: "IPW is unbiased if the propensity model is correct. Matching is biased but more robust to misspecification."
+
+---
+
+## Slide 94: Doubly Robust Estimation
+
+**Time**: ~1 min (ADVANCED)
+**Talking points**:
+
+- "Doubly robust estimation is the state of the art for observational causal inference. It gives you two chances to be right."
+- If experts look bored: "The DR estimator also achieves the semiparametric efficiency bound when both models are correct."
+
+**[CAN SKIP IF RUNNING SHORT]**
+
+---
+
+## Slide 95: Pearl's Causal DAGs
+
+**Time**: ~2 min (THEORY)
+**Talking points**:
+
+- "Pearl's framework gives a visual language for causal reasoning. Draw the DAG, identify backdoor paths, condition on the right variables."
+- If beginners look confused: "Think of the DAG as a map showing which things cause which other things. The arrows show the direction of causation."
+- If experts look bored: "The front-door criterion is useful when you cannot observe the confounder but can observe a mediator."
 - d-Separation: "Conditioning on a confounder blocks the backdoor path. Conditioning on a collider opens a spurious path."
 - If beginners look confused: "A DAG is a map of what causes what. Drawing it forces you to think about which variables are confounders."
-  **Transition**: "Two criteria for identifying causal effects."
 
 ---
 
-## Slide 44: Backdoor & Front-Door Criteria (THEORY)
+## Slide 96: Difference-in-Differences (DiD)
 
-**Time**: ~3 min
+**Time**: ~2 min (THEORY)
 **Talking points**:
 
-- Backdoor: block all backdoor paths from T to Y, no descendants of T.
-- Front-door: when confounders are unobserved, use a mediator.
-- Show both formulas. "The backdoor criterion is used in 90% of applied causal inference."
-
-**[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "Difference-in-Differences is the workhorse of policy evaluation."
-
----
-
-## Slide 45: Difference-in-Differences (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
-- "Compare the change in a treated group to the change in an untreated group."
-- Walk through the table: treatment change minus control change.
+- "DiD is the workhorse of policy evaluation. Did a new law reduce crime? Compare the treated state with untreated states, before and after the law."
+- Draw the classic DiD diagram on the board — two parallel lines, one gets a treatment, measure the gap.
+- "The parallel trends assumption is crucial. Always plot pre-treatment data to verify."
 - "If both groups were trending similarly before the intervention, the difference in their changes is the causal effect."
 - If beginners look confused: "Imagine two towns. Both have rising prices. A new policy affects only one town. Compare how much prices changed in each. The difference is the policy's effect."
-  **Transition**: "Let us derive the ATT estimator."
 
 ---
 
-## Slide 46: DiD — ATT Estimator Derivation (THEORY)
+## Slide 97: DiD: Regression Formulation
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
-- Walk through: observed, counterfactual (parallel trends), ATT, regression form.
-- "The coefficient delta on the interaction term D_i x T_t is the DiD estimate."
-  **Transition**: "The parallel trends assumption is critical."
-
----
-
-## Slide 47: DiD — Parallel Trends & Placebo Tests (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- "Parallel trends is the critical assumption. If groups were already diverging, DiD is biased."
-- Visual inspection: plot both groups over time.
+- "The regression formulation is more flexible — you can add covariates, fixed effects, and cluster standard errors."
+- If experts look bored: "For staggered treatment adoption, use the Callaway-Sant'Anna estimator to avoid negative weighting bias."
 - Placebo tests: fake treatment time (should find no effect), fake treatment group (should find no effect), pre-trend regression.
-  **Transition**: "Let us apply DiD to Singapore cooling measures."
 
 ---
 
-## Slide 48: DiD — Singapore Cooling Measures (THEORY)
+## Slide 98: Regression Discontinuity Design (RDD)
 
-**Time**: ~3 min
+**Time**: ~1 min (THEORY)
 **Talking points**:
 
-- ABSD increase December 2021. Treatment: investment purchases. Control: first-time buyers.
-- DiD estimate: -S$18,200 (significant at p < 0.01). Cooling measures reduced investment-segment prices.
-- If beginners look confused: "The government raised taxes on investment property. Prices fell in that segment. DiD tells us the tax caused the price drop, not something else."
-  **Transition**: "For the experts: advanced causal methods."
+- "RDD exploits an arbitrary threshold. Students with GPA 3.49 and 3.51 are essentially identical — but one gets a scholarship and the other doesn't. That threshold creates a natural experiment."
+- If experts look bored: "Bandwidth selection is crucial. Too narrow = high variance. Too wide = bias from non-comparable units."
 
 ---
 
-## Slide 49: Double ML / Debiased ML (ADVANCED)
+## Slide 99: Instrumental Variables
 
-**Time**: ~3 min
+**Time**: ~1 min (THEORY)
 **Talking points**:
 
-- "Use ML models to estimate nuisance parameters, then use residuals for causal estimation."
+- "Finding a valid instrument is the hardest part of IV. The exclusion restriction is untestable — it requires domain knowledge and argumentation."
+- If experts look bored: "Weak instruments (F-stat < 10) produce biased estimates. Use Anderson-Rubin confidence intervals for robust inference."
+
+---
+
+## Slide 100: Synthetic Control Method
+
+**Time**: ~1 min (THEORY)
+**Talking points**:
+
+- "Synthetic control is brilliant when you cannot randomise and only have one treated unit. You build a counterfactual by combining untreated units."
+- If experts look bored: "Recent work combines DiD and synthetic control in a doubly robust framework (Arkhangelsky et al.)."
+
+---
+
+## Slide 101: CUPED: Variance Reduction for Experiments
+
+**Time**: ~2 min (THEORY)
+**Talking points**:
+
+- "CUPED is one of the most impactful innovations in A/B testing. By using pre-experiment behaviour as a covariate, it can cut variance by about half — which means you need about half the sample size."
+- Walk through the proof: Var(Y - θX) = Var(Y) - 2θ Cov(Y,X) + θ² Var(X). Setting derivative to zero: θ\* = Cov(Y,X) / Var(X).
+- If beginners look confused: "If you know how each user behaved BEFORE the experiment, you can subtract out the predictable part, leaving only the treatment effect."
+- Singapore example: "Without CUPED: 50,000 users. With CUPED (rho=0.8): 18,000 users. You need 2.8x fewer users."
+
+---
+
+## Slide 102: CUPED: Derivation of Optimal Theta
+
+**Time**: ~1.5 min (THEORY)
+**Talking points**:
+
+- "This is one of the cleanest derivations in statistics. The optimal theta is exactly the OLS coefficient. The share of variance that remains is exactly one minus r-squared."
+- If experts look bored: "Recent work (2025) combines pre-experiment and in-experiment data for even greater variance reduction."
+- "If rho = 0.7, variance drops by 49%. If rho = 0.9, variance drops by 81%."
+- If beginners look confused: "The bottom line: the more correlated the pre-experiment behaviour is with the post-experiment metric, the more variance we can remove."
+
+---
+
+## Slide 103: Double/Debiased Machine Learning
+
+**Time**: ~2 min (ADVANCED)
+**Talking points**:
+
+- "Double ML allows you to use ANY ML model (random forests, neural nets, boosting) for the nuisance estimation while still getting valid confidence intervals for the causal parameter. This is the bridge between ML and causal inference."
+- If experts look bored: "The Neyman orthogonality condition ensures that the estimation error in the nuisance parameters does not contaminate the causal estimate."
 - Two models: predict outcome from confounders, predict treatment from confounders. Causal estimate from residual regression.
-- "Key requirement: cross-fitting to avoid overfitting bias."
 
 **[CAN SKIP IF RUNNING SHORT]**
 
 ---
 
-## Slide 50: Causal Forests (ADVANCED)
+## Slide 104: Causal Forests for Heterogeneous Effects
 
-**Time**: ~3 min
+**Time**: ~1 min (ADVANCED)
 **Talking points**:
 
-- "CATE tells you who benefits most. Causal forests estimate heterogeneous treatment effects."
+- "Causal forests are the state of the art for personalised treatment effect estimation. They answer not just 'does it work?' but 'for WHOM does it work?'"
+- If experts look bored: "The honesty condition ensures that the trees are not overfitting to the treatment assignment. Use the grf package in R or EconML in Python."
 - Singapore application: MRT station openings. Mature estates +S$15K, non-mature +S$42K.
 - "Policy insight: target transit investment where it matters most."
 
@@ -621,445 +1130,326 @@ Total time: ~180 minutes (3 hours)
 
 ---
 
-## Slide 51: Bayesian A/B Testing (ADVANCED)
+## Slide 105: Bayesian A/B Testing
 
-**Time**: ~3 min
+**Time**: ~1 min (ADVANCED)
 **Talking points**:
 
+- "Bayesian A/B testing is gaining rapid adoption because its answers are easy to explain. You can read the posterior at any time, but if you stop as soon as it passes 95%, you still get more false positives. If that rate matters, use the sequential tests on the next slide."
+- If experts look bored: "The expected loss criterion — 'choose B if expected loss from choosing B is below threshold' — is often more actionable than the posterior probability."
+- Beta-Binomial: add successes to alpha, failures to beta. Use case: conversion rates.
 - "Instead of p-values, compute the posterior probability that B beats A."
-- Advantages: intuitive, no fixed sample size, can be read at any time. Stopping as soon as the probability passes 95% still raises the false positive rate.
 
 **[CAN SKIP IF RUNNING SHORT]**
 
 ---
 
-## Slide 52: Interference & Network Effects (ADVANCED)
+## Slide 106: Sequential Testing: Always-Valid P-Values
 
-**Time**: ~2 min
+**Time**: ~1 min (ADVANCED)
 **Talking points**:
 
-- SUTVA violation: one user's treatment affects another's outcome.
-- Solutions: cluster randomisation, switchback experiments.
+- "Sequential testing is the modern solution to the peeking problem. It lets you have your cake and eat it too — continuous monitoring with valid inference."
+- If experts look bored: "mSPRT uses a mixture of likelihood ratios over the effect size parameter, producing an anytime-valid p-value."
 
 **[CAN SKIP IF RUNNING SHORT]**
 
 ---
 
-## Slide 53: Kailash Bridge — ExperimentTracker for Causal Inference (THEORY)
+## Slide 107: Causal Inference Decision Guide
 
-**Time**: ~2 min
+**Time**: ~1 min
 **Talking points**:
 
-- Walk through the code: log DiD parameters, ATT estimate, placebo p-value.
-- "Log the full methodology with every analysis."
+- "This is your decision tree for causal inference. Start at the top: can you randomise? If yes, run an RCT. If no, work down the list based on your data structure and assumptions."
+- Cheat sheet slide.
+
+---
+
+## Slide 108: Causal Inference: Kailash Bridge
+
+**Time**: ~30 sec
+**Talking points**:
+
+- "ExperimentTracker logs causal analyses the same way it logs A/B tests. You can compare different causal methods on the same question side by side. The tracker only stores what you log. It does not estimate the effect or test the assumptions."
+- Bridge slide.
 
 **[PAUSE FOR QUESTIONS — 3 min]**
 
-**Transition**: "Theory Block C: Feature Engineering, Feature Selection, Feature Store."
+**Transition**: "Now let us put features into production."
 
 ---
 
-## Slide 54: Theory Block C Header
+## Slide 109: I. Feature Stores & Engineering at Scale
 
-**Time**: ~0.5 min
-
----
-
-## Slide 55: 2.7 Feature Selection — Mutual Information (THEORY)
-
-**Time**: ~4 min
+**Time**: ~30 sec
 **Talking points**:
 
-- "How much does knowing one variable tell you about another?"
-- "Why not just use correlation? Correlation only captures linear relationships. A feature with zero correlation can have high mutual information."
-- Walk through the formula. "If X and Y are independent, MI = 0. Higher MI = more useful feature."
-  **Transition**: "Boruta uses a different approach."
+- Section header.
+- "We have been engineering features all session. Now: how do you manage them in production? How do you ensure consistency, reuse, and correctness at scale?"
 
 ---
 
-## Slide 56: Feature Selection — Boruta Algorithm (THEORY)
+## Slide 110: Why Feature Stores?
 
-**Time**: ~3 min
+**Time**: ~1.5 min
 **Talking points**:
 
-- "Is this feature more important than random noise?"
-- Walk through the five steps: shadow features, Random Forest, compare importance.
-- "By comparing against the best random noise, Boruta finds ALL relevant features, not just the top-k."
-  **Transition**: "Stability selection checks consistency."
-
----
-
-## Slide 57: Stability Selection (THEORY)
-
-**Time**: ~2 min
-**Talking points**:
-
-- "Run feature selection on many subsamples. Features consistently selected are truly important."
-- Meinshausen & Buhlmann (2010): finite-sample error control.
-
-**[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "Temporal features require special care."
-
----
-
-## Slide 58: Temporal Features — Lag, Rolling, Fourier (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- Lag features: value k periods ago. Rolling features: mean over window w. Fourier features: capture cyclical patterns.
-- Show the Polars code for each.
-- If beginners look confused: "Lag features answer 'what happened last month?' Rolling features answer 'what has the trend been?'"
-  **Transition**: "Temporal features are where leakage happens most."
-
----
-
-## Slide 59: Point-in-Time Correctness — The Timeline (THEORY)
-
-**Time**: ~5 min
-**Talking points**:
-
-- Walk through the timeline: t-3 to t-1 are safe, t is prediction time, t+1 and t+2 are LEAKED.
-- Common leakage sources: rolling mean includes future data, target encoding uses all data, feature computed after the event, join brings future records.
-- Detection: suspiciously high accuracy, performance drops in production, one feature dominates importance.
-- "FeatureStore filters by date when you pass as_of. It cannot see how a feature was computed."
-- If beginners look confused: "The rule is simple: at the moment you need the prediction, would this information actually exist? If not, you cannot use it."
-  **Transition**: "Target encoding needs special treatment."
-
----
-
-## Slide 60: Target Encoding — James-Stein Shrinkage (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
-- "1,000 postcodes. One-hot creates 1,000 columns. Target encoding replaces each with the mean target — but naive encoding overfits."
-- James-Stein shrinkage: small categories shrink toward the global mean.
-- "A postcode with 3 observations at S$800K is unreliable. Shrink toward the global mean. A postcode with 3,000 keeps its own mean."
-- "This is exactly the Bayesian posterior mean under a Normal-Normal model."
-- If beginners look confused: "Categories with few examples get unreliable estimates. Shrinkage pulls them toward the overall average, which is more stable."
-  **Transition**: "Interaction and polynomial features capture non-linear effects."
-
----
-
-## Slide 61: Interaction & Polynomial Features (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- Interaction: floor area matters MORE in central locations. Multiply features together.
-- Polynomial: diminishing returns on floor area. Square and log transforms.
-- "Be careful: feature explosion is real. p features with degree d creates many columns."
-
-**[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "FeatureEngineer creates such columns, and FeatureSchema describes them."
-
----
-
-## Slide 62: Kailash Bridge — FeatureEngineer & FeatureSchema (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- Walk through the code: declare FeatureSchema with typed fields, an ID column and a timestamp column.
-- "Feature contracts ensure everyone uses the same definition. No ambiguity."
-- engineer.generate(data, schema, strategies=[...]) creates products, squares, bins and date parts. engineer.select(data, candidates, target, method=...) keeps the best ones by one method per call. Scaling and encoding belong to PreprocessingPipeline.
-
-**[SWITCH TO LIVE CODING — 3 min]**
-
-- Demonstrate: define a schema, generate features.
-  **Transition**: "Now let us store these features properly."
-
----
-
-## Slide 63: 2.8 Feature Store — Why It Matters (THEORY)
-
-**Time**: ~4 min
-**Talking points**:
-
-- "A Feature Store is a centralised warehouse for your features."
+- "The feature store solves the 'works in training, fails in production' problem. If training and serving use different feature computation logic, your model is serving on data it was never trained on."
 - Walk through the problems without one: training-serving skew, no version tracking, no temporal validation, duplicated features.
-- "FeatureStore checks that the columns in the schema are there, reads features as of a date, and lets training and production read the same features."
-  **Transition**: "Here is the feature store lifecycle."
 
 ---
 
-## Slide 64: Feature Store Lifecycle (THEORY)
+## Slide 111: Feature Store Architecture
 
-**Time**: ~3 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
-- Walk through: Define Schema, Ingest Features, Version Track, Serve Online, Monitor Drift. This is the general picture. The Kailash FeatureStore covers the first three; DriftMonitor (Module 4) covers drift.
-- Offline store: historical features for training. Point-in-time joins. Time-travel queries.
-- Online store: latest feature values for real-time inference. Low-latency. The Kailash FeatureStore in this course has no separate online store: it is one SQL database.
-  **Transition**: "Point-in-time joins are the key mechanism."
+- "The dual-store architecture (offline + online) serves two different use cases. Training needs historical data with point-in-time correctness. Serving needs the latest values with low latency."
+- This is the general architecture. The Kailash FeatureStore in this course is simpler: one SQL database, no separate online store, and no lineage, freshness or latency monitoring.
 
 ---
 
-## Slide 65: Point-in-Time Joins (THEORY)
+## Slide 112: Point-in-Time Correctness in Feature Stores
 
-**Time**: ~4 min
+**Time**: ~1.5 min (THEORY)
 **Talking points**:
 
-- Walk through the table: event at 2024-03-15. Standard join uses March value (LEAKED). Point-in-time join uses Feb value (correct).
-- "Kailash FeatureStore does this when you pass as_of. Without as_of you get the latest values."
-- This is one of the most important slides in the module. Make sure it lands.
+- "This is the feature store's killer feature — pun intended. The store filters by date, so nobody has to write that join by hand. You must still pass as_of: without it, you get the latest values."
+- Connect back to Section E on leakage.
 - If beginners look confused: "The store always asks: 'what was the most recent value ON OR BEFORE this date?' Never a value stamped later."
-  **Transition**: "Data lineage completes the picture."
 
 ---
 
-## Slide 66: Data Lineage & Reproducibility (THEORY)
+## Slide 113: Feature Versioning and Lineage
 
-**Time**: ~2 min
+**Time**: ~1 min (THEORY)
 **Talking points**:
 
+- "Versioning prevents breaking changes. Lineage enables debugging. Together they give you governance over your feature ecosystem."
 - "Lineage = a complete record of where each feature came from, how it was computed, what version is being used."
 - Debugging, compliance (MAS, EU AI Act), reproducibility.
 
-**[CAN SKIP IF RUNNING SHORT]**
-**Transition**: "Let us see the Kailash engines in detail."
-
 ---
 
-## Slide 67: Kailash Engine Deep Dive Header
+## Slide 114: Feature Stores: Kailash Bridge
 
-**Time**: ~0.5 min
-
----
-
-## Slide 68: FeatureStore — Architecture (THEORY)
-
-**Time**: ~3 min
+**Time**: ~1.5 min
 **Talking points**:
 
-- Walk through what the store does: compute() checks for missing columns and missing required values; store() saves the rows with their timestamps and records the schema name and version. Neither checks types or ranges, and neither records lineage.
-- Key methods: register_features, compute, store, get_features, get_training_set, list_schemas.
-- Theory-to-engine map: point-in-time = get_features(as_of=), feature contracts = FeatureSchema, etc.
-  **Transition**: "Let us see the code."
+- "Define your schema, register it, store the features, and read them back with as_of. For a new version, register a schema with a new name: the old one stays available. Exercise 8 does exactly this."
+- Bridge slide.
+  **Transition**: "Let us see the Kailash engines in detail."
 
 ---
 
-## Slide 69: FeatureStore — Code Walkthrough (THEORY)
+## Slide 115: J. Kailash Engine Deep Dive
+
+**Time**: ~30 sec
+**Talking points**:
+
+- "This section consolidates all the theory-to-engine connections into a comprehensive reference."
+
+---
+
+## Slide 116: FeatureEngineer: Generate + Select
+
+**Time**: ~1 min (THEORY)
+**Talking points**:
+
+- "FeatureEngineer is your two-in-one tool: generate features from raw data, then select the best ones. The strategy 'temporal' adds weekday, hour and month for datetime columns. For scaling, encoding and imputation, use PreprocessingPipeline."
+
+---
+
+## Slide 117: FeatureSchema + FeatureField
+
+**Time**: ~1 min (THEORY)
+**Talking points**:
+
+- "FeatureSchema is the contract between data producers and data consumers. It declares what a feature should look like, and store.compute() checks columns and missing values against it. store() alone does not check. Types and ranges are not checked in this version."
+
+---
+
+## Slide 118: FeatureStore: Full Lifecycle
+
+**Time**: ~1 min (THEORY)
+**Talking points**:
+
+- "This is the full lifecycle. Register once, retrieve many times, register a new schema as definitions evolve. There is no separate online store in this version: serving reads the same database."
+- For governance: the schema, its version and the run records can support an audit. Registering a changed schema under the same name is refused, so give a new version a new name.
+
+---
+
+## Slide 119: ExperimentTracker: Full API
+
+**Time**: ~1 min (THEORY)
+**Talking points**:
+
+- "ExperimentTracker is your lab notebook for ML. Every run you log is saved and comparable. When someone asks 'why did you choose target encoding over one-hot?', you can show them the experiment comparison."
+- "Each run keeps the parameters, metrics and artifacts you log, with timestamps. To reproduce a result you also need the code, the data and the seed."
+
+---
+
+## Slide 120: Theory-to-Engine Mapping: Complete Reference
+
+**Time**: ~1 min
+**Talking points**:
+
+- "This is your complete cheat sheet for Module 2. Every row shows: the theory you learned, the engine that implements it, and the specific method call."
+- Students should photograph this.
+
+---
+
+## Slide 121: ModelVisualizer: Experiment Insights
+
+**Time**: ~30 sec (THEORY)
+**Talking points**:
+
+- "ModelVisualizer grows with you. In M1 it did histograms and scatter plots. Now it does feature importance charts and experiment comparisons."
+  **Transition**: "Your turn to think."
+
+---
+
+## Slide 122: K. Discussion Prompts
 
 **Time**: ~4 min
 **Talking points**:
 
-- Walk through all four steps: define schema, create store (initialize, register_features), store the features, retrieve with point-in-time.
-- "as_of=datetime(2024, 1, 1) means no rows stamped after this date. The store filters them out."
-
-**[SWITCH TO LIVE CODING — 5 min]**
-
-- Demonstrate: define schema, store, retrieve with as_of.
-  **Transition**: "ExperimentTracker ties it all together."
+- Let students discuss in pairs. These prompts test whether students have internalised the key concepts: leakage detection (Prompt 1), SUTVA violation (Prompt 2), and operational ML (Prompt 3).
+- **Feature Leakage in Your Domain**: "Think about your own industry. What data might accidentally leak the future?" Finance: end-of-month balance for mid-month prediction? Healthcare: doctor's notes from the same shift?
 
 ---
 
-## Slide 70: ExperimentTracker — Full API Surface (THEORY)
+## Slide 123: Discussion Prompt: Causal Thinking
 
-**Time**: ~3 min
+**Time**: ~4 min
 **Talking points**:
 
-- Walk through the method table: create_experiment, run, log_params, log_metrics, log_artifact, compare_runs, search_runs. To find the best run, use search_runs with order_by, for example "metric.rmse ASC", and take the first result. It sorts the newest 100 runs; max_results changes that number. All of them are async.
-- "Each run keeps the parameters, metrics and artifacts you log, with timestamps. To reproduce a result you also need the code, the data and the seed."
-  **Transition**: "Here is how all the engines connect."
-
----
-
-## Slide 71: Module 2 Engine Architecture (THEORY)
-
-**Time**: ~3 min
-**Talking points**:
-
-- Walk through the flow: FeatureSchema (contracts) -> FeatureEngineer (generate + select) -> FeatureStore (store + version) -> ExperimentTracker (log + compare).
-- For governance: the schema, its version and the run records can support an audit. Registering a changed schema under the same name is refused, so give a new version a new name.
+- Prompt 4 tests causal thinking (selection bias — healthy people choose to exercise AND have lower costs). Prompt 5 tests method selection (DiD or synthetic control, depending on how many towns were affected).
+- **Causal Thinking in Policy**: Walk through Singapore policies — ABSD (DiD), CPF grants (regression discontinuity), MRT stations (DiD + CATE), WFH (Double ML). Discuss challenges for each.
   **Transition**: "Time for the lab."
 
-**[PAUSE FOR QUESTIONS — 3 min]**
-
 ---
 
-## Slide 72: Lab Section Header
+## Slide 124: Lab Setup
 
-**Time**: ~0.5 min
-
----
-
-## Slide 73: Lab Overview
-
-**Time**: ~3 min
+**Time**: ~1 min
 **Talking points**:
 
-- Walk through the eight exercises: Bayesian thinking, estimation, hypothesis testing, bootstrap, CUPED, sequential testing with DiD, feature engineering, and the Feature Store capstone.
+- "Open your exercise files. Each exercise builds on the concepts we covered. Exercises 7 and 8 are especially important — you will build features only from data that existed at the time."
+- HDB resale: about 150,000 rows, used in Exercises 1, 6 and 8. Exercise 7 uses hospital data. All of it is synthetic.
+- A/B test data from an online shop, with a pre-experiment covariate for CUPED, and cooling measure dates for DiD.
+- "All imports, data loading, and structure are given. You fill in engine parameters, some method calls, interpretation of results."
 - "Start with ex_1 and work through. Solutions are available if you get stuck."
 
-**[SWITCH TO EXERCISE DEMO — 5 min]**
+**[SWITCH TO EXERCISE DEMO]**
 
 - Open ex_1.py. Walk through the structure.
-  **Transition**: "Here are the datasets you will use."
+
+**Transition**: "Let us collect what we learned."
 
 ---
 
-## Slide 74: Lab — Datasets
+## Slide 125: Synthesis: What Everyone Should Remember
 
-**Time**: ~2 min
+**Time**: ~1.5 min
 **Talking points**:
 
-- HDB resale: about 150,000 rows, used in Exercises 1, 6 and 8. Exercise 7 uses hospital data.
-- A/B test data from an online shop, with a pre-experiment covariate for CUPED, and cooling measure dates for DiD.
-- Show the data loader code.
-  **Transition**: "Module 2 provides ~60% scaffolding."
+- "These six points are the foundation. If you remember nothing else from today, remember these."
 
 ---
 
-## Slide 75: Lab — Progressive Scaffolding
+## Slide 126: Synthesis: If You Followed the Maths
 
-**Time**: ~2 min
+**Time**: ~1 min (THEORY)
 **Talking points**:
 
-- "All imports, data loading, and structure are given. You fill in engine parameters, some method calls, interpretation of results."
-- Show the TODO marker example with FeatureSchema.
-
-**[BEGIN LAB — allocate remaining time]**
+- "If you followed the mathematical derivations, these are the key results. You will use several of them in the exercises, written out in Python."
 
 ---
 
-## Slides 76-78: Discussion Prompts
+## Slide 127: Synthesis: For the Experts
 
-**Time**: ~10 min total (after lab or interleaved)
+**Time**: ~1 min (ADVANCED)
 **Talking points**:
 
-- **Feature Leakage in Your Domain**: "Think about your own industry. What data might accidentally leak the future?" Finance: end-of-month balance for mid-month prediction? Healthcare: doctor's notes from the same shift?
-- **When A/B Tests Fail**: "p-value is 0.08 after 3 weeks. Manager wants to extend until significant." Discuss optional stopping and p-hacking. Could CUPED have helped?
-- **Causal Thinking in Policy**: Walk through Singapore policies — ABSD (DiD), CPF grants (regression discontinuity), MRT stations (DiD + CATE), WFH (Double ML). Discuss challenges for each.
-
-**[PAUSE FOR QUESTIONS — 3 min]**
-
----
-
-## Slide 79: Synthesis Header
-
-**Time**: ~0.5 min
-
----
-
-## Slide 80: Key Takeaways — By Level
-
-**Time**: ~5 min
-**Talking points**:
-
-- FOUNDATIONS: good features beat complex models, never use future information, correlation is not causation, FeatureStore reads features as of a date.
-- THEORY: CUPED reduces variance by 1-rho^2, DiD identifies causal effects, MLE/MAP estimation, James-Stein shrinkage.
-- ADVANCED: Double ML, causal forests, Bayesian A/B testing, SUTVA violations.
-  **Transition**: "Here is the updated engine map."
-
----
-
-## Slide 81: Kailash Cumulative Engine Map
-
-**Time**: ~2 min
-**Talking points**:
-
-- M1: DataExplorer, PreprocessingPipeline, ModelVisualizer.
-- M2 (new): FeatureSchema, FeatureEngineer, FeatureStore, ExperimentTracker.
-- "Next module adds: TrainingPipeline, HyperparameterSearch, ModelRegistry, WorkflowBuilder."
-  **Transition**: "What connects M2 to M3?"
-
----
-
-## Slide 82: Connection to Module 3
-
-**Time**: ~3 min
-**Talking points**:
-
-- What you now know: engineer features that do not leak, store and version features, design experiments, make causal claims.
-- What comes next: training pipelines, bias-variance tradeoff, gradient boosting, SHAP, production deployment.
-- "Module 3 takes the features from your store and turns them into production models."
-  **Transition**: "A preview of the assessment."
-
----
-
-## Slide 83: Assessment Preview
-
-**Time**: ~2 min
-**Talking points**:
-
-- Quiz topics: identify feature leakage, choose feature selection method, interpret CUPED output, validate parallel trends, debug FeatureSchema, interpret ExperimentTracker output.
-- "AI-resilient: questions require running code and interpreting YOUR specific outputs."
-  **Transition**: "References for further reading."
-
----
-
-## Slide 84: References & Further Reading
-
-**Time**: ~1 min
-**Talking points**:
-
+- "These are the cutting-edge insights. If you want to go deeper, the references are in the course materials."
 - Point to key references: Deng et al. for CUPED, Chernozhukov for Double ML, Athey & Imbens for causal forests, Pearl for DAGs.
-- "These are graduate-level references. Read them if you want to go deeper."
+
+**[CAN SKIP IF RUNNING SHORT]**
 
 ---
 
-## Slide 85: Closing
+## Slide 128: Kailash Cumulative Map — After Module 2
 
-**Time**: ~1 min
+**Time**: ~30 sec
 **Talking points**:
 
+- "Seven engines now. Four new this module. By the end of the programme, you will have used all 13 Kailash ML engines."
+- "Next module adds: TrainingPipeline, HyperparameterSearch, ModelRegistry, WorkflowBuilder."
+
+---
+
+## Slide 129: Preview: Module 3 — Supervised ML
+
+**Time**: ~30 sec
+**Talking points**:
+
+- "Module 3 builds directly on Module 2. The features you engineer become inputs to TrainingPipeline. The experiments you design validate whether the model actually works."
+- Preview to create anticipation.
+- "Module 3 takes the features from your store and turns them into production models."
+
+---
+
+## Slide 130: Assessment Preview
+
+**Time**: ~30 sec
+**Talking points**:
+
+- "The assessment tests practical application, not memorisation. You need to run the code, generate outputs, and interpret them in context."
+- "AI-resilient: questions require running code and interpreting YOUR specific outputs."
+  **Transition**: "One last look at where we started."
+
+---
+
+## Slide 131: Module 2 Complete
+
+**Time**: ~30 sec
+**Talking points**:
+
+- Close with the provocation.
+- "Remember the story of the clinical trial. Point-in-time correctness is not a nice-to-have — it is the difference between a model that works and a model that destroys value. See you in Module 3."
 - "You now reason about data — features, experiments, causation."
-- Read the closing provocation: "Point-in-time correctness is non-negotiable."
-- "See you in Module 3: Supervised ML — Theory to Production."
-
-**[FINAL Q&A — 5 min]**
 
 ---
 
-## Timing Summary
+## Time Budget
 
-| Section                                              | Slides    | Time         |
-| ---------------------------------------------------- | --------- | ------------ |
-| Title + Recap + Roadmap                              | 1-5       | ~8 min       |
-| Opening Case (Clinical Trial)                        | 6-8       | ~9 min       |
-| Foundations Block                                    | 9-18      | ~24 min      |
-| Theory Block A: Bayesian + MLE + Hypothesis Testing  | 19-32     | ~35 min      |
-| Theory Block B: Bootstrap + CUPED + Causal Inference | 33-53     | ~40 min      |
-| Theory Block C: Feature Engineering + Feature Store  | 54-66     | ~30 min      |
-| Kailash Engine Deep Dive                             | 67-71     | ~13 min      |
-| Lab Setup + Exercises                                | 72-75     | ~12 min      |
-| Discussion Prompts                                   | 76-78     | ~10 min      |
-| Synthesis + Closing                                  | 79-85     | ~14 min      |
-| Q&A buffers                                          | scattered | ~14 min      |
-| **Total**                                            |           | **~180 min** |
+| Section                           | Slides                | Time         |
+| --------------------------------- | --------------------- | ------------ |
+| Opening, roadmap and depth layers | 1-6                   | ~4 min       |
+| Opening case (invented story)     | 7-9                   | ~5 min       |
+| A. What is a feature?             | 10-19                 | ~13.5 min    |
+| B. Feature transformation         | 20-41                 | ~30.5 min    |
+| C. Feature selection              | 42-56                 | ~18.5 min    |
+| D. Feature extraction             | 57-61                 | ~5 min       |
+| E. Data leakage                   | 62-69                 | ~11.5 min    |
+| F. Missing data                   | 70-76                 | ~8 min       |
+| G. Experiment design              | 77-90                 | ~19 min      |
+| H. Causal inference               | 91-108                | ~24 min      |
+| I. Feature stores                 | 109-114               | ~7.5 min     |
+| J. Kailash engine deep dive       | 115-121               | ~6 min       |
+| K. Discussion prompts             | 122-123               | ~8 min       |
+| Lab setup, synthesis and closing  | 124-131               | ~6.5 min     |
+| Pauses for questions              | after 41, 69, 90, 108 | ~10 min      |
+| **Total**                         |                       | **~177 min** |
 
----
+**If you run short**: skip the 15 ADVANCED slides (31, 33, 37, 50, 51, 52, 74, 88, 89, 94, 103, 104, 105, 106, 127). This saves ~16 min.
 
-## Time Budget Summary
+**If you have time for live coding** (3 to 5 min each):
 
-| Section                                        | Slides | Time         |
-| ---------------------------------------------- | ------ | ------------ |
-| Title + Recap + Roadmap                        | 1-5    | ~8 min       |
-| Opening Case (Clinical Trial)                  | 6-8    | ~9 min       |
-| Foundations Block                              | 9-18   | ~24 min      |
-| 2.1 Bayesian Thinking (Conjugate Priors)       | 19-22  | ~12 min      |
-| 2.2 Estimation (MLE / MAP)                     | 23-27  | ~16 min      |
-| 2.3 Hypothesis Testing                         | 28-32  | ~20 min      |
-| Break                                          | --     | ~10 min      |
-| 2.4 Bootstrap                                  | 33-36  | ~10 min      |
-| 2.5 CUPED Variance Reduction                   | 37-40  | ~15 min      |
-| 2.6 Causal Inference (DiD, Double ML, Forests) | 41-53  | ~33 min      |
-| 2.7 Feature Engineering & Selection            | 54-62  | ~29 min      |
-| 2.8 Feature Store                              | 63-71  | ~34 min      |
-| Lab Setup + Exercises                          | 72-75  | ~12 min      |
-| Discussion Prompts                             | 76-78  | ~13 min      |
-| Synthesis + Closing                            | 79-85  | ~14 min      |
-| **Total**                                      |        | **~250 min** |
+- After slide 41: define a schema, generate features.
+- After slide 90: create an experiment, log parameters and metrics.
+- After slide 114: define a schema, store the features, retrieve them with as_of.
 
-**Breakdown**: CORE ~117 min + THEORY ~83 min + ADVANCED ~50 min. Overage: +70 min vs 180-min target.
-
-**Note**: To fit 180 minutes, skip 21 slides (~71 min saved, landing at ~179 min):
-
-- Skip all ADVANCED slides (16): 6 (Opening Case), 23 (MLE), 30 (Power Analysis), 31 (Multiple Testing — Bonferroni Trap), 33 (Theory Block B Header), 37 (CUPED — Variance Reduction), 39 (CUPED — Practical Impact), 45 (Difference-in-Differences), 49 (Double ML / Debiased ML), 50 (Causal Forests), 51 (Bayesian A/B Testing), 52 (Interference & Network Effects), 54 (Theory Block C Header), 74 (Lab — Datasets), 83 (Assessment Preview), 85 (Closing)
-- Skip THEORY deep-dives (5): 24 (MLE for the Normal — Derivation), 28 (Hypothesis Testing — The Framework), 29 (P-Value — What It Really Means), 38 (CUPED Variance Reduction — Full Derivation), 60 (Target Encoding — James-Stein Shrinkage)
-
-**Mark as skippable**: Slides 6 (Opening Case), 23 (MLE), 24 (MLE Derivation), 28 (Hypothesis Testing), 29 (P-Value), 30 (Power Analysis), 31 (Multiple Testing), 33 (Block B Header), 37 (CUPED), 38 (CUPED Derivation), 39 (CUPED Impact), 45 (DiD), 49 (Double ML), 50 (Causal Forests), 51 (Bayesian A/B), 52 (Interference), 54 (Block C Header), 60 (Target Encoding), 74 (Datasets), 83 (Assessment Preview), 85 (Closing).
-
-**Best break point**: After Slide 28 (~81 minutes in). Second option: after Slide 40 (~115 minutes in, end of CUPED).
+**Best break point**: after slide 69 (~93 minutes in), at the end of the leakage section.

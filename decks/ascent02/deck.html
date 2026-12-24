@@ -158,13 +158,13 @@
   <h1>Module 2</h1>
   <h2 style="border:none;">Feature Engineering &amp; Experiment Design</h2>
   <p class="subtitle">ASCENT &mdash; ML Engineering from Foundations to Mastery &mdash; Terrene Open Academy</p>
-  <p class="provocation">"The feature that killed a clinical trial looked perfect in every metric."</p>
+  <p class="provocation">"A feature that ruins a model can look perfect in every metric."</p>
   <div class="slide-footer">
     <span>ASCENT Module 2</span>
     <span>Terrene Foundation</span>
   </div>
   <aside class="notes">
-    Time: ~1 min. Open with the provocation — let it sink in. "By the end of today, you will understand exactly how a perfectly-looking feature can destroy a model, and how to prevent it." For beginners: this sets up why we care about feature quality. For experts: hint that we will go deep into point-in-time correctness and causal inference.
+    Time: ~30 sec. Open with the provocation — let it sink in. "By the end of today, you will understand exactly how a perfectly-looking feature can destroy a model, and how to prevent it." For beginners: this sets up why we care about feature quality. For experts: hint that we will go deep into point-in-time correctness and causal inference.
   </aside>
 </section>
 
@@ -179,14 +179,14 @@
   <table>
     <thead><tr><th>M1 Concept</th><th>Engine</th><th>What You Did</th></tr></thead>
     <tbody>
-      <tr><td>Load &amp; filter data</td><td><code>polars</code></td><td>HDB resale transactions, about 150,000 rows</td></tr>
+      <tr><td>Load &amp; filter data</td><td><code>polars</code></td><td>Synthetic HDB resale transactions, about 150,000 rows</td></tr>
       <tr><td>Automated profiling</td><td><code>DataExplorer</code></td><td>Distributions, outliers, alerts</td></tr>
       <tr><td>Data cleaning</td><td><code>PreprocessingPipeline</code></td><td>Auto-detect, impute, encode, scale</td></tr>
       <tr><td>Visualisation</td><td><code>ModelVisualizer</code></td><td>Interactive Plotly charts</td></tr>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. Quick recap — students should remember these engines. If beginners look lost, remind them: "DataExplorer is the engine that profiles your data automatically." For experts: "Today we go from exploratory to engineered features."
+    Time: ~1.5 min. Quick recap — students should remember these engines. If beginners look lost, remind them: "DataExplorer is the engine that profiles your data automatically." For experts: "Today we go from exploratory to engineered features."
   </aside>
 </section>
 
@@ -211,7 +211,7 @@
     <strong>Today we add:</strong> FeatureEngineer, FeatureSchema, FeatureStore, ExperimentTracker
   </div>
   <aside class="notes">
-    Time: ~1 min. Show the cumulative map — this builds session by session. "By the end of this programme, this map will have 13 engines. Today we add 4 more."
+    Time: ~30 sec. Show the cumulative map — this builds session by session. "By the end of this programme, this map will have 13 engines. Today we add 4 more."
   </aside>
 </section>
 
@@ -243,7 +243,7 @@
     </div>
   </div>
   <aside class="notes">
-    Time: ~1 min. Two big pillars today. "Feature engineering is about making your data better BEFORE you train a model. Experiment design is about proving that something CAUSED a change, not just correlated with it."
+    Time: ~30 sec. Two big pillars today. "Feature engineering is about making your data better BEFORE you train a model. Experiment design is about proving that something CAUSED a change, not just correlated with it."
   </aside>
 </section>
 
@@ -266,7 +266,7 @@
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~1 min. "This is a big module — we cover the two most impactful skills in applied ML. Andrew Ng famously said that better features matter more than better algorithms. And experiment design is how you prove your model actually works."
+    Time: ~30 sec. "This is a big module — we cover the two most impactful skills in applied ML. Andrew Ng famously said that better features matter more than better algorithms. And experiment design is how you prove your model actually works."
   </aside>
 </section>
 
@@ -278,7 +278,7 @@
   <div class="callout callout-advanced"><strong>ADVANCED</strong> — Cutting-edge insight, production nuance, research connections. For practitioners.</div>
   <p style="font-size:0.85em;color:#64748B;margin-top:16px;">Look for the coloured marker in the top-right corner of each slide. Navigate horizontally for main flow, vertically for deeper dives.</p>
   <aside class="notes">
-    Time: ~1 min. Remind students they can self-navigate. "If a blue slide feels overwhelming, skip it — you will still follow the green slides perfectly. If the green slides feel too basic, jump to the purple callouts."
+    Time: ~30 sec. Remind students they can self-navigate. "If a blue slide feels overwhelming, skip it — you will still follow the green slides perfectly. If the green slides feel too basic, jump to the purple callouts."
   </aside>
 </section>
 
@@ -292,6 +292,7 @@
   <div class="columns">
     <div class="col">
       <h3>The Story</h3>
+      <p><strong>An invented story, but the mistake in it is common.</strong> All its numbers are examples.</p>
       <p>A pharmaceutical company built a model to predict patient outcomes in a cancer drug trial. The model achieved <strong>98.7% accuracy</strong> on historical data.</p>
       <p>They used it to select patients for Phase III. The trial failed catastrophically — the drug showed <strong>no effect</strong>.</p>
       <p>Cost: <strong>$2.1 billion</strong> and 4 years.</p>
@@ -304,7 +305,7 @@
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. Tell this story slowly. Let the cost sink in. "This is not hypothetical. Feature leakage is the single most expensive mistake in applied ML. By the end of today, you will know exactly how to detect and prevent it." Beginners: "Think of it like taking a test where someone accidentally left the answer key on the desk." Experts: "We will formalize point-in-time correctness and show how FeatureStore helps: it can return each feature as it was known on a given date."
+    Time: ~2 min. Say first that the story is invented and its numbers are examples. Tell it slowly. Let the cost sink in. "This story is invented, but the mistake in it is common. Feature leakage is one of the most expensive mistakes in applied ML. By the end of today, you will know exactly how to detect and prevent it." Beginners: "Think of it like taking a test where someone accidentally left the answer key on the desk." Experts: "We will formalize point-in-time correctness and show how FeatureStore helps: it can return each feature as it was known on a given date."
   </aside>
 </section>
 
@@ -328,7 +329,7 @@
     <strong>The problem:</strong> The feature was computed using data that would NOT have been available at prediction time. The model was seeing the future — and the team did not notice because the accuracy was <em>too good</em>.
   </div>
   <aside class="notes">
-    Time: ~2 min. Walk through the timeline step by step. "Notice how the blood test happens AFTER treatment begins. But the model was trained on data that included this information. So it was cheating." Key insight: suspiciously high accuracy is a WARNING, not a success.
+    Time: ~1.5 min. Walk through the timeline step by step. "Notice how the blood test happens AFTER treatment begins. But the model was trained on data that included this information. So it was cheating." Key insight: suspiciously high accuracy is a WARNING, not a success.
   </aside>
 </section>
 
@@ -357,7 +358,7 @@
     <strong>Kailash gives you guardrails:</strong> FeatureStore can return features as they were known on a given date. ExperimentTracker saves the parameters and metrics you log. You must still use them correctly: neither can tell that a feature was computed from future data.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Andrew Ng has said repeatedly: spend 80% of your time on data and features, 20% on algorithms. Most teams do the opposite." For experts: "Feature stores exist because manual discipline fails at scale. We will see exactly how."
+    Time: ~1.5 min. "Andrew Ng has said repeatedly: spend 80% of your time on data and features, 20% on algorithms. Most teams do the opposite." For experts: "Feature stores exist because manual discipline fails at scale. We will see exactly how."
   </aside>
 </section>
 
@@ -371,7 +372,7 @@
   <p style="font-size:1.3em;color:var(--ascent-depth);font-style:italic;text-align:center;margin-top:60px;">"A feature is a measurable property of the thing you are trying to predict."</p>
   <p style="text-align:center;margin-top:40px;">In a spreadsheet: a feature is a <strong>column</strong>.<br/>In ML: a feature is an <strong>input variable</strong> to your model.</p>
   <aside class="notes">
-    Time: ~2 min. Start from absolute zero. "If you have a spreadsheet of houses with columns for size, number of bedrooms, and price — size and bedrooms are features. Price is what you are predicting." For experts: "We will formalise this with FeatureSchema shortly."
+    Time: ~1.5 min. Start from absolute zero. "If you have a spreadsheet of houses with columns for size, number of bedrooms, and price — size and bedrooms are features. Price is what you are predicting." For experts: "We will formalise this with FeatureSchema shortly."
   </aside>
 </section>
 
@@ -399,7 +400,7 @@
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. Point at the table. "The coloured column is the target — what we predict. Every other column is a feature. The model's job is to learn the relationship between features and target." Beginners: "Think of features as clues and the target as the answer."
+    Time: ~1.5 min. Point at the table. "The coloured column is the target — what we predict. Every other column is a feature. The model's job is to learn the relationship between features and target." Beginners: "Think of features as clues and the target as the answer."
   </aside>
 </section>
 
@@ -420,7 +421,7 @@
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "Each type requires different treatment. You cannot feed the word 'Tampines' directly into a mathematical model — you need to convert it to numbers. That is what feature engineering does." For experts: "We will cover every encoding method and when each fails."
+    Time: ~1.5 min. "Each type requires different treatment. You cannot feed the word 'Tampines' directly into a mathematical model — you need to convert it to numbers. That is what feature engineering does." For experts: "We will cover every encoding method and when each fails."
   </aside>
 </section>
 
@@ -450,7 +451,7 @@
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "A feature that perfectly predicts the target is suspicious — it might be leaking. A feature that correlates 0.99 with another feature is redundant — keep one, drop the other." Beginners: "Think of features like witnesses in court. You want witnesses who saw different things, not witnesses who all saw the same thing."
+    Time: ~1.5 min. "A feature that perfectly predicts the target is suspicious — it might be leaking. A feature that correlates 0.99 with another feature is redundant — keep one, drop the other." Beginners: "Think of features like witnesses in court. You want witnesses who saw different things, not witnesses who all saw the same thing."
   </aside>
 </section>
 
@@ -474,7 +475,7 @@
     <strong>Today we focus on manual + automated.</strong> Learned features (deep learning) come in Module 4. Even with deep learning, manual feature engineering still improves performance on tabular data.
   </div>
   <aside class="notes">
-    Time: ~2 min. "In 2026, the state of the art for tabular data is still manual + automated feature engineering with gradient boosting. Deep learning wins for images, text, and audio — but for spreadsheet-like data, features you engineer by hand still matter enormously."
+    Time: ~1.5 min. "In 2026, the state of the art for tabular data is still manual + automated feature engineering with gradient boosting. Deep learning wins for images, text, and audio — but for spreadsheet-like data, features you engineer by hand still matter enormously."
   </aside>
 </section>
 
@@ -505,7 +506,7 @@
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "If you take away one thing from today: spend more time on your features, less time trying different algorithms. A logistic regression with great features will beat a neural network with bad features."
+    Time: ~1.5 min. "If you take away one thing from today: spend more time on your features, less time trying different algorithms. A logistic regression with great features will beat a neural network with bad features."
   </aside>
 </section>
 
@@ -537,7 +538,7 @@
     <strong>Feature engineering</strong> = turning raw data into numbers a model can learn from. Every raw column can spawn multiple engineered features.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Look at the difference. Raw data has dates as strings, town names, flat types. The model cannot use any of that directly. Engineered features extract the signal: remaining lease years, whether it is a mature estate, recent price trends." Beginners: "This is like translating from English to the language the model speaks: numbers."
+    Time: ~1 min. "Look at the difference. Raw data has dates as strings, town names, flat types. The model cannot use any of that directly. Engineered features extract the signal: remaining lease years, whether it is a mature estate, recent price trends." Beginners: "This is like translating from English to the language the model speaks: numbers."
   </aside>
 </section>
 
@@ -606,7 +607,7 @@
     <strong>Kailash helps with steps 2-5:</strong> PreprocessingPipeline scales and encodes. FeatureEngineer creates and selects features. FeatureStore checks columns and stores features. Step 1, and the search for leakage, are your work.
   </div>
   <aside class="notes">
-    Time: ~2 min. "This is the workflow you will follow in every ML project. Step 1 is the most important — and it is the one no tool can fully automate. Domain knowledge is your superpower."
+    Time: ~1.5 min. "This is the workflow you will follow in every ML project. Step 1 is the most important — and it is the one no tool can fully automate. Domain knowledge is your superpower."
   </aside>
 </section>
 
@@ -624,14 +625,14 @@ schema = FeatureSchema(
         FeatureField("town", dtype="categorical"),
         FeatureField("remaining_lease_years", dtype="float64"),
     ],
-    entity_id_column="flat_id", timestamp_column="transaction_date",
+    entity_id_column="transaction_id", timestamp_column="transaction_date",
 )
 store.compute(df, schema)  # error if a column or a required value is missing</code></pre>
   <div class="callout callout-theory">
     <strong>Why contracts?</strong> Without them, a column could silently change meaning (e.g., "floor_area" switches from sqm to sqft). The model trains on garbage and nobody notices until production fails. In this version, FeatureStore checks for missing columns and missing required values. Check ranges yourself, in Polars.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Feature contracts are like data types in programming. They catch errors early instead of late. This is especially important in teams where multiple people create features." For beginners: "Think of it like a form that rejects invalid entries." For experts: "This is the typed, versioned feature definition that FeatureStore records with the data."
+    Time: ~1.5 min. "Feature contracts are like data types in programming. They catch errors early instead of late. This is especially important in teams where multiple people create features." For beginners: "Think of it like a form that rejects invalid entries." For experts: "This is the typed, versioned feature definition that FeatureStore records with the data."
   </aside>
 </section>
 
@@ -652,7 +653,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     </table>
   </div>
   <aside class="notes">
-    Time: ~1 min. "This is your Kailash map for today. Every concept we learn will connect back to one of these engines." Quick bridge slide — move on.
+    Time: ~30 sec. "This is your Kailash map for today. Every concept we learn will connect back to one of these engines." Quick bridge slide — move on.
   </aside>
 </section>
 
@@ -666,7 +667,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
   <p style="font-size:1.2em;color:var(--ascent-depth);font-style:italic;text-align:center;margin-top:40px;">"Transformation is translation — converting raw data into the language models speak."</p>
   <p style="text-align:center;margin-top:20px;">We will cover: numeric scaling, categorical encoding, text features, temporal features, interaction features, and binning.</p>
   <aside class="notes">
-    Time: ~1 min. Section header. "This is the largest section of today's module. We will go through every major transformation technique, with the math for each, and when to use each one."
+    Time: ~30 sec. Section header. "This is the largest section of today's module. We will go through every major transformation technique, with the math for each, and when to use each one."
   </aside>
 </section>
 
@@ -679,7 +680,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
       <h3>Without Scaling</h3>
       <ul>
         <li>Floor area: 20–300 sqm</li>
-        <li>Price: $100,000–$2,000,000</li>
+        <li>Price: <span>$</span>100,000–<span>$</span>2,000,000</li>
         <li>Bedrooms: 1–5</li>
       </ul>
       <p style="font-size:0.85em;">The model thinks price is "more important" because its numbers are bigger. That is wrong.</p>
@@ -699,7 +700,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     <strong>Not required for:</strong> tree-based models (random forest, XGBoost) — they split on thresholds, not magnitudes.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Scaling does not change the information in your data — it changes the representation so that algorithms treat all features equally." Beginners: "Imagine measuring one thing in millimetres and another in kilometres — the model thinks the kilometre feature is more important just because the number is bigger."
+    Time: ~1.5 min. "Scaling does not change the information in your data — it changes the representation so that algorithms treat all features equally." Beginners: "Imagine measuring one thing in millimetres and another in kilometres — the model thinks the millimetre feature is more important just because the number is bigger."
   </aside>
 </section>
 
@@ -733,7 +734,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Z-score standardization is the most common scaling method. It centres data at zero and scales by spread. After standardization, a value of +2 means 'two standard deviations above average'." Walk through an example: if mean price is $500k and std is $200k, a $700k flat has z = (700-500)/200 = 1.0.
+    Time: ~1.5 min. "Z-score standardization is the most common scaling method. It centres data at zero and scales by spread. After standardization, a value of +2 means 'two standard deviations above average'." Walk through an example: if mean price is <span>$</span>500k and std is <span>$</span>200k, a <span>$</span>700k flat has z = (700-500)/200 = 1.0.
   </aside>
 </section>
 
@@ -767,7 +768,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     <strong>Robust scaling</strong> uses the median ($Q_2$) and interquartile range ($Q_3 - Q_1$) instead of mean and standard deviation. Outliers affect mean/std but NOT median/IQR — so robust scaling is resistant to outliers.
   </div>
   <aside class="notes">
-    Time: ~2 min. "If you have outliers, use Robust. If you need [0,1] range, use Min-Max. If your data is mostly zeros with a few non-zero values (sparse), use MaxAbs." For experts: "Robust scaling is essentially the same as standardisation but with median and IQR replacing mean and std — giving breakdown point of 25%."
+    Time: ~1.5 min. "If you have outliers, use Robust. If you need [0,1] range, use Min-Max. If your data is mostly zeros with a few non-zero values (sparse), use MaxAbs." For experts: "Robust scaling is essentially the same as standardisation but with median and IQR replacing mean and std — giving breakdown point of 25%."
   </aside>
 </section>
 
@@ -794,7 +795,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     <strong>Plain English:</strong> Power transforms make skewed data more symmetric (closer to a bell curve). Many algorithms work better with bell-shaped data. Use Box-Cox for positive data, Yeo-Johnson for any data.
   </div>
   <aside class="notes">
-    Time: ~3 min. "Many real-world features — like income, house prices, transaction amounts — are right-skewed. Power transforms pull in the long tail and make the data more symmetric." Beginners: "Do not memorise the formula. Remember: skewed data -> power transform -> more symmetric." Experts: "The optimal lambda is found via profile likelihood. In practice, Yeo-Johnson almost always works and handles zeros and negatives."
+    Time: ~2 min. "Many real-world features — like income, house prices, transaction amounts — are right-skewed. Power transforms pull in the long tail and make the data more symmetric." Beginners: "Do not memorise the formula. Remember: skewed data -> power transform -> more symmetric." Experts: "The optimal lambda is found via profile likelihood. In practice, Yeo-Johnson almost always works and handles zeros and negatives."
   </aside>
 </section>
 
@@ -832,7 +833,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     <strong>Caution:</strong> Quantile transform is aggressive — it forces ANY distribution into a bell curve. Use sparingly. Information about outliers is lost permanently.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Log transform is the most common — if you have prices or counts, try log first. Quantile transform is the nuclear option — forces everything into a bell curve, but at the cost of losing outlier information." For experts: "Quantile transform is non-parametric and handles multimodal distributions, but beware of information loss and overfitting on small datasets."
+    Time: ~1.5 min. "Log transform is the most common — if you have prices or counts, try log first. Quantile transform is the nuclear option — forces everything into a bell curve, but at the cost of losing outlier information." For experts: "Quantile transform is non-parametric and handles multimodal distributions, but beware of information loss and overfitting on small datasets."
   </aside>
 </section>
 
@@ -846,7 +847,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
   </div>
   <p>We will cover <strong>9 encoding methods</strong>. Each has specific use cases and failure modes.</p>
   <aside class="notes">
-    Time: ~2 min. "This is one of the most important practical skills in ML. Wrong encoding is silent — the model trains fine but learns the wrong thing. We will go through every method so you know exactly when to use each one."
+    Time: ~1.5 min. "This is one of the most important practical skills in ML. Wrong encoding is silent — the model trains fine but learns the wrong thing. We will go through every method so you know exactly when to use each one."
   </aside>
 </section>
 
@@ -878,7 +879,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "One-hot is the safest default for low-cardinality categorical data. Each category gets its own column — 1 if present, 0 if not. No false ordering." Tip: "Drop one column to avoid the dummy variable trap (perfect multicollinearity)."
+    Time: ~1.5 min. "One-hot is the safest default for low-cardinality categorical data. Each category gets its own column — 1 if present, 0 if not. No false ordering." Tip: "Drop one column to avoid the dummy variable trap (perfect multicollinearity)."
   </aside>
 </section>
 
@@ -918,7 +919,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     <strong>Quick rule:</strong> Has natural order? Use ordinal. Low cardinality? Use one-hot. High cardinality? Use frequency or target encoding (next slide).
   </div>
   <aside class="notes">
-    Time: ~2 min. "Binary encoding is a clever compromise between one-hot (too many columns) and ordinal (false ordering). It uses binary representation — 5 columns can represent 32 categories." For experts: "Frequency encoding works well with tree-based models because they can split on the frequency threshold."
+    Time: ~1 min. "Binary encoding is a clever compromise between one-hot (too many columns) and ordinal (false ordering). It uses binary representation — 5 columns can represent 32 categories." For experts: "Frequency encoding works well with tree-based models because they can split on the frequency threshold."
   </aside>
 </section>
 
@@ -937,7 +938,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     <strong>Solutions:</strong> (1) K-fold target encoding — encode using out-of-fold target means. (2) Smoothing — blend category mean with global mean. (3) Add noise — Gaussian noise proportional to 1/count.
   </div>
   <aside class="notes">
-    Time: ~3 min. "Target encoding is powerful for high-cardinality categoricals but it is the most dangerous encoding method. Without regularisation, you are literally using the answer to create the question." Walk through the smoothing formula next slide.
+    Time: ~2 min. "Target encoding is powerful for high-cardinality categoricals but it is the most dangerous encoding method. Without regularisation, you are literally using the answer to create the question." Walk through the smoothing formula next slide.
   </aside>
 </section>
 
@@ -958,7 +959,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     <strong>James-Stein Shrinkage:</strong> A Bayesian formulation — the optimal shrinkage is $B = \frac{\sigma^2_{\text{within}}/n_c}{\sigma^2_{\text{within}}/n_c + \sigma^2_{\text{between}}}$. Categories with few rows or high within-group variance shrink more toward the global mean. This is the theoretically optimal approach but is rarely implemented in practice.
   </div>
   <aside class="notes">
-    Time: ~2 min. "The smoothing parameter m is like a prior sample size. Setting m=30 means you need at least 30 observations in a category before you start trusting its own mean over the global mean." For experts: "For 3+ categories, James-Stein has a lower total squared error than using each category's own mean (Stein's paradox)."
+    Time: ~1.5 min. "The smoothing parameter m is like a prior sample size. Setting m=30 means you need at least 30 observations in a category before you start trusting its own mean over the global mean." For experts: "For 3+ categories, James-Stein has a lower total squared error than using each category's own mean (Stein's paradox)."
   </aside>
 </section>
 
@@ -990,7 +991,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "LOO helps but does not fully solve leakage. CatBoost encoding is the state of the art — it processes data in order and only uses previously seen rows, which prevents any target leakage." Expert tangent: "CatBoost uses random permutations of the data order to reduce variance from the ordering."
+    Time: ~1 min. "LOO helps but does not fully solve leakage. CatBoost encoding is the state of the art — it processes data in order and only uses previously seen rows, which prevents any target leakage." Expert tangent: "CatBoost uses random permutations of the data order to reduce variance from the ordering."
   </aside>
 </section>
 
@@ -1019,7 +1020,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "WoE comes from the banking industry where it has been a regulatory standard for decades. It directly measures how much each category separates events from non-events." For experts: "IV = sum of (Distribution of Events - Distribution of Non-Events) * WoE across all categories. It is essentially the KL divergence between the event and non-event distributions."
+    Time: ~1.5 min. "WoE comes from the banking industry where it has been a regulatory standard for decades. It directly measures how much each category separates events from non-events." For experts: "IV = sum of (Distribution of Events - Distribution of Non-Events) * WoE across all categories. It is the symmetrised KL divergence between the event and non-event distributions."
   </aside>
 </section>
 
@@ -1053,7 +1054,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Hash encoding is the go-to for production systems with millions of categories. It is the backbone of many recommendation systems." Expert tangent: "The feature hashing trick (Weinberger et al., 2009) uses signed hashes to reduce collision bias."
+    Time: ~1 min. "Hash encoding is the go-to for production systems with millions of categories. It is the backbone of many recommendation systems." Expert tangent: "The feature hashing trick (Weinberger et al., 2009) uses signed hashes to reduce collision bias."
   </aside>
 </section>
 
@@ -1073,7 +1074,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "This is your cheat sheet. Photograph it. When you encounter a categorical feature, look up the cardinality, check what model you are using, and pick the right encoding." Keep this slide up during labs.
+    Time: ~1 min. "This is your cheat sheet. Photograph it. When you encounter a categorical feature, look up the cardinality, check what model you are using, and pick the right encoding." Keep this slide up during labs.
   </aside>
 </section>
 
@@ -1094,7 +1095,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "Temporal features are the most powerful feature type for any time-series or event-based problem. But they are also the easiest place to introduce leakage."
+    Time: ~1.5 min. "Temporal features are the most powerful feature type for any time-series or event-based problem. But they are also the easiest place to introduce leakage."
   </aside>
 </section>
 
@@ -1121,7 +1122,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "If you encode hour as a simple number (0-23), the model thinks midnight (0) and 11pm (23) are far apart. But they are one hour apart! Sin/cos encoding wraps the number line into a circle." Draw a clock on the board.
+    Time: ~1.5 min. "If you encode hour as a simple number (0-23), the model thinks midnight (0) and 11pm (23) are far apart. But they are one hour apart! Sin/cos encoding wraps the number line into a circle." Draw a clock on the board.
   </aside>
 </section>
 
@@ -1139,7 +1140,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     <strong>Production tip:</strong> Start with K=3 Fourier pairs for each known period. Use cross-validation to select K. Too many harmonics overfit; too few underfit the seasonal pattern.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Fourier features are how Prophet and other forecasting tools model seasonality. They decompose complex periodic patterns into a sum of simple sine and cosine waves." Expert tangent: "For irregular time series, consider using wavelet features instead of Fourier."
+    Time: ~1 min. "Fourier features are how Prophet and other forecasting tools model seasonality. They decompose complex periodic patterns into a sum of simple sine and cosine waves." Expert tangent: "For irregular time series, consider using wavelet features instead of Fourier."
   </aside>
 </section>
 
@@ -1162,7 +1163,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     <strong>Explosion warning:</strong> With 100 features, degree-2 polynomial features create $\binom{100}{2} + 100 = 5,050$ new features. Always use feature selection after generating interactions.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Interaction features are where domain knowledge shines. Price-per-square-metre is more informative than price and area separately. The model can learn this on its own with enough data, but giving it the ratio directly is faster and more robust." For experts: "Tree-based models learn interactions implicitly through sequential splits, but explicit interactions still help linear models enormously."
+    Time: ~1.5 min. "Interaction features are where domain knowledge shines. Price-per-square-metre is more informative than price and area separately. The model can learn this on its own with enough data, but giving it the ratio directly is faster and more robust." For experts: "Tree-based models learn interactions implicitly through sequential splits, but explicit interactions still help linear models enormously."
   </aside>
 </section>
 
@@ -1184,7 +1185,7 @@ store.compute(df, schema)  # error if a column or a required value is missing</c
     <strong>When to bin:</strong> (1) Linear model with non-linear relationships. (2) Feature has natural thresholds (age groups, income brackets). (3) Robustness to outliers needed. <strong>When NOT to bin:</strong> tree-based models already find optimal splits — binning loses information for no benefit.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Binning is a trade-off: you lose fine-grained information but gain robustness and interpretability. Decision tree-based binning is the most principled approach because it uses the target to find meaningful thresholds."
+    Time: ~1.5 min. "Binning is a trade-off: you lose fine-grained information but gain robustness and interpretability. Decision tree-based binning is the most principled approach because it uses the target to find meaningful thresholds."
   </aside>
 </section>
 
@@ -1211,7 +1212,7 @@ df = df.with_columns(
       <h3>When It Helps</h3>
       <ul>
         <li><strong>MNAR data:</strong> High earners refuse to disclose income</li>
-        <li><strong>System signals:</strong> Missing lab test = doctor did not order it</li>
+        <li><strong>System signals:</strong> Missing delivery date = the order was never sent</li>
         <li><strong>Behavioural:</strong> Missing field = user skipped the question</li>
       </ul>
       <div class="callout callout-foundations" style="margin-top:8px;">
@@ -1220,7 +1221,7 @@ df = df.with_columns(
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "If you just impute missing values without recording which values were missing, you lose information. The fact that income is missing might be the most predictive feature." Beginners: "Think of it like marking 'no answer' on a survey — that is an answer in itself."
+    Time: ~1.5 min. "If you just impute missing values without recording which values were missing, you lose information. The fact that income is missing might be the most predictive feature." Beginners: "Think of it like marking 'no answer' on a survey — that is an answer in itself."
   </aside>
 </section>
 
@@ -1247,7 +1248,7 @@ result = pipeline.setup(
 test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "FeatureEngineer creates new columns. PreprocessingPipeline scales and encodes. Split the data first: setup() learns from every row you give it, so give it the training rows only, then call transform() on the test rows. Frequency, WoE and cyclical encoding are not built in: write them in Polars." Bridge slide — connect theory to engine.
+    Time: ~1.5 min. "FeatureEngineer creates new columns. PreprocessingPipeline scales and encodes. Split the data first: setup() learns from every row you give it, so give it the training rows only, then call transform() on the test rows. Frequency, WoE and cyclical encoding are not built in: write them in Polars." Bridge slide — connect theory to engine.
   </aside>
 </section>
 
@@ -1279,7 +1280,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "We generated many features in Section B. Now we need to prune. More features is not always better — the curse of dimensionality means more features can actually hurt performance." Section header.
+    Time: ~1.5 min. "We generated many features in Section B. Now we need to prune. More features is not always better — the curse of dimensionality means more features can actually hurt performance." Section header.
   </aside>
 </section>
 
@@ -1295,7 +1296,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     <strong>Rule of thumb:</strong> Drop features with variance below a threshold (e.g., 0.01 after standardisation). This is the cheapest, fastest filter — do it first.
   </div>
   <aside class="notes">
-    Time: ~1 min. "This is the simplest feature selection method. If a column barely changes, it cannot help distinguish between outcomes. Drop it." Quick slide.
+    Time: ~30 sec. "This is the simplest feature selection method. If a column barely changes, it cannot help distinguish between outcomes. Drop it." Quick slide.
   </aside>
 </section>
 
@@ -1320,7 +1321,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     <strong>Limitation:</strong> Pearson correlation only measures <em>linear</em> relationships. A feature with a U-shaped relationship to the target has correlation near zero but is highly informative. Use mutual information instead.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Correlation is fast and intuitive, but it only catches linear relationships. Always pair with mutual information for a more complete picture."
+    Time: ~1.5 min. "Correlation is fast and intuitive, but it only catches linear relationships. Always pair with mutual information for a more complete picture."
   </aside>
 </section>
 
@@ -1347,7 +1348,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Mutual information is strictly more powerful than correlation — it captures any relationship, not just linear ones. The cost is slightly more computation and the need for binning or KDE for continuous variables." For experts: "MI estimation for continuous variables uses k-nearest neighbours (Kraskov estimator). The bin-based estimator is biased downward."
+    Time: ~1.5 min. "Mutual information is strictly more powerful than correlation — it captures any relationship, not just linear ones. The cost is slightly more computation and the need for binning or KDE for continuous variables." For experts: "MI estimation for continuous variables uses k-nearest neighbours (Kraskov estimator). The bin-based estimator is biased upward with few rows per bin."
   </aside>
 </section>
 
@@ -1382,7 +1383,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     <strong>Quick guide:</strong> Categorical feature + categorical target &rarr; Chi-squared. Numeric feature + categorical target &rarr; ANOVA F-test. Both numeric &rarr; correlation or MI.
   </div>
   <aside class="notes">
-    Time: ~2 min. "These are classical statistical tests repurposed for feature selection. They are fast and well-understood. The p-value tells you if the association is statistically significant." For experts: "Note that chi-squared requires non-negative features and assumes no ordering."
+    Time: ~1 min. "These are classical statistical tests repurposed for feature selection. They are fast and well-understood. The p-value tells you if the association is statistically significant." For experts: "Note that chi-squared requires non-negative features and assumes no ordering."
   </aside>
 </section>
 
@@ -1417,7 +1418,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     <strong>Wrapper methods are expensive.</strong> Each step trains a full model. With 500 features, forward selection trains ~125,000 models. Use filters first to reduce the candidate set, then wrappers for fine-tuning.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Wrappers are the most accurate selection method because they evaluate features in the context of the actual model. The price is computational cost." For experts: "Sequential Feature Selector with cross-validation is the production-grade version — it prevents overfitting the feature selection to a single train/test split."
+    Time: ~1 min. "Wrappers are the most accurate selection method because they evaluate features in the context of the actual model. The price is computational cost." For experts: "Sequential Feature Selector with cross-validation is the production-grade version — it prevents overfitting the feature selection to a single train/test split."
   </aside>
 </section>
 
@@ -1442,7 +1443,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. "Lasso is the only linear model that does feature selection and prediction simultaneously. The lambda parameter controls how aggressively features are eliminated." Draw the diamond vs circle geometry on the board. "Imagine a ball rolling downhill (loss function) hitting a diamond-shaped wall (constraint). It hits a corner — that corner means some coefficients are zero."
+    Time: ~2 min. "Lasso is the only linear model that does feature selection and prediction simultaneously. The lambda parameter controls how aggressively features are eliminated." Draw the diamond vs circle geometry on the board. "Imagine a ball rolling downhill (loss function) hitting a diamond-shaped wall (constraint). It hits a corner — that corner means some coefficients are zero."
   </aside>
 </section>
 
@@ -1477,7 +1478,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     <strong>Key insight:</strong> Gini importance and permutation importance can disagree. A feature may have high Gini importance because it has many unique values (more split opportunities) but low permutation importance because those splits do not actually help prediction. <strong>Always use permutation importance for final decisions.</strong>
   </div>
   <aside class="notes">
-    Time: ~3 min. "Tree-based importance is the most commonly used feature selection method in practice because tree models (Random Forest, XGBoost) are the most commonly used models for tabular data." For experts: "Gini importance is biased toward features with more categories or more unique values — this is a well-documented problem (Strobl et al., 2007)."
+    Time: ~2 min. "Tree-based importance is the most commonly used feature selection method in practice because tree models (Random Forest, XGBoost) are the most commonly used models for tabular data." For experts: "Gini importance is biased toward features with more categories or more unique values — this is a well-documented problem (Strobl et al., 2007)."
   </aside>
 </section>
 
@@ -1496,7 +1497,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     <strong>Why Boruta works:</strong> The shadow features represent the null hypothesis — "this feature is no better than random." If a real feature consistently beats the best shadow, it is genuinely informative, not just noise.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Boruta answers a different question than most methods. Instead of 'rank features by importance,' it asks 'is this feature more important than random?' That is a much more useful question." Expert tangent: "The binomial test gives a p-value for each feature. The default uses Bonferroni correction for multiple testing."
+    Time: ~1 min. "Boruta answers a different question than most methods. Instead of 'rank features by importance,' it asks 'is this feature more important than random?' That is a much more useful question." Expert tangent: "The binomial test gives a p-value for each feature. The default uses Bonferroni correction for multiple testing."
   </aside>
 </section>
 
@@ -1520,7 +1521,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     <strong>Theorem (Meinshausen &amp; Buhlmann, 2010):</strong> With stability selection, the expected number of false positives is bounded by $\frac{q^2}{(2\pi_{\text{thr}} - 1) \cdot p}$ where $q$ is the expected number selected and $\pi_{\text{thr}}$ is the threshold. This gives finite-sample false positive control.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Stability selection adds a layer of statistical rigour on top of any selection method. If a feature is only important on one particular subset of your data, you should not trust it." For experts: "The key insight is that subsampling + thresholding gives error control even when the base method (Lasso) has none."
+    Time: ~1 min. "Stability selection adds a layer of statistical rigour on top of any selection method. If a feature is only important on one particular subset of your data, you should not trust it." For experts: "The key insight is that subsampling + thresholding gives error control even when the base method (Lasso) has none."
   </aside>
 </section>
 
@@ -1537,7 +1538,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
   </div>
   <p style="font-size:0.85em;">We will derive SHAP axioms fully in Module 3. For now: use mean absolute SHAP as a feature importance metric.</p>
   <aside class="notes">
-    Time: ~2 min. "SHAP is the gold standard for feature importance in 2026. It is the only method that satisfies all four Shapley axioms — efficiency, symmetry, dummy, and linearity." Preview of M3 content.
+    Time: ~1 min. "SHAP is the gold standard for feature importance in 2026. It is the only method that satisfies all four Shapley axioms — efficiency, symmetry, dummy, and linearity." Preview of M3 content.
   </aside>
 </section>
 
@@ -1572,7 +1573,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     <strong>Plain English:</strong> VIF measures how much one feature can be predicted by all others. If VIF is high, the feature is redundant — other features already contain its information.
   </div>
   <aside class="notes">
-    Time: ~2 min. "VIF is essential for linear models. Tree models are immune to multicollinearity but still benefit from removing redundant features for speed and interpretability." Walk through: "If floor_area and num_rooms have VIF > 10, they share so much information that keeping both confuses the linear model."
+    Time: ~1.5 min. "VIF is essential for linear models. Tree models are immune to multicollinearity but still benefit from removing redundant features for speed and interpretability." Walk through: "If floor_area and num_rooms have VIF > 10, they share so much information that keeping both confuses the linear model."
   </aside>
 </section>
 
@@ -1603,7 +1604,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     <strong>Volume of a hypersphere:</strong> As dimensions increase, the volume concentrates in a thin shell near the surface. The ratio $V_{\text{sphere}}/V_{\text{cube}} \to 0$. This means distance-based methods (k-NN, SVM with RBF kernel) break down in high dimensions.
   </div>
   <aside class="notes">
-    Time: ~2 min. "This is the fundamental reason feature selection matters. More features is not always better. At some point, you are just adding noise dimensions that drown out the signal." For beginners: "Imagine trying to find a needle in a room. Now imagine the room is the size of a football field. Now imagine it is the size of the universe. That is what happens in high dimensions."
+    Time: ~1.5 min. "This is the fundamental reason feature selection matters. More features is not always better. At some point, you are just adding noise dimensions that drown out the signal." For beginners: "Imagine trying to find a needle in a room. Now imagine the room is the size of a football field. Now imagine it is the size of the universe. That is what happens in high dimensions."
   </aside>
 </section>
 
@@ -1623,7 +1624,7 @@ test_ready = pipeline.transform(test)    # same parameters, new rows</code></pre
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "Another cheat sheet to photograph. In practice, use a pipeline: variance threshold first, then mutual information or correlation filter, then permutation importance or Boruta for final selection."
+    Time: ~1 min. "Another cheat sheet to photograph. In practice, use a pipeline: variance threshold first, then mutual information or correlation filter, then permutation importance or Boruta for final selection."
   </aside>
 </section>
 
@@ -1651,7 +1652,7 @@ for r in selected.rankings[:5]:
     print(r.rank, r.column_name, r.score)</code></pre>
   </div>
   <aside class="notes">
-    Time: ~1 min. "One call to select() uses one method and gives you a ranked list: which features were kept and which were dropped. Call it twice to compare two methods. Variance thresholds, VIF and Boruta are not built in: use Polars or scikit-learn for them." Bridge slide.
+    Time: ~30 sec. "One call to select() uses one method and gives you a ranked list: which features were kept and which were dropped. Call it twice to compare two methods. Variance thresholds, VIF and Boruta are not built in: use Polars or scikit-learn for them." Bridge slide.
   </aside>
 </section>
 
@@ -1667,7 +1668,7 @@ for r in selected.rankings[:5]:
     <strong>Extraction vs Selection:</strong> Selection keeps/removes existing features. Extraction creates entirely new ones. Both reduce dimensionality, but extraction can capture patterns that no single original feature contains.
   </div>
   <aside class="notes">
-    Time: ~1 min. Section header. "Selection chooses from what you have. Extraction creates something new."
+    Time: ~30 sec. Section header. "Selection chooses from what you have. Extraction creates something new."
   </aside>
 </section>
 
@@ -1699,7 +1700,7 @@ for r in selected.rankings[:5]:
   </div>
   <p style="font-size:0.82em;color:#64748B;">Full PCA derivation in Module 4. For now: PCA creates new features that are linear combinations of original features, ordered by information content.</p>
   <aside class="notes">
-    Time: ~2 min. "PCA is a preview of Module 4. We mention it here because it is the most common feature extraction method. Full derivation — eigendecomposition, scree plots, variance explained — comes in the unsupervised ML module."
+    Time: ~1.5 min. "PCA is a preview of Module 4. We mention it here because it is the most common feature extraction method. Full derivation — eigendecomposition, scree plots, variance explained — comes in the unsupervised ML module."
   </aside>
 </section>
 
@@ -1720,7 +1721,7 @@ for r in selected.rankings[:5]:
     <strong>Domain knowledge is your biggest advantage.</strong> No automated tool will create "remaining_lease_years" from "lease_commence_date" unless you tell it the formula. This is where human expertise adds the most value.
   </div>
   <aside class="notes">
-    Time: ~2 min. "RFM features are the canonical example of domain-specific extraction. Three simple features — recency, frequency, monetary — capture most of the signal in customer behaviour data. These are features that a model COULD learn but would need 10x more data to discover."
+    Time: ~1 min. "RFM features are the canonical example of domain-specific extraction. Three simple features — recency, frequency, monetary — capture most of the signal in customer behaviour data. These are features that a model COULD learn but would need 10x more data to discover."
   </aside>
 </section>
 
@@ -1746,7 +1747,7 @@ for r in selected.rankings[:5]:
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Polynomial features are how linear models capture non-linear relationships. By adding x-squared and x1*x2, a linear model can learn curves and interactions." For experts: "Polynomial features are the basis of kernel trick intuition — the kernel maps data to this higher-dimensional space implicitly."
+    Time: ~1.5 min. "Polynomial features are how linear models capture non-linear relationships. By adding x-squared and x1*x2, a linear model can learn curves and interactions." For experts: "Polynomial features are the basis of kernel trick intuition — the kernel maps data to this higher-dimensional space implicitly."
   </aside>
 </section>
 
@@ -1765,7 +1766,7 @@ for r in selected.rankings[:5]:
     <strong>Typical workflow:</strong> Engineer domain features &rarr; Generate interaction/polynomial features &rarr; Select the best subset &rarr; Optionally extract (PCA) for visualisation or compression.
   </div>
   <aside class="notes">
-    Time: ~1 min. "These three approaches complement each other. In a production pipeline, you typically do all three, in this order."
+    Time: ~30 sec. "These three approaches complement each other. In a production pipeline, you typically do all three, in this order."
   </aside>
 </section>
 
@@ -1779,7 +1780,7 @@ for r in selected.rankings[:5]:
   <p style="font-size:1.3em;color:var(--ascent-error);font-style:italic;text-align:center;margin-top:40px;">"Data leakage is the single most dangerous mistake in applied ML."</p>
   <p style="text-align:center;margin-top:20px;">It makes your model look brilliant in evaluation and <strong>worthless in production</strong>.</p>
   <aside class="notes">
-    Time: ~1 min. Section header — connect back to the opening case. "Remember the clinical trial? That was data leakage. We are now going to formalize exactly what leakage is, how it happens, and how to prevent it."
+    Time: ~30 sec. Section header — connect back to the opening case. "Remember the invented story of the clinical trial? That was data leakage. We are now going to formalize exactly what leakage is, how it happens, and how to prevent it."
   </aside>
 </section>
 
@@ -1806,7 +1807,7 @@ for r in selected.rankings[:5]:
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Leakage is invisible in your metrics. The model looks great on evaluation data. It only fails in production where the leaked information is not available." Beginners: "Imagine studying for a test with the answer key. You score 100%. Does that mean you learned the material? No."
+    Time: ~1.5 min. "Leakage is invisible in your metrics. The model looks great on evaluation data. It only fails in production where the leaked information is not available." Beginners: "Imagine studying for a test with the answer key. You score 100%. Does that mean you learned the material? No."
   </aside>
 </section>
 
@@ -1827,7 +1828,7 @@ for r in selected.rankings[:5]:
     <strong>Pattern:</strong> If a feature only exists (or has a specific value) BECAUSE of the target outcome, it is leaking. Ask: "Would I have this information BEFORE making the prediction?"
   </div>
   <aside class="notes">
-    Time: ~2 min. "For each example, ask yourself: would this information be available when I need to make the prediction? If the answer is no, it is leakage." Go through each row.
+    Time: ~1.5 min. "For each example, ask yourself: would this information be available when I need to make the prediction? If the answer is no, it is leakage." Go through each row.
   </aside>
 </section>
 
@@ -1854,7 +1855,7 @@ for r in selected.rankings[:5]:
     <strong>Point-in-time correctness:</strong> Every feature value must be computed using ONLY information available at or before the prediction timestamp. No exceptions.
   </div>
   <aside class="notes">
-    Time: ~3 min. "This is the most important concept in this entire module. Draw a timeline on the board. Everything to the left of 'prediction made' is fair game. Everything to the right is leakage." For experts: "FeatureStore returns only rows stamped on or before the as_of date you pass. It cannot see that a stored value was computed from later data. You must check that."
+    Time: ~2 min. "This is the most important concept in this entire module. Draw a timeline on the board. Everything to the left of 'prediction made' is fair game. Everything to the right is leakage." For experts: "FeatureStore returns only rows stamped on or before the as_of date you pass. It cannot see that a stored value was computed from later data. You must check that."
   </aside>
 </section>
 
@@ -1918,7 +1919,7 @@ test = scaler.transform(test)
     <strong>This applies to ALL preprocessing:</strong> scaling, encoding, imputation, feature selection, PCA. Everything must be fit on training data only, then applied to test data with the same parameters.
   </div>
   <aside class="notes">
-    Time: ~2 min. "This is the most common form of leakage and the easiest to make. The rule is simple: SPLIT FIRST, then preprocess." Show both code blocks side by side.
+    Time: ~1.5 min. "This is the most common form of leakage and the easiest to make. The rule is simple: SPLIT FIRST, then preprocess." Show both code blocks side by side.
   </aside>
 </section>
 
@@ -1933,7 +1934,7 @@ test = scaler.transform(test)
     <div class="step-row"><span class="step-number">5</span><span><strong>Adversarial validation</strong> — train a model to distinguish train from test. If it can (AUC > 0.8), the two sets differ. Find out why.</span></div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Adversarial validation is a clever technique: you label train data as 0 and test data as 1, then train a classifier. If it can distinguish them, your train and test are drawn from different distributions — often because of drift, or a column such as a date or an ID."
+    Time: ~1.5 min. "Adversarial validation is a clever technique: you label train data as 0 and test data as 1, then train a classifier. If it can distinguish them, your train and test are drawn from different distributions — often because of drift, or a column such as a date or an ID."
   </aside>
 </section>
 
@@ -2006,7 +2007,7 @@ test = scaler.transform(test)
     <strong>Kailash FeatureStore</strong> supports point-in-time retrieval. When you pass <code>as_of</code>, only rows stamped on or before that date are used. It does not know how a value was computed, so check the feature code for leakage yourself.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Manual discipline fails — someone forgets, someone is tired, someone does not know. FeatureStore makes the date filter one argument, as_of, instead of a join that everyone writes again. Without as_of it returns the latest values, so always pass it for training data."
+    Time: ~1.5 min. "Manual discipline fails — someone forgets, someone is tired, someone does not know. FeatureStore makes the date filter one argument, as_of, instead of a join that everyone writes again. Without as_of it returns the latest values, so always pass it for training data."
   </aside>
 </section>
 
@@ -2015,7 +2016,7 @@ test = scaler.transform(test)
   <span class="marker marker-foundations">Foundations</span>
   <div class="columns">
     <div class="col">
-      <h3>What Went Wrong</h3>
+      <h3>What Went Wrong in the Story</h3>
       <ul style="font-size:0.85em;">
         <li>"Days since last blood test" was computed using treatment response data</li>
         <li>Patients who responded had more frequent tests</li>
@@ -2035,7 +2036,7 @@ test = scaler.transform(test)
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Full circle back to the opening case. The team was brilliant — their model was state of the art. But one leaked feature destroyed $2.1 billion in value." Let this sink in.
+    Time: ~1.5 min. "Full circle back to the opening case, our invented story. The team was brilliant — their model was state of the art. But one leaked feature destroyed $2.1 billion in value." Let this sink in.
   </aside>
 </section>
 
@@ -2048,7 +2049,7 @@ test = scaler.transform(test)
   <span class="marker marker-foundations">Foundations</span>
   <p style="font-size:1.1em;color:var(--ascent-depth);font-style:italic;text-align:center;margin-top:40px;">"Missing data is not an inconvenience — it is information about your data collection process."</p>
   <aside class="notes">
-    Time: ~1 min. Section header. "Missing data is everywhere in real-world datasets. How you handle it can dramatically affect your model's performance and fairness."
+    Time: ~30 sec. Section header. "Missing data is everywhere in real-world datasets. How you handle it can dramatically affect your model's performance and fairness."
   </aside>
 </section>
 
@@ -2082,7 +2083,7 @@ test = scaler.transform(test)
     <strong>MNAR is the dangerous case.</strong> If high incomes are missing because people with high incomes refuse to answer, imputing with the median will systematically underestimate their income. The missingness pattern itself is informative — add a missing indicator feature.
   </div>
   <aside class="notes">
-    Time: ~3 min. "The mechanism determines the correct response. MCAR is rare in practice — most real-world missing data is MAR or MNAR." For experts: "Little's MCAR test: a chi-squared test on the pattern of missingness. If it rejects, data is not MCAR."
+    Time: ~2 min. "The mechanism determines the correct response. MCAR is rare in practice — most real-world missing data is MAR or MNAR." For experts: "Little's MCAR test: a chi-squared test on the pattern of missingness. If it rejects, data is not MCAR."
   </aside>
 </section>
 
@@ -2102,7 +2103,7 @@ test = scaler.transform(test)
     <strong>All simple methods share one flaw:</strong> they do not use the relationships between features. If income is missing but you know the person's job title and education, those should inform the imputation. That requires advanced methods.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Mean/median imputation is the most common approach. It is fast and easy. But it underestimates variance — all imputed values are identical, which makes the feature look more concentrated than it really is."
+    Time: ~1.5 min. "Mean/median imputation is the most common approach. It is fast and easy. But it underestimates variance — all imputed values are identical, which makes the feature look more concentrated than it really is."
   </aside>
 </section>
 
@@ -2132,7 +2133,7 @@ test = scaler.transform(test)
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "MICE is the most principled imputation method. It creates multiple imputed datasets and combines them using Rubin's rules — this properly accounts for the uncertainty introduced by imputation." For experts: "MissForest uses random forests as the conditional model in MICE, which handles non-linear relationships."
+    Time: ~1.5 min. "MICE is the most principled imputation method. It creates multiple imputed datasets and combines them using Rubin's rules — this properly accounts for the uncertainty introduced by imputation." For experts: "MissForest uses random forests as the conditional model in MICE, which handles non-linear relationships."
   </aside>
 </section>
 
@@ -2152,7 +2153,7 @@ test = scaler.transform(test)
   </div>
   <p style="font-size:0.85em;">Multiple imputation creates $M$ complete datasets (typically $M = 5$-$20$). Analyse each separately, then combine using Rubin's rules. The between-imputation variance captures the <strong>additional uncertainty</strong> from the missing data.</p>
   <aside class="notes">
-    Time: ~2 min. "The beauty of Rubin's rules is that they properly account for the fact that imputed values are uncertain. Single imputation pretends the imputed values are real. Multiple imputation says 'I am not sure what the missing value was — here are my best guesses, and here is how uncertain I am.'" For experts: "M=5 is sufficient for point estimates. M=20+ is needed for confidence interval coverage."
+    Time: ~1 min. "The beauty of Rubin's rules is that they properly account for the fact that imputed values are uncertain. Single imputation pretends the imputed values are real. Multiple imputation says 'I am not sure what the missing value was — here are my best guesses, and here is how uncertain I am.'" For experts: "M=5 is sufficient for point estimates. M=20+ is needed for confidence interval coverage."
   </aside>
 </section>
 
@@ -2173,7 +2174,7 @@ test = scaler.transform(test)
     <strong>Production concern:</strong> Whatever imputation you use in training, you must use the SAME method at inference time. If you impute with training set mean, store that mean and use it for new data.
   </div>
   <aside class="notes">
-    Time: ~2 min. "There is no universal answer. The right approach depends on how much is missing, why it is missing, and what your model needs."
+    Time: ~1 min. "There is no universal answer. The right approach depends on how much is missing, why it is missing, and what your model needs."
   </aside>
 </section>
 
@@ -2201,7 +2202,7 @@ test_ready = pipeline.transform(test)</code></pre>
     <strong>Fit-then-transform:</strong> PreprocessingPipeline learns the fill values in <code>.setup()</code> and uses the same ones in <code>.transform()</code>. Split first: <code>.setup()</code> learns from every row you give it.
   </div>
   <aside class="notes">
-    Time: ~1 min. "PreprocessingPipeline fills missing values in the same call that scales and encodes. The key is setup() on training data, then transform() on test data with the same stored values. It does not add missing indicators, so we add that column in Polars first." Bridge slide.
+    Time: ~30 sec. "PreprocessingPipeline fills missing values in the same call that scales and encodes. The key is setup() on training data, then transform() on test data with the same stored values. It does not add missing indicators, so we add that column in Polars first." Bridge slide.
   </aside>
 </section>
 
@@ -2215,7 +2216,7 @@ test_ready = pipeline.transform(test)</code></pre>
   <p style="font-size:1.3em;color:var(--ascent-depth);font-style:italic;text-align:center;margin-top:40px;">"Correlation tells you what happened. Experiments tell you WHY."</p>
   <p style="text-align:center;margin-top:20px;">This section teaches you to design, run, and analyse experiments that prove causation.</p>
   <aside class="notes">
-    Time: ~1 min. "We now shift gears from feature engineering to experiment design. These are complementary skills: features help your model learn, experiments prove your model works." Section header.
+    Time: ~30 sec. "We now shift gears from feature engineering to experiment design. These are complementary skills: features help your model learn, experiments prove your model works." Section header.
   </aside>
 </section>
 
@@ -2246,7 +2247,7 @@ test_ready = pipeline.transform(test)</code></pre>
     <strong>Business decisions require causation.</strong> "Should we spend $10M on this new feature?" requires knowing it CAUSES improvement, not just correlates with it.
   </div>
   <aside class="notes">
-    Time: ~2 min. "This is perhaps the most important distinction in all of data science. Billions of dollars are wasted every year because teams confuse correlation with causation." Use the ice cream example — it is memorable.
+    Time: ~1.5 min. "This is perhaps the most important distinction in all of data science. Billions of dollars are wasted every year because teams confuse correlation with causation." Use the ice cream example — it is memorable.
   </aside>
 </section>
 
@@ -2263,7 +2264,7 @@ test_ready = pipeline.transform(test)</code></pre>
     <strong>Why random assignment works:</strong> Because users are randomly assigned, the two groups are (on average) identical in every way EXCEPT the treatment. Any difference in outcomes must be caused by the treatment.
   </div>
   <aside class="notes">
-    Time: ~2 min. "RCTs are the gold standard in medicine (drug trials), tech (A/B tests), and social science. The key insight is that randomisation makes the groups comparable on ALL variables — even ones you did not measure."
+    Time: ~1.5 min. "RCTs are the gold standard in medicine (drug trials), tech (A/B tests), and social science. The key insight is that randomisation makes the groups comparable on ALL variables — even ones you did not measure."
   </aside>
 </section>
 
@@ -2293,7 +2294,7 @@ test_ready = pipeline.transform(test)</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "A/B testing is the most common form of experimentation in tech. Every major tech company runs thousands of A/B tests simultaneously. Google alone runs over 10,000 experiments per year."
+    Time: ~1.5 min. "A/B testing is the most common form of experimentation in tech. Every major tech company runs thousands of A/B tests simultaneously. Google alone runs over 10,000 experiments per year."
   </aside>
 </section>
 
@@ -2328,7 +2329,7 @@ test_ready = pipeline.transform(test)</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. "Always calculate sample size BEFORE running the experiment. Running until you see significance is called p-hacking — and it inflates your false positive rate far above 5%." Walk through the formula with real numbers.
+    Time: ~2 min. "Always calculate sample size BEFORE running the experiment. Running until you see significance is called p-hacking — and it inflates your false positive rate far above 5%." Walk through the formula with real numbers.
   </aside>
 </section>
 
@@ -2350,7 +2351,7 @@ test_ready = pipeline.transform(test)</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "'No significant effect' and 'no effect' are completely different statements. If your MDE is 5% but the true effect is 2%, a non-significant result is expected — not evidence of no effect."
+    Time: ~1.5 min. "'No significant effect' and 'no effect' are completely different statements. If your MDE is 5% but the true effect is 2%, a non-significant result is expected — not evidence of no effect."
   </aside>
 </section>
 
@@ -2370,7 +2371,7 @@ test_ready = pipeline.transform(test)</code></pre>
     <strong>Stratified randomisation</strong> reduces variance by ensuring treatment and control groups are balanced on key covariates. This is especially important when sample sizes are small or treatment effects interact with subgroups.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Simple randomisation is fine for large experiments (10,000+ users). For smaller experiments, stratified randomisation ensures balance on important variables."
+    Time: ~1.5 min. "Simple randomisation is fine for large experiments (10,000+ users). For smaller experiments, stratified randomisation ensures balance on important variables."
   </aside>
 </section>
 
@@ -2400,7 +2401,7 @@ test_ready = pipeline.transform(test)</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Factorial designs are underutilised in industry. A 2x2 factorial gives you the effect of colour, the effect of copy length, AND their interaction — all in one experiment with the same sample size."
+    Time: ~1 min. "Factorial designs are underutilised in industry. A 2x2 factorial gives you the effect of colour, the effect of copy length, AND their interaction — all in one experiment with the same sample size."
   </aside>
 </section>
 
@@ -2432,7 +2433,7 @@ test_ready = pipeline.transform(test)</code></pre>
     <strong>Bandit vs A/B test:</strong> A/B tests maximise statistical rigour (unbiased effect estimate). Bandits maximise cumulative reward (less regret). Use A/B tests when you need a precise effect estimate. Use bandits when you just want to find the winner quickly and minimise lost conversions.
   </div>
   <aside class="notes">
-    Time: ~3 min. "Thompson sampling is generally considered the best bandit algorithm as of 2026. It naturally balances exploration and exploitation through Bayesian posterior sampling." For experts: "The regret bound for Thompson sampling matches the Lai-Robbins lower bound asymptotically."
+    Time: ~2 min. "Thompson sampling is generally considered the best bandit algorithm as of 2026. It naturally balances exploration and exploitation through Bayesian posterior sampling." For experts: "The regret bound for Thompson sampling matches the Lai-Robbins lower bound asymptotically."
   </aside>
 </section>
 
@@ -2454,7 +2455,7 @@ test_ready = pipeline.transform(test)</code></pre>
     <strong>SRM (Sample Ratio Mismatch):</strong> Check that the actual split ratio matches the intended ratio. If you expect 50/50 but observe 52/48, something is wrong with your randomisation. Run a chi-squared test: $\chi^2 = \sum\frac{(O_i - E_i)^2}{E_i}$. SRM invalidates the entire experiment.
   </div>
   <aside class="notes">
-    Time: ~2 min. "SRM is the first check before analysing any experiment. If the split ratio is wrong, your randomisation is broken, and no amount of statistical analysis can save the results." For experts: "Common SRM causes: bot traffic, caching, redirect issues, session boundary problems."
+    Time: ~1.5 min. "SRM is the first check before analysing any experiment. If the split ratio is wrong, your randomisation is broken, and no amount of statistical analysis can save the results." For experts: "Common SRM causes: bot traffic, caching, redirect issues, session boundary problems."
   </aside>
 </section>
 
@@ -2473,7 +2474,7 @@ test_ready = pipeline.transform(test)</code></pre>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "Peeking is the number one mistake. If you check your experiment daily and stop when you see p < 0.05, your actual false positive rate can be 30% or higher — not 5%." Use this to motivate sequential testing (next section).
+    Time: ~1.5 min. "Peeking is the number one mistake. If you check your experiment daily and stop when you see p < 0.05, your actual false positive rate can be 30% or higher — not 5%." Use this to motivate sequential testing (next section).
   </aside>
 </section>
 
@@ -2494,7 +2495,7 @@ test_ready = pipeline.transform(test)</code></pre>
     <strong>Network Effects (SUTVA Violation):</strong> If treated users interact with control users (social networks, marketplaces), treatment effects "leak" across groups. The Stable Unit Treatment Value Assumption (SUTVA) is violated. <strong>Solutions:</strong> cluster randomisation (randomise by city/network), switchback experiments (alternate treatment over time), ego-network randomisation.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Network effects are the biggest challenge in modern A/B testing. If you show a new feature to half your marketplace sellers but they compete with the control sellers, you cannot cleanly separate the effects." For experts: "Graph cluster randomisation (GCR) partitions the social graph into clusters and randomises at the cluster level."
+    Time: ~1 min. "Network effects are the biggest challenge in modern A/B testing. If you show a new feature to half your marketplace sellers but they compete with the control sellers, you cannot cleanly separate the effects." For experts: "Graph cluster randomisation (GCR) partitions the social graph into clusters and randomises at the cluster level."
   </aside>
 </section>
 
@@ -2524,7 +2525,7 @@ test_ready = pipeline.transform(test)</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Switchback and geo experiments are the industry solutions for situations where user-level randomisation is impossible — marketplaces, ride-sharing, content platforms where users interact."
+    Time: ~1 min. "Switchback and geo experiments are the industry solutions for situations where user-level randomisation is impossible — marketplaces, ride-sharing, content platforms where users interact."
   </aside>
 </section>
 
@@ -2554,7 +2555,7 @@ async with tracker.run("checkout_flow", run_name="v2") as run:
 comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "ExperimentTracker gives you a structured record of every experiment: parameters, metrics, and comparison tools. You choose what to log. It does not run the test or calculate the p-value for you." Bridge slide.
+    Time: ~1 min. "ExperimentTracker gives you a structured record of every experiment: parameters, metrics, and comparison tools. You choose what to log. It does not run the test or calculate the p-value for you." Bridge slide.
   </aside>
 </section>
 
@@ -2568,7 +2569,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
   <p style="font-size:1.1em;color:var(--ascent-depth);font-style:italic;text-align:center;margin-top:30px;">"When you cannot run an experiment, causal inference lets you reason about cause and effect from observational data."</p>
   <p style="text-align:center;margin-top:16px;">This section covers the two major frameworks (Rubin and Pearl) and the key methods used in industry.</p>
   <aside class="notes">
-    Time: ~1 min. Section header. "A/B tests are the gold standard, but you cannot always randomise. You cannot randomly assign people to smoke or not smoke. You cannot randomly assign cities to get a new policy. Causal inference methods let you estimate causal effects from observational data."
+    Time: ~30 sec. Section header. "A/B tests are the gold standard, but you cannot always randomise. You cannot randomly assign people to smoke or not smoke. You cannot randomly assign cities to get a new policy. Causal inference methods let you estimate causal effects from observational data."
   </aside>
 </section>
 
@@ -2599,7 +2600,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. "This is the foundational framework of modern causal inference. The fundamental problem is that we never see the counterfactual — what WOULD have happened if we had done something different." Beginners: "Imagine two parallel universes — in one you took the medicine, in the other you didn't. The treatment effect is the difference. But you only live in one universe."
+    Time: ~2 min. "This is the foundational framework of modern causal inference. The fundamental problem is that we never see the counterfactual — what WOULD have happened if we had done something different." Beginners: "Imagine two parallel universes — in one you took the medicine, in the other you didn't. The treatment effect is the difference. But you only live in one universe."
   </aside>
 </section>
 
@@ -2629,7 +2630,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. "Propensity score methods answer: what if treatment and control groups were comparable? By matching on the probability of treatment, we create a pseudo-randomised comparison." For experts: "IPW is unbiased if the propensity model is correct. Matching is biased but more robust to misspecification."
+    Time: ~2 min. "Propensity score methods answer: what if treatment and control groups were comparable? By matching on the probability of treatment, we create a pseudo-randomised comparison." For experts: "IPW is unbiased if the propensity model is correct. Matching is biased but more robust to misspecification."
   </aside>
 </section>
 
@@ -2646,7 +2647,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     <strong>Doubly robust = consistent if EITHER model is correct.</strong> If the propensity model is wrong but the outcome model is right, the estimate is still valid. If the outcome model is wrong but the propensity model is right, still valid. Both wrong = biased. This is the recommended approach in practice.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Doubly robust estimation is the state of the art for observational causal inference. It gives you two chances to be right." For experts: "The DR estimator also achieves the semiparametric efficiency bound when both models are correct."
+    Time: ~1 min. "Doubly robust estimation is the state of the art for observational causal inference. It gives you two chances to be right." For experts: "The DR estimator also achieves the semiparametric efficiency bound when both models are correct."
   </aside>
 </section>
 
@@ -2674,7 +2675,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. "Pearl's framework gives a visual language for causal reasoning. Draw the DAG, identify backdoor paths, condition on the right variables." Beginners: "Think of the DAG as a map showing which things cause which other things. The arrows show the direction of causation." For experts: "The front-door criterion is useful when you cannot observe the confounder but can observe a mediator."
+    Time: ~2 min. "Pearl's framework gives a visual language for causal reasoning. Draw the DAG, identify backdoor paths, condition on the right variables." Beginners: "Think of the DAG as a map showing which things cause which other things. The arrows show the direction of causation." For experts: "The front-door criterion is useful when you cannot observe the confounder but can observe a mediator."
   </aside>
 </section>
 
@@ -2703,7 +2704,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~3 min. "DiD is the workhorse of policy evaluation. Did a new law reduce crime? Compare the treated state with untreated states, before and after the law." Draw the classic DiD diagram on the board — two parallel lines, one gets a treatment, measure the gap. "The parallel trends assumption is crucial. Always plot pre-treatment data to verify."
+    Time: ~2 min. "DiD is the workhorse of policy evaluation. Did a new law reduce crime? Compare the treated state with untreated states, before and after the law." Draw the classic DiD diagram on the board — two parallel lines, one gets a treatment, measure the gap. "The parallel trends assumption is crucial. Always plot pre-treatment data to verify."
   </aside>
 </section>
 
@@ -2729,7 +2730,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     <strong>Placebo tests:</strong> Run DiD on pre-treatment periods (where there should be no effect). If $\beta_3 \neq 0$ in the pre-period, parallel trends is violated. Also test with fake treatment dates and alternative control groups.
   </div>
   <aside class="notes">
-    Time: ~2 min. "The regression formulation is more flexible — you can add covariates, fixed effects, and cluster standard errors." For experts: "For staggered treatment adoption, use the Callaway-Sant'Anna estimator to avoid negative weighting bias."
+    Time: ~1.5 min. "The regression formulation is more flexible — you can add covariates, fixed effects, and cluster standard errors." For experts: "For staggered treatment adoption, use the Callaway-Sant'Anna estimator to avoid negative weighting bias."
   </aside>
 </section>
 
@@ -2761,7 +2762,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "RDD exploits an arbitrary threshold. Students with GPA 3.49 and 3.51 are essentially identical — but one gets a scholarship and the other doesn't. That threshold creates a natural experiment." For experts: "Bandwidth selection is crucial. Too narrow = high variance. Too wide = bias from non-comparable units."
+    Time: ~1 min. "RDD exploits an arbitrary threshold. Students with GPA 3.49 and 3.51 are essentially identical — but one gets a scholarship and the other doesn't. That threshold creates a natural experiment." For experts: "Bandwidth selection is crucial. Too narrow = high variance. Too wide = bias from non-comparable units."
   </aside>
 </section>
 
@@ -2793,7 +2794,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Finding a valid instrument is the hardest part of IV. The exclusion restriction is untestable — it requires domain knowledge and argumentation." For experts: "Weak instruments (F-stat < 10) produce biased estimates. Use Anderson-Rubin confidence intervals for robust inference."
+    Time: ~1 min. "Finding a valid instrument is the hardest part of IV. The exclusion restriction is untestable — it requires domain knowledge and argumentation." For experts: "Weak instruments (F-stat < 10) produce biased estimates. Use Anderson-Rubin confidence intervals for robust inference."
   </aside>
 </section>
 
@@ -2820,7 +2821,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Synthetic control is brilliant when you cannot randomise and only have one treated unit. You build a counterfactual by combining untreated units." For experts: "Recent work combines DiD and synthetic control in a doubly robust framework (Arkhangelsky et al.)."
+    Time: ~1 min. "Synthetic control is brilliant when you cannot randomise and only have one treated unit. You build a counterfactual by combining untreated units." For experts: "Recent work combines DiD and synthetic control in a doubly robust framework (Arkhangelsky et al.)."
   </aside>
 </section>
 
@@ -2843,30 +2844,29 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     <strong>Plain English:</strong> CUPED uses pre-experiment data (what users did BEFORE the experiment) to reduce noise in the experiment measurement. If a user was already a heavy spender before the test, CUPED adjusts for that, making the treatment effect easier to detect.
   </div>
   <aside class="notes">
-    Time: ~3 min. "CUPED is one of the most impactful innovations in A/B testing. By using pre-experiment behaviour as a covariate, it can cut variance by about half — which means you need about half the sample size." Walk through the proof: $\text{Var}(Y - \theta X) = \text{Var}(Y) - 2\theta\text{Cov}(Y,X) + \theta^2\text{Var}(X)$. Setting derivative to zero: $\theta^* = \text{Cov}(Y,X)/\text{Var}(X)$.
+    Time: ~2 min. "CUPED is one of the most impactful innovations in A/B testing. By using pre-experiment behaviour as a covariate, it can cut variance by about half — which means you need about half the sample size." Walk through the proof: $\text{Var}(Y - \theta X) = \text{Var}(Y) - 2\theta\text{Cov}(Y,X) + \theta^2\text{Var}(X)$. Setting derivative to zero: $\theta^* = \text{Cov}(Y,X)/\text{Var}(X)$.
   </aside>
 </section>
 
 <section>
   <h2>CUPED: Derivation of Optimal Theta</h2>
   <span class="marker marker-theory">Theory</span>
-  <div class="equation-box" style="font-size:0.9em;">
+  <div class="equation-box" style="font-size:0.9em; padding:8px 20px;">
     $$\text{Var}(Y_{\text{adj}}) = \text{Var}(Y) - 2\theta\text{Cov}(Y,X) + \theta^2\text{Var}(X)$$
   </div>
   <p style="font-size:0.85em;">Take the derivative with respect to $\theta$ and set to zero:</p>
-  <div class="equation-box" style="font-size:0.9em;">
-    $$\frac{d}{d\theta}\text{Var}(Y_{\text{adj}}) = -2\text{Cov}(Y,X) + 2\theta\text{Var}(X) = 0$$
-    $$\theta^* = \frac{\text{Cov}(Y,X)}{\text{Var}(X)}$$
+  <div class="equation-box" style="font-size:0.9em; padding:8px 20px;">
+    $$\frac{d}{d\theta}\text{Var}(Y_{\text{adj}}) = -2\text{Cov}(Y,X) + 2\theta\text{Var}(X) = 0 \quad\Longrightarrow\quad \theta^* = \frac{\text{Cov}(Y,X)}{\text{Var}(X)}$$
   </div>
   <p style="font-size:0.85em;">Substituting back:</p>
-  <div class="equation-box" style="font-size:0.9em;">
+  <div class="equation-box" style="font-size:0.9em; padding:8px 20px;">
     $$\text{Var}(Y_{\text{adj}}) = \text{Var}(Y)\left(1 - \frac{\text{Cov}(Y,X)^2}{\text{Var}(Y)\text{Var}(X)}\right) = \text{Var}(Y)(1 - \rho^2)$$
   </div>
   <div class="callout callout-advanced">
     <strong>CUPAC extension:</strong> CUPAC (Controlled-experiment Using Predictions as Covariates) replaces $X$ with ML model predictions, achieving even greater variance reduction when the model is predictive.
   </div>
   <aside class="notes">
-    Time: ~2 min. "This is one of the cleanest derivations in statistics. The optimal theta is exactly the OLS coefficient. The variance reduction is exactly one minus r-squared." For experts: "Recent work (2025) combines pre-experiment and in-experiment data for even greater variance reduction."
+    Time: ~1.5 min. "This is one of the cleanest derivations in statistics. The optimal theta is exactly the OLS coefficient. The share of variance that remains is exactly one minus r-squared." For experts: "Recent work (2025) combines pre-experiment and in-experiment data for even greater variance reduction."
   </aside>
 </section>
 
@@ -2883,7 +2883,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     <strong>Key innovation:</strong> Cross-fitting. Split data into K folds. For each fold, train ML models on the other K-1 folds and predict on the held-out fold. This prevents overfitting bias and ensures $\sqrt{n}$-consistency of $\hat{\tau}$ even though the ML nuisance estimates converge at slower rates.
   </div>
   <aside class="notes">
-    Time: ~3 min. "Double ML allows you to use ANY ML model (random forests, neural nets, boosting) for the nuisance estimation while still getting valid confidence intervals for the causal parameter. This is the bridge between ML and causal inference." For experts: "The Neyman orthogonality condition ensures that the estimation error in the nuisance parameters does not contaminate the causal estimate."
+    Time: ~2 min. "Double ML allows you to use ANY ML model (random forests, neural nets, boosting) for the nuisance estimation while still getting valid confidence intervals for the causal parameter. This is the bridge between ML and causal inference." For experts: "The Neyman orthogonality condition ensures that the estimation error in the nuisance parameters does not contaminate the causal estimate."
   </aside>
 </section>
 
@@ -2910,7 +2910,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Causal forests are the state of the art for personalised treatment effect estimation. They answer not just 'does it work?' but 'for WHOM does it work?'" For experts: "The honesty condition ensures that the trees are not overfitting to the treatment assignment. Use the grf package in R or EconML in Python."
+    Time: ~1 min. "Causal forests are the state of the art for personalised treatment effect estimation. They answer not just 'does it work?' but 'for WHOM does it work?'" For experts: "The honesty condition ensures that the trees are not overfitting to the treatment assignment. Use the grf package in R or EconML in Python."
   </aside>
 </section>
 
@@ -2942,7 +2942,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Bayesian A/B testing is gaining rapid adoption because its answers are easy to explain. You can read the posterior at any time, but if you stop as soon as it passes 95%, you still get more false positives. If that rate matters, use the sequential tests on the next slide." For experts: "The expected loss criterion — 'choose B if expected loss from choosing B is below threshold' — is often more actionable than the posterior probability."
+    Time: ~1 min. "Bayesian A/B testing is gaining rapid adoption because its answers are easy to explain. You can read the posterior at any time, but if you stop as soon as it passes 95%, you still get more false positives. If that rate matters, use the sequential tests on the next slide." For experts: "The expected loss criterion — 'choose B if expected loss from choosing B is below threshold' — is often more actionable than the posterior probability."
   </aside>
 </section>
 
@@ -2969,7 +2969,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     <strong>Industry adoption (2025-2026):</strong> Always-valid inference is now standard in major experimentation platforms. It is the recommended approach for any experiment where you want to monitor results before the planned end date.
   </div>
   <aside class="notes">
-    Time: ~2 min. "Sequential testing is the modern solution to the peeking problem. It lets you have your cake and eat it too — continuous monitoring with valid inference." For experts: "mSPRT uses a mixture of likelihood ratios over the effect size parameter, producing an anytime-valid p-value."
+    Time: ~1 min. "Sequential testing is the modern solution to the peeking problem. It lets you have your cake and eat it too — continuous monitoring with valid inference." For experts: "mSPRT uses a mixture of likelihood ratios over the effect size parameter, producing an anytime-valid p-value."
   </aside>
 </section>
 
@@ -2990,7 +2990,7 @@ comparison = await tracker.compare_runs([v1_run_id, run.run_id])</code></pre>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "This is your decision tree for causal inference. Start at the top: can you randomise? If yes, run an RCT. If no, work down the list based on your data structure and assumptions." Cheat sheet slide.
+    Time: ~1 min. "This is your decision tree for causal inference. Start at the top: can you randomise? If yes, run an RCT. If no, work down the list based on your data structure and assumptions." Cheat sheet slide.
   </aside>
 </section>
 
@@ -3021,7 +3021,7 @@ async with tracker.run("pricing_policy", run_name="did") as run:
 await tracker.compare_runs([did_run_id, sc_run_id, dml_run_id])</code></pre>
   </div>
   <aside class="notes">
-    Time: ~1 min. "ExperimentTracker logs causal analyses the same way it logs A/B tests. You can compare different causal methods on the same question side by side. The tracker only stores what you log. It does not estimate the effect or test the assumptions." Bridge slide.
+    Time: ~30 sec. "ExperimentTracker logs causal analyses the same way it logs A/B tests. You can compare different causal methods on the same question side by side. The tracker only stores what you log. It does not estimate the effect or test the assumptions." Bridge slide.
   </aside>
 </section>
 
@@ -3034,7 +3034,7 @@ await tracker.compare_runs([did_run_id, sc_run_id, dml_run_id])</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <p style="font-size:1.1em;color:var(--ascent-depth);font-style:italic;text-align:center;margin-top:40px;">"A feature store is to ML what a database is to applications — the single source of truth."</p>
   <aside class="notes">
-    Time: ~1 min. Section header. "We have been engineering features all session. Now: how do you manage them in production? How do you ensure consistency, reuse, and correctness at scale?"
+    Time: ~30 sec. Section header. "We have been engineering features all session. Now: how do you manage them in production? How do you ensure consistency, reuse, and correctness at scale?"
   </aside>
 </section>
 
@@ -3064,7 +3064,7 @@ await tracker.compare_runs([did_run_id, sc_run_id, dml_run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "The feature store solves the 'works in training, fails in production' problem. If training and serving use different feature computation logic, your model is serving on data it was never trained on."
+    Time: ~1.5 min. "The feature store solves the 'works in training, fails in production' problem. If training and serving use different feature computation logic, your model is serving on data it was never trained on."
   </aside>
 </section>
 
@@ -3105,7 +3105,7 @@ await tracker.compare_runs([did_run_id, sc_run_id, dml_run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "The dual-store architecture (offline + online) serves two different use cases. Training needs historical data with point-in-time correctness. Serving needs the latest values with low latency." This is the general architecture. The Kailash FeatureStore in this course is simpler: one SQL database, no separate online store, and no lineage, freshness or latency monitoring.
+    Time: ~1.5 min. "The dual-store architecture (offline + online) serves two different use cases. Training needs historical data with point-in-time correctness. Serving needs the latest values with low latency." This is the general architecture. The Kailash FeatureStore in this course is simpler: one SQL database, no separate online store, and no lineage, freshness or latency monitoring.
   </aside>
 </section>
 
@@ -3135,7 +3135,7 @@ await tracker.compare_runs([did_run_id, sc_run_id, dml_run_id])</code></pre>
     <strong>Kailash FeatureStore</strong> keeps a timestamp with every row. When you call <code>store.get_features(ids, names, schema=schema, as_of=date)</code>, only rows stamped on or before that date are used.
   </div>
   <aside class="notes">
-    Time: ~2 min. "This is the feature store's killer feature — pun intended. The store filters by date, so nobody has to write that join by hand. You must still pass as_of: without it, you get the latest values." Connect back to Section E on leakage.
+    Time: ~1.5 min. "This is the feature store's killer feature — pun intended. The store filters by date, so nobody has to write that join by hand. You must still pass as_of: without it, you get the latest values." Connect back to Section E on leakage.
   </aside>
 </section>
 
@@ -3164,7 +3164,7 @@ await tracker.compare_runs([did_run_id, sc_run_id, dml_run_id])</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Versioning prevents breaking changes. Lineage enables debugging. Together they give you governance over your feature ecosystem."
+    Time: ~1 min. "Versioning prevents breaking changes. Lineage enables debugging. Together they give you governance over your feature ecosystem."
   </aside>
 </section>
 
@@ -3173,14 +3173,14 @@ await tracker.compare_runs([did_run_id, sc_run_id, dml_run_id])</code></pre>
   <span class="marker marker-foundations">Foundations</span>
   <div class="kailash-bridge">
     <h3>Theory to Engine: FeatureStore</h3>
-    <pre><code class="language-python">schema = FeatureSchema(
+    <pre><code class="language-python" style="max-height:none;">schema = FeatureSchema(
     name="hdb_features_v2",
     features=[
         FeatureField("remaining_lease_years", dtype="float64"),
         FeatureField("price_psm_rolling_3m", dtype="float64"),
         FeatureField("is_mature_estate", dtype="bool"),
     ],
-    entity_id_column="flat_id", timestamp_column="transaction_date",
+    entity_id_column="transaction_id", timestamp_column="transaction_date",
 )
 
 store = FeatureStore(conn)      # conn: an open ConnectionManager
@@ -3189,14 +3189,14 @@ await store.register_features(schema)
 await store.store(store.compute(df, schema), schema)
 
 features = await store.get_features(
-    ["flat_001", "flat_002"],
+    ["1", "2"],
     ["remaining_lease_years", "price_psm_rolling_3m"],
     schema=schema,
     as_of=datetime(2024, 3, 15),  # nothing later than this date
 )</code></pre>
   </div>
   <aside class="notes">
-    Time: ~2 min. "Define your schema, register it, store the features, and read them back with as_of. For a new version, register a schema with a new name: the old one stays available. Exercise 8 does exactly this." Bridge slide.
+    Time: ~1.5 min. "Define your schema, register it, store the features, and read them back with as_of. For a new version, register a schema with a new name: the old one stays available. Exercise 8 does exactly this." Bridge slide.
   </aside>
 </section>
 
@@ -3209,7 +3209,7 @@ features = await store.get_features(
   <span class="marker marker-foundations">Foundations</span>
   <p style="font-size:1.1em;color:var(--ascent-depth);font-style:italic;text-align:center;margin-top:40px;">"Every concept today maps to a Kailash engine. Let us see how."</p>
   <aside class="notes">
-    Time: ~1 min. "This section consolidates all the theory-to-engine connections into a comprehensive reference."
+    Time: ~30 sec. "This section consolidates all the theory-to-engine connections into a comprehensive reference."
   </aside>
 </section>
 
@@ -3255,7 +3255,7 @@ selected.dropped_columns</code></pre>
     </div>
   </div>
   <aside class="notes">
-    Time: ~2 min. "FeatureEngineer is your two-in-one tool: generate features from raw data, then select the best ones. The strategy 'temporal' adds weekday, hour and month for datetime columns. For scaling, encoding and imputation, use PreprocessingPipeline."
+    Time: ~1 min. "FeatureEngineer is your two-in-one tool: generate features from raw data, then select the best ones. The strategy 'temporal' adds weekday, hour and month for datetime columns. For scaling, encoding and imputation, use PreprocessingPipeline."
   </aside>
 </section>
 
@@ -3273,7 +3273,7 @@ schema = FeatureSchema(
                      description="Remaining lease in years"),
         FeatureField("town", dtype="categorical", description="HDB town"),
     ],
-    entity_id_column="flat_id",
+    entity_id_column="transaction_id",
     timestamp_column="transaction_date",
 )
 
@@ -3286,7 +3286,7 @@ bad = df.filter(~pl.col("floor_area_sqm").is_between(20, 300))</code></pre>
     <strong>Typed contracts:</strong> <code>store.compute()</code> stops you before storing data that does not have the columns in the FeatureSchema, not after the model has trained on garbage.
   </div>
   <aside class="notes">
-    Time: ~2 min. "FeatureSchema is the contract between data producers and data consumers. It declares what a feature should look like, and store.compute() checks columns and missing values against it. store() alone does not check. Types and ranges are not checked in this version."
+    Time: ~1 min. "FeatureSchema is the contract between data producers and data consumers. It declares what a feature should look like, and store.compute() checks columns and missing values against it. store() alone does not check. Types and ranges are not checked in this version."
   </aside>
 </section>
 
@@ -3304,14 +3304,14 @@ bad = df.filter(~pl.col("floor_area_sqm").is_between(20, 300))</code></pre>
     <strong>The FeatureStore gives you:</strong> date-limited retrieval, a check for missing columns and values in <code>compute()</code>, and named schemas. Passing <code>as_of</code>, and computing features without future data, is still up to you.
   </div>
   <aside class="notes">
-    Time: ~2 min. "This is the full lifecycle. Register once, retrieve many times, register a new schema as definitions evolve. There is no separate online store in this version: serving reads the same database."
+    Time: ~1 min. "This is the full lifecycle. Register once, retrieve many times, register a new schema as definitions evolve. There is no separate online store in this version: serving reads the same database."
   </aside>
 </section>
 
 <section>
   <h2>ExperimentTracker: Full API</h2>
   <span class="marker marker-theory">Theory</span>
-  <pre><code class="language-python">from kailash.db.connection import ConnectionManager
+  <pre><code class="language-python" style="max-height:none;">from kailash.db.connection import ConnectionManager
 from kailash_ml import ExperimentTracker
 
 conn = ConnectionManager("sqlite:///experiments.db")
@@ -3338,7 +3338,7 @@ runs = await tracker.search_runs(
     "feature_engineering", order_by="metric.rmse ASC")
 best = runs[0]         # best of the newest 100 runs</code></pre>
   <aside class="notes">
-    Time: ~2 min. "ExperimentTracker is your lab notebook for ML. Every run you log is saved and comparable. When someone asks 'why did you choose target encoding over one-hot?', you can show them the experiment comparison."
+    Time: ~1 min. "ExperimentTracker is your lab notebook for ML. Every run you log is saved and comparable. When someone asks 'why did you choose target encoding over one-hot?', you can show them the experiment comparison."
   </aside>
 </section>
 
@@ -3363,7 +3363,7 @@ best = runs[0]         # best of the newest 100 runs</code></pre>
     </tbody>
   </table>
   <aside class="notes">
-    Time: ~2 min. "This is your complete cheat sheet for Module 2. Every row shows: the theory you learned, the engine that implements it, and the specific method call." Students should photograph this.
+    Time: ~1 min. "This is your complete cheat sheet for Module 2. Every row shows: the theory you learned, the engine that implements it, and the specific method call." Students should photograph this.
   </aside>
 </section>
 
@@ -3391,7 +3391,7 @@ viz.histogram(engineered_df, "floor_area")</code></pre>
     <strong>ModelVisualizer</strong> generates interactive Plotly charts for feature importance, metric comparison, and distributions. Same engine from Module 1, new capabilities for Module 2.
   </div>
   <aside class="notes">
-    Time: ~1 min. "ModelVisualizer grows with you. In M1 it did histograms and scatter plots. Now it does feature importance charts and experiment comparisons."
+    Time: ~30 sec. "ModelVisualizer grows with you. In M1 it did histograms and scatter plots. Now it does feature importance charts and experiment comparisons."
   </aside>
 </section>
 
@@ -3415,7 +3415,7 @@ viz.histogram(engineered_df, "floor_area")</code></pre>
     <p>Your team lead says "we do not need a feature store — we have Jupyter notebooks." How would you explain the value of a feature store in business terms?</p>
   </div>
   <aside class="notes">
-    Time: ~5 min. Let students discuss in pairs. These prompts test whether students have internalised the key concepts: leakage detection (Prompt 1), SUTVA violation (Prompt 2), and operational ML (Prompt 3).
+    Time: ~4 min. Let students discuss in pairs. These prompts test whether students have internalised the key concepts: leakage detection (Prompt 1), SUTVA violation (Prompt 2), and operational ML (Prompt 3).
   </aside>
 </section>
 
@@ -3431,7 +3431,7 @@ viz.histogram(engineered_df, "floor_area")</code></pre>
     <p>Singapore introduces a new public housing policy in January 2024. You want to measure its effect on resale prices. You cannot randomise. You have monthly data from 26 towns going back to 2020. Which causal inference method(s) would you use, and why?</p>
   </div>
   <aside class="notes">
-    Time: ~5 min. Prompt 4 tests causal thinking (selection bias — healthy people choose to exercise AND have lower costs). Prompt 5 tests method selection (DiD or synthetic control, depending on how many towns were affected).
+    Time: ~4 min. Prompt 4 tests causal thinking (selection bias — healthy people choose to exercise AND have lower costs). Prompt 5 tests method selection (DiD or synthetic control, depending on how many towns were affected).
   </aside>
 </section>
 
@@ -3441,7 +3441,7 @@ viz.histogram(engineered_df, "floor_area")</code></pre>
   <div class="columns">
     <div class="col">
       <h3>Dataset</h3>
-      <p style="font-size:0.85em;">Singapore HDB resale transactions — the same dataset from Module 1. Other exercises use A/B test and hospital data.</p>
+      <p style="font-size:0.85em;">Synthetic Singapore HDB resale transactions — the same dataset from Module 1. Other exercises use synthetic A/B test and hospital data.</p>
       <pre><code class="language-python">from shared import ASCENTDataLoader
 loader = ASCENTDataLoader()
 df = loader.load("ascent01", "hdb_resale.parquet")</code></pre>
@@ -3460,7 +3460,7 @@ df = loader.load("ascent01", "hdb_resale.parquet")</code></pre>
   </div>
   <p style="font-size:0.85em;margin-top:12px;"><code>Open modules/ascent02/local/ex_1.py</code></p>
   <aside class="notes">
-    Time: ~2 min. "Open your exercise files. Each exercise builds on the concepts we covered. Exercises 7 and 8 are especially important — you will build features only from data that existed at the time."
+    Time: ~1 min. "Open your exercise files. Each exercise builds on the concepts we covered. Exercises 7 and 8 are especially important — you will build features only from data that existed at the time."
   </aside>
 </section>
 
@@ -3479,7 +3479,7 @@ df = loader.load("ascent01", "hdb_resale.parquet")</code></pre>
     </ul>
   </div>
   <aside class="notes">
-    Time: ~2 min. "These six points are the foundation. If you remember nothing else from today, remember these."
+    Time: ~1.5 min. "These six points are the foundation. If you remember nothing else from today, remember these."
   </aside>
 </section>
 
@@ -3492,13 +3492,13 @@ df = loader.load("ascent01", "hdb_resale.parquet")</code></pre>
       <li>Target encoding needs regularisation (smoothing, LOO, CatBoost) to prevent leakage.</li>
       <li>Mutual information captures non-linear dependencies that correlation misses.</li>
       <li>L1 (Lasso) drives coefficients to exactly zero — L2 (Ridge) does not. The geometry explains why.</li>
-      <li>CUPED reduces variance by $(1 - \rho^2)$ — the derivation is clean OLS.</li>
+      <li>CUPED multiplies variance by $(1 - \rho^2)$ — the derivation is clean OLS.</li>
       <li>DiD identifies causal effects under parallel trends; RDD under continuity at the cutoff.</li>
       <li>Propensity score methods reweight observations to simulate randomisation.</li>
     </ul>
   </div>
   <aside class="notes">
-    Time: ~2 min. "If you followed the mathematical derivations, these are the key results. You will use several of them in the exercises, written out in Python."
+    Time: ~1 min. "If you followed the mathematical derivations, these are the key results. You will use several of them in the exercises, written out in Python."
   </aside>
 </section>
 
@@ -3517,7 +3517,7 @@ df = loader.load("ascent01", "hdb_resale.parquet")</code></pre>
     </ul>
   </div>
   <aside class="notes">
-    Time: ~2 min. "These are the cutting-edge insights. If you want to go deeper, the references are in the course materials."
+    Time: ~1 min. "These are the cutting-edge insights. If you want to go deeper, the references are in the course materials."
   </aside>
 </section>
 
@@ -3554,7 +3554,7 @@ df = loader.load("ascent01", "hdb_resale.parquet")</code></pre>
     <strong>Next module (M3):</strong> TrainingPipeline, HyperparameterSearch, ModelRegistry — supervised ML from theory to production.
   </div>
   <aside class="notes">
-    Time: ~1 min. "Seven engines now. Four new this module. By the end of the programme, you will have used all 13 Kailash ML engines."
+    Time: ~30 sec. "Seven engines now. Four new this module. By the end of the programme, you will have used all 13 Kailash ML engines."
   </aside>
 </section>
 
@@ -3584,7 +3584,7 @@ df = loader.load("ascent01", "hdb_resale.parquet")</code></pre>
   </div>
   <p style="font-size:0.85em;margin-top:16px;color:var(--ascent-depth);font-style:italic;">"You now know how to prepare the data and design the experiments. Next: how to build and evaluate the models."</p>
   <aside class="notes">
-    Time: ~1 min. "Module 3 builds directly on Module 2. The features you engineer become inputs to TrainingPipeline. The experiments you design validate whether the model actually works." Preview to create anticipation.
+    Time: ~30 sec. "Module 3 builds directly on Module 2. The features you engineer become inputs to TrainingPipeline. The experiments you design validate whether the model actually works." Preview to create anticipation.
   </aside>
 </section>
 
@@ -3618,7 +3618,7 @@ df = loader.load("ascent01", "hdb_resale.parquet")</code></pre>
     <strong>Assessment approach:</strong> Questions require running your code and interpreting YOUR outputs — not generic answers. AI-generated responses without your specific outputs will be detected.
   </div>
   <aside class="notes">
-    Time: ~1 min. "The assessment tests practical application, not memorisation. You need to run the code, generate outputs, and interpret them in context."
+    Time: ~30 sec. "The assessment tests practical application, not memorisation. You need to run the code, generate outputs, and interpret them in context."
   </aside>
 </section>
 
@@ -3635,7 +3635,7 @@ df = loader.load("ascent01", "hdb_resale.parquet")</code></pre>
     <span>Terrene Foundation &mdash; Apache 2.0</span>
   </div>
   <aside class="notes">
-    Time: ~1 min. Close with the provocation. "Remember the clinical trial. Point-in-time correctness is not a nice-to-have — it is the difference between a model that works and a model that destroys value. See you in Module 3."
+    Time: ~30 sec. Close with the provocation. "Remember the story of the clinical trial. Point-in-time correctness is not a nice-to-have — it is the difference between a model that works and a model that destroys value. See you in Module 3."
   </aside>
 </section>
 
