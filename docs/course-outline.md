@@ -52,19 +52,19 @@ No module introduces more than 2 new framework packages. Each builds on the prio
 
 ## Three Delivery Formats
 
-| Format               | Setup                                   | Data Loading     | Async             |
-| -------------------- | --------------------------------------- | ---------------- | ----------------- |
-| **Local** (.py)      | `uv sync`                               | gdown from Drive | `asyncio.run()`   |
-| **Jupyter** (.ipynb) | `%pip install kailash-ml`               | gdown from Drive | Top-level `await` |
-| **Colab** (.ipynb)   | `!pip install kailash-ml` + Drive mount | Drive mount path | Top-level `await` |
+| Format               | Setup                            | Data Loading    | Async             |
+| -------------------- | -------------------------------- | --------------- | ----------------- |
+| **Local** (.py)      | `uv sync`                        | `data/` folder  | `asyncio.run()`   |
+| **Jupyter** (.ipynb) | `%pip install kailash-ml`        | `data/` folder  | Top-level `await` |
+| **Colab** (.ipynb)   | First two cells of each notebook | GitHub download | Top-level `await` |
 
-All formats use `shared/data_loader.py` (ASCENTDataLoader) which auto-detects the environment.
+All formats use `shared/data_loader.py` (ASCENTDataLoader) which auto-detects the environment. It downloads a file from GitHub when it is not on the machine.
 
 ---
 
 ## Data Strategy
 
-All datasets live on a shared Google Drive (`ascent_data`). Emphasis on:
+All datasets live in the `data/` folder of the course repository. Emphasis on:
 
 - Complex, messy, real-world data (not toy CSVs)
 - Singapore/APAC relevance where possible
@@ -104,7 +104,7 @@ cd ascent
 uv venv
 uv sync
 
-# Configure API keys (needed for Modules 5-6)
+# Configure API keys (OpenAI: Modules 5 and 9. Hugging Face: Module 6)
 cp .env.example .env
 # Edit .env with your keys
 

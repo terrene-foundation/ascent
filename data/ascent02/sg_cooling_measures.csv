@@ -1,3 +1,6 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:cea9eabc55ab5c17a2834cc2dfa13f1909aa69ad3631e72f6b6efe81d5833471
-size 358
+event_date,measure_name,affected_segment
+2021-12-16,ABSD rate increase + TDSR tightening,All residential
+2022-09-30,ABSD +5pp across all buyer categories,All residential
+2023-04-27,ABSD for foreigners doubled to 60%,Foreign buyers
+2023-02-14,GLS supply increase + private housing cooling,Private residential
+2024-01-01,HDB resale levy adjustments,HDB resale

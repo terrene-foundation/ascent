@@ -5,18 +5,27 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
+from collections.abc import Coroutine
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 import polars as pl
 
 from kailash_ml import DataExplorer
-from kailash_ml.engines.data_explorer import AlertConfig
-
-if TYPE_CHECKING:
-    from kailash_ml.engines.data_explorer import ComparisonResult, DataProfile
+from kailash_ml.engines.data_explorer import AlertConfig, DataProfile
 
 
-def run_profile(df: pl.DataFrame, name: str = "profile") -> DataProfile:
+def _wait_for(work: Coroutine[Any, Any, Any]) -> Any:
+    """Run async work to its end, in a script or in a notebook.
+
+    A notebook already runs an event loop in its main thread, so asyncio.run()
+    fails there. It works in a thread of its own.
+    """
+    with ThreadPoolExecutor(max_workers=1) as thread:
+        return thread.submit(asyncio.run, work).result()
+
+
+def run_profile(df: pl.DataFrame) -> DataProfile:
     """Run DataExplorer.profile() synchronously.
 
     Wraps the async DataExplorer engine so M1 students can profile
@@ -24,50 +33,40 @@ def run_profile(df: pl.DataFrame, name: str = "profile") -> DataProfile:
 
     Args:
         df: Polars DataFrame to profile.
-        name: Display name for the profile (appears in reports).
 
     Returns:
         DataProfile result with statistics, distributions, and quality metrics.
     """
-    explorer = DataExplorer()
-    return asyncio.run(explorer.profile(df, name=name))
+    return _wait_for(DataExplorer().profile(df))
 
 
-def run_compare(
-    profiles: list[DataProfile],
-    names: list[str],
-) -> ComparisonResult:
+def run_compare(df_a: pl.DataFrame, df_b: pl.DataFrame) -> dict[str, Any]:
     """Run DataExplorer.compare() synchronously.
 
-    Compare multiple DataProfile objects side-by-side — useful for
-    before/after cleaning comparisons or cross-dataset analysis.
+    Compare two DataFrames column by column — useful for before/after
+    cleaning comparisons or cross-dataset analysis.
 
     Args:
-        profiles: List of DataProfile objects to compare.
-        names: Display names for each profile (must match length of profiles).
+        df_a: The first DataFrame, such as the data before cleaning.
+        df_b: The second DataFrame, such as the data after cleaning.
 
     Returns:
-        ComparisonResult with column-level differences and summary statistics.
+        Dictionary with both profiles, the change in each shared column
+        ("column_deltas"), and the columns that only one of them has.
     """
-    explorer = DataExplorer()
-    return asyncio.run(explorer.compare(profiles, names=names))
+    return _wait_for(DataExplorer().compare(df_a, df_b))
 
 
-def run_alerts(
-    profile: DataProfile,
-    alerts: list[AlertConfig],
-) -> list[dict]:
-    """Run DataExplorer.check_alerts() synchronously.
-
-    Check a profiled dataset against alert thresholds (e.g., null rate > 5%,
-    outlier count > 10). Returns triggered alerts for classroom discussion.
+def run_alerts(df: pl.DataFrame, limits: AlertConfig | None = None) -> list[dict[str, Any]]:
+    """Profile a DataFrame and return its data quality alerts.
 
     Args:
-        profile: A DataProfile from run_profile().
-        alerts: List of AlertConfig thresholds to check against.
+        df: Polars DataFrame to check.
+        limits: When to raise an alert, for example
+            AlertConfig(high_null_pct_threshold=0.05) for more than 5% missing
+            values. Without it, the default limits of kailash-ml apply.
 
     Returns:
-        List of alert dictionaries with column, metric, threshold, and actual value.
+        List of alert dictionaries: the type of problem, the column, and its value.
     """
-    explorer = DataExplorer()
-    return asyncio.run(explorer.check_alerts(profile, alerts=alerts))
+    return _wait_for(DataExplorer(alert_config=limits).profile(df)).alerts

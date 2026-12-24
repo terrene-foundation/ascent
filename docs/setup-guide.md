@@ -9,6 +9,7 @@ Three ways to run the course materials.
 Best performance, full async support, all Kailash features including Nexus deployment.
 
 ### Requirements
+
 - Python 3.11, 3.12 or 3.13. Do not use 3.14: the SDK version in this course loses the fields of a `Signature` there. `uv` picks a version that works, and downloads it if you do not have one
 - [uv](https://docs.astral.sh/uv/) package manager
 - 4GB+ RAM
@@ -28,7 +29,7 @@ uv sync --extra full
 
 # Configure environment
 cp .env.example .env
-# Edit .env with your API keys (needed for Modules 5-6)
+# Edit .env with your API keys (OpenAI: Modules 5 and 9. Hugging Face: Module 6)
 
 # Verify installation
 uv run python -c "
@@ -66,6 +67,7 @@ uv run jupyter notebook
 ```
 
 ### Running
+
 Open any `.ipynb` file in `modules/ascent*/notebooks/`.
 
 ---
@@ -75,21 +77,17 @@ Open any `.ipynb` file in `modules/ascent*/notebooks/`.
 No local setup required. Runs in browser with free GPU access.
 
 ### Setup
+
 1. Open any notebook from `modules/ascent*/colab/` in Google Colab
-2. The first cell handles installation and Drive mounting:
+2. Run the cells from top to bottom. You do not need any other file:
+   - The first cell installs the packages, with the SDK versions that the lessons use.
+   - The second cell, "Helper files", saves the course's helper files next to the notebook.
+   - The exercise then downloads its own data from GitHub. You do not need to sign in to GitHub or connect Google Drive.
 
-```python
-# This cell runs automatically in Colab notebooks
-!pip install -q kailash-ml polars plotly gdown
-from google.colab import drive
-drive.mount('/content/drive')
-```
-
-3. For Modules 5-6 (agents, fine-tuning), add API keys in Colab Secrets:
-   - Click the key icon in the left sidebar
-   - Add `OPENAI_API_KEY`, `HF_TOKEN` as needed
+3. Module 5 and some notebooks of Module 9 use an OpenAI model. OpenAI charges for this. Their first cell tells you how to add your key as a Colab secret named `OPENAI_API_KEY`.
 
 ### Limitations
+
 - No Nexus deployment (Module 4 exercise 6 is local-only)
 - Colab free tier: CPU only (GPU exercises are bonus)
 - Session timeout after inactivity
@@ -98,14 +96,14 @@ drive.mount('/content/drive')
 
 ## Environment Variables
 
-Required for Modules 5-6 only:
+Module 5 needs a key. Parts of Module 9 use one:
 
-| Variable | Module | Purpose |
-|----------|--------|---------|
-| `OPENAI_API_KEY` | 5, 6 | Kaizen agents, RAG |
-| `DEFAULT_LLM_MODEL` | 5, 6 | Model selection |
-| `HF_TOKEN` | 6 | Align fine-tuning |
-| `GROQ_API_KEY` | 5 (optional) | Alternative LLM provider |
+| Variable            | Module       | Purpose                  |
+| ------------------- | ------------ | ------------------------ |
+| `OPENAI_API_KEY`    | 5, 9         | Kaizen agents, RAG       |
+| `DEFAULT_LLM_MODEL` | 5, 9         | Model selection          |
+| `HF_TOKEN`          | 6            | Align fine-tuning        |
+| `GROQ_API_KEY`      | 5 (optional) | Alternative LLM provider |
 
 Modules 1-4 require no API keys.
 
@@ -115,6 +113,4 @@ Modules 1-4 require no API keys.
 
 **polars import error**: Ensure you're using the virtual environment (`uv run` or `source .venv/bin/activate`).
 
-**Data download fails**: The data loader caches files in `.data_cache/`. Delete this directory and retry. Check your internet connection.
-
-**Colab Drive mount fails**: Ensure the ascent_data shared folder is accessible. You may need to "Add shortcut to My Drive" from the shared link.
+**Data download fails**: The data loader downloads missing files from GitHub into `.data_cache/`. Check your internet connection and run the cell again.

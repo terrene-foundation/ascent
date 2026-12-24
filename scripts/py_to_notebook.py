@@ -7,14 +7,24 @@ Usage:
     python scripts/py_to_notebook.py modules/ascent01/local/ex_1.py
     python scripts/py_to_notebook.py --all          # Convert all modules
     python scripts/py_to_notebook.py --module ascent01  # Convert one module
+
+A Jupyter notebook runs inside the course folder. A Colab notebook runs alone,
+so its first cell installs every package that it imports, and its second cell
+saves exact copies of the `shared/` files that it needs.
 """
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import sys
+import tomllib
+from functools import lru_cache
+from importlib.util import resolve_name
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def py_to_cells(source: str) -> list[dict]:
@@ -170,7 +180,7 @@ def make_notebook(cells: list[dict], kernel: str = "python3") -> dict:
 
 def _detect_packages(source: str) -> str:
     """Detect which Kailash packages are needed from import statements."""
-    packages = ["polars", "plotly", "gdown", "python-dotenv"]
+    packages = ["polars", "plotly", "python-dotenv"]
     # Map import patterns to pip packages — covers both old (kailash_X) and
     # current (from X import) import styles used across the exercises
     pkg_map = {
@@ -202,20 +212,258 @@ def _detect_packages(source: str) -> str:
     return " ".join(packages)
 
 
-def jupyter_setup_cell(source: str = "") -> dict:
-    packages = _detect_packages(source)
-    return make_code_cell(f"%pip install -q {packages}")
+# ── The helper files that a Colab notebook carries ──────────────────────────
 
 
-def colab_setup_cell(source: str = "") -> dict:
+def imported_modules(source: str, package: str = "") -> set[str]:
+    """Every dotted name that `source` may import, at any depth.
+
+    `from a.b import c` gives `a.b` and `a.b.c`, because `c` can be a module.
+    """
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            module = resolve_name("." * node.level + (node.module or ""), package or None)
+            names |= {module, *(f"{module}.{alias.name}" for alias in node.names)}
+    return names
+
+
+def shared_files(exercise_source: str) -> dict[str, str]:
+    """The `shared/` files that the exercise needs: path -> text.
+
+    Follows imports as Python does: importing `shared.data_loader` also runs
+    `shared/__init__.py`.
+    """
+    files: dict[str, str] = {}
+    to_do = imported_modules(exercise_source)
+    while to_do:
+        parts = to_do.pop().split(".")
+        if parts[0] != "shared":
+            continue
+        for end in range(1, len(parts) + 1):
+            module = Path(*parts[:end])
+            for path in (module / "__init__.py", module.with_suffix(".py")):
+                if path.as_posix() not in files and (REPO_ROOT / path).is_file():
+                    text = (REPO_ROOT / path).read_text(encoding="utf-8")
+                    files[path.as_posix()] = text
+                    to_do |= imported_modules(text, ".".join(path.parent.parts))
+    return dict(sorted(files.items()))
+
+
+_HELPER_CELL = """\
+# @title Helper files: run this cell. You do not need to read it.
+# It saves the course's helper files in a folder named `shared`, next to this
+# notebook. The exercise imports from them. If you change a file, change it
+# here, run this cell again, and then run the exercise from its first cell.
+import importlib
+import sys
+from pathlib import Path
+
+
+def is_course(folder):
+    return (folder / "modules/ascent01").is_dir() and (folder / "shared").is_dir()
+
+
+def save_helper_files(files):
+    here = Path.cwd()
+    course = next((folder for folder in (here, *here.parents) if is_course(folder)), None)
+    if course:
+        print(f"✓ This is the course folder: using the helper files in {course / 'shared'}")
+    else:
+        for name, text in files.items():
+            path = here / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\\n")
+        print(f"✓ Saved {len(files)} helper files in {here / 'shared'}")
+    # Use these files, not a copy loaded earlier or another package named `shared`.
+    for name in list(sys.modules):
+        if name.split(".")[0] == "shared":
+            del sys.modules[name]
+    sys.path.insert(0, str(course or here))
+    importlib.invalidate_caches()
+
+
+save_helper_files({
+%s
+})"""
+
+
+def helper_cell_source(files: dict[str, str]) -> str:
+    """The cell that saves `files` and makes Python import them."""
+    for path, text in files.items():
+        if "'''" in text or not text.endswith("\n"):
+            raise ValueError(f"{path}: use \"\"\" instead of ''', and end the last line")
+    entries = [f"\"{path}\": r'''{text}'''," for path, text in files.items()]
+    return _HELPER_CELL % "\n\n".join(entries)
+
+
+def make_helper_cell(files: dict[str, str]) -> dict:
+    """The helper cell, folded in Colab (`cellView`) and in Jupyter."""
+    cell = make_code_cell(helper_cell_source(files))
+    cell["metadata"] = {"cellView": "form", "jupyter": {"source_hidden": True}}
+    return cell
+
+
+# ── The packages that a Colab notebook installs ─────────────────────────────
+
+# Imports that work on every Colab machine without installing anything.
+COLAB_IMPORTS = {"google", "matplotlib", "numpy", "requests", "scipy", "sklearn", "torch"}
+
+# Import name -> pip package, for every other import. An import that is in
+# neither list stops the converter: add it to the one it belongs to.
+IMPORT_PACKAGES = {
+    "kailash": "kailash",
+    "kailash_ml": "kailash-ml",
+    "kailash_align": "kailash-align",
+    "kailash_mcp": "kailash-mcp",
+    "dataflow": "kailash-dataflow",
+    "kaizen": "kailash-kaizen",
+    "kaizen_agents": "kaizen-agents",
+    "nexus": "kailash-nexus",
+    "pact": "kailash-pact",
+    "bertopic": "bertopic",
+    "catboost": "catboost",
+    "dotenv": "python-dotenv",
+    "fastapi": "fastapi",
+    "gymnasium": "gymnasium",
+    "hdbscan": "hdbscan",
+    "imblearn": "imbalanced-learn",
+    "lightgbm": "lightgbm",
+    "lime": "lime",
+    "nest_asyncio": "nest-asyncio",
+    "onnxruntime": "onnxruntime",
+    "plotly": "plotly",
+    "polars": "polars",
+    "pydantic": "pydantic",
+    "sentence_transformers": "sentence-transformers",
+    "shap": "shap",
+    "stable_baselines3": "stable-baselines3",
+    "umap": "umap-learn",
+    "xgboost": "xgboost",
+}
+
+# Engines that import one more package, but only once they run.
+ENGINE_PACKAGES = {
+    "HyperparameterSearch": "optuna",
+    "Nexus": "kailash-mcp",
+    "RLTrainer": "stable-baselines3",
+}
+
+# Packages that a Kailash package imports but does not tell pip about.
+UNDECLARED = {"kailash-kaizen": {"kailash-mcp"}}
+
+# Packages outside Kailash that also get the version in uv.lock.
+ALSO_PINNED = {"optuna", "sentence-transformers", "stable-baselines3"}
+
+
+@lru_cache(maxsize=None)
+def packages_to_pin() -> dict[str, dict]:
+    """The packages that need the version in uv.lock, by name."""
+    lock = tomllib.loads((REPO_ROOT / "uv.lock").read_text(encoding="utf-8"))
+    return {
+        package["name"]: package
+        for package in lock["package"]
+        if package["name"].startswith(("kailash", "kaizen")) or package["name"] in ALSO_PINNED
+    }
+
+
+def pin_versions(packages: set[str]) -> list[str]:
+    """Fix the version of every package in `packages_to_pin` that the install brings in.
+
+    The lessons fit the versions in uv.lock. Without a version, pip installs the
+    newest one, also for a Kailash package that another one needs.
+    """
+    locked = packages_to_pin()
+    pinned: set[str] = set()
+    to_do = packages & locked.keys()
+    while to_do:
+        name = to_do.pop()
+        pinned.add(name)
+        needs = {d["name"] for d in locked[name]["dependencies"]} | UNDECLARED.get(name, set())
+        to_do |= needs & (locked.keys() - pinned)
+    pins = [f"{name}=={locked[name]['version']}" for name in sorted(pinned)]
+    return pins + sorted(packages - locked.keys())
+
+
+def colab_packages(sources: list[str]) -> list[str]:
+    """What pip must install for the exercise, its helper files and its engines."""
+    names = {name.split(".")[0] for text in sources for name in imported_modules(text)}
+    names -= {*sys.stdlib_module_names, *COLAB_IMPORTS, "shared"}
+    if unknown := names - IMPORT_PACKAGES.keys():
+        raise ValueError(f"Add to IMPORT_PACKAGES or COLAB_IMPORTS: {sorted(unknown)}")
+    packages = {IMPORT_PACKAGES[name] for name in names}
+    for engine, package in ENGINE_PACKAGES.items():
+        if any(engine in text for text in sources):
+            packages.add(package)
+    return pin_versions(packages)
+
+
+# ── The setup cells ─────────────────────────────────────────────────────────
+
+# `asyncio.run()` cannot start inside a notebook, which already runs an event
+# loop. Most calls become `await`; this makes the others work.
+_ALLOW_ASYNCIO_RUN = """
+
+# Let asyncio.run() work inside a notebook
+import nest_asyncio
+nest_asyncio.apply()"""
+
+_ASK_FOR_KEY = """
+
+# This notebook sends questions to an AI model at OpenAI. You need your own
+# OpenAI key, and OpenAI charges you for each question. To add the key:
+#   1. Click the key icon on the left side of Colab.
+#   2. Add a secret named OPENAI_API_KEY, with your key as its value.
+#   3. Switch on "Notebook access" for it, and run this cell again.
+# {without_key}
+import os
+from google.colab import userdata
+os.environ.setdefault("DEFAULT_LLM_MODEL", "{model}")
+try:
+    os.environ["OPENAI_API_KEY"] = userdata.get("OPENAI_API_KEY")
+except Exception as problem:
+    print(f"There is no OpenAI key ({{type(problem).__name__}}). {without_key}")"""
+
+
+def needs_asyncio_run(cells: list[dict]) -> bool:
+    """True if the notebook still calls asyncio.run(), or tells students to."""
+    code = "".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
+    return "asyncio.run" in code
+
+
+def key_instructions(source: str) -> str:
+    """How to add an OpenAI key, for an exercise that uses one."""
+    if "OPENAI_API_KEY" not in source:
+        return ""
+    settings = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
+    model = re.search(r"(?m)^DEFAULT_LLM_MODEL=(\S+)$", settings)
+    stops = "SystemExit" in source
+    return _ASK_FOR_KEY.format(
+        model=model.group(1),
+        without_key=(
+            "Without a key, this notebook stops near its start."
+            if stops
+            else "Without a key, the parts that ask the model are skipped."
+        ),
+    )
+
+
+def jupyter_setup_cell(source: str = "", asyncio_run: bool = False) -> dict:
     packages = _detect_packages(source)
+    extra = _ALLOW_ASYNCIO_RUN if asyncio_run else ""
+    return make_code_cell(f"%pip install -q {packages}{extra}")
+
+
+def colab_setup_cell(sources: list[str], asyncio_run: bool = False) -> dict:
+    """The first cell. `sources`: the exercise, then its helper files."""
+    extra = _ALLOW_ASYNCIO_RUN if asyncio_run else ""
+    packages = colab_packages([*sources, extra])
     return make_code_cell(
-        "# Google Colab setup\n"
-        f"!pip install -q {packages}\n"
-        "\n"
-        "# Mount Google Drive for datasets\n"
-        "from google.colab import drive\n"
-        'drive.mount("/content/drive")'
+        "# Google Colab setup: run this cell first. It takes a few minutes.\n"
+        f"!pip install -q {' '.join(packages)}"
+        f"{extra}{key_instructions(sources[0])}"
     )
 
 
@@ -246,22 +494,22 @@ def convert_asyncio_for_notebook(cells: list[dict]) -> list[dict]:
             flags=re.MULTILINE,
         )
 
-        # Remove `import asyncio` if no longer needed
-        if "asyncio" not in source.replace("import asyncio", ""):
-            source = re.sub(r"import asyncio\n?", "", source)
-
         cell = {**cell, "source": [line + "\n" for line in source.split("\n")]}
         converted.append(cell)
+
+    # Remove `import asyncio` if no cell needs it any more
+    code = "".join("".join(c["source"]) for c in converted if c["cell_type"] == "code")
+    if "asyncio" not in code.replace("import asyncio", ""):
+        for cell in converted:
+            if cell["cell_type"] == "code":
+                kept = re.sub(r"import asyncio\n?", "", "".join(cell["source"]))
+                cell["source"] = kept.splitlines(keepends=True)
 
     return converted
 
 
-def convert_file(py_path: Path):
-    """Convert a single .py exercise to Jupyter and Colab notebooks."""
-    source = py_path.read_text()
-    module = py_path.parent.parent.name  # e.g., ascent01
-
-    # Parse into cells
+def exercise_cells(source: str) -> list[dict]:
+    """The cells of the exercise itself, the same in both notebooks."""
     cells = py_to_cells(source)
 
     # Strip copyright/license from first cell (already in docstring)
@@ -271,37 +519,43 @@ def convert_file(py_path: Path):
             # Remove copyright lines from first code cell
             lines = first_source.split("\n")
             clean_lines = [
-                l
-                for l in lines
-                if not l.startswith("# Copyright") and not l.startswith("# SPDX")
+                l for l in lines if not l.startswith("# Copyright") and not l.startswith("# SPDX")
             ]
             cells[0]["source"] = [
                 line + "\n" for line in "\n".join(clean_lines).strip().split("\n")
             ]
 
-    # Jupyter notebook
-    jupyter_cells = [jupyter_setup_cell(source)] + convert_asyncio_for_notebook(cells)
-    jupyter_nb = make_notebook(jupyter_cells)
+    return convert_asyncio_for_notebook(cells)
 
-    notebook_dir = py_path.parent.parent / "notebooks"
-    notebook_dir.mkdir(parents=True, exist_ok=True)
-    notebook_path = notebook_dir / py_path.with_suffix(".ipynb").name
 
-    with open(notebook_path, "w") as f:
-        json.dump(jupyter_nb, f, indent=1)
-    print(f"  Jupyter: {notebook_path}")
+def jupyter_notebook(source: str) -> dict:
+    """The notebook for the course folder."""
+    cells = exercise_cells(source)
+    return make_notebook([jupyter_setup_cell(source, needs_asyncio_run(cells)), *cells])
 
-    # Colab notebook
-    colab_cells = [colab_setup_cell(source)] + convert_asyncio_for_notebook(cells)
-    colab_nb = make_notebook(colab_cells)
 
-    colab_dir = py_path.parent.parent / "colab"
-    colab_dir.mkdir(parents=True, exist_ok=True)
-    colab_path = colab_dir / py_path.with_suffix(".ipynb").name
+def colab_notebook(source: str) -> dict:
+    """The notebook that runs alone on Google Colab."""
+    cells = exercise_cells(source)
+    files = shared_files(source)
+    setup = colab_setup_cell([source, *files.values()], needs_asyncio_run(cells))
+    helpers = [make_helper_cell(files)] if files else []
+    return make_notebook([setup, *helpers, *cells])
 
-    with open(colab_path, "w") as f:
-        json.dump(colab_nb, f, indent=1)
-    print(f"  Colab:   {colab_path}")
+
+def convert_file(py_path: Path):
+    """Convert a single .py exercise to Jupyter and Colab notebooks."""
+    source = py_path.read_text(encoding="utf-8")
+    module_dir = py_path.parent.parent  # e.g., modules/ascent01
+    name = py_path.with_suffix(".ipynb").name
+
+    notebooks = {"notebooks": jupyter_notebook(source), "colab": colab_notebook(source)}
+    for folder, notebook in notebooks.items():
+        path = module_dir / folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "w") as f:
+            json.dump(notebook, f, indent=1)
+        print(f"  {folder}: {path}")
 
 
 def main():
@@ -311,7 +565,7 @@ def main():
     parser.add_argument("--module", help="Convert a specific module (e.g., ascent01)")
     args = parser.parse_args()
 
-    root = Path(__file__).parent.parent / "modules"
+    root = REPO_ROOT / "modules"
 
     if args.file:
         convert_file(Path(args.file))
