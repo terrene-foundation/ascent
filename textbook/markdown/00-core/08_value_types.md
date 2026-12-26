@@ -111,8 +111,7 @@ assert int_out == {"value": 42, "type_name": "int"}
 print(f"Integer: {int_out}")
 
 # ── 2. Float values ────────────────────────────────────────────────
-# Floats are preserved. DIV-001: In Rust, all numbers may be f64.
-# In Python, int and float remain distinct types.
+# Floats are preserved. int and float remain distinct types.
 
 builder2 = WorkflowBuilder()
 builder2.add_node(

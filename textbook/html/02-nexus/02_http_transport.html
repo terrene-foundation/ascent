@@ -63,8 +63,6 @@ hook that adds one new handler</li>
 yourself. In this version, <code>Nexus.start()</code> runs only its own
 HTTP server. It does not start transports that you add with
 <code>app.add_transport()</code>. Chapter 3 shows this.</p>
-<p>This architecture mirrors the Rust SDK’s transport system for
-cross-SDK parity.</p>
 <h3 id="middleware-queuing">Middleware Queuing</h3>
 <p>HTTPTransport supports adding middleware and endpoints
 <em>before</em> the underlying FastAPI gateway is created. These are

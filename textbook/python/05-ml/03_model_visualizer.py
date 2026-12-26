@@ -9,7 +9,6 @@
 #            residual analysis, calibration curve, metric comparison,
 #            and training history.  All methods return plotly Figures.
 # LEVEL: Basic
-# PARITY: Python-only (kailash-ml has no Rust counterpart)
 # VALIDATES: ModelVisualizer — confusion_matrix(), roc_curve(),
 #            precision_recall_curve(), feature_importance(),
 #            residuals(), calibration_curve(), metric_comparison(),

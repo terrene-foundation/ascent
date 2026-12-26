@@ -7,7 +7,6 @@
 # OBJECTIVE: Configure advanced alignment methods (KTO, ORPO, GRPO, RLOO,
 #            OnlineDPO)
 # LEVEL: Advanced
-# PARITY: Full — Rust has equivalent config structs
 # VALIDATES: KTOConfig, ORPOConfig, GRPOConfig, RLOOConfig, OnlineDPOConfig
 #
 # Run: uv run python textbook/python/07-align/05_advanced_methods.py

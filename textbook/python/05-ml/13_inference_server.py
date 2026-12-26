@@ -8,7 +8,6 @@
 #            single-record predict(), batch predict_batch(), cache
 #            warming, and the PredictionResult type.
 # LEVEL: Intermediate
-# PARITY: Python-only (kailash-ml has no Rust counterpart)
 # VALIDATES: InferenceServer, PredictionResult — predict(),
 #            predict_batch(), warm_cache(), get_metrics(), get_model_info()
 #

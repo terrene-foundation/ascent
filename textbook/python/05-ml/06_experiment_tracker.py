@@ -8,7 +8,6 @@
 #            tags, and compare runs.  Uses the async context manager
 #            pattern: `async with tracker.run(name) as run:`.
 # LEVEL: Intermediate
-# PARITY: Python-only (kailash-ml has no Rust counterpart)
 # VALIDATES: ExperimentTracker, Experiment, Run, RunContext,
 #            MetricEntry, RunComparison — run(), log_params(),
 #            log_metrics(), log_metric(), set_tag(), compare_runs(),

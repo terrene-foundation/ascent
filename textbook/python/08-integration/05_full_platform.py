@@ -6,7 +6,6 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Demonstrate all 8 Kailash packages working together
 # LEVEL: Advanced
-# PARITY: Python-only (full stack)
 # VALIDATES: Import and instantiation of all 8 package entry points
 #
 # Run: uv run python textbook/python/08-integration/05_full_platform.py

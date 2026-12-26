@@ -37,7 +37,7 @@ a preset: <code>none</code>, <code>lightweight</code>,
 This chapter also covers <code>NexusConfig</code> for centralized
 settings, the <code>NexusEngine</code> builder pattern, the login check
 and rate limit that no preset gives you, and the <code>Preset</code>
-enum for cross-SDK parity with the Rust implementation.</p>
+enum that the builder uses.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>Completed Chapter 5: Middleware</li>
@@ -121,8 +121,7 @@ and more. Secrets are redacted in <code>__repr__()</code> for
 safety.</p>
 <h3 id="nexusengine">NexusEngine</h3>
 <p><code>NexusEngine</code> wraps <code>Nexus</code> with enterprise
-middleware and a fluent builder API. It matches
-<code>kailash-rs NexusEngine</code> for cross-SDK parity.</p>
+middleware and a fluent builder API.</p>
 <h2 id="key-api">Key API</h2>
 <table>
 <colgroup>
@@ -214,7 +213,7 @@ unknowns)</td>
 <td><code>Preset</code> enum</td>
 <td><code>NONE</code>, <code>SAAS</code>, <code>ENTERPRISE</code></td>
 <td>enum</td>
-<td>Cross-SDK preset enum</td>
+<td>Presets for the <code>NexusEngine</code> builder</td>
 </tr>
 <tr>
 <td><code>NexusAuthPlugin(jwt, rate_limit)</code></td>
@@ -524,7 +523,8 @@ middleware setup.</li>
 <li><code>NexusEngine.builder()</code> provides a fluent builder. It
 ignores the host in <code>bind()</code>.</li>
 <li>The <code>Preset</code> enum (<code>NONE</code>, <code>SAAS</code>,
-<code>ENTERPRISE</code>) maintains cross-SDK parity.</li>
+<code>ENTERPRISE</code>) names the presets for the
+<code>NexusEngine</code> builder.</li>
 <li><code>EnterpriseMiddlewareConfig</code> sets the CORS origins and
 metrics for the engine.</li>
 <li>No preset checks logins or limits requests. Install

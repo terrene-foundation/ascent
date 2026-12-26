@@ -6,7 +6,6 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Configure Direct Preference Optimization
 # LEVEL: Intermediate
-# PARITY: Full — Rust has equivalent DpoConfig struct
 # VALIDATES: DPOConfig (beta, learning_rate, max_length, max_prompt_length)
 #
 # Run: uv run python textbook/python/07-align/04_dpo_config.py

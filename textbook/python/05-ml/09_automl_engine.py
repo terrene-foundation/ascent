@@ -9,7 +9,6 @@
 #            ranks by metric, then runs HyperparameterSearch on the top
 #            candidate.  Also shows which settings have no effect.
 # LEVEL: Intermediate
-# PARITY: Python-only (kailash-ml has no Rust counterpart)
 # VALIDATES: AutoMLEngine, AutoMLConfig, AutoMLResult, CandidateResult,
 #            LLMCostTracker, LLMBudgetExceededError — run()
 #

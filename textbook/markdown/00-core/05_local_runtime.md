@@ -167,9 +167,7 @@ with LocalRuntime() as rt:
 assert id1 != id2, "Each execution gets a unique run_id"
 
 # ── 5. Return structure ─────────────────────────────────────────────
-# DIV-008: In Rust, execute() returns ExecutionResult { results, run_id,
-# metadata } with nodes_executed, levels_executed, duration. Python
-# returns a simpler (dict, str) tuple.
+# execute() returns a (dict, str) tuple: the results and the run ID.
 
 assert isinstance(results, dict)
 assert isinstance(run_id, (str, type(None)))
