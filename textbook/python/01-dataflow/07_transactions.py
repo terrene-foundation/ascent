@@ -7,7 +7,6 @@
 # OBJECTIVE: Change several records as one unit, with commit, rollback
 #            and savepoints
 # LEVEL: Advanced
-# PARITY: Full — Rust has DataFlowTransaction with RAII rollback
 # VALIDATES: ConnectionManager.transaction() on a DataFlow database,
 #            commit/rollback semantics, row counts, SAVEPOINT,
 #            the limits of db.transactions

@@ -6,7 +6,6 @@
 # ════════════════════════════════════════════════════════════════════════
 # OBJECTIVE: Configure MCP transport for AI agent integration
 # LEVEL: Intermediate
-# PARITY: Full — Rust has MCPTransport with same namespace/port pattern
 # VALIDATES: MCPTransport, Transport ABC, what app.start() really starts,
 #            MCPServer from kailash-mcp
 #

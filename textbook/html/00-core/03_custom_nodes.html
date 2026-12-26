@@ -277,38 +277,37 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-125"><a href="#cb1-125" aria-hidden="true" tabindex="-1"></a><span class="co"># For work that waits (network calls, databases), inherit from AsyncNode</span></span>
 <span id="cb1-126"><a href="#cb1-126" aria-hidden="true" tabindex="-1"></a><span class="co"># and implement async_run() instead of run().</span></span>
 <span id="cb1-127"><a href="#cb1-127" aria-hidden="true" tabindex="-1"></a><span class="co"># The runtime handles both sync and async nodes transparently.</span></span>
-<span id="cb1-128"><a href="#cb1-128" aria-hidden="true" tabindex="-1"></a><span class="co"># DIV-013: In Rust, ALL nodes are async (no sync variant).</span></span>
+<span id="cb1-128"><a href="#cb1-128" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-129"><a href="#cb1-129" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-130"><a href="#cb1-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-131"><a href="#cb1-131" aria-hidden="true" tabindex="-1"></a><span class="at">@register_node</span>()</span>
-<span id="cb1-132"><a href="#cb1-132" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> AsyncGreetNode(AsyncNode):</span>
-<span id="cb1-133"><a href="#cb1-133" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Greets by name.&quot;&quot;&quot;</span></span>
-<span id="cb1-134"><a href="#cb1-134" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-135"><a href="#cb1-135" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> get_parameters(<span class="va">self</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, NodeParameter]:</span>
-<span id="cb1-136"><a href="#cb1-136" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {<span class="st">&quot;name&quot;</span>: NodeParameter(name<span class="op">=</span><span class="st">&quot;name&quot;</span>, <span class="bu">type</span><span class="op">=</span><span class="bu">str</span>, required<span class="op">=</span><span class="va">True</span>)}</span>
-<span id="cb1-137"><a href="#cb1-137" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-138"><a href="#cb1-138" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> get_output_schema(<span class="va">self</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, NodeParameter]:</span>
-<span id="cb1-139"><a href="#cb1-139" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {<span class="st">&quot;greeting&quot;</span>: NodeParameter(name<span class="op">=</span><span class="st">&quot;greeting&quot;</span>, <span class="bu">type</span><span class="op">=</span><span class="bu">str</span>)}</span>
-<span id="cb1-140"><a href="#cb1-140" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-141"><a href="#cb1-141" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> async_run(<span class="va">self</span>, <span class="op">**</span>kwargs: Any) <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, Any]:</span>
-<span id="cb1-142"><a href="#cb1-142" aria-hidden="true" tabindex="-1"></a>        <span class="co">&quot;&quot;&quot;The runtime awaits this for you.&quot;&quot;&quot;</span></span>
-<span id="cb1-143"><a href="#cb1-143" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> asyncio.sleep(<span class="fl">0.01</span>)  <span class="co"># stands in for a slow network call</span></span>
-<span id="cb1-144"><a href="#cb1-144" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {<span class="st">&quot;greeting&quot;</span>: <span class="ss">f&quot;Hello, </span><span class="sc">{</span>kwargs[<span class="st">&#39;name&#39;</span>]<span class="sc">}</span><span class="ss">!&quot;</span>}</span>
+<span id="cb1-130"><a href="#cb1-130" aria-hidden="true" tabindex="-1"></a><span class="at">@register_node</span>()</span>
+<span id="cb1-131"><a href="#cb1-131" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> AsyncGreetNode(AsyncNode):</span>
+<span id="cb1-132"><a href="#cb1-132" aria-hidden="true" tabindex="-1"></a>    <span class="co">&quot;&quot;&quot;Greets by name.&quot;&quot;&quot;</span></span>
+<span id="cb1-133"><a href="#cb1-133" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-134"><a href="#cb1-134" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> get_parameters(<span class="va">self</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, NodeParameter]:</span>
+<span id="cb1-135"><a href="#cb1-135" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {<span class="st">&quot;name&quot;</span>: NodeParameter(name<span class="op">=</span><span class="st">&quot;name&quot;</span>, <span class="bu">type</span><span class="op">=</span><span class="bu">str</span>, required<span class="op">=</span><span class="va">True</span>)}</span>
+<span id="cb1-136"><a href="#cb1-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-137"><a href="#cb1-137" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> get_output_schema(<span class="va">self</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, NodeParameter]:</span>
+<span id="cb1-138"><a href="#cb1-138" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {<span class="st">&quot;greeting&quot;</span>: NodeParameter(name<span class="op">=</span><span class="st">&quot;greeting&quot;</span>, <span class="bu">type</span><span class="op">=</span><span class="bu">str</span>)}</span>
+<span id="cb1-139"><a href="#cb1-139" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-140"><a href="#cb1-140" aria-hidden="true" tabindex="-1"></a>    <span class="cf">async</span> <span class="kw">def</span> async_run(<span class="va">self</span>, <span class="op">**</span>kwargs: Any) <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, Any]:</span>
+<span id="cb1-141"><a href="#cb1-141" aria-hidden="true" tabindex="-1"></a>        <span class="co">&quot;&quot;&quot;The runtime awaits this for you.&quot;&quot;&quot;</span></span>
+<span id="cb1-142"><a href="#cb1-142" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> asyncio.sleep(<span class="fl">0.01</span>)  <span class="co"># stands in for a slow network call</span></span>
+<span id="cb1-143"><a href="#cb1-143" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {<span class="st">&quot;greeting&quot;</span>: <span class="ss">f&quot;Hello, </span><span class="sc">{</span>kwargs[<span class="st">&#39;name&#39;</span>]<span class="sc">}</span><span class="ss">!&quot;</span>}</span>
+<span id="cb1-144"><a href="#cb1-144" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-145"><a href="#cb1-145" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-146"><a href="#cb1-146" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-147"><a href="#cb1-147" aria-hidden="true" tabindex="-1"></a><span class="co"># Async nodes work in workflows just like sync nodes</span></span>
-<span id="cb1-148"><a href="#cb1-148" aria-hidden="true" tabindex="-1"></a>async_builder <span class="op">=</span> WorkflowBuilder()</span>
-<span id="cb1-149"><a href="#cb1-149" aria-hidden="true" tabindex="-1"></a>async_builder.add_node(<span class="st">&quot;UpperCaseNode&quot;</span>, <span class="st">&quot;upper&quot;</span>, {<span class="st">&quot;text&quot;</span>: <span class="st">&quot;kailash&quot;</span>})</span>
-<span id="cb1-150"><a href="#cb1-150" aria-hidden="true" tabindex="-1"></a>async_builder.add_node(<span class="st">&quot;AsyncGreetNode&quot;</span>, <span class="st">&quot;greet&quot;</span>, {})</span>
-<span id="cb1-151"><a href="#cb1-151" aria-hidden="true" tabindex="-1"></a>async_builder.<span class="ex">connect</span>(<span class="st">&quot;upper&quot;</span>, <span class="st">&quot;greet&quot;</span>, mapping<span class="op">=</span>{<span class="st">&quot;result&quot;</span>: <span class="st">&quot;name&quot;</span>})</span>
-<span id="cb1-152"><a href="#cb1-152" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-153"><a href="#cb1-153" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> LocalRuntime() <span class="im">as</span> runtime:</span>
-<span id="cb1-154"><a href="#cb1-154" aria-hidden="true" tabindex="-1"></a>    async_results, _ <span class="op">=</span> runtime.execute(async_builder.build(name<span class="op">=</span><span class="st">&quot;async-node-demo&quot;</span>))</span>
-<span id="cb1-155"><a href="#cb1-155" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-156"><a href="#cb1-156" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> async_results[<span class="st">&quot;greet&quot;</span>][<span class="st">&quot;greeting&quot;</span>] <span class="op">==</span> <span class="st">&quot;Hello, KAILASH!&quot;</span></span>
-<span id="cb1-157"><a href="#cb1-157" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;Async node result: </span><span class="sc">{</span>async_results[<span class="st">&#39;greet&#39;</span>][<span class="st">&#39;greeting&#39;</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span>
-<span id="cb1-158"><a href="#cb1-158" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-159"><a href="#cb1-159" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;PASS: 00-core/03_custom_nodes&quot;</span>)</span></code></pre></div>
+<span id="cb1-146"><a href="#cb1-146" aria-hidden="true" tabindex="-1"></a><span class="co"># Async nodes work in workflows just like sync nodes</span></span>
+<span id="cb1-147"><a href="#cb1-147" aria-hidden="true" tabindex="-1"></a>async_builder <span class="op">=</span> WorkflowBuilder()</span>
+<span id="cb1-148"><a href="#cb1-148" aria-hidden="true" tabindex="-1"></a>async_builder.add_node(<span class="st">&quot;UpperCaseNode&quot;</span>, <span class="st">&quot;upper&quot;</span>, {<span class="st">&quot;text&quot;</span>: <span class="st">&quot;kailash&quot;</span>})</span>
+<span id="cb1-149"><a href="#cb1-149" aria-hidden="true" tabindex="-1"></a>async_builder.add_node(<span class="st">&quot;AsyncGreetNode&quot;</span>, <span class="st">&quot;greet&quot;</span>, {})</span>
+<span id="cb1-150"><a href="#cb1-150" aria-hidden="true" tabindex="-1"></a>async_builder.<span class="ex">connect</span>(<span class="st">&quot;upper&quot;</span>, <span class="st">&quot;greet&quot;</span>, mapping<span class="op">=</span>{<span class="st">&quot;result&quot;</span>: <span class="st">&quot;name&quot;</span>})</span>
+<span id="cb1-151"><a href="#cb1-151" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-152"><a href="#cb1-152" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> LocalRuntime() <span class="im">as</span> runtime:</span>
+<span id="cb1-153"><a href="#cb1-153" aria-hidden="true" tabindex="-1"></a>    async_results, _ <span class="op">=</span> runtime.execute(async_builder.build(name<span class="op">=</span><span class="st">&quot;async-node-demo&quot;</span>))</span>
+<span id="cb1-154"><a href="#cb1-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-155"><a href="#cb1-155" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> async_results[<span class="st">&quot;greet&quot;</span>][<span class="st">&quot;greeting&quot;</span>] <span class="op">==</span> <span class="st">&quot;Hello, KAILASH!&quot;</span></span>
+<span id="cb1-156"><a href="#cb1-156" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f&quot;Async node result: </span><span class="sc">{</span>async_results[<span class="st">&#39;greet&#39;</span>][<span class="st">&#39;greeting&#39;</span>]<span class="sc">}</span><span class="ss">&quot;</span>)</span>
+<span id="cb1-157"><a href="#cb1-157" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-158"><a href="#cb1-158" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;PASS: 00-core/03_custom_nodes&quot;</span>)</span></code></pre></div>
 <h3 id="step-by-step-explanation">Step-by-Step Explanation</h3>
 <ol type="1">
 <li><p><strong>Memory limit</strong>: <code>set_security_config()</code>

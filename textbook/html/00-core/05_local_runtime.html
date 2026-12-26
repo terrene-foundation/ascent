@@ -274,41 +274,39 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <span id="cb1-102"><a href="#cb1-102" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> id1 <span class="op">!=</span> id2, <span class="st">&quot;Each execution gets a unique run_id&quot;</span></span>
 <span id="cb1-103"><a href="#cb1-103" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-104"><a href="#cb1-104" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 5. Return structure ─────────────────────────────────────────────</span></span>
-<span id="cb1-105"><a href="#cb1-105" aria-hidden="true" tabindex="-1"></a><span class="co"># DIV-008: In Rust, execute() returns ExecutionResult { results, run_id,</span></span>
-<span id="cb1-106"><a href="#cb1-106" aria-hidden="true" tabindex="-1"></a><span class="co"># metadata } with nodes_executed, levels_executed, duration. Python</span></span>
-<span id="cb1-107"><a href="#cb1-107" aria-hidden="true" tabindex="-1"></a><span class="co"># returns a simpler (dict, str) tuple.</span></span>
-<span id="cb1-108"><a href="#cb1-108" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-109"><a href="#cb1-109" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(results, <span class="bu">dict</span>)</span>
-<span id="cb1-110"><a href="#cb1-110" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(run_id, (<span class="bu">str</span>, <span class="bu">type</span>(<span class="va">None</span>)))</span>
+<span id="cb1-105"><a href="#cb1-105" aria-hidden="true" tabindex="-1"></a><span class="co"># execute() returns a (dict, str) tuple: the results and the run ID.</span></span>
+<span id="cb1-106"><a href="#cb1-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-107"><a href="#cb1-107" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(results, <span class="bu">dict</span>)</span>
+<span id="cb1-108"><a href="#cb1-108" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(run_id, (<span class="bu">str</span>, <span class="bu">type</span>(<span class="va">None</span>)))</span>
+<span id="cb1-109"><a href="#cb1-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-110"><a href="#cb1-110" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 6. Edge case: empty workflow ────────────────────────────────────</span></span>
 <span id="cb1-111"><a href="#cb1-111" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-112"><a href="#cb1-112" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 6. Edge case: empty workflow ────────────────────────────────────</span></span>
-<span id="cb1-113"><a href="#cb1-113" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-114"><a href="#cb1-114" aria-hidden="true" tabindex="-1"></a>empty_wf <span class="op">=</span> WorkflowBuilder().build(name<span class="op">=</span><span class="st">&quot;empty&quot;</span>)</span>
-<span id="cb1-115"><a href="#cb1-115" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> LocalRuntime() <span class="im">as</span> rt:</span>
-<span id="cb1-116"><a href="#cb1-116" aria-hidden="true" tabindex="-1"></a>    empty_results, empty_id <span class="op">=</span> rt.execute(empty_wf)</span>
-<span id="cb1-117"><a href="#cb1-117" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-118"><a href="#cb1-118" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(empty_results, <span class="bu">dict</span>)</span>
-<span id="cb1-119"><a href="#cb1-119" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(empty_results) <span class="op">==</span> <span class="dv">0</span>, <span class="st">&quot;Empty workflow produces no results&quot;</span></span>
-<span id="cb1-120"><a href="#cb1-120" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-121"><a href="#cb1-121" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 7. Edge case: a node that fails ─────────────────────────────────</span></span>
-<span id="cb1-122"><a href="#cb1-122" aria-hidden="true" tabindex="-1"></a><span class="co"># If a node fails and no other node uses its output, execute() does NOT</span></span>
-<span id="cb1-123"><a href="#cb1-123" aria-hidden="true" tabindex="-1"></a><span class="co"># raise an error. The result of that node has the key &quot;failed&quot; instead.</span></span>
-<span id="cb1-124"><a href="#cb1-124" aria-hidden="true" tabindex="-1"></a><span class="co"># So check the results, and do not trust a run only because it finished.</span></span>
-<span id="cb1-125"><a href="#cb1-125" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-126"><a href="#cb1-126" aria-hidden="true" tabindex="-1"></a>bad_builder <span class="op">=</span> WorkflowBuilder()</span>
-<span id="cb1-127"><a href="#cb1-127" aria-hidden="true" tabindex="-1"></a>bad_builder.add_node(</span>
-<span id="cb1-128"><a href="#cb1-128" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;PythonCodeNode&quot;</span>, <span class="st">&quot;divide&quot;</span>, {<span class="st">&quot;code&quot;</span>: <span class="st">&quot;output = 1 / 0&quot;</span>, <span class="st">&quot;output_type&quot;</span>: <span class="st">&quot;float&quot;</span>}</span>
-<span id="cb1-129"><a href="#cb1-129" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-130"><a href="#cb1-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-131"><a href="#cb1-131" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> LocalRuntime() <span class="im">as</span> rt:</span>
-<span id="cb1-132"><a href="#cb1-132" aria-hidden="true" tabindex="-1"></a>    bad_results, _ <span class="op">=</span> rt.execute(bad_builder.build(name<span class="op">=</span><span class="st">&quot;failing-node&quot;</span>))</span>
-<span id="cb1-133"><a href="#cb1-133" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-134"><a href="#cb1-134" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> bad_results[<span class="st">&quot;divide&quot;</span>][<span class="st">&quot;failed&quot;</span>] <span class="kw">is</span> <span class="va">True</span></span>
-<span id="cb1-135"><a href="#cb1-135" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;division by zero&quot;</span> <span class="kw">in</span> bad_results[<span class="st">&quot;divide&quot;</span>][<span class="st">&quot;error&quot;</span>]</span>
-<span id="cb1-136"><a href="#cb1-136" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;output&quot;</span> <span class="kw">not</span> <span class="kw">in</span> bad_results[<span class="st">&quot;divide&quot;</span>], <span class="st">&quot;There is no output to use&quot;</span></span>
-<span id="cb1-137"><a href="#cb1-137" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;The run finished, but the results show that a node failed&quot;</span>)</span>
-<span id="cb1-138"><a href="#cb1-138" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-139"><a href="#cb1-139" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;PASS: 00-core/05_local_runtime&quot;</span>)</span></code></pre></div>
+<span id="cb1-112"><a href="#cb1-112" aria-hidden="true" tabindex="-1"></a>empty_wf <span class="op">=</span> WorkflowBuilder().build(name<span class="op">=</span><span class="st">&quot;empty&quot;</span>)</span>
+<span id="cb1-113"><a href="#cb1-113" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> LocalRuntime() <span class="im">as</span> rt:</span>
+<span id="cb1-114"><a href="#cb1-114" aria-hidden="true" tabindex="-1"></a>    empty_results, empty_id <span class="op">=</span> rt.execute(empty_wf)</span>
+<span id="cb1-115"><a href="#cb1-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-116"><a href="#cb1-116" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">isinstance</span>(empty_results, <span class="bu">dict</span>)</span>
+<span id="cb1-117"><a href="#cb1-117" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(empty_results) <span class="op">==</span> <span class="dv">0</span>, <span class="st">&quot;Empty workflow produces no results&quot;</span></span>
+<span id="cb1-118"><a href="#cb1-118" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-119"><a href="#cb1-119" aria-hidden="true" tabindex="-1"></a><span class="co"># ── 7. Edge case: a node that fails ─────────────────────────────────</span></span>
+<span id="cb1-120"><a href="#cb1-120" aria-hidden="true" tabindex="-1"></a><span class="co"># If a node fails and no other node uses its output, execute() does NOT</span></span>
+<span id="cb1-121"><a href="#cb1-121" aria-hidden="true" tabindex="-1"></a><span class="co"># raise an error. The result of that node has the key &quot;failed&quot; instead.</span></span>
+<span id="cb1-122"><a href="#cb1-122" aria-hidden="true" tabindex="-1"></a><span class="co"># So check the results, and do not trust a run only because it finished.</span></span>
+<span id="cb1-123"><a href="#cb1-123" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-124"><a href="#cb1-124" aria-hidden="true" tabindex="-1"></a>bad_builder <span class="op">=</span> WorkflowBuilder()</span>
+<span id="cb1-125"><a href="#cb1-125" aria-hidden="true" tabindex="-1"></a>bad_builder.add_node(</span>
+<span id="cb1-126"><a href="#cb1-126" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;PythonCodeNode&quot;</span>, <span class="st">&quot;divide&quot;</span>, {<span class="st">&quot;code&quot;</span>: <span class="st">&quot;output = 1 / 0&quot;</span>, <span class="st">&quot;output_type&quot;</span>: <span class="st">&quot;float&quot;</span>}</span>
+<span id="cb1-127"><a href="#cb1-127" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-128"><a href="#cb1-128" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-129"><a href="#cb1-129" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> LocalRuntime() <span class="im">as</span> rt:</span>
+<span id="cb1-130"><a href="#cb1-130" aria-hidden="true" tabindex="-1"></a>    bad_results, _ <span class="op">=</span> rt.execute(bad_builder.build(name<span class="op">=</span><span class="st">&quot;failing-node&quot;</span>))</span>
+<span id="cb1-131"><a href="#cb1-131" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-132"><a href="#cb1-132" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> bad_results[<span class="st">&quot;divide&quot;</span>][<span class="st">&quot;failed&quot;</span>] <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb1-133"><a href="#cb1-133" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;division by zero&quot;</span> <span class="kw">in</span> bad_results[<span class="st">&quot;divide&quot;</span>][<span class="st">&quot;error&quot;</span>]</span>
+<span id="cb1-134"><a href="#cb1-134" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="st">&quot;output&quot;</span> <span class="kw">not</span> <span class="kw">in</span> bad_results[<span class="st">&quot;divide&quot;</span>], <span class="st">&quot;There is no output to use&quot;</span></span>
+<span id="cb1-135"><a href="#cb1-135" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;The run finished, but the results show that a node failed&quot;</span>)</span>
+<span id="cb1-136"><a href="#cb1-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-137"><a href="#cb1-137" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;PASS: 00-core/05_local_runtime&quot;</span>)</span></code></pre></div>
 <h3 id="step-by-step-explanation">Step-by-Step Explanation</h3>
 <ol type="1">
 <li><p><strong>Helper function</strong>:

@@ -77,7 +77,7 @@ The slides mark three levels, so that people with different backgrounds can use 
 | Exercises     | 80                 | Each one as a Python file, a Jupyter notebook and a Colab notebook, with a complete solution                  |
 | Datasets      | 41 files           | Nearly all synthetic (made by a program), many in a Singapore setting                                         |
 | Quizzes       | 10 (270 questions) | Find bugs, read results, choose a design. Some questions refer to your own exercise results                   |
-| SDK textbook  | 163 tutorials      | 83 for the Kailash Python SDK and 80 for the Kailash Rust SDK. See [`textbook/README.md`](textbook/README.md) |
+| SDK textbook  | 83 tutorials       | Runnable Python scripts for the Kailash Python SDK. See [`textbook/README.md`](textbook/README.md)            |
 
 **About the data.** The data imitates real situations, such as flat sales, taxi trips, loan applications and hospital records, but the rows are invented. Do not use it to draw conclusions about the real world. The few tables of real places and events are listed in [`specs/datasets.md`](specs/datasets.md).
 
@@ -178,7 +178,6 @@ ascent/
     assessment/         Guidelines and rubrics for portfolio and team capstone
   textbook/
     python/             83 Kailash Python SDK tutorials
-    rust/               80 Kailash Rust SDK tutorials
     markdown/, html/    The Python tutorials as pages to read
   specs/                The course plan: modules, assessment, datasets
   data/                 41 data files, by module

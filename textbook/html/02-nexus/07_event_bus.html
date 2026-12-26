@@ -47,7 +47,7 @@ EventBus basics)</li>
 <h2 id="concepts">Concepts</h2>
 <h3 id="event-types">Event Types</h3>
 <p>Events are typed via the <code>NexusEventType</code> enum. Each value
-is a dotted string matching the Rust SDK’s event types:</p>
+is a string:</p>
 <table>
 <colgroup>
 <col style="width: 27%" />
@@ -381,8 +381,8 @@ capacity.</p></li>
 </ol>
 <h2 id="key-takeaways">Key Takeaways</h2>
 <ul>
-<li><code>NexusEventType</code> is a typed enum with dotted string
-values matching the Rust SDK.</li>
+<li><code>NexusEventType</code> is a typed enum with string
+values.</li>
 <li><code>NexusEvent</code> provides
 <code>to_dict()</code>/<code>from_dict()</code> for round-trip
 serialization.</li>

@@ -8,7 +8,6 @@
 #            read them back by entity, by time window, and as they
 #            were at a chosen moment (point-in-time).
 # LEVEL: Intermediate
-# PARITY: Python-only (kailash-ml has no Rust counterpart)
 # VALIDATES: FeatureStore, FeatureSchema, FeatureField — register_features(),
 #            compute(), store(), get_features(as_of=), get_training_set(),
 #            get_features_lazy(), list_schemas()

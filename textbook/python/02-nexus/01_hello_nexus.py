@@ -7,7 +7,6 @@
 # OBJECTIVE: Create a Nexus instance, register a workflow, and inspect
 #            the registration without starting the server
 # LEVEL: Basic
-# PARITY: Full — Rust has Nexus::new() with same constructor pattern
 # VALIDATES: Nexus(), register(), @handler, handler_count
 #
 # Run: uv run python textbook/python/02-nexus/01_hello_nexus.py

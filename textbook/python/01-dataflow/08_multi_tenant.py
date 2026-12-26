@@ -7,7 +7,6 @@
 # OBJECTIVE: Track the current tenant with sync and async context
 #            managers, and use it to keep each tenant's data apart
 # LEVEL: Advanced
-# PARITY: Full — Rust has QueryInterceptor for tenancy
 # VALIDATES: TenantContextSwitch, TenantInfo, get_current_tenant_id,
 #            register_tenant, switch(), aswitch(), require_tenant,
 #            deactivate_tenant, activate_tenant, get_stats()
